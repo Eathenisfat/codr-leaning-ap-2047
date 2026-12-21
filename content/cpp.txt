@@ -1,0 +1,474 @@
+@language cpp
+@name C++
+@order 6
+@runnable no
+@blurb Fast and powerful. Used for game engines, Unreal Engine and performance-heavy apps.
+
+=== placement
+? [beginner] Which line prints Hello in C++?
+* std::cout << "Hello";
+- print("Hello");
+- System.out.println("Hello");
+- echo Hello;
+! cout with << writes to the console.
+
+? [beginner] What does `#include <iostream>` do?
+* Brings in the input/output library
+- Starts the program
+- Declares a variable
+! #include pulls in code from headers.
+
+? [beginner] What is `7 / 2` with two ints?
+- 3.5
+* 3
+- 4
+! Integer division drops the decimal.
+
+? [intermediate] What does `&` mean in `void grow(int& x)`?
+* x is a reference to the caller's variable
+- x is the address of an int
+- x is a boolean
+! Changes to x change the original.
+
+? [intermediate] Which container is a resizable array?
+- std::array
+* std::vector
+- std::map
+- std::list
+! vector grows as you push_back.
+
+? [intermediate] What does `int* p = &a;` store in p?
+* The memory address of a
+- A copy of a
+- a times p
+! & takes the address; * declares a pointer.
+
+? [advanced] What problem do smart pointers like `std::unique_ptr` solve?
+* Forgetting to delete memory you allocated
+- Slow loops
+- Missing semicolons
+! They delete the object automatically when no longer needed.
+
+? [advanced] What is `template<typename T>` used for?
+* Writing code that works with many types
+- Making a class abstract
+- Including a file
+! Templates are generated per type at compile time.
+
+? [advanced] What does `virtual` allow?
+* A derived class's version of a method to be called through a base pointer
+- A method to be skipped
+- Faster calls
+! virtual enables runtime polymorphism.
+
+=== lesson cpp-hello | beginner | A first C++ program
+C++ is used where speed matters: game engines (Unreal is written in C++), browsers, operating systems and graphics.
+
+```cpp
+#include <iostream>
+
+int main() {
+    std::cout << "Hello, C++!" << std::endl;
+    return 0;
+}
+```
+
+- `#include <iostream>` brings in input/output.
+- `int main()` is where the program starts. Returning `0` means "everything went fine".
+- `std::cout << ...` sends things to the console. You can chain several `<<`.
+- `std::endl` ends the line. `"\n"` does too.
+
+C++ is **compiled** straight to machine code for your processor, for example with `g++ main.cpp -o main` and then `./main`.
+
+> Codr can't compile C++ on your phone, so these lessons are reading and quizzes. On a computer you can install g++ or Visual Studio, or use an online compiler.
+
+--- quiz
+? What does this print?
+```cpp
+std::cout << "a" << 1 << "b";
+```
+* a1b
+- a 1 b
+- a1b with a new line
+! << puts things next to each other with no spaces.
+
+? What does `return 0;` from main mean?
+* The program finished successfully
+- Print 0
+- Restart
+! A non-zero value signals an error.
+
+? What does the `std::` part mean?
+* It's from the standard library's namespace
+- It's a comment
+- It's a pointer
+! std is the namespace for the standard library.
+
+=== lesson cpp-variables | beginner | Variables and input
+Like Java, C++ variables have fixed types:
+
+```cpp
+int coins = 10;
+double price = 2.5;
+bool ready = false;
+char letter = 'Q';
+std::string name = "Kim";   // needs #include <string>
+auto total = coins * price; // auto works out the type: double
+```
+
+Reading input uses `std::cin` with `>>`:
+
+```cpp
+int age;
+std::cout << "Age? ";
+std::cin >> age;
+std::cout << "Next year you'll be " << age + 1 << "\n";
+```
+
+> A local variable that you don't initialise holds garbage, whatever was in that memory. Always give variables a starting value.
+
+--- quiz
+? What is the type of `x` in `auto x = 3.0;`?
+- int
+* double
+- auto
+! 3.0 is a double literal.
+
+? What's in `int n;` before you assign anything (inside a function)?
+- 0
+* An unpredictable leftover value
+- null
+! Uninitialised locals are a common C++ bug.
+
+? What does this print?
+```cpp
+int a = 9;
+int b = 4;
+std::cout << a % b;
+```
+* 1
+- 2
+- 2.25
+! 9 = 4*2 + 1.
+
+=== lesson cpp-control | beginner | Conditions, loops, functions
+These work just like Java and JavaScript:
+
+```cpp
+for (int i = 0; i < 3; i++) {
+    std::cout << i << " ";
+}
+
+int hp = 40;
+if (hp <= 0) {
+    std::cout << "Dead";
+} else if (hp < 50) {
+    std::cout << "Hurt";
+}
+```
+
+Functions declare a return type. A function must be declared before it's used, which is why header files (`.h`) exist: they list the functions so other files can call them.
+
+```cpp
+int add(int a, int b) {
+    return a + b;
+}
+
+void hello() {
+    std::cout << "hi\n";
+}
+```
+
+--- quiz
+? What does this print?
+```cpp
+for (int i = 3; i > 0; i--) {
+    std::cout << i;
+}
+```
+* 321
+- 3210
+- 123
+! It stops when i is 0.
+
+? What are header files mainly for?
+* Declaring functions and classes so other files can use them
+- Making the program faster
+- Storing images
+! .h files hold declarations; .cpp files hold the code.
+
+=== lesson cpp-references | intermediate | References and pointers
+By default, C++ **copies** arguments into functions. To change the caller's variable, use a **reference** (`&`):
+
+```cpp
+void addBonus(int& score) {
+    score += 100;
+}
+
+int s = 5;
+addBonus(s);       // s is now 105
+```
+
+A **pointer** stores a memory address. `&x` gives the address of x, and `*p` reads the value at an address:
+
+```cpp
+int a = 42;
+int* p = &a;
+*p = 7;            // a is now 7
+std::cout << a;    // 7
+```
+
+Pointers can be `nullptr` (point to nothing). Reading through a null or invalid pointer crashes the program, or worse, silently corrupts memory.
+
+> Pass big objects as `const std::string&` to avoid copying them while promising not to change them.
+
+--- quiz
+? What is `x` after this?
+```cpp
+void change(int x) { x = 50; }
+int x = 1;
+change(x);
+```
+* 1
+- 50
+! Without &, the function changes its own copy.
+
+? What does `*p` mean when p is a pointer?
+* The value p points to
+- p multiplied by something
+- The address of p
+! * dereferences the pointer.
+
+? Why use `const std::string&` for a parameter?
+* Avoids a copy and promises not to modify it
+- Makes the string uppercase
+- Allows nullptr
+! It's the usual way to pass large read-only objects.
+
+=== lesson cpp-vectors | intermediate | Vectors and maps
+The standard library has ready-made containers.
+
+```cpp
+#include <vector>
+#include <map>
+
+std::vector<int> nums = {3, 1, 4};
+nums.push_back(1);
+std::cout << nums.size();     // 4
+std::cout << nums[0];         // 3
+
+for (int n : nums) {          // range-based for
+    std::cout << n << " ";
+}
+
+std::map<std::string, int> ages;
+ages["Ana"] = 31;
+ages["Ben"] = 27;
+for (const auto& [name, age] : ages) {
+    std::cout << name << ": " << age << "\n";
+}
+```
+
+`std::map` keeps keys sorted. `std::unordered_map` is usually faster but has no order.
+
+`#include <algorithm>` adds helpers such as `std::sort(nums.begin(), nums.end());`.
+
+--- quiz
+? How do you add 5 to the end of a vector v?
+* v.push_back(5);
+- v.add(5);
+- v += 5;
+! push_back appends.
+
+? In what order does `std::map` loop through keys?
+* Sorted order
+- Insertion order
+- Random order
+! map is ordered by key.
+
+? What is `nums.size()` after `std::vector<int> nums = {3, 1, 4}; nums.push_back(1);`?
+- 3
+* 4
+- 9
+! Three items plus one.
+
+=== lesson cpp-classes | intermediate | Classes
+C++ classes have public and private sections:
+
+```cpp
+class Enemy {
+public:
+    Enemy(std::string name, int hp) : name(name), hp(hp) {}
+
+    void hit(int damage) {
+        hp -= damage;
+        if (hp < 0) hp = 0;
+    }
+
+    bool isDead() const { return hp == 0; }
+
+private:
+    std::string name;
+    int hp;
+};
+
+Enemy goblin("Goblin", 30);
+goblin.hit(50);
+std::cout << goblin.isDead();   // 1 (true)
+```
+
+The `: name(name), hp(hp)` part is an **initialiser list**, the preferred way to set fields in a constructor. `const` after a method means it doesn't change the object.
+
+A `struct` is the same as a class except members are public by default. People use it for simple bundles of data.
+
+--- quiz
+? What does `const` after a method name mean?
+* The method doesn't modify the object
+- The method can't be called
+- The return value is constant
+! It's a promise the compiler checks.
+
+? What's the difference between struct and class?
+* Default member access: public for struct, private for class
+- Structs can't have methods
+- Classes are faster
+! Otherwise they're the same.
+
+? What does `std::cout << true;` print by default?
+* 1
+- true
+- True
+! Use std::boolalpha to print true/false.
+
+=== lesson cpp-memory | advanced | Memory and smart pointers
+Variables usually live on the **stack** and disappear when their scope ends. `new` puts an object on the **heap**, where it stays until you `delete` it:
+
+```cpp
+Enemy* e = new Enemy("Orc", 50);
+e->hit(10);        // -> calls through a pointer
+delete e;          // forget this and you leak memory
+```
+
+Forgetting `delete` leaks memory; deleting twice crashes. Modern C++ avoids raw `new`/`delete` and uses **smart pointers**:
+
+```cpp
+#include <memory>
+
+auto boss = std::make_unique<Enemy>("Dragon", 500);
+boss->hit(20);
+// deleted automatically when boss goes out of scope
+
+auto shared = std::make_shared<Enemy>("Slime", 5);
+auto another = shared;   // both share ownership; deleted when the last one is gone
+```
+
+This idea, tying resources to object lifetimes, is called **RAII** and it's at the heart of modern C++.
+
+--- quiz
+? What happens to a `std::unique_ptr`'s object when the pointer goes out of scope?
+* It's deleted automatically
+- It leaks
+- It moves to the stack
+! That's the point of smart pointers.
+
+? What does `->` do?
+* Accesses a member through a pointer
+- Returns from a function
+- Compares two values
+! p->hit() is short for (*p).hit().
+
+? When is a `shared_ptr`'s object deleted?
+* When the last shared_ptr pointing to it is gone
+- Immediately after creation
+- Never
+! It keeps a reference count.
+
+=== lesson cpp-polymorphism | advanced | Inheritance and virtual
+A derived class inherits from a base class. To let the derived version of a method run when called through a base pointer or reference, mark it `virtual`:
+
+```cpp
+class Shape {
+public:
+    virtual double area() const = 0;   // pure virtual: must be overridden
+    virtual ~Shape() = default;
+};
+
+class Circle : public Shape {
+public:
+    Circle(double r) : r(r) {}
+    double area() const override { return 3.14159 * r * r; }
+private:
+    double r;
+};
+
+std::vector<std::unique_ptr<Shape>> shapes;
+shapes.push_back(std::make_unique<Circle>(2.0));
+for (auto& s : shapes) std::cout << s->area() << "\n";
+```
+
+A class with a `= 0` method is **abstract**: you can't create one directly. Base classes with virtual methods should have a virtual destructor so derived objects are cleaned up properly.
+
+--- quiz
+? What does `= 0` after a virtual method mean?
+* Derived classes must implement it, and the class is abstract
+- It returns 0
+- It's disabled
+! It's a pure virtual function.
+
+? Why add `override`?
+* The compiler checks you're really overriding a base method
+- It makes the method faster
+- It's required for every method
+! Typos become compile errors instead of silent bugs.
+
+=== lesson cpp-templates | advanced | Templates
+Templates let one piece of code work with many types. The compiler creates a version for each type you use.
+
+```cpp
+template <typename T>
+T biggest(T a, T b) {
+    return a > b ? a : b;
+}
+
+std::cout << biggest(3, 9);         // 9
+std::cout << biggest(2.5, 1.5);     // 2.5
+std::cout << biggest<std::string>("ant", "bee"); // bee
+```
+
+Class templates work the same way. `std::vector<T>` and `std::map<K, V>` are templates.
+
+```cpp
+template <typename T>
+struct Pair {
+    T first, second;
+    T sum() const { return first + second; }
+};
+
+Pair<int> p{2, 3};
+std::cout << p.sum();   // 5
+```
+
+Template errors can be long and scary because they're reported for the generated code. Read the first error line first.
+
+--- quiz
+? What does `biggest(4, 7)` return with the template above?
+- 4
+* 7
+- true
+! The ternary returns the larger value.
+
+? When are template versions created?
+* At compile time, for each type used
+- At runtime
+- When the program starts
+! That's why templates have no runtime cost.
+
+? What prints?
+```cpp
+Pair<int> p{10, 5};
+std::cout << p.sum();
+```
+* 15
+- 105
+- 5
+! first + second.

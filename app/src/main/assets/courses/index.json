@@ -1,0 +1,58 @@
+[
+ {
+  "language": "luau",
+  "name": "Luau",
+  "blurb": "The scripting language of Roblox. Start here if you want to make Roblox games.",
+  "runnable": true,
+  "order": 1,
+  "lessons": 17
+ },
+ {
+  "language": "python",
+  "name": "Python",
+  "blurb": "Readable and used everywhere: automation, data, AI, websites, games.",
+  "runnable": true,
+  "order": 2,
+  "lessons": 14
+ },
+ {
+  "language": "javascript",
+  "name": "JavaScript",
+  "blurb": "The language of the web. Runs in every browser, and on servers with Node.js.",
+  "runnable": true,
+  "order": 3,
+  "lessons": 12
+ },
+ {
+  "language": "html",
+  "name": "HTML & CSS",
+  "blurb": "Build web pages: HTML for the content, CSS for how it looks.",
+  "runnable": true,
+  "order": 4,
+  "lessons": 10
+ },
+ {
+  "language": "java",
+  "name": "Java",
+  "blurb": "Used for Android apps, Minecraft mods and big business software.",
+  "runnable": false,
+  "order": 5,
+  "lessons": 9
+ },
+ {
+  "language": "cpp",
+  "name": "C++",
+  "blurb": "Fast and powerful. Used for game engines, Unreal Engine and performance-heavy apps.",
+  "runnable": false,
+  "order": 6,
+  "lessons": 9
+ },
+ {
+  "language": "csharp",
+  "name": "C#",
+  "blurb": "Microsoft's language, used for Unity games and Windows apps.",
+  "runnable": false,
+  "order": 7,
+  "lessons": 8
+ }
+]

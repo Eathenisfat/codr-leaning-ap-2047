@@ -1,0 +1,496 @@
+@language java
+@name Java
+@order 5
+@runnable no
+@blurb Used for Android apps, Minecraft mods and big business software.
+
+=== placement
+? [beginner] Every Java program starts running from which method?
+* main
+- start
+- run
+- init
+! public static void main(String[] args) is the entry point.
+
+? [beginner] Which line prints text in Java?
+- print("hi");
+- console.log("hi");
+* System.out.println("hi");
+- echo "hi";
+! System.out.println prints a line.
+
+? [beginner] What type would you use for the number 3.75?
+- int
+* double
+- String
+- boolean
+! double holds decimals.
+
+? [intermediate] What does `arr.length` give for `int[] arr = new int[5];`?
+* 5
+- 4
+- 0
+! The array has 5 slots, all starting at 0.
+
+? [intermediate] Which keyword makes a subclass?
+- implements
+* extends
+- inherits
+- super
+! class Dog extends Animal.
+
+? [intermediate] Why use `.equals()` to compare Strings instead of `==`?
+* == checks if they're the same object, equals checks the text
+- == is slower
+- equals works on numbers only
+! Two different String objects can hold the same text.
+
+? [advanced] What does an interface define?
+* Methods a class promises to have
+- Private fields
+- The main method
+! Classes implement interfaces.
+
+? [advanced] What does `List<String>` mean?
+* A list that can only hold Strings (generics)
+- A list of exactly one String
+- A String converted to a list
+! The <> part is a type parameter.
+
+? [advanced] What does `names.stream().filter(n -> n.length() > 3).count()` count?
+* Names longer than 3 characters
+- All names
+- Characters in all names
+! filter keeps matching items; count counts them.
+
+=== lesson java-hello | beginner | How a Java program looks
+Java is strict and organised. Every bit of code lives inside a **class**, and the program starts at the `main` method.
+
+```java
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, Java!");
+    }
+}
+```
+
+That's a lot of words for one line of output, so here's what they mean:
+
+- `public class Main` defines a class called Main. The file must be named `Main.java`.
+- `public static void main(String[] args)` is the method Java looks for to start.
+- `System.out.println` prints a line. `System.out.print` prints without a new line.
+- Every statement ends with `;` and blocks use `{ }`.
+
+Java is **compiled**: you run `javac Main.java` to turn it into bytecode, then `java Main` runs it on the Java Virtual Machine.
+
+> Codr can't run Java on your phone, so these lessons are reading and quizzes. To try the code, install a JDK on a computer, or use an online Java compiler.
+
+--- quiz
+? What must a file containing `public class Game` be called?
+* Game.java
+- Main.java
+- game.class
+- Anything you like
+! The public class name and file name must match.
+
+? What does this print?
+```java
+System.out.print("A");
+System.out.println("B");
+System.out.print("C");
+```
+* AB then C on the next line
+- A, B and C on separate lines
+- ABC on one line
+! print doesn't add a new line; println does.
+
+? What happens if you forget a `;`?
+- Java adds it for you
+* The code doesn't compile
+- That line is skipped
+! Missing semicolons are compile errors.
+
+=== lesson java-variables | beginner | Variables and types
+Java is **statically typed**: you say what type a variable holds, and it can never hold anything else.
+
+```java
+int lives = 3;
+double speed = 4.5;
+boolean alive = true;
+char grade = 'A';
+String name = "Steve";
+
+lives = lives - 1;
+lives--;              // same idea, subtracts 1
+```
+
+`int`, `double`, `boolean` and `char` are **primitive** types (lowercase). `String` is a class, so it's capitalised.
+
+Integer division drops the decimal part:
+
+```java
+System.out.println(7 / 2);    // 3
+System.out.println(7 / 2.0);  // 3.5
+System.out.println(7 % 2);    // 1
+```
+
+You can use `var` to let Java work out the type: `var score = 10;` is still an `int`.
+
+--- quiz
+? What does `System.out.println(10 / 4);` print?
+- 2.5
+* 2
+- 3
+! Both are ints, so the result is an int.
+
+? Which line will not compile?
+```java
+int a = 5;
+a = "five";
+```
+- int a = 5;
+* a = "five";
+! An int variable can't hold a String.
+
+? Which is the right way to make a single character?
+* char c = 'x';
+- char c = "x";
+- Char c = x;
+! chars use single quotes.
+
+=== lesson java-control | beginner | if, loops and methods
+Control flow looks like C, JavaScript and C#:
+
+```java
+int temp = 25;
+if (temp > 30) {
+    System.out.println("Hot");
+} else if (temp > 15) {
+    System.out.println("Warm");
+} else {
+    System.out.println("Cold");
+}
+
+for (int i = 0; i < 3; i++) {
+    System.out.println("i = " + i);
+}
+
+int n = 1;
+while (n < 50) {
+    n *= 3;
+}
+```
+
+Methods (functions) declare their return type and parameter types:
+
+```java
+static int square(int x) {
+    return x * x;
+}
+
+static void greet(String name) {   // void = returns nothing
+    System.out.println("Hi " + name);
+}
+```
+
+--- quiz
+? What does this print?
+```java
+int total = 0;
+for (int i = 1; i <= 4; i++) {
+    total += i;
+}
+System.out.println(total);
+```
+- 4
+- 6
+* 10
+- 15
+! 1 + 2 + 3 + 4 = 10.
+
+? What does `void` mean on a method?
+* It doesn't return a value
+- It's empty
+- It's private
+! void methods just do something.
+
+? What is `n` after the while loop above (start 1, multiply by 3 while below 50)?
+- 27
+* 81
+- 50
+! 1, 3, 9, 27, 81: it stops once n is no longer below 50.
+
+=== lesson java-arrays | intermediate | Arrays and ArrayList
+Arrays have a fixed size:
+
+```java
+int[] scores = {90, 75, 60};
+scores[1] = 80;
+System.out.println(scores.length);   // 3
+
+for (int s : scores) {               // for-each loop
+    System.out.println(s);
+}
+```
+
+When you need a list that grows, use `ArrayList`:
+
+```java
+import java.util.ArrayList;
+
+ArrayList<String> items = new ArrayList<>();
+items.add("sword");
+items.add("shield");
+items.remove("sword");
+System.out.println(items.size());    // 1
+System.out.println(items.get(0));    // shield
+```
+
+Collections hold objects, so for numbers you write `ArrayList<Integer>`, not `ArrayList<int>`.
+
+`HashMap<String, Integer>` stores key/value pairs, with `put`, `get` and `containsKey`.
+
+--- quiz
+? What happens with `scores[3]` when scores has 3 items?
+- Returns 0
+- Returns null
+* Throws ArrayIndexOutOfBoundsException
+! Valid indexes are 0, 1 and 2.
+
+? How do you get the number of items in an ArrayList?
+- list.length
+* list.size()
+- list.count
+! Arrays use .length; collections use .size().
+
+? Why `ArrayList<Integer>` and not `ArrayList<int>`?
+* Generic collections can only hold objects, not primitives
+- int is too small
+- It's just a style choice
+! Integer is the object version of int.
+
+=== lesson java-classes | intermediate | Classes and objects
+A class describes a kind of object: its **fields** (data) and **methods** (behaviour).
+
+```java
+public class Player {
+    private String name;
+    private int health = 100;
+
+    public Player(String name) {      // constructor
+        this.name = name;
+    }
+
+    public void takeDamage(int amount) {
+        health = Math.max(0, health - amount);
+    }
+
+    public int getHealth() {
+        return health;
+    }
+}
+
+Player p = new Player("Alex");
+p.takeDamage(30);
+System.out.println(p.getHealth());   // 70
+```
+
+`private` fields can only be used inside the class. Other code goes through public methods like `getHealth()`. This is called **encapsulation**, and it stops other code from putting objects into broken states.
+
+`this.name` means "the name field of this object", used when a parameter has the same name.
+
+--- quiz
+? What is a constructor?
+* A method with the class's name that runs when you use `new`
+- A method that deletes objects
+- A static variable
+! It sets up the new object.
+
+? Why make `health` private?
+* So only the class's own methods can change it
+- To make it faster
+- So it can't be read by the class itself
+! Encapsulation protects the object's state.
+
+? What does `this.name = name;` do in the constructor?
+* Copies the parameter into the object's field
+- Compares the two names
+- Creates a new variable
+! this.name is the field, name is the parameter.
+
+=== lesson java-inheritance | intermediate | Inheritance and interfaces
+A class can **extend** another and reuse its code, overriding methods it wants to change:
+
+```java
+class Animal {
+    String speak() { return "..."; }
+}
+
+class Dog extends Animal {
+    @Override
+    String speak() { return "Woof"; }
+}
+
+Animal a = new Dog();
+System.out.println(a.speak());   // Woof
+```
+
+Even though `a` is declared as `Animal`, Java calls `Dog`'s version. That's **polymorphism**.
+
+An **interface** lists methods without (usually) writing them. Any class can promise to provide them:
+
+```java
+interface Clickable {
+    void click();
+}
+
+class Button implements Clickable {
+    public void click() { System.out.println("Clicked!"); }
+}
+```
+
+A class can extend only one class but implement many interfaces.
+
+--- quiz
+? What does `@Override` do?
+* Tells the compiler you intend to replace a parent method, so it can catch typos
+- Makes the method run twice
+- Makes the method private
+! If no parent method matches, you get a compile error.
+
+? How many classes can a Java class extend directly?
+* One
+- Two
+- Unlimited
+! Use interfaces for more.
+
+? What prints?
+```java
+Animal a = new Dog();
+System.out.println(a.speak());
+```
+- ...
+* Woof
+- An error
+! The object is a Dog, so Dog's speak runs.
+
+=== lesson java-exceptions | advanced | Exceptions
+Errors in Java are **exceptions**. You handle them with try/catch:
+
+```java
+try {
+    int n = Integer.parseInt("abc");
+} catch (NumberFormatException e) {
+    System.out.println("Not a number: " + e.getMessage());
+} finally {
+    System.out.println("done");
+}
+```
+
+Some exceptions are **checked**: the compiler forces you to handle them or declare them with `throws`. File and network errors (`IOException`) are like this.
+
+```java
+void load() throws IOException {
+    // code that reads a file
+}
+```
+
+Others, like `NullPointerException` and `ArrayIndexOutOfBoundsException`, are **unchecked**. They usually mean there's a bug to fix rather than a situation to handle.
+
+--- quiz
+? What happens when you call a method on a `null` variable?
+* NullPointerException
+- Nothing
+- It returns null
+! The most famous Java error.
+
+? What does `throws IOException` on a method mean?
+* Callers must deal with a possible IOException
+- The method always fails
+- The exception is ignored
+! It's how checked exceptions are passed up.
+
+? When does `finally` run?
+* Whether or not an exception was thrown
+- Only after an exception
+- Only when there's no exception
+! Use it for clean-up.
+
+=== lesson java-generics | advanced | Generics
+Generics let you write classes and methods that work with any type, while keeping type safety.
+
+```java
+class Box<T> {
+    private T value;
+    Box(T value) { this.value = value; }
+    T get() { return value; }
+}
+
+Box<String> b = new Box<>("gem");
+String s = b.get();      // no cast needed
+```
+
+`T` is a placeholder filled in when you use the class. You've already used generics: `ArrayList<String>` and `HashMap<String, Integer>`.
+
+Generic methods declare their type parameter before the return type:
+
+```java
+static <T> T first(List<T> list) {
+    return list.get(0);
+}
+```
+
+--- quiz
+? In `Box<Integer>`, what is T?
+* Integer
+- Box
+- Object
+! The type parameter is replaced with Integer.
+
+? What's the main benefit of generics?
+* Type errors are caught at compile time, without casting
+- Code runs faster
+- They save memory
+! The compiler checks you only put the right types in.
+
+=== lesson java-streams | advanced | Lambdas and streams
+Since Java 8 you can pass small functions as **lambdas**: `x -> x * 2`.
+
+**Streams** process collections in a pipeline:
+
+```java
+import java.util.List;
+
+List<Integer> nums = List.of(4, 9, 2, 7, 5);
+
+int sumOfBig = nums.stream()
+    .filter(n -> n > 4)
+    .mapToInt(n -> n)
+    .sum();                       // 9 + 7 + 5 = 21
+
+List<String> labels = nums.stream()
+    .sorted()
+    .map(n -> "#" + n)
+    .toList();                    // [#2, #4, #5, #7, #9]
+```
+
+Streams don't change the original list. `forEach`, `collect`, `count`, `sum` and `toList` end the pipeline and produce the result.
+
+--- quiz
+? What is `List.of(1, 2, 3).stream().map(x -> x * 10).toList()`?
+* [10, 20, 30]
+- [1, 2, 3, 10]
+- 60
+! map transforms each element.
+
+? What does `.filter(n -> n % 2 == 0)` keep?
+* Even numbers
+- Odd numbers
+- The first two items
+! The lambda returns true for items to keep.
+
+? What does `x -> x + 1` describe?
+* A function that takes x and returns x + 1
+- A comparison
+- A pointer
+! It's a lambda expression.

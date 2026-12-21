@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(codr_luau_host CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(L ${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/cpp)
+file(GLOB_RECURSE LUAU_SRC ${L}/luau/Common/src/*.cpp ${L}/luau/Ast/src/*.cpp ${L}/luau/Bytecode/src/*.cpp ${L}/luau/Compiler/src/*.cpp ${L}/luau/VM/src/*.cpp)
+add_executable(codr_luau_host main.cpp ${L}/codr_luau.cpp ${LUAU_SRC})
+target_include_directories(codr_luau_host PRIVATE ${L} ${L}/luau/Common/include ${L}/luau/Ast/include ${L}/luau/Bytecode/include ${L}/luau/Compiler/include ${L}/luau/VM/include ${L}/luau/VM/src)

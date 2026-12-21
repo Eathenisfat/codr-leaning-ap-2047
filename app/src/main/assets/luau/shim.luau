@@ -1,0 +1,2033 @@
+--!nocheck
+-- Codr's small imitation of the Roblox engine API, enough to learn with.
+-- It is NOT Roblox: no players, characters, GUIs or networking.
+
+local OUT, CLOCK, SLEEP, MODE = __out, __clock, __sleep, __mode
+local PART, PARTDEL, PARTPOS, POLL = __part, __partdel, __partpos, __poll
+__out, __clock, __sleep, __mode, __part, __partdel, __partpos, __poll = nil, nil, nil, nil, nil, nil, nil, nil
+
+local IS3D = MODE() == "3d"
+local rawtypeof = typeof
+
+local function fmtArgs(...)
+	local n = select("#", ...)
+	local parts = table.create(n)
+	for i = 1, n do
+		parts[i] = tostring((select(i, ...)))
+	end
+	return table.concat(parts, " ")
+end
+
+print = function(...)
+	OUT(0, fmtArgs(...))
+end
+warn = function(...)
+	OUT(1, fmtArgs(...))
+end
+
+-- which "kind" (Vector3, Instance...) a shim table is
+local kindOf = setmetatable({}, { __mode = "k" })
+
+typeof = function(v)
+	local k = kindOf[v]
+	if k then
+		return k
+	end
+	return rawtypeof(v)
+end
+
+local function num(n)
+	-- prints 1 instead of 1.0, keeps fractions short like Roblox does in Output
+	if n == math.floor(n) and math.abs(n) < 1e15 then
+		return string.format("%d", n)
+	end
+	local s = string.format("%.4f", n):gsub("0+$", ""):gsub("%.$", "")
+	return s
+end
+
+local function expect(value, kind, what)
+	if typeof(value) ~= kind then
+		error(string.format("Unable to assign property %s. %s expected, got %s", what, kind, typeof(value)), 3)
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Vector3
+------------------------------------------------------------------------------------------
+local V3 = {}
+local V3mt = {}
+local function v3(x, y, z)
+	local v = setmetatable({ x or 0, y or 0, z or 0 }, V3mt)
+	kindOf[v] = "Vector3"
+	return v
+end
+local function isV3(v)
+	return kindOf[v] == "Vector3"
+end
+
+local v3methods = {}
+function v3methods.Dot(a, b)
+	return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+end
+function v3methods.Cross(a, b)
+	return v3(a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1])
+end
+function v3methods.Lerp(a, b, t)
+	return v3(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t)
+end
+function v3methods.FuzzyEq(a, b, eps)
+	eps = eps or 1e-5
+	return math.abs(a[1] - b[1]) <= eps and math.abs(a[2] - b[2]) <= eps and math.abs(a[3] - b[3]) <= eps
+end
+function v3methods.Abs(a)
+	return v3(math.abs(a[1]), math.abs(a[2]), math.abs(a[3]))
+end
+function v3methods.Floor(a)
+	return v3(math.floor(a[1]), math.floor(a[2]), math.floor(a[3]))
+end
+function v3methods.Min(a, b)
+	return v3(math.min(a[1], b[1]), math.min(a[2], b[2]), math.min(a[3], b[3]))
+end
+function v3methods.Max(a, b)
+	return v3(math.max(a[1], b[1]), math.max(a[2], b[2]), math.max(a[3], b[3]))
+end
+
+V3mt.__index = function(v, k)
+	if k == "X" or k == "x" then
+		return v[1]
+	elseif k == "Y" or k == "y" then
+		return v[2]
+	elseif k == "Z" or k == "z" then
+		return v[3]
+	elseif k == "Magnitude" or k == "magnitude" then
+		return math.sqrt(v[1] * v[1] + v[2] * v[2] + v[3] * v[3])
+	elseif k == "Unit" or k == "unit" then
+		local m = math.sqrt(v[1] * v[1] + v[2] * v[2] + v[3] * v[3])
+		if m == 0 then
+			return v3(0 / 0, 0 / 0, 0 / 0)
+		end
+		return v3(v[1] / m, v[2] / m, v[3] / m)
+	end
+	local m = v3methods[k]
+	if m then
+		return m
+	end
+	error(tostring(k) .. " is not a valid member of Vector3", 2)
+end
+V3mt.__newindex = function(_, k)
+	error(tostring(k) .. " cannot be assigned to", 2)
+end
+V3mt.__add = function(a, b)
+	if not isV3(a) or not isV3(b) then
+		error("attempt to perform arithmetic (add) on " .. typeof(a) .. " and " .. typeof(b), 2)
+	end
+	return v3(a[1] + b[1], a[2] + b[2], a[3] + b[3])
+end
+V3mt.__sub = function(a, b)
+	if not isV3(a) or not isV3(b) then
+		error("attempt to perform arithmetic (sub) on " .. typeof(a) .. " and " .. typeof(b), 2)
+	end
+	return v3(a[1] - b[1], a[2] - b[2], a[3] - b[3])
+end
+V3mt.__mul = function(a, b)
+	if type(a) == "number" then
+		return v3(a * b[1], a * b[2], a * b[3])
+	elseif type(b) == "number" then
+		return v3(a[1] * b, a[2] * b, a[3] * b)
+	end
+	return v3(a[1] * b[1], a[2] * b[2], a[3] * b[3])
+end
+V3mt.__div = function(a, b)
+	if type(b) == "number" then
+		return v3(a[1] / b, a[2] / b, a[3] / b)
+	elseif type(a) == "number" then
+		return v3(a / b[1], a / b[2], a / b[3])
+	end
+	return v3(a[1] / b[1], a[2] / b[2], a[3] / b[3])
+end
+V3mt.__unm = function(a)
+	return v3(-a[1], -a[2], -a[3])
+end
+V3mt.__eq = function(a, b)
+	return a[1] == b[1] and a[2] == b[2] and a[3] == b[3]
+end
+V3mt.__tostring = function(v)
+	return num(v[1]) .. ", " .. num(v[2]) .. ", " .. num(v[3])
+end
+
+V3.new = function(x, y, z)
+	return v3(tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
+end
+V3.zero = v3(0, 0, 0)
+V3.one = v3(1, 1, 1)
+V3.xAxis = v3(1, 0, 0)
+V3.yAxis = v3(0, 1, 0)
+V3.zAxis = v3(0, 0, 1)
+Vector3 = V3
+
+------------------------------------------------------------------------------------------
+-- Color3 / BrickColor
+------------------------------------------------------------------------------------------
+local C3mt = {}
+local function c3(r, g, b)
+	local c = setmetatable({ r, g, b }, C3mt)
+	kindOf[c] = "Color3"
+	return c
+end
+local c3methods = {}
+function c3methods.Lerp(a, b, t)
+	return c3(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t)
+end
+function c3methods.ToHex(c)
+	local function h(x)
+		return string.format("%02X", math.clamp(math.floor(x * 255 + 0.5), 0, 255))
+	end
+	return h(c[1]) .. h(c[2]) .. h(c[3])
+end
+function c3methods.ToHSV(c)
+	local r, g, b = c[1], c[2], c[3]
+	local mx, mn = math.max(r, g, b), math.min(r, g, b)
+	local d = mx - mn
+	local hue = 0
+	if d ~= 0 then
+		if mx == r then
+			hue = ((g - b) / d) % 6
+		elseif mx == g then
+			hue = (b - r) / d + 2
+		else
+			hue = (r - g) / d + 4
+		end
+		hue = hue / 6
+	end
+	return hue, (mx == 0) and 0 or d / mx, mx
+end
+C3mt.__index = function(c, k)
+	if k == "R" or k == "r" then
+		return c[1]
+	elseif k == "G" or k == "g" then
+		return c[2]
+	elseif k == "B" or k == "b" then
+		return c[3]
+	end
+	local m = c3methods[k]
+	if m then
+		return m
+	end
+	error(tostring(k) .. " is not a valid member of Color3", 2)
+end
+C3mt.__newindex = function(_, k)
+	error(tostring(k) .. " cannot be assigned to", 2)
+end
+C3mt.__eq = function(a, b)
+	return a[1] == b[1] and a[2] == b[2] and a[3] == b[3]
+end
+C3mt.__tostring = function(c)
+	return num(c[1]) .. ", " .. num(c[2]) .. ", " .. num(c[3])
+end
+
+local function hsv(h, s, v)
+	h = (h % 1) * 6
+	local i = math.floor(h)
+	local f = h - i
+	local p, q, t = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
+	if i == 0 then
+		return c3(v, t, p)
+	elseif i == 1 then
+		return c3(q, v, p)
+	elseif i == 2 then
+		return c3(p, v, t)
+	elseif i == 3 then
+		return c3(p, q, v)
+	elseif i == 4 then
+		return c3(t, p, v)
+	end
+	return c3(v, p, q)
+end
+
+Color3 = {
+	new = function(r, g, b)
+		return c3(tonumber(r) or 0, tonumber(g) or 0, tonumber(b) or 0)
+	end,
+	fromRGB = function(r, g, b)
+		return c3((tonumber(r) or 0) / 255, (tonumber(g) or 0) / 255, (tonumber(b) or 0) / 255)
+	end,
+	fromHSV = hsv,
+	fromHex = function(hex)
+		hex = tostring(hex):gsub("#", "")
+		local r, g, b = tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16)
+		if not (r and g and b) then
+			error("Unable to convert characters to hex value", 2)
+		end
+		return c3(r / 255, g / 255, b / 255)
+	end,
+}
+
+local brickColors = {
+	{ "White", 242, 243, 243 },
+	{ "Medium stone grey", 163, 162, 165 },
+	{ "Dark stone grey", 99, 95, 98 },
+	{ "Black", 27, 42, 53 },
+	{ "Really black", 17, 17, 17 },
+	{ "Bright red", 196, 40, 28 },
+	{ "Really red", 255, 0, 0 },
+	{ "Bright orange", 218, 133, 65 },
+	{ "Bright yellow", 245, 205, 48 },
+	{ "New Yeller", 255, 255, 0 },
+	{ "Bright green", 75, 151, 75 },
+	{ "Lime green", 0, 255, 0 },
+	{ "Dark green", 40, 127, 71 },
+	{ "Bright blue", 13, 105, 172 },
+	{ "Really blue", 0, 0, 255 },
+	{ "Cyan", 4, 175, 236 },
+	{ "Toothpaste", 0, 255, 255 },
+	{ "Bright violet", 107, 50, 124 },
+	{ "Magenta", 170, 0, 170 },
+	{ "Pink", 255, 102, 204 },
+	{ "Reddish brown", 105, 64, 40 },
+	{ "Brown", 124, 92, 70 },
+	{ "Sand yellow", 149, 138, 115 },
+	{ "Institutional white", 248, 248, 248 },
+}
+local BCmt = {}
+local function bc(entry)
+	local b = setmetatable({ entry }, BCmt)
+	kindOf[b] = "BrickColor"
+	return b
+end
+BCmt.__index = function(b, k)
+	local e = b[1]
+	if k == "Name" then
+		return e[1]
+	elseif k == "Color" then
+		return c3(e[2] / 255, e[3] / 255, e[4] / 255)
+	elseif k == "r" then
+		return e[2] / 255
+	elseif k == "g" then
+		return e[3] / 255
+	elseif k == "b" then
+		return e[4] / 255
+	end
+	error(tostring(k) .. " is not a valid member of BrickColor", 2)
+end
+BCmt.__eq = function(a, b)
+	return a[1] == b[1]
+end
+BCmt.__tostring = function(b)
+	return b[1][1]
+end
+local function nearestBrick(c)
+	local best, bestD = brickColors[2], math.huge
+	for _, e in brickColors do
+		local d = (e[2] / 255 - c[1]) ^ 2 + (e[3] / 255 - c[2]) ^ 2 + (e[4] / 255 - c[3]) ^ 2
+		if d < bestD then
+			best, bestD = e, d
+		end
+	end
+	return bc(best)
+end
+BrickColor = {
+	new = function(a, g, b)
+		if type(a) == "string" then
+			for _, e in brickColors do
+				if e[1] == a then
+					return bc(e)
+				end
+			end
+			return bc(brickColors[2]) -- Roblox falls back to grey too
+		elseif kindOf[a] == "Color3" then
+			return nearestBrick(a)
+		elseif type(a) == "number" and g then
+			return nearestBrick(c3(a, g, b))
+		end
+		return bc(brickColors[2])
+	end,
+	random = function()
+		return bc(brickColors[math.random(#brickColors)])
+	end,
+	Random = function()
+		return bc(brickColors[math.random(#brickColors)])
+	end,
+	Red = function()
+		return bc(brickColors[6])
+	end,
+	Green = function()
+		return bc(brickColors[11])
+	end,
+	Blue = function()
+		return bc(brickColors[14])
+	end,
+	White = function()
+		return bc(brickColors[1])
+	end,
+	Black = function()
+		return bc(brickColors[4])
+	end,
+	Yellow = function()
+		return bc(brickColors[9])
+	end,
+	Gray = function()
+		return bc(brickColors[2])
+	end,
+}
+
+------------------------------------------------------------------------------------------
+-- CFrame (position + 3x3 rotation, row major)
+------------------------------------------------------------------------------------------
+local CFmt = {}
+local function cf(x, y, z, r)
+	local c = setmetatable({ x, y, z, r or { 1, 0, 0, 0, 1, 0, 0, 0, 1 } }, CFmt)
+	kindOf[c] = "CFrame"
+	return c
+end
+local function matmul(a, b)
+	return {
+		a[1] * b[1] + a[2] * b[4] + a[3] * b[7],
+		a[1] * b[2] + a[2] * b[5] + a[3] * b[8],
+		a[1] * b[3] + a[2] * b[6] + a[3] * b[9],
+		a[4] * b[1] + a[5] * b[4] + a[6] * b[7],
+		a[4] * b[2] + a[5] * b[5] + a[6] * b[8],
+		a[4] * b[3] + a[5] * b[6] + a[6] * b[9],
+		a[7] * b[1] + a[8] * b[4] + a[9] * b[7],
+		a[7] * b[2] + a[8] * b[5] + a[9] * b[8],
+		a[7] * b[3] + a[8] * b[6] + a[9] * b[9],
+	}
+end
+local function rotX(a)
+	local c, s = math.cos(a), math.sin(a)
+	return { 1, 0, 0, 0, c, -s, 0, s, c }
+end
+local function rotY(a)
+	local c, s = math.cos(a), math.sin(a)
+	return { c, 0, s, 0, 1, 0, -s, 0, c }
+end
+local function rotZ(a)
+	local c, s = math.cos(a), math.sin(a)
+	return { c, -s, 0, s, c, 0, 0, 0, 1 }
+end
+local function transform(c, x, y, z)
+	local r = c[4]
+	return r[1] * x + r[2] * y + r[3] * z + c[1], r[4] * x + r[5] * y + r[6] * z + c[2], r[7] * x + r[8] * y + r[9] * z + c[3]
+end
+local function transpose(r)
+	return { r[1], r[4], r[7], r[2], r[5], r[8], r[3], r[6], r[9] }
+end
+-- YXZ order, returns radians (same as Roblox ToOrientation)
+local function toOrientation(r)
+	local x = math.asin(math.clamp(-r[6], -1, 1))
+	local y, z
+	if math.abs(r[6]) < 0.99999 then
+		y = math.atan2(r[3], r[9])
+		z = math.atan2(r[4], r[5])
+	else
+		y = math.atan2(-r[7], r[1])
+		z = 0
+	end
+	return x, y, z
+end
+
+local cfmethods = {}
+function cfmethods.Inverse(c)
+	local rt = transpose(c[4])
+	local x = -(rt[1] * c[1] + rt[2] * c[2] + rt[3] * c[3])
+	local y = -(rt[4] * c[1] + rt[5] * c[2] + rt[6] * c[3])
+	local z = -(rt[7] * c[1] + rt[8] * c[2] + rt[9] * c[3])
+	return cf(x, y, z, rt)
+end
+function cfmethods.Lerp(a, b, t)
+	-- position is interpolated; rotation is interpolated per matrix entry and re-orthogonalised
+	local r = {}
+	for i = 1, 9 do
+		r[i] = a[4][i] + (b[4][i] - a[4][i]) * t
+	end
+	local function norm(i)
+		local m = math.sqrt(r[i] ^ 2 + r[i + 3] ^ 2 + r[i + 6] ^ 2)
+		if m > 0 then
+			r[i], r[i + 3], r[i + 6] = r[i] / m, r[i + 3] / m, r[i + 6] / m
+		end
+	end
+	norm(1)
+	norm(2)
+	norm(3)
+	return cf(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, r)
+end
+function cfmethods.ToOrientation(c)
+	return toOrientation(c[4])
+end
+function cfmethods.ToEulerAnglesYXZ(c)
+	return toOrientation(c[4])
+end
+function cfmethods.PointToWorldSpace(c, v)
+	return v3(transform(c, v[1], v[2], v[3]))
+end
+function cfmethods.PointToObjectSpace(c, v)
+	local inv = cfmethods.Inverse(c)
+	return v3(transform(inv, v[1], v[2], v[3]))
+end
+function cfmethods.ToWorldSpace(a, b)
+	return a * b
+end
+function cfmethods.ToObjectSpace(a, b)
+	return cfmethods.Inverse(a) * b
+end
+function cfmethods.GetComponents(c)
+	local r = c[4]
+	return c[1], c[2], c[3], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]
+end
+cfmethods.components = cfmethods.GetComponents
+
+CFmt.__index = function(c, k)
+	if k == "Position" or k == "p" then
+		return v3(c[1], c[2], c[3])
+	elseif k == "X" then
+		return c[1]
+	elseif k == "Y" then
+		return c[2]
+	elseif k == "Z" then
+		return c[3]
+	elseif k == "LookVector" or k == "lookVector" then
+		return v3(-c[4][3], -c[4][6], -c[4][9])
+	elseif k == "RightVector" then
+		return v3(c[4][1], c[4][4], c[4][7])
+	elseif k == "UpVector" then
+		return v3(c[4][2], c[4][5], c[4][8])
+	elseif k == "Rotation" then
+		return cf(0, 0, 0, c[4])
+	end
+	local m = cfmethods[k]
+	if m then
+		return m
+	end
+	error(tostring(k) .. " is not a valid member of CFrame", 2)
+end
+CFmt.__newindex = function(_, k)
+	error(tostring(k) .. " cannot be assigned to", 2)
+end
+CFmt.__mul = function(a, b)
+	if kindOf[b] == "CFrame" then
+		local x, y, z = transform(a, b[1], b[2], b[3])
+		return cf(x, y, z, matmul(a[4], b[4]))
+	elseif isV3(b) then
+		return v3(transform(a, b[1], b[2], b[3]))
+	end
+	error("CFrame can only be multiplied by a CFrame or a Vector3", 2)
+end
+CFmt.__add = function(a, b)
+	return cf(a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4])
+end
+CFmt.__sub = function(a, b)
+	return cf(a[1] - b[1], a[2] - b[2], a[3] - b[3], a[4])
+end
+CFmt.__eq = function(a, b)
+	for i = 1, 3 do
+		if a[i] ~= b[i] then
+			return false
+		end
+	end
+	for i = 1, 9 do
+		if a[4][i] ~= b[4][i] then
+			return false
+		end
+	end
+	return true
+end
+CFmt.__tostring = function(c)
+	local out = { num(c[1]), num(c[2]), num(c[3]) }
+	for i = 1, 9 do
+		out[#out + 1] = num(c[4][i])
+	end
+	return table.concat(out, ", ")
+end
+
+local function lookAt(px, py, pz, tx, ty, tz)
+	local fx, fy, fz = tx - px, ty - py, tz - pz
+	local m = math.sqrt(fx * fx + fy * fy + fz * fz)
+	if m == 0 then
+		return cf(px, py, pz)
+	end
+	fx, fy, fz = fx / m, fy / m, fz / m
+	-- right = forward x up
+	local rx, ry, rz = fy * 0 - fz * 1, fz * 0 - fx * 0, fx * 1 - fy * 0
+	local rm = math.sqrt(rx * rx + ry * ry + rz * rz)
+	if rm < 1e-6 then
+		rx, ry, rz = 1, 0, 0
+	else
+		rx, ry, rz = rx / rm, ry / rm, rz / rm
+	end
+	local ux, uy, uz = ry * fz - rz * fy, rz * fx - rx * fz, rx * fy - ry * fx
+	-- columns: right, up, back(-forward)
+	return cf(px, py, pz, { rx, ux, -fx, ry, uy, -fy, rz, uz, -fz })
+end
+
+CFrame = {
+	new = function(a, b, c, ...)
+		if a == nil then
+			return cf(0, 0, 0)
+		elseif isV3(a) then
+			if isV3(b) then
+				return lookAt(a[1], a[2], a[3], b[1], b[2], b[3])
+			end
+			return cf(a[1], a[2], a[3])
+		end
+		local extra = { ... }
+		if #extra == 9 then
+			return cf(a, b, c, extra)
+		end
+		return cf(tonumber(a) or 0, tonumber(b) or 0, tonumber(c) or 0)
+	end,
+	Angles = function(rx, ry, rz)
+		return cf(0, 0, 0, matmul(matmul(rotX(rx or 0), rotY(ry or 0)), rotZ(rz or 0)))
+	end,
+	fromOrientation = function(rx, ry, rz)
+		return cf(0, 0, 0, matmul(matmul(rotY(ry or 0), rotX(rx or 0)), rotZ(rz or 0)))
+	end,
+	lookAt = function(at, target)
+		return lookAt(at[1], at[2], at[3], target[1], target[2], target[3])
+	end,
+	identity = nil,
+}
+CFrame.fromEulerAnglesXYZ = CFrame.Angles
+CFrame.fromEulerAnglesYXZ = CFrame.fromOrientation
+CFrame.identity = cf(0, 0, 0)
+
+------------------------------------------------------------------------------------------
+-- Enum
+------------------------------------------------------------------------------------------
+local EnumItemMt = {
+	__tostring = function(e)
+		return "Enum." .. e.EnumType .. "." .. e.Name
+	end,
+}
+local function enumGroup(name, items)
+	local g = {}
+	for i, itemName in items do
+		local item = setmetatable({ Name = itemName, Value = i - 1, EnumType = name }, EnumItemMt)
+		kindOf[item] = "EnumItem"
+		g[itemName] = item
+	end
+	return setmetatable(g, {
+		__index = function(_, k)
+			error(tostring(k) .. " is not a valid member of \"Enum." .. name .. "\"", 2)
+		end,
+		__tostring = function()
+			return name
+		end,
+	})
+end
+Enum = {
+	PartType = enumGroup("PartType", { "Ball", "Block", "Cylinder", "Wedge", "CornerWedge" }),
+	Material = enumGroup("Material", { "Plastic", "SmoothPlastic", "Neon", "Wood", "Slate", "Concrete", "Grass", "Metal", "Glass", "Ice", "Sand", "Brick", "Fabric" }),
+	EasingStyle = enumGroup("EasingStyle", { "Linear", "Sine", "Quad", "Cubic", "Quart", "Quint", "Exponential", "Back", "Bounce", "Elastic", "Circular" }),
+	EasingDirection = enumGroup("EasingDirection", { "In", "Out", "InOut" }),
+	PlaybackState = enumGroup("PlaybackState", { "Begin", "Delayed", "Playing", "Paused", "Completed", "Cancelled" }),
+	KeyCode = enumGroup("KeyCode", { "Unknown", "Space", "W", "A", "S", "D", "E", "Q", "F" }),
+}
+
+------------------------------------------------------------------------------------------
+-- Scheduler (task library)
+------------------------------------------------------------------------------------------
+local sleeping = {} -- { co, wake, args }
+local seq = 0
+local heartbeatSignal -- set later
+local touchListeners = 0
+
+local function report(co, err)
+	local msg = tostring(err)
+	OUT(2, msg)
+end
+
+local function resume(co, ...)
+	if coroutine.status(co) ~= "suspended" then
+		return
+	end
+	local ok, err = coroutine.resume(co, ...)
+	if not ok then
+		report(co, err)
+	end
+end
+
+local function park(co, wake, ...)
+	seq += 1
+	table.insert(sleeping, { co = co, wake = wake, seq = seq, args = table.pack(...) })
+end
+
+local function toThread(f)
+	if type(f) == "thread" then
+		return f
+	elseif type(f) == "function" then
+		return coroutine.create(f)
+	end
+	error("invalid argument #1 to 'spawn' (function or thread expected)", 3)
+end
+
+local function taskWait(t)
+	t = tonumber(t) or 0
+	local co = coroutine.running()
+	local start = CLOCK()
+	park(co, start + math.max(t, 1 / 60))
+	coroutine.yield()
+	return CLOCK() - start
+end
+
+task = {
+	wait = taskWait,
+	spawn = function(f, ...)
+		local co = toThread(f)
+		resume(co, ...)
+		return co
+	end,
+	defer = function(f, ...)
+		local co = toThread(f)
+		park(co, CLOCK(), ...)
+		return co
+	end,
+	delay = function(t, f, ...)
+		local co = toThread(f)
+		park(co, CLOCK() + (tonumber(t) or 0), ...)
+		return co
+	end,
+	cancel = function(co)
+		for i = #sleeping, 1, -1 do
+			if sleeping[i].co == co then
+				table.remove(sleeping, i)
+			end
+		end
+		if coroutine.status(co) == "suspended" then
+			coroutine.close(co)
+		end
+	end,
+}
+wait = function(t)
+	local elapsed = taskWait(t)
+	return elapsed, CLOCK()
+end
+spawn = function(f)
+	task.defer(f)
+end
+delay = function(t, f)
+	task.delay(t, f)
+end
+tick = function()
+	return os.time() + (CLOCK() % 1)
+end
+time = function()
+	return CLOCK()
+end
+elapsedTime = time
+
+------------------------------------------------------------------------------------------
+-- Signals
+------------------------------------------------------------------------------------------
+local SignalMt = {}
+SignalMt.__index = SignalMt
+local ConnMt = {}
+ConnMt.__index = ConnMt
+function ConnMt:Disconnect()
+	if self.Connected then
+		self.Connected = false
+		local list = self._signal._conns
+		for i, c in list do
+			if c == self then
+				table.remove(list, i)
+				break
+			end
+		end
+		if self._signal._onChange then
+			self._signal._onChange(-1)
+		end
+	end
+end
+ConnMt.disconnect = ConnMt.Disconnect
+
+local function newSignal(name, onChange)
+	local s = setmetatable({ _conns = {}, _waiting = {}, _name = name, _onChange = onChange }, SignalMt)
+	kindOf[s] = "RBXScriptSignal"
+	return s
+end
+function SignalMt:Connect(fn)
+	if type(fn) ~= "function" then
+		error("Attempt to connect failed: Passed value is not a function", 2)
+	end
+	local c = setmetatable({ Connected = true, _fn = fn, _signal = self }, ConnMt)
+	kindOf[c] = "RBXScriptConnection"
+	table.insert(self._conns, c)
+	if self._onChange then
+		self._onChange(1)
+	end
+	return c
+end
+SignalMt.connect = SignalMt.Connect
+function SignalMt:Once(fn)
+	local c
+	c = self:Connect(function(...)
+		c:Disconnect()
+		fn(...)
+	end)
+	return c
+end
+function SignalMt:Wait()
+	local co = coroutine.running()
+	table.insert(self._waiting, co)
+	return coroutine.yield()
+end
+function SignalMt:_fire(...)
+	if #self._conns > 0 then
+		for _, c in table.clone(self._conns) do
+			if c.Connected then
+				resume(coroutine.create(c._fn), ...)
+			end
+		end
+	end
+	if #self._waiting > 0 then
+		local waiting = self._waiting
+		self._waiting = {}
+		for _, co in waiting do
+			resume(co, ...)
+		end
+	end
+end
+SignalMt.__tostring = function(s)
+	return "Signal " .. s._name
+end
+
+------------------------------------------------------------------------------------------
+-- Instances
+------------------------------------------------------------------------------------------
+local state = setmetatable({}, { __mode = "k" }) -- proxy -> state
+local partById = {}
+local nextPartId = 0
+local InstanceMt = {}
+
+local classes = {}
+-- props: name -> { kind = "Vector3"|..., default = fn() }
+local function defineClass(name, parent, def)
+	def = def or {}
+	def.name = name
+	def.parent = parent and classes[parent]
+	def.props = def.props or {}
+	def.events = def.events or {}
+	def.methods = def.methods or {}
+	def.creatable = def.creatable ~= false
+	classes[name] = def
+	return def
+end
+
+local function lookupProp(cls, k)
+	while cls do
+		local p = cls.props[k]
+		if p then
+			return p
+		end
+		cls = cls.parent
+	end
+end
+local function lookupMethod(cls, k)
+	while cls do
+		local m = cls.methods[k]
+		if m then
+			return m
+		end
+		cls = cls.parent
+	end
+end
+local function hasEvent(cls, k)
+	while cls do
+		if cls.events[k] then
+			return true
+		end
+		cls = cls.parent
+	end
+	return false
+end
+local function isA(cls, name)
+	while cls do
+		if cls.name == name then
+			return true
+		end
+		cls = cls.parent
+	end
+	return false
+end
+
+local function fullName(inst)
+	local names = {}
+	local cur = inst
+	while cur do
+		local st = state[cur]
+		if st.isRoot then
+			break
+		end
+		table.insert(names, 1, st.Name)
+		cur = st.Parent
+	end
+	return table.concat(names, ".")
+end
+
+local workspaceProxy -- set later
+
+local function inWorkspace(inst)
+	local cur = state[inst].Parent
+	while cur do
+		if cur == workspaceProxy then
+			return true
+		end
+		cur = state[cur].Parent
+	end
+	return false
+end
+
+local function emitPart(inst, setPos)
+	if not IS3D then
+		return
+	end
+	local st = state[inst]
+	if not st.partId then
+		return
+	end
+	if st.destroyed or not inWorkspace(inst) then
+		if st.rendered then
+			st.rendered = false
+			PARTDEL(st.partId)
+		end
+		return
+	end
+	local p = st.props
+	local c = p.CFrame
+	local r = c[4]
+	local size = p.Size
+	local col = p.Color
+	local shape = p.Shape.Value
+	local first = not st.rendered
+	st.rendered = true
+	PART(
+		st.partId,
+		shape,
+		c[1], c[2], c[3],
+		size[1], size[2], size[3],
+		r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9],
+		col[1], col[2], col[3],
+		p.Transparency,
+		p.Anchored and 1 or 0,
+		p.CanCollide and 1 or 0,
+		(setPos or first) and 1 or 0
+	)
+end
+
+local function emitTree(inst)
+	if not IS3D then
+		return
+	end
+	emitPart(inst, false)
+	for _, child in state[inst].children do
+		emitTree(child)
+	end
+end
+
+-- pulls the simulated position back into the part (3D mode, unanchored parts)
+local function syncFromPhysics(st)
+	if IS3D and st.partId and st.rendered and not st.props.Anchored then
+		local x, y, z = PARTPOS(st.partId)
+		if x then
+			local c = st.props.CFrame
+			st.props.CFrame = cf(x, y, z, c[4])
+		end
+	end
+end
+
+local function getSignal(st, name)
+	st.signals = st.signals or {}
+	local s = st.signals[name]
+	if not s then
+		local onChange
+		if name == "Touched" then
+			onChange = function(d)
+				touchListeners += d
+			end
+		end
+		s = newSignal(name, onChange)
+		st.signals[name] = s
+	end
+	return s
+end
+
+local function fireIf(st, name, ...)
+	if st.signals and st.signals[name] then
+		st.signals[name]:_fire(...)
+	end
+end
+
+local function propChanged(inst, st, prop)
+	if st.propSignals and st.propSignals[prop] then
+		st.propSignals[prop]:_fire()
+	end
+	if st.signals and st.signals.Changed then
+		if st.cls.isValue and prop == "Value" then
+			st.signals.Changed:_fire(st.props.Value)
+		elseif not st.cls.isValue then
+			st.signals.Changed:_fire(prop)
+		end
+	end
+end
+
+local function setParent(inst, newParent)
+	local st = state[inst]
+	if st.destroyed then
+		error("The Parent property of " .. st.Name .. " is locked, current parent: NULL, new parent " .. (newParent and state[newParent].Name or "NULL"), 3)
+	end
+	if newParent ~= nil and kindOf[newParent] ~= "Instance" then
+		error("Unable to assign property Parent. Instance expected, got " .. typeof(newParent), 3)
+	end
+	local cur = newParent
+	while cur do
+		if cur == inst then
+			error("Attempt to set " .. fullName(inst) .. " as its own parent", 3)
+		end
+		cur = state[cur].Parent
+	end
+	local old = st.Parent
+	if old == newParent then
+		return
+	end
+	if old then
+		local ost = state[old]
+		for i, c in ost.children do
+			if c == inst then
+				table.remove(ost.children, i)
+				break
+			end
+		end
+		fireIf(ost, "ChildRemoved", inst)
+	end
+	st.Parent = newParent
+	if newParent then
+		table.insert(state[newParent].children, inst)
+		fireIf(state[newParent], "ChildAdded", inst)
+	end
+	propChanged(inst, st, "Parent")
+	emitTree(inst)
+end
+
+local function newInstance(className, isRoot)
+	local cls = classes[className]
+	local proxy = setmetatable({}, InstanceMt)
+	kindOf[proxy] = "Instance"
+	local st = { cls = cls, Name = className, children = {}, props = {}, attributes = {}, isRoot = isRoot }
+	state[proxy] = st
+	local c = cls
+	local chain = {}
+	while c do
+		table.insert(chain, 1, c)
+		c = c.parent
+	end
+	for _, k in chain do
+		for pname, p in k.props do
+			if p.default then
+				st.props[pname] = p.default()
+			end
+		end
+	end
+	if isA(cls, "BasePart") then
+		nextPartId += 1
+		st.partId = nextPartId
+		partById[nextPartId] = proxy
+	end
+	return proxy, st
+end
+
+InstanceMt.__index = function(inst, k)
+	local st = state[inst]
+	if k == "Name" then
+		return st.Name
+	elseif k == "Parent" then
+		return st.Parent
+	elseif k == "ClassName" then
+		return st.cls.name
+	end
+	local p = lookupProp(st.cls, k)
+	if p then
+		if p.get then
+			return p.get(inst, st)
+		end
+		return st.props[k]
+	end
+	local m = lookupMethod(st.cls, k)
+	if m then
+		return m
+	end
+	if hasEvent(st.cls, k) then
+		return getSignal(st, k)
+	end
+	for _, child in st.children do
+		if state[child].Name == k then
+			return child
+		end
+	end
+	error(tostring(k) .. " is not a valid member of " .. st.cls.name .. " \"" .. fullName(inst) .. "\"", 2)
+end
+
+InstanceMt.__newindex = function(inst, k, v)
+	local st = state[inst]
+	if k == "Name" then
+		st.Name = tostring(v)
+		propChanged(inst, st, "Name")
+		return
+	elseif k == "Parent" then
+		setParent(inst, v)
+		return
+	end
+	local p = lookupProp(st.cls, k)
+	if not p then
+		if lookupMethod(st.cls, k) or hasEvent(st.cls, k) or k == "ClassName" then
+			error("Unable to assign property " .. tostring(k) .. ". Property is read only", 2)
+		end
+		error(tostring(k) .. " is not a valid member of " .. st.cls.name .. " \"" .. fullName(inst) .. "\"", 2)
+	end
+	if p.readonly then
+		error("Unable to assign property " .. tostring(k) .. ". Property is read only", 2)
+	end
+	if p.kind then
+		if p.kind == "number" then
+			local n = tonumber(v)
+			if n == nil then
+				error("Unable to assign property " .. k .. ". number expected, got " .. typeof(v), 2)
+			end
+			v = n
+		elseif p.kind == "string" then
+			v = tostring(v)
+		elseif p.kind == "boolean" then
+			v = not not v
+		elseif p.kind == "any" then
+			-- anything goes
+		elseif p.kind == "EnumItem" then
+			if typeof(v) ~= "EnumItem" then
+				error("Unable to assign property " .. k .. ". EnumItem expected, got " .. typeof(v), 2)
+			end
+		elseif typeof(v) ~= p.kind then
+			error("Unable to assign property " .. k .. ". " .. p.kind .. " expected, got " .. typeof(v), 2)
+		end
+	end
+	if p.set then
+		p.set(inst, st, v)
+	else
+		st.props[k] = v
+	end
+	propChanged(inst, st, k)
+	if st.partId and not p.noRender then
+		emitPart(inst, p.movesPart)
+	end
+end
+
+InstanceMt.__tostring = function(inst)
+	return state[inst].Name
+end
+
+-- Instance base
+defineClass("Instance", nil, {
+	creatable = false,
+	events = { Changed = true, ChildAdded = true, ChildRemoved = true, Destroying = true },
+	methods = {
+		Destroy = function(self)
+			local st = state[self]
+			if st.destroyed then
+				return
+			end
+			fireIf(st, "Destroying")
+			for _, child in table.clone(st.children) do
+				child:Destroy()
+			end
+			setParent(self, nil)
+			st.destroyed = true
+			-- like Roblox, Destroy disconnects every connection on the instance
+			for _, group in { st.signals or {}, st.propSignals or {}, st.attrSignals or {} } do
+				for _, sig in group do
+					for _, conn in table.clone(sig._conns) do
+						conn:Disconnect()
+					end
+				end
+			end
+			if st.partId then
+				if st.rendered then
+					st.rendered = false
+					PARTDEL(st.partId)
+				end
+				partById[st.partId] = nil
+			end
+		end,
+		Clone = function(self)
+			local st = state[self]
+			local copy, cst = newInstance(st.cls.name)
+			cst.Name = st.Name
+			for k, v in st.props do
+				cst.props[k] = v
+			end
+			for k, v in st.attributes do
+				cst.attributes[k] = v
+			end
+			for _, child in st.children do
+				local cc = child:Clone()
+				cc.Parent = copy
+			end
+			return copy
+		end,
+		FindFirstChild = function(self, name, recursive)
+			for _, child in state[self].children do
+				if state[child].Name == name then
+					return child
+				end
+			end
+			if recursive then
+				for _, child in state[self].children do
+					local found = child:FindFirstChild(name, true)
+					if found then
+						return found
+					end
+				end
+			end
+			return nil
+		end,
+		FindFirstChildOfClass = function(self, className)
+			for _, child in state[self].children do
+				if state[child].cls.name == className then
+					return child
+				end
+			end
+		end,
+		FindFirstChildWhichIsA = function(self, className, recursive)
+			for _, child in state[self].children do
+				if isA(state[child].cls, className) then
+					return child
+				end
+			end
+			if recursive then
+				for _, child in state[self].children do
+					local f = child:FindFirstChildWhichIsA(className, true)
+					if f then
+						return f
+					end
+				end
+			end
+		end,
+		FindFirstAncestor = function(self, name)
+			local cur = state[self].Parent
+			while cur and not state[cur].isRoot do
+				if state[cur].Name == name then
+					return cur
+				end
+				cur = state[cur].Parent
+			end
+		end,
+		FindFirstAncestorWhichIsA = function(self, className)
+			local cur = state[self].Parent
+			while cur do
+				if isA(state[cur].cls, className) then
+					return cur
+				end
+				cur = state[cur].Parent
+			end
+		end,
+		GetChildren = function(self)
+			return table.clone(state[self].children)
+		end,
+		GetDescendants = function(self)
+			local out = {}
+			local function walk(i)
+				for _, c in state[i].children do
+					table.insert(out, c)
+					walk(c)
+				end
+			end
+			walk(self)
+			return out
+		end,
+		ClearAllChildren = function(self)
+			for _, c in table.clone(state[self].children) do
+				c:Destroy()
+			end
+		end,
+		IsA = function(self, className)
+			return isA(state[self].cls, className)
+		end,
+		IsDescendantOf = function(self, other)
+			local cur = state[self].Parent
+			while cur do
+				if cur == other then
+					return true
+				end
+				cur = state[cur].Parent
+			end
+			return false
+		end,
+		IsAncestorOf = function(self, other)
+			return other:IsDescendantOf(self)
+		end,
+		GetFullName = function(self)
+			return fullName(self)
+		end,
+		WaitForChild = function(self, name, timeout)
+			local started = CLOCK()
+			while true do
+				local c = self:FindFirstChild(name)
+				if c then
+					return c
+				end
+				if timeout and CLOCK() - started >= timeout then
+					return nil
+				end
+				if not timeout and CLOCK() - started > 5 and not state[self].warned then
+					state[self].warned = true
+					warn('Infinite yield possible on \'' .. fullName(self) .. ':WaitForChild("' .. tostring(name) .. '")\'')
+				end
+				taskWait()
+			end
+		end,
+		GetPropertyChangedSignal = function(self, prop)
+			local st = state[self]
+			st.propSignals = st.propSignals or {}
+			local s = st.propSignals[prop]
+			if not s then
+				s = newSignal("Changed(" .. prop .. ")")
+				st.propSignals[prop] = s
+			end
+			return s
+		end,
+		SetAttribute = function(self, name, value)
+			local st = state[self]
+			st.attributes[name] = value
+			if st.attrSignals and st.attrSignals[name] then
+				st.attrSignals[name]:_fire()
+			end
+			fireIf(st, "AttributeChanged", name)
+		end,
+		GetAttribute = function(self, name)
+			return state[self].attributes[name]
+		end,
+		GetAttributes = function(self)
+			return table.clone(state[self].attributes)
+		end,
+		GetAttributeChangedSignal = function(self, name)
+			local st = state[self]
+			st.attrSignals = st.attrSignals or {}
+			local s = st.attrSignals[name]
+			if not s then
+				s = newSignal("AttributeChanged(" .. name .. ")")
+				st.attrSignals[name] = s
+			end
+			return s
+		end,
+	},
+})
+classes.Instance.events.AttributeChanged = true
+
+defineClass("Folder", "Instance")
+defineClass("Configuration", "Instance")
+
+defineClass("PVInstance", "Instance", { creatable = false })
+
+local function setCFrame(inst, st, c)
+	st.props.CFrame = c
+end
+
+defineClass("BasePart", "PVInstance", {
+	creatable = false,
+	events = { Touched = true, TouchEnded = true },
+	props = {
+		CFrame = {
+			kind = "CFrame",
+			default = function()
+				return cf(0, 0.5, 0)
+			end,
+			movesPart = true,
+			get = function(inst, st)
+				syncFromPhysics(st)
+				return st.props.CFrame
+			end,
+		},
+		Position = {
+			kind = "Vector3",
+			movesPart = true,
+			get = function(inst, st)
+				syncFromPhysics(st)
+				local c = st.props.CFrame
+				return v3(c[1], c[2], c[3])
+			end,
+			set = function(inst, st, v)
+				local c = st.props.CFrame
+				st.props.CFrame = cf(v[1], v[2], v[3], c[4])
+			end,
+		},
+		Orientation = {
+			kind = "Vector3",
+			movesPart = true,
+			get = function(inst, st)
+				local x, y, z = toOrientation(st.props.CFrame[4])
+				return v3(math.deg(x), math.deg(y), math.deg(z))
+			end,
+			set = function(inst, st, v)
+				local c = st.props.CFrame
+				local r = CFrame.fromOrientation(math.rad(v[1]), math.rad(v[2]), math.rad(v[3]))
+				st.props.CFrame = cf(c[1], c[2], c[3], r[4])
+			end,
+		},
+		Size = {
+			kind = "Vector3",
+			default = function()
+				return v3(4, 1, 2)
+			end,
+			set = function(inst, st, v)
+				local s = v3(math.max(v[1], 0.001), math.max(v[2], 0.001), math.max(v[3], 0.001))
+				if st.props.Shape and st.props.Shape.Name == "Ball" then
+					local m = math.min(s[1], s[2], s[3])
+					s = v3(m, m, m)
+				end
+				st.props.Size = s
+			end,
+		},
+		Color = {
+			kind = "Color3",
+			default = function()
+				return c3(163 / 255, 162 / 255, 165 / 255)
+			end,
+		},
+		BrickColor = {
+			kind = "BrickColor",
+			get = function(inst, st)
+				return nearestBrick(st.props.Color)
+			end,
+			set = function(inst, st, v)
+				st.props.Color = v.Color
+			end,
+		},
+		Transparency = {
+			kind = "number",
+			default = function()
+				return 0
+			end,
+		},
+		Reflectance = {
+			kind = "number",
+			default = function()
+				return 0
+			end,
+			noRender = true,
+		},
+		Anchored = {
+			kind = "boolean",
+			default = function()
+				return false
+			end,
+			set = function(inst, st, v)
+				syncFromPhysics(st)
+				st.props.Anchored = v
+			end,
+		},
+		CanCollide = {
+			kind = "boolean",
+			default = function()
+				return true
+			end,
+		},
+		CanTouch = {
+			kind = "boolean",
+			default = function()
+				return true
+			end,
+			noRender = true,
+		},
+		Locked = {
+			kind = "boolean",
+			default = function()
+				return false
+			end,
+			noRender = true,
+		},
+		Material = {
+			kind = "EnumItem",
+			default = function()
+				return Enum.Material.Plastic
+			end,
+		},
+		Mass = {
+			readonly = true,
+			get = function(inst, st)
+				local s = st.props.Size
+				return s[1] * s[2] * s[3] * 0.7
+			end,
+		},
+		AssemblyLinearVelocity = {
+			kind = "Vector3",
+			default = function()
+				return v3(0, 0, 0)
+			end,
+			noRender = true,
+		},
+	},
+	methods = {
+		GetMass = function(self)
+			return self.Mass
+		end,
+		GetTouchingParts = function(self)
+			return {}
+		end,
+		PivotTo = function(self, c)
+			self.CFrame = c
+		end,
+		GetPivot = function(self)
+			return self.CFrame
+		end,
+	},
+})
+
+defineClass("Part", "BasePart", {
+	props = {
+		Shape = {
+			kind = "EnumItem",
+			default = function()
+				return Enum.PartType.Block
+			end,
+			set = function(inst, st, v)
+				st.props.Shape = v
+				if v.Name == "Ball" then
+					local s = st.props.Size
+					local m = math.min(s[1], s[2], s[3])
+					st.props.Size = v3(m, m, m)
+				end
+			end,
+		},
+	},
+})
+defineClass("SpawnLocation", "Part")
+defineClass("WedgePart", "BasePart", {
+	props = {
+		Shape = {
+			readonly = true,
+			default = function()
+				return Enum.PartType.Wedge
+			end,
+		},
+	},
+})
+defineClass("TrussPart", "Part")
+
+defineClass("Model", "PVInstance", {
+	props = {
+		PrimaryPart = { kind = "any" },
+	},
+	methods = {
+		GetPivot = function(self)
+			local st = state[self]
+			if st.props.PrimaryPart then
+				return st.props.PrimaryPart.CFrame
+			end
+			-- average position of parts
+			local sum, n = v3(0, 0, 0), 0
+			for _, d in self:GetDescendants() do
+				if d:IsA("BasePart") then
+					sum += d.Position
+					n += 1
+				end
+			end
+			if n == 0 then
+				return cf(0, 0, 0)
+			end
+			local avg = sum / n
+			return cf(avg[1], avg[2], avg[3])
+		end,
+		PivotTo = function(self, target)
+			local pivot = self:GetPivot()
+			local delta = target * pivot:Inverse()
+			for _, d in self:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.CFrame = delta * d.CFrame
+				end
+			end
+		end,
+		MoveTo = function(self, pos)
+			local pivot = self:GetPivot()
+			self:PivotTo(pivot + (pos - pivot.Position))
+		end,
+		SetPrimaryPartCFrame = function(self, c)
+			self:PivotTo(c)
+		end,
+	},
+})
+
+local function valueClass(name, kind, default)
+	defineClass(name, "Instance", {
+		isValue = true,
+		props = { Value = { kind = kind, default = default } },
+	})
+	classes[name].isValue = true
+end
+valueClass("IntValue", "number", function()
+	return 0
+end)
+valueClass("NumberValue", "number", function()
+	return 0
+end)
+valueClass("StringValue", "string", function()
+	return ""
+end)
+valueClass("BoolValue", "boolean", function()
+	return false
+end)
+valueClass("Vector3Value", "Vector3", function()
+	return v3(0, 0, 0)
+end)
+valueClass("Color3Value", "Color3", function()
+	return c3(0, 0, 0)
+end)
+valueClass("ObjectValue", "any", nil)
+-- IntValue rounds
+local intProp = classes.IntValue.props.Value
+intProp.set = function(inst, st, v)
+	st.props.Value = math.floor(v + 0.5)
+end
+
+defineClass("Script", "Instance")
+defineClass("LocalScript", "Instance")
+defineClass("ModuleScript", "Instance")
+defineClass("Sound", "Instance", {
+	props = {
+		SoundId = { kind = "string", default = function()
+			return ""
+		end },
+		Volume = { kind = "number", default = function()
+			return 0.5
+		end },
+	},
+	methods = {
+		Play = function() end,
+		Stop = function() end,
+	},
+})
+
+-- Services
+defineClass("ServiceProvider", "Instance", { creatable = false })
+defineClass("DataModel", "ServiceProvider", { creatable = false })
+defineClass("Workspace", "Model", {
+	creatable = false,
+	props = {
+		Gravity = { kind = "number", default = function()
+			return 196.2
+		end },
+	},
+})
+defineClass("RunService", "Instance", {
+	creatable = false,
+	events = { Heartbeat = true, Stepped = true, RenderStepped = true, PreSimulation = true, PostSimulation = true },
+	methods = {
+		IsClient = function()
+			return false
+		end,
+		IsServer = function()
+			return true
+		end,
+		IsStudio = function()
+			return true
+		end,
+	},
+})
+defineClass("Players", "Instance", {
+	creatable = false,
+	events = { PlayerAdded = true, PlayerRemoving = true },
+	props = {
+		LocalPlayer = { readonly = true, get = function()
+			return nil
+		end },
+		MaxPlayers = { kind = "number", default = function()
+			return 1
+		end },
+	},
+	methods = {
+		GetPlayers = function()
+			return {}
+		end,
+	},
+})
+defineClass("Lighting", "Instance", {
+	creatable = false,
+	props = {
+		ClockTime = { kind = "number", default = function()
+			return 14
+		end },
+		Brightness = { kind = "number", default = function()
+			return 2
+		end },
+	},
+})
+defineClass("ReplicatedStorage", "Instance", { creatable = false })
+defineClass("ServerStorage", "Instance", { creatable = false })
+defineClass("ServerScriptService", "Instance", { creatable = false })
+defineClass("StarterGui", "Instance", { creatable = false })
+defineClass("Debris", "Instance", {
+	creatable = false,
+	methods = {
+		AddItem = function(self, item, lifetime)
+			task.delay(lifetime or 10, function()
+				item:Destroy()
+			end)
+		end,
+	},
+})
+defineClass("HttpService", "Instance", {
+	creatable = false,
+	methods = {
+		GenerateGUID = function(self, braces)
+			local s = string.gsub("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx", "[xy]", function(c)
+				local v = (c == "x") and math.random(0, 15) or math.random(8, 11)
+				return string.format("%X", v)
+			end)
+			if braces == false then
+				return s
+			end
+			return "{" .. s .. "}"
+		end,
+		JSONEncode = function(self, value)
+			local function enc(v)
+				local t = type(v)
+				if t == "nil" then
+					return "null"
+				elseif t == "boolean" or t == "number" then
+					return tostring(v)
+				elseif t == "string" then
+					return '"' .. v:gsub('[%c"\\]', function(ch)
+						return string.format("\\u%04x", string.byte(ch))
+					end) .. '"'
+				elseif t == "table" then
+					if #v > 0 or next(v) == nil then
+						local out = {}
+						for _, x in ipairs(v) do
+							table.insert(out, enc(x))
+						end
+						return "[" .. table.concat(out, ",") .. "]"
+					end
+					local out = {}
+					for k, x in v do
+						table.insert(out, enc(tostring(k)) .. ":" .. enc(x))
+					end
+					table.sort(out)
+					return "{" .. table.concat(out, ",") .. "}"
+				end
+				error("Can't convert " .. t .. " to JSON", 3)
+			end
+			return enc(value)
+		end,
+	},
+})
+
+-- TweenService
+local EASE = {}
+EASE.Linear = function(t)
+	return t
+end
+EASE.Sine = function(t)
+	return 1 - math.cos(t * math.pi / 2)
+end
+EASE.Quad = function(t)
+	return t * t
+end
+EASE.Cubic = function(t)
+	return t * t * t
+end
+EASE.Quart = function(t)
+	return t ^ 4
+end
+EASE.Quint = function(t)
+	return t ^ 5
+end
+EASE.Exponential = function(t)
+	return t == 0 and 0 or 2 ^ (10 * t - 10)
+end
+EASE.Circular = function(t)
+	return 1 - math.sqrt(1 - t * t)
+end
+EASE.Back = function(t)
+	local s = 1.70158
+	return t * t * ((s + 1) * t - s)
+end
+EASE.Bounce = function(t)
+	local function out(x)
+		if x < 1 / 2.75 then
+			return 7.5625 * x * x
+		elseif x < 2 / 2.75 then
+			x -= 1.5 / 2.75
+			return 7.5625 * x * x + 0.75
+		elseif x < 2.5 / 2.75 then
+			x -= 2.25 / 2.75
+			return 7.5625 * x * x + 0.9375
+		end
+		x -= 2.625 / 2.75
+		return 7.5625 * x * x + 0.984375
+	end
+	return 1 - out(1 - t)
+end
+EASE.Elastic = function(t)
+	if t == 0 or t == 1 then
+		return t
+	end
+	return -(2 ^ (10 * t - 10)) * math.sin((t * 10 - 10.75) * (2 * math.pi) / 3)
+end
+
+local function ease(style, dir, t)
+	local f = EASE[style.Name] or EASE.Linear
+	if dir.Name == "In" then
+		return f(t)
+	elseif dir.Name == "Out" then
+		return 1 - f(1 - t)
+	end
+	if t < 0.5 then
+		return f(t * 2) / 2
+	end
+	return 1 - f((1 - t) * 2) / 2
+end
+
+local function lerpValue(a, b, t)
+	local k = typeof(a)
+	if k == "number" then
+		return a + (b - a) * t
+	elseif k == "Vector3" or k == "Color3" then
+		return a:Lerp(b, t)
+	elseif k == "CFrame" then
+		return a:Lerp(b, t)
+	end
+	return t < 1 and a or b
+end
+
+TweenInfo = {
+	new = function(time, style, direction, repeatCount, reverses, delayTime)
+		local ti = {
+			Time = time or 1,
+			EasingStyle = style or Enum.EasingStyle.Quad,
+			EasingDirection = direction or Enum.EasingDirection.Out,
+			RepeatCount = repeatCount or 0,
+			Reverses = reverses or false,
+			DelayTime = delayTime or 0,
+		}
+		kindOf[ti] = "TweenInfo"
+		return ti
+	end,
+}
+
+local TweenMt = {}
+TweenMt.__index = TweenMt
+function TweenMt:Play()
+	if self.PlaybackState == Enum.PlaybackState.Playing then
+		return
+	end
+	self.PlaybackState = Enum.PlaybackState.Playing
+	local info = self.TweenInfo
+	local token = {}
+	self._token = token
+	task.spawn(function()
+		if info.DelayTime > 0 then
+			taskWait(info.DelayTime)
+		end
+		local starts = {}
+		for prop in self._goals do
+			starts[prop] = self.Instance[prop]
+		end
+		local loops = info.RepeatCount < 0 and math.huge or info.RepeatCount + 1
+		for _ = 1, loops do
+			local passes = info.Reverses and 2 or 1
+			for pass = 1, passes do
+				local t0 = CLOCK()
+				while true do
+					if self._token ~= token then
+						return
+					end
+					local alpha = info.Time <= 0 and 1 or math.min((CLOCK() - t0) / info.Time, 1)
+					local a = ease(info.EasingStyle, info.EasingDirection, alpha)
+					if pass == 2 then
+						a = 1 - a
+					end
+					for prop, goal in self._goals do
+						self.Instance[prop] = lerpValue(starts[prop], goal, a)
+					end
+					if alpha >= 1 then
+						break
+					end
+					taskWait()
+				end
+			end
+		end
+		self.PlaybackState = Enum.PlaybackState.Completed
+		self.Completed:_fire(Enum.PlaybackState.Completed)
+	end)
+end
+function TweenMt:Cancel()
+	self._token = nil
+	self.PlaybackState = Enum.PlaybackState.Cancelled
+	self.Completed:_fire(Enum.PlaybackState.Cancelled)
+end
+function TweenMt:Pause()
+	self._token = nil
+	self.PlaybackState = Enum.PlaybackState.Paused
+end
+
+defineClass("TweenService", "Instance", {
+	creatable = false,
+	methods = {
+		Create = function(self, inst, info, goals)
+			if kindOf[inst] ~= "Instance" then
+				error("Unable to cast value to Object", 2)
+			end
+			local tw = setmetatable({
+				Instance = inst,
+				TweenInfo = info or TweenInfo.new(),
+				_goals = goals,
+				PlaybackState = Enum.PlaybackState.Begin,
+				Completed = newSignal("Completed"),
+			}, TweenMt)
+			kindOf[tw] = "Instance"
+			return tw
+		end,
+	},
+})
+
+-- The DataModel tree
+local gameProxy, gameState = newInstance("DataModel", true)
+gameState.Name = "Game"
+local services = {}
+local function addService(className, name)
+	local s, st = newInstance(className)
+	st.Name = name or className
+	setParent(s, gameProxy)
+	services[className] = s
+	return s
+end
+workspaceProxy = addService("Workspace")
+local runService = addService("RunService", "Run Service")
+addService("Players")
+addService("Lighting")
+addService("ReplicatedStorage")
+addService("ServerStorage")
+addService("ServerScriptService")
+addService("StarterGui")
+addService("Debris")
+addService("TweenService")
+addService("HttpService")
+
+classes.DataModel.methods.GetService = function(self, name)
+	local s = services[name]
+	if not s then
+		error("'" .. tostring(name) .. "' is not a valid Service name", 2)
+	end
+	return s
+end
+classes.DataModel.methods.FindService = function(self, name)
+	return services[name]
+end
+
+local heartbeatConns = 0
+for _, ev in { "Heartbeat", "Stepped", "RenderStepped", "PreSimulation", "PostSimulation" } do
+	state[runService].signals = state[runService].signals or {}
+	state[runService].signals[ev] = newSignal(ev, function(d)
+		heartbeatConns += d
+	end)
+end
+heartbeatSignal = state[runService].signals
+
+do
+	local baseplate = newInstance("Part")
+	baseplate.Name = "Baseplate"
+	baseplate.Size = v3(512, 16, 512)
+	baseplate.Position = v3(0, -8, 0)
+	baseplate.Anchored = true
+	baseplate.Color = Color3.fromRGB(91, 93, 105)
+	baseplate.Locked = true
+	baseplate.Parent = workspaceProxy
+end
+
+game = gameProxy
+Game = gameProxy
+workspace = workspaceProxy
+Workspace = workspaceProxy
+
+Instance = {
+	new = function(className, parent)
+		local cls = classes[className]
+		if not cls or not cls.creatable then
+			error("Unable to create an Instance of type \"" .. tostring(className) .. "\"", 2)
+		end
+		local inst = newInstance(className)
+		if parent ~= nil then
+			inst.Parent = parent
+		end
+		return inst
+	end,
+}
+
+-- `require` only works with tables in this sandbox: there are no other script files.
+require = function(m)
+	error("require is not available in Codr. Put your module table in the same script instead.", 2)
+end
+
+------------------------------------------------------------------------------------------
+-- Main loop
+------------------------------------------------------------------------------------------
+function __codr_run(main)
+	local co = coroutine.create(main)
+	local ok, err = coroutine.resume(co)
+	local mainOk = true
+	if not ok then
+		report(co, err)
+		mainOk = false
+	end
+	local last = CLOCK()
+	while true do
+		local listening = heartbeatConns > 0 or (IS3D and touchListeners > 0)
+		if #sleeping == 0 and not listening then
+			break
+		end
+		local now = CLOCK()
+		-- wake sleeping threads (in the order they were scheduled)
+		local due = {}
+		for i = #sleeping, 1, -1 do
+			if sleeping[i].wake <= now then
+				table.insert(due, table.remove(sleeping, i))
+			end
+		end
+		table.sort(due, function(a, b)
+			if a.wake == b.wake then
+				return a.seq < b.seq
+			end
+			return a.wake < b.wake
+		end)
+		for _, entry in due do
+			resume(entry.co, table.unpack(entry.args, 1, entry.args.n))
+		end
+		if IS3D and touchListeners > 0 then
+			local pairsList = POLL()
+			for i = 1, #pairsList, 2 do
+				local a, b = partById[pairsList[i]], partById[pairsList[i + 1]]
+				if a and b then
+					fireIf(state[a], "Touched", b)
+					fireIf(state[b], "Touched", a)
+				end
+			end
+		end
+		if heartbeatConns > 0 then
+			local dt = now - last
+			last = now
+			heartbeatSignal.Stepped:_fire(now, dt)
+			heartbeatSignal.PreSimulation:_fire(dt)
+			heartbeatSignal.Heartbeat:_fire(dt)
+			heartbeatSignal.PostSimulation:_fire(dt)
+			heartbeatSignal.RenderStepped:_fire(dt)
+		end
+		-- sleep until the next thing is due (at most one frame when listening to events)
+		local nextWake = math.huge
+		for _, entry in sleeping do
+			nextWake = math.min(nextWake, entry.wake)
+		end
+		local pause = nextWake - CLOCK()
+		if heartbeatConns > 0 or (IS3D and touchListeners > 0) then
+			pause = math.min(pause, 1 / 60)
+		end
+		if pause > 0 and pause < math.huge then
+			SLEEP(pause)
+		else
+			SLEEP(0)
+		end
+	end
+	return mainOk
+end
