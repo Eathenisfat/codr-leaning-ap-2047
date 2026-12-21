@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -45,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import com.codr.app.run.LuauNative
+import com.codr.app.ui.theme.CodeStyle
+import kotlinx.coroutines.delay
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
@@ -89,7 +97,8 @@ private val examples = listOf(
     Example("Spinner", "04_spinner"),
     Example("Sliding door", "05_tween_door"),
     Example("Rainbow wall", "06_rainbow_wall"),
-    Example("Obby", "07_obby"),
+    Example("Obby (press Play)", "07_obby"),
+    Example("Speed & jump pads (press Play)", "08_pads"),
 )
 
 /** Connects the Luau runtime to the 3D scene. */
@@ -98,6 +107,7 @@ private class SceneHost(private val scene: Scene, sink: (OutKind, String) -> Uni
     override fun onPartRemove(id: Int) = scene.remove(id)
     override fun partPosition(id: Int): DoubleArray? = scene.position(id)
     override fun pollTouches(): IntArray = scene.pollTouches()
+    override fun charCommand(cmd: String, args: DoubleArray): DoubleArray? = scene.charCommand(cmd, args)
 }
 
 private enum class ExportKind { SCRIPT, SNAPSHOT }
@@ -129,25 +139,48 @@ fun WorkspaceScreen(state: AppState, initialCode: String?) {
         mutableStateOf(TextFieldValue(text, TextRange(0)))
     }
 
-    fun run() {
+    var playing by remember { mutableStateOf(false) }
+    var hud by remember { mutableStateOf(Hud()) }
+
+    fun run(play: Boolean) {
         if (running) {
             luau.stop()
             return
         }
         running = true
+        playing = play
         output.clear()
         scene.clear()
-        tab = 1
+        if (!play) tab = 1
+        camera.follow = play
+        if (play) {
+            camera.distance = 22f
+            camera.pitch = 0.35f
+        }
         state.progress.markActiveToday()
         scope.launch {
             try {
-                luau.runWithHost(code.text, SceneHost(scene) { k, t -> output.add(k, t) }, mode3d = true)
+                val mode = if (play) LuauNative.MODE_PLAY else LuauNative.MODE_3D
+                luau.runWithHost(code.text, SceneHost(scene) { k, t -> output.add(k, t) }, mode)
             } catch (e: Throwable) {
                 output.add(OutKind.ERROR, (e.message ?: e.toString()) + "\n")
             }
             output.finish()
             running = false
+            playing = false
+            camera.follow = false
+            scene.character?.let { it.inputX = 0.0; it.inputZ = 0.0; it.jumpHeld = false }
         }
+    }
+
+    // health and alive state for the overlay
+    LaunchedEffect(playing) {
+        while (playing) {
+            val c = scene.character
+            hud = if (c == null) Hud() else Hud(true, c.alive, c.health, c.maxHealth)
+            delay(100)
+        }
+        hud = Hud()
     }
 
     DisposableEffect(Unit) {
@@ -210,11 +243,11 @@ fun WorkspaceScreen(state: AppState, initialCode: String?) {
             return@Column
         }
 
-        // 3D view
+        // 3D view (takes the whole screen while playing)
         Box(
             Modifier
                 .fillMaxWidth()
-                .weight(0.48f)
+                .weight(if (playing) 1f else 0.48f)
                 .padding(horizontal = 12.dp)
                 .clip(RoundedCornerShape(8.dp))
         ) {
@@ -253,22 +286,37 @@ fun WorkspaceScreen(state: AppState, initialCode: String?) {
                         }
                     }
             )
-            IconButton(
-                onClick = { camera.reset() },
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(50)),
-            ) { Icon(Icons.Outlined.CenterFocusStrong, contentDescription = "Reset camera") }
-            Button(
-                onClick = { run() },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
-            ) { Text(if (running) "Stop" else "Run") }
-            Text(
-                "drag to orbit · two fingers to move and zoom",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
-            )
+            if (playing) {
+                PlayOverlay(scene, camera, hud, output, onStop = { luau.stop() })
+            } else {
+                IconButton(
+                    onClick = { camera.reset() },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(50)),
+                ) { Icon(Icons.Outlined.CenterFocusStrong, contentDescription = "Reset camera") }
+                Row(
+                    Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (running) {
+                        Button(onClick = { luau.stop() }) { Text("Stop") }
+                    } else {
+                        OutlinedButton(
+                            onClick = { run(false) },
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+                        ) { Text("Run") }
+                        Button(onClick = { run(true) }) { Text("Play") }
+                    }
+                }
+                Text(
+                    "drag to orbit · two fingers to move and zoom",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+                )
+            }
         }
+        if (playing) return@Column
 
         PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.padding(top = 4.dp)) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Script") })
@@ -393,3 +441,83 @@ private fun ExportChoice(selected: Boolean, title: String, body: String, onClick
         }
     }
 }
+
+private data class Hud(
+    val hasCharacter: Boolean = false,
+    val alive: Boolean = true,
+    val health: Double = 100.0,
+    val maxHealth: Double = 100.0,
+)
+
+@Composable
+private fun BoxScope.PlayOverlay(scene: Scene, camera: Camera, hud: Hud, output: OutputBuffer, onStop: () -> Unit) {
+    // the last few output lines, so print() is visible while playing
+    val recent = output.lines.takeLast(4)
+    Column(Modifier.align(Alignment.TopStart).padding(10.dp).fillMaxWidth(0.62f)) {
+        for (line in recent) {
+            Text(
+                line.text,
+                style = CodeStyle.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                color = when (line.kind) {
+                    OutKind.ERROR -> Color(0xFFFF8A80)
+                    OutKind.WARN -> Color(0xFFFFD180)
+                    else -> Color.White
+                },
+                maxLines = 2,
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(3.dp))
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+            Spacer(Modifier.height(2.dp))
+        }
+    }
+    Button(
+        onClick = onStop,
+        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+    ) { Text("Stop") }
+    if (hud.hasCharacter) {
+        HealthBar(hud.health, hud.maxHealth, Modifier.align(Alignment.TopCenter).padding(top = 58.dp))
+    }
+    if (hud.hasCharacter && !hud.alive) {
+        Text(
+            "You died. Respawning…",
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+    }
+    Joystick(
+        onMove = { x, y ->
+            val (wx, wz) = cameraRelative(camera, x, y)
+            scene.character?.let { it.inputX = wx; it.inputZ = wz }
+            lastStick[0] = x; lastStick[1] = y
+        },
+        modifier = Modifier.align(Alignment.BottomStart).padding(20.dp),
+    )
+    JumpButton(
+        onHeld = { held -> scene.character?.jumpHeld = held },
+        modifier = Modifier.align(Alignment.BottomEnd).padding(28.dp),
+    )
+    // keep "forward" relative to the camera while the camera turns and the stick is held,
+    // and pass input on to a newly spawned character
+    LaunchedEffect(Unit) {
+        lastStick.fill(0f)
+        while (true) {
+            val c = scene.character
+            if (c != null) {
+                val (wx, wz) = cameraRelative(camera, lastStick[0], lastStick[1])
+                if (lastStick[0] != 0f || lastStick[1] != 0f) {
+                    c.inputX = wx; c.inputZ = wz
+                } else {
+                    c.inputX = 0.0; c.inputZ = 0.0
+                }
+            }
+            delay(16)
+        }
+    }
+}
+
+private val lastStick = FloatArray(2)

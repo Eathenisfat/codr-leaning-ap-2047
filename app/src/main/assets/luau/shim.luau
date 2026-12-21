@@ -3,10 +3,12 @@
 -- It is NOT Roblox: no players, characters, GUIs or networking.
 
 local OUT, CLOCK, SLEEP, MODE = __out, __clock, __sleep, __mode
-local PART, PARTDEL, PARTPOS, POLL = __part, __partdel, __partpos, __poll
-__out, __clock, __sleep, __mode, __part, __partdel, __partpos, __poll = nil, nil, nil, nil, nil, nil, nil, nil
+local PART, PARTDEL, PARTPOS, POLL, CHAR = __part, __partdel, __partpos, __poll, __char
+__out, __clock, __sleep, __mode, __part, __partdel, __partpos, __poll, __char = nil, nil, nil, nil, nil, nil, nil, nil, nil
 
-local IS3D = MODE() == "3d"
+-- "text": no 3D view. "3d": parts are drawn. "play": parts are drawn and you walk around as a character.
+local IS_PLAY = MODE() == "play"
+local IS3D = MODE() == "3d" or IS_PLAY
 local rawtypeof = typeof
 
 local function fmtArgs(...)
@@ -883,6 +885,14 @@ local function emitPart(inst, setPos)
 	if not st.partId then
 		return
 	end
+	if st.charRole then
+		-- the app draws and moves the character itself; scripts can only teleport it
+		if setPos and st.charRole == "root" and st.charAlive then
+			local c = st.props.CFrame
+			CHAR("move", c[1], c[2], c[3])
+		end
+		return
+	end
 	if st.destroyed or not inWorkspace(inst) then
 		if st.rendered then
 			st.rendered = false
@@ -924,7 +934,7 @@ end
 
 -- pulls the simulated position back into the part (3D mode, unanchored parts)
 local function syncFromPhysics(st)
-	if IS3D and st.partId and st.rendered and not st.props.Anchored then
+	if IS3D and st.partId and (st.rendered or st.charRole) and not st.props.Anchored then
 		local x, y, z = PARTPOS(st.partId)
 		if x then
 			local c = st.props.CFrame
@@ -1626,23 +1636,143 @@ defineClass("RunService", "Instance", {
 		end,
 	},
 })
+local localPlayer = nil -- only exists in play mode
 defineClass("Players", "Instance", {
 	creatable = false,
 	events = { PlayerAdded = true, PlayerRemoving = true },
 	props = {
 		LocalPlayer = { readonly = true, get = function()
-			return nil
+			return localPlayer
 		end },
 		MaxPlayers = { kind = "number", default = function()
 			return 1
 		end },
+		RespawnTime = { kind = "number", default = function()
+			return 3
+		end },
+		CharacterAutoLoads = { kind = "boolean", default = function()
+			return true
+		end },
 	},
 	methods = {
 		GetPlayers = function()
-			return {}
+			return localPlayer and { localPlayer } or {}
+		end,
+		GetPlayerFromCharacter = function(self, model)
+			if localPlayer and model ~= nil and localPlayer.Character == model then
+				return localPlayer
+			end
+			return nil
 		end,
 	},
 })
+local loadCharacter -- defined after the DataModel exists
+defineClass("Player", "Instance", {
+	creatable = false,
+	events = { CharacterAdded = true, CharacterRemoving = true, CharacterAppearanceLoaded = true },
+	props = {
+		Character = { kind = "any" },
+		UserId = { readonly = true, get = function()
+			return 1
+		end },
+		DisplayName = { readonly = true, get = function(inst, st)
+			return st.Name
+		end },
+		RespawnLocation = { kind = "any" },
+		Team = { kind = "any" },
+	},
+	methods = {
+		LoadCharacter = function(self)
+			loadCharacter(self)
+		end,
+		Kick = function(self, message)
+			warn("Kicked: " .. tostring(message or ""))
+		end,
+	},
+})
+
+local humanoidDied -- defined with the character code
+local pushStats
+defineClass("Humanoid", "Instance", {
+	events = { Died = true, HealthChanged = true, Jumping = true, Running = true, StateChanged = true },
+	props = {
+		Health = {
+			kind = "number",
+			default = function()
+				return 100
+			end,
+			set = function(inst, st, v)
+				local maxHealth = st.props.MaxHealth or 100
+				local old = st.props.Health
+				v = math.clamp(v, 0, maxHealth)
+				st.props.Health = v
+				if v ~= old then
+					fireIf(st, "HealthChanged", v)
+				end
+				pushStats(inst)
+				if v <= 0 and old > 0 then
+					humanoidDied(inst)
+				end
+			end,
+		},
+		MaxHealth = { kind = "number", default = function()
+			return 100
+		end, set = function(inst, st, v)
+			st.props.MaxHealth = v
+			pushStats(inst)
+		end },
+		WalkSpeed = { kind = "number", default = function()
+			return 16
+		end, set = function(inst, st, v)
+			st.props.WalkSpeed = math.max(0, v)
+			pushStats(inst)
+		end },
+		JumpPower = { kind = "number", default = function()
+			return 50
+		end, set = function(inst, st, v)
+			st.props.JumpPower = math.max(0, v)
+			pushStats(inst)
+		end },
+		JumpHeight = {
+			kind = "number",
+			get = function(inst, st)
+				local jp = st.props.JumpPower
+				return jp * jp / (2 * 196.2)
+			end,
+			set = function(inst, st, v)
+				st.props.JumpPower = math.sqrt(2 * 196.2 * math.max(0, v))
+				pushStats(inst)
+			end,
+		},
+		UseJumpPower = { kind = "boolean", default = function()
+			return true
+		end },
+		Jump = { kind = "boolean", default = function()
+			return false
+		end },
+		MoveDirection = { readonly = true, get = function(inst, st)
+			return st.moveDir or v3(0, 0, 0)
+		end },
+		RootPart = { readonly = true, get = function(inst, st)
+			return st.Parent and st.Parent:FindFirstChild("HumanoidRootPart")
+		end },
+		DisplayName = { kind = "string", default = function()
+			return ""
+		end },
+	},
+	methods = {
+		TakeDamage = function(self, amount)
+			self.Health = self.Health - (tonumber(amount) or 0)
+		end,
+		GetState = function(self)
+			return state[self].props.Health > 0 and "Running" or "Dead"
+		end,
+		MoveTo = function(self, pos)
+			warn("Humanoid:MoveTo isn't supported in Codr yet")
+		end,
+	},
+})
+
 defineClass("Lighting", "Instance", {
 	creatable = false,
 	props = {
@@ -1956,6 +2086,128 @@ Instance = {
 	end,
 }
 
+------------------------------------------------------------------------------------------
+-- The player's character (play mode only)
+------------------------------------------------------------------------------------------
+local players = services.Players
+local charState = nil -- { model, humanoid, root, alive }
+
+local bodyLayout = {
+	-- name, role, size
+	{ "HumanoidRootPart", "root", v3(2, 2, 1) },
+	{ "Head", "head", v3(2, 1, 1) },
+	{ "Torso", "torso", v3(2, 2, 1) },
+	{ "Left Arm", "larm", v3(1, 2, 1) },
+	{ "Right Arm", "rarm", v3(1, 2, 1) },
+	{ "Left Leg", "lleg", v3(1, 2, 1) },
+	{ "Right Leg", "rleg", v3(1, 2, 1) },
+}
+
+pushStats = function(humanoid)
+	if not IS_PLAY or not charState or charState.humanoid ~= humanoid then
+		return
+	end
+	local p = state[humanoid].props
+	CHAR("stats", p.WalkSpeed, p.JumpPower, p.Health, p.MaxHealth)
+end
+
+local function spawnPoint(player)
+	local spot = player.RespawnLocation
+	if not (spot and kindOf[spot] == "Instance" and spot:IsDescendantOf(workspaceProxy)) then
+		spot = nil
+		for _, d in workspaceProxy:GetDescendants() do
+			if d.ClassName == "SpawnLocation" then
+				spot = d
+				break
+			end
+		end
+	end
+	if spot then
+		local p = spot.Position
+		return p[1], p[2] + spot.Size[2] / 2 + 3, p[3]
+	end
+	return 0, 3, 0
+end
+
+loadCharacter = function(player)
+	if not IS_PLAY then
+		error("LoadCharacter only works when you press Play in the 3D Workspace", 2)
+	end
+	local pst = state[player]
+	local old = pst.props.Character
+	if old then
+		fireIf(pst, "CharacterRemoving", old)
+		if charState then
+			for _, part in old:GetChildren() do
+				local s = state[part]
+				if s.charRole then
+					s.charAlive = false
+				end
+			end
+		end
+		old:Destroy()
+	end
+	local x, y, z = spawnPoint(player)
+	local model = newInstance("Model")
+	state[model].Name = state[player].Name
+	local ids = {}
+	local root
+	for _, info in bodyLayout do
+		local part, st = newInstance("Part")
+		st.Name = info[1]
+		st.charRole = info[2]
+		st.charAlive = true
+		st.props.Size = info[3]
+		st.props.CFrame = cf(x, y, z)
+		st.props.CanCollide = info[2] ~= "root"
+		if info[2] == "root" then
+			st.props.Transparency = 1
+			root = part
+		end
+		setParent(part, model)
+		table.insert(ids, st.partId)
+	end
+	local humanoid = newInstance("Humanoid")
+	setParent(humanoid, model)
+	state[model].props.PrimaryPart = root
+	charState = { model = model, humanoid = humanoid, root = root, alive = true }
+	CHAR("spawn", x, y, z, table.unpack(ids))
+	pushStats(humanoid)
+	pst.props.Character = model
+	setParent(model, workspaceProxy)
+	propChanged(player, pst, "Character")
+	fireIf(pst, "CharacterAdded", model)
+end
+
+humanoidDied = function(humanoid)
+	if not charState or charState.humanoid ~= humanoid or not charState.alive then
+		fireIf(state[humanoid], "Died")
+		return
+	end
+	charState.alive = false
+	for _, part in charState.model:GetChildren() do
+		local s = state[part]
+		if s.charRole then
+			s.charAlive = false
+		end
+	end
+	CHAR("die")
+	fireIf(state[humanoid], "Died")
+	local player = localPlayer
+	local model = charState.model
+	task.delay(players.RespawnTime, function()
+		if player and players.CharacterAutoLoads and state[player].props.Character == model then
+			loadCharacter(player)
+		end
+	end)
+end
+
+if IS_PLAY then
+	local player = newInstance("Player")
+	state[player].Name = "Player1"
+	localPlayer = player
+end
+
 -- `require` only works with tables in this sandbox: there are no other script files.
 require = function(m)
 	error("require is not available in Codr. Put your module table in the same script instead.", 2)
@@ -1972,9 +2224,20 @@ function __codr_run(main)
 		report(co, err)
 		mainOk = false
 	end
+	if IS_PLAY then
+		-- like Roblox: scripts start first, then the player joins and gets a character
+		task.defer(function()
+			setParent(localPlayer, players)
+			fireIf(state[players], "PlayerAdded", localPlayer)
+			if players.CharacterAutoLoads then
+				loadCharacter(localPlayer)
+			end
+		end)
+	end
 	local last = CLOCK()
 	while true do
-		local listening = heartbeatConns > 0 or (IS3D and touchListeners > 0)
+		-- play mode keeps going until you press Stop
+		local listening = IS_PLAY or heartbeatConns > 0 or (IS3D and touchListeners > 0)
 		if #sleeping == 0 and not listening then
 			break
 		end
@@ -1995,7 +2258,14 @@ function __codr_run(main)
 		for _, entry in due do
 			resume(entry.co, table.unpack(entry.args, 1, entry.args.n))
 		end
-		if IS3D and touchListeners > 0 then
+		if IS_PLAY and charState then
+			local info = CHAR("poll") -- { fellOffMap, moveX, moveZ }
+			state[charState.humanoid].moveDir = v3(info[2] or 0, 0, info[3] or 0)
+			if info[1] == 1 and charState.alive then
+				charState.humanoid.Health = 0
+			end
+		end
+		if IS3D and (touchListeners > 0 or IS_PLAY) then
 			local pairsList = POLL()
 			for i = 1, #pairsList, 2 do
 				local a, b = partById[pairsList[i]], partById[pairsList[i + 1]]
@@ -2020,7 +2290,7 @@ function __codr_run(main)
 			nextWake = math.min(nextWake, entry.wake)
 		end
 		local pause = nextWake - CLOCK()
-		if heartbeatConns > 0 or (IS3D and touchListeners > 0) then
+		if IS_PLAY or heartbeatConns > 0 or (IS3D and touchListeners > 0) then
 			pause = math.min(pause, 1 / 60)
 		end
 		if pause > 0 and pause < math.huge then

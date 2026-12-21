@@ -21,6 +21,10 @@ Not published anywhere; build it yourself and sideload the APK.
 - Playground for every runnable language, with a symbol bar for phone keyboards
 - 3D Workspace: run Luau scripts that build parts in a 3D view with simple physics and `Touched` events,
   then export to a Roblox place file (`.rbxlx`) or publish straight to one of your Roblox games through Open Cloud
+- Play mode in the 3D Workspace: walk around your build as a blocky character (thumbstick + jump). Scripts see a
+  `Player`, a character `Model` with a `Humanoid` (Health, WalkSpeed, JumpPower, Died) and body parts, so kill bricks,
+  checkpoints and speed pads work the way they do in Roblox. Falling off the map or reaching 0 health respawns you
+  after `Players.RespawnTime`
 - Light and dark theme follow the phone setting
 
 All languages ship inside the APK; "Install" in the app sets a language up on the phone and tests it.

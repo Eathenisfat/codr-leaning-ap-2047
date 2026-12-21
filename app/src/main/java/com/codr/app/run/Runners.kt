@@ -44,7 +44,11 @@ object LuauNative {
     @JvmStatic external fun newCancelToken(): Long
     @JvmStatic external fun cancel(token: Long)
     @JvmStatic external fun freeCancelToken(token: Long)
-    @JvmStatic external fun run(shim: String, code: String, mode3d: Boolean, budget: Double, token: Long, host: LuauHost): Boolean
+    @JvmStatic external fun run(shim: String, code: String, mode: Int, budget: Double, token: Long, host: LuauHost): Boolean
+
+    const val MODE_TEXT = 0
+    const val MODE_3D = 1
+    const val MODE_PLAY = 2
 
     @Volatile private var shimSource: String? = null
 
@@ -60,6 +64,7 @@ open class LuauHost(private val sink: (OutKind, String) -> Unit) {
     open fun onPartRemove(id: Int) {}
     open fun partPosition(id: Int): DoubleArray? = null
     open fun pollTouches(): IntArray = IntArray(0)
+    open fun charCommand(cmd: String, args: DoubleArray): DoubleArray? = null
 }
 
 class LuauRunner(private val context: Context) : CodeRunner {
@@ -71,14 +76,14 @@ class LuauRunner(private val context: Context) : CodeRunner {
     }
 
     override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean =
-        runWithHost(code, LuauHost(onOutput), mode3d = false)
+        runWithHost(code, LuauHost(onOutput), LuauNative.MODE_TEXT)
 
-    suspend fun runWithHost(code: String, host: LuauHost, mode3d: Boolean): Boolean = withContext(Dispatchers.Default) {
+    suspend fun runWithHost(code: String, host: LuauHost, mode: Int): Boolean = withContext(Dispatchers.Default) {
         val shim = LuauNative.shim(context)
         val t = LuauNative.newCancelToken()
         token = t
         try {
-            LuauNative.run(shim, code, mode3d, if (mode3d) 8.0 else 5.0, t, host)
+            LuauNative.run(shim, code, mode, if (mode == LuauNative.MODE_TEXT) 5.0 else 8.0, t, host)
         } finally {
             token = 0L
             LuauNative.freeCancelToken(t)

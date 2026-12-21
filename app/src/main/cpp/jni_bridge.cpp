@@ -50,6 +50,7 @@ public:
         mRemove = env->GetMethodID(c, "onPartRemove", "(I)V");
         mPos = env->GetMethodID(c, "partPosition", "(I)[D");
         mPoll = env->GetMethodID(c, "pollTouches", "()[I");
+        mChar = env->GetMethodID(c, "charCommand", "(Ljava/lang/String;[D)[D");
         env->DeleteLocalRef(c);
     }
 
@@ -98,6 +99,24 @@ public:
         return out;
     }
 
+    std::vector<double> charCommand(const std::string& cmd, const std::vector<double>& args) override {
+        jstring jcmd = toJava(env, cmd);
+        jdoubleArray jargs = env->NewDoubleArray((jsize)args.size());
+        if (!args.empty())
+            env->SetDoubleArrayRegion(jargs, 0, (jsize)args.size(), args.data());
+        auto res = (jdoubleArray)env->CallObjectMethod(host, mChar, jcmd, jargs);
+        env->DeleteLocalRef(jcmd);
+        env->DeleteLocalRef(jargs);
+        if (clearException() || !res)
+            return {};
+        jsize n = env->GetArrayLength(res);
+        std::vector<double> out(n);
+        if (n > 0)
+            env->GetDoubleArrayRegion(res, 0, n, out.data());
+        env->DeleteLocalRef(res);
+        return out;
+    }
+
 private:
     bool clearException() {
         if (env->ExceptionCheck()) {
@@ -109,7 +128,7 @@ private:
 
     JNIEnv* env;
     jobject host;
-    jmethodID mOut, mPart, mRemove, mPos, mPoll;
+    jmethodID mOut, mPart, mRemove, mPos, mPoll, mChar;
 };
 
 } // namespace
@@ -129,10 +148,10 @@ JNIEXPORT void JNICALL Java_com_codr_app_run_LuauNative_freeCancelToken(JNIEnv*,
 }
 
 JNIEXPORT jboolean JNICALL Java_com_codr_app_run_LuauNative_run(
-    JNIEnv* env, jclass, jstring shim, jstring code, jboolean mode3d, jdouble budget, jlong token, jobject host) {
+    JNIEnv* env, jclass, jstring shim, jstring code, jint mode, jdouble budget, jlong token, jobject host) {
     JniHost h(env, host);
     codr::RunOptions opts;
-    opts.mode3d = mode3d;
+    opts.mode = mode;
     opts.budgetSeconds = budget;
     auto* cancel = reinterpret_cast<std::atomic<bool>*>(token);
     return codr::runScript(h, toStd(env, shim), toStd(env, code), opts, *cancel) ? JNI_TRUE : JNI_FALSE;

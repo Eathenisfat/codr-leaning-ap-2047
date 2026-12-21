@@ -26,10 +26,14 @@ public:
     virtual bool partPosition(int id, double& x, double& y, double& z) { return false; }
     // Pairs of part ids that started touching since the last call (flattened a,b,a,b...).
     virtual std::vector<int> pollTouches() { return {}; }
+    // Play mode: commands for the walking character (see shim.luau `CHAR`).
+    virtual std::vector<double> charCommand(const std::string& cmd, const std::vector<double>& args) { return {}; }
 };
 
+enum Mode { MODE_TEXT = 0, MODE_3D = 1, MODE_PLAY = 2 };
+
 struct RunOptions {
-    bool mode3d = false;
+    int mode = MODE_TEXT;
     // Max seconds a script may run without yielding (task.wait etc).
     double budgetSeconds = 5.0;
     // Max bytes the script may allocate.

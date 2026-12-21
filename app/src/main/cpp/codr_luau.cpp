@@ -108,7 +108,23 @@ int n_sleep(lua_State* L) {
 }
 
 int n_mode(lua_State* L) {
-    lua_pushstring(L, ctxOf(L)->options.mode3d ? "3d" : "text");
+    int m = ctxOf(L)->options.mode;
+    lua_pushstring(L, m == MODE_PLAY ? "play" : m == MODE_3D ? "3d" : "text");
+    return 1;
+}
+
+int n_char(lua_State* L) {
+    std::string cmd = luaL_checkstring(L, 1);
+    int top = lua_gettop(L);
+    std::vector<double> args;
+    for (int i = 2; i <= top; i++)
+        args.push_back(luaL_checknumber(L, i));
+    std::vector<double> out = ctxOf(L)->host->charCommand(cmd, args);
+    lua_createtable(L, (int)out.size(), 0);
+    for (size_t i = 0; i < out.size(); i++) {
+        lua_pushnumber(L, out[i]);
+        lua_rawseti(L, -2, (int)i + 1);
+    }
     return 1;
 }
 
@@ -192,6 +208,7 @@ bool runScript(Host& host, const std::string& shimSource, const std::string& use
     reg(L, "__partdel", n_partdel);
     reg(L, "__partpos", n_partpos);
     reg(L, "__poll", n_poll);
+    reg(L, "__char", n_char);
 
     // The shim defines globals (print, task, Instance, Vector3...) and __codr_run.
     if (!loadChunk(L, shimSource, "=CodrRuntime", 1) || lua_pcall(L, 0, 0, 0) != 0) {

@@ -135,6 +135,7 @@ object RbxlxWriter {
         var hasBaseplate = false
         var n = 1
         for (p in parts) {
+            if (p.isCharacter) continue
             if (isBaseplate(p)) {
                 hasBaseplate = true
                 sb.append(partXml(baseplate().copy(r = p.color[0], g = p.color[1], b = p.color[2]))).append('\n')

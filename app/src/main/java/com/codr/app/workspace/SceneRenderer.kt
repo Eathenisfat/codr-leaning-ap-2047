@@ -43,6 +43,9 @@ class Camera {
         targetZ += (-dx * rz + dy * fz) * s
     }
 
+    /** Set while playing: the camera keeps the character in the middle. */
+    @Volatile var follow = false
+
     fun reset() {
         yaw = 0.7f; pitch = 0.45f; distance = 60f
         targetX = 0f; targetY = 4f; targetZ = 0f
@@ -242,6 +245,15 @@ class SceneRenderer(private val scene: Scene, private val camera: Camera, privat
         val dt = (now - lastNanos) / 1e9
         lastNanos = now
         if (!paused) scene.step(dt)
+        if (camera.follow) {
+            scene.character?.takeIf { it.alive }?.let { c ->
+                // ease towards the character so the view doesn't jitter
+                val k = min(1.0, dt * 12).toFloat()
+                camera.targetX += (c.pos[0].toFloat() - camera.targetX) * k
+                camera.targetY += (c.pos[1].toFloat() + 1.5f - camera.targetY) * k
+                camera.targetZ += (c.pos[2].toFloat() - camera.targetZ) * k
+            }
+        }
 
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         Matrix.perspectiveM(proj, 0, 55f, width.toFloat() / height, 0.5f, 2000f)

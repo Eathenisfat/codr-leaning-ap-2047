@@ -22,6 +22,7 @@ class Part(val id: Int) {
     var transparency = 0f
     var anchored = false
     var canCollide = true
+    var isCharacter = false
     val vel = DoubleArray(3)
 
     /** Half size of the axis-aligned box around the (possibly rotated) part. */
@@ -35,6 +36,7 @@ class Part(val id: Int) {
         it.shape = shape
         pos.copyInto(it.pos); size.copyInto(it.size); rot.copyInto(it.rot); color.copyInto(it.color)
         it.transparency = transparency; it.anchored = anchored; it.canCollide = canCollide
+        it.isCharacter = isCharacter
     }
 }
 
@@ -57,8 +59,15 @@ class Scene {
             91 / 255.0, 93 / 255.0, 105 / 255.0, 0.0, 1.0, 1.0, 1.0))
     }
 
+    /** The walking character in play mode, or null. */
+    @Volatile var character: CharacterSim? = null
+        private set
+    private val charTouching = HashSet<Long>()
+
     @Synchronized
     fun clear() {
+        character = null
+        charTouching.clear()
         parts.clear()
         touching.clear()
         newTouches.clear()
@@ -92,7 +101,45 @@ class Scene {
     }
 
     @Synchronized
-    fun position(id: Int): DoubleArray? = parts[id]?.pos?.copyOf()
+    fun position(id: Int): DoubleArray? {
+        parts[id]?.let { return it.pos.copyOf() }
+        val c = character ?: return null
+        if (id !in c.ids) return null
+        return c.bodyParts().firstOrNull { it.id == id }?.pos
+    }
+
+    /** Commands from the Luau runtime about the character (see shim.luau). */
+    @Synchronized
+    fun charCommand(cmd: String, a: DoubleArray): DoubleArray? {
+        when (cmd) {
+            "spawn" -> {
+                character = CharacterSim(IntArray(7) { a[3 + it].toInt() }, a[0], a[1], a[2])
+                charTouching.clear()
+                version++
+            }
+            "stats" -> character?.apply {
+                walkSpeed = a[0]; jumpPower = a[1]; health = a[2]; maxHealth = a[3]
+            }
+            "die" -> character?.apply {
+                alive = false
+                health = 0.0
+                vel.fill(0.0)
+            }
+            "move" -> character?.apply {
+                pos[0] = a[0]; pos[1] = a[1]; pos[2] = a[2]
+                vel.fill(0.0)
+                fell = false
+                version++
+            }
+            "poll" -> {
+                val c = character ?: return doubleArrayOf(0.0, 0.0, 0.0)
+                val fell = c.fell
+                c.fell = false
+                return doubleArrayOf(if (fell) 1.0 else 0.0, c.moveX, c.moveZ)
+            }
+        }
+        return null
+    }
 
     @Synchronized
     fun pollTouches(): IntArray {
@@ -101,9 +148,13 @@ class Scene {
         return out
     }
 
-    /** A copy the renderer can draw without holding the lock. */
+    /** A copy the renderer can draw without holding the lock. Includes the character's body. */
     @Synchronized
-    fun snapshot(): List<Part> = parts.values.map { it.copy() }
+    fun snapshot(): List<Part> {
+        val list = parts.values.mapTo(ArrayList()) { it.copy() }
+        character?.takeIf { it.alive }?.let { list.addAll(it.bodyParts()) }
+        return list
+    }
 
     @Synchronized
     fun step(dtIn: Double) {
@@ -111,7 +162,8 @@ class Scene {
         if (dt <= 0) return
         val list = parts.values.toList()
         val dynamic = list.filter { !it.anchored }
-        if (dynamic.isEmpty() && list.size == parts.size && touching.isEmpty()) return
+        stepCharacter(dt, list)
+        if (dynamic.isEmpty() && touching.isEmpty()) return
         for (p in dynamic) {
             p.vel[1] -= gravity * dt
             for (i in 0..2) p.pos[i] += p.vel[i] * dt
@@ -170,6 +222,25 @@ class Scene {
         touching.clear()
         touching.addAll(nowTouching)
         if (dynamic.isNotEmpty()) version++
+    }
+
+    private fun stepCharacter(dt: Double, list: List<Part>) {
+        val c = character ?: return
+        c.step(dt, list, gravity)
+        val now = ArrayList<Pair<Int, Int>>()
+        c.contacts(list, now)
+        val keys = HashSet<Long>()
+        for ((body, part) in now) {
+            val key = (body.toLong() shl 32) or (part.toLong() and 0xffffffffL)
+            keys.add(key)
+            if (key !in charTouching) {
+                newTouches.add(body)
+                newTouches.add(part)
+            }
+        }
+        charTouching.clear()
+        charTouching.addAll(keys)
+        version++
     }
 
     private fun push(p: Part, axis: Int, amount: Double) {
