@@ -40,7 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -270,7 +270,7 @@ fun WorkspaceScreen(state: AppState, initialCode: String?) {
             )
         }
 
-        TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.padding(top = 4.dp)) {
+        PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.padding(top = 4.dp)) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Script") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(if (running) "Output •" else "Output") })
         }

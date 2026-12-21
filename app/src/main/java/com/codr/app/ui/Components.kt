@@ -52,6 +52,7 @@ import com.codr.app.data.Block
 import com.codr.app.run.OutKind
 import com.codr.app.ui.theme.CodeStyle
 import com.codr.app.ui.theme.Mono
+import com.codr.app.ui.theme.NO_LIGATURES
 import com.codr.app.ui.theme.extra
 
 /** `inline code` and **bold** inside lesson text. */
@@ -67,7 +68,7 @@ fun rich(text: String): AnnotatedString {
                 append(text.substring(last, m.range.first))
                 val code = m.groups[1]?.value
                 if (code != null) {
-                    pushStyle(SpanStyle(fontFamily = Mono, background = codeBg, fontSize = 14.sp))
+                    pushStyle(SpanStyle(fontFamily = Mono, background = codeBg, fontSize = 14.sp, fontFeatureSettings = NO_LIGATURES))
                     append("\u2009$code\u2009")
                 } else {
                     pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold))
@@ -259,7 +260,7 @@ fun SymbolBar(onInsert: (String) -> Unit, modifier: Modifier = Modifier) {
                     .clickable { onInsert(text) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, fontFamily = Mono, fontSize = 16.sp)
+                Text(label, style = CodeStyle.copy(fontSize = 16.sp))
             }
         }
     }

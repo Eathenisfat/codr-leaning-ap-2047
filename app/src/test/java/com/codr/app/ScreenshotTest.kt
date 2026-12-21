@@ -1,0 +1,56 @@
+package com.codr.app
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.codr.app.ui.AppState
+import com.codr.app.ui.CodrApp
+import com.codr.app.ui.Screen
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * Renders the main screens to PNGs (build/outputs/roborazzi) so the UI can be checked
+ * without a phone. Running code isn't possible here (no Android native libraries on the JVM).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi")
+class ScreenshotTest {
+    private fun state(): AppState {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val today = LocalDate.now()
+        val days = listOf(0L, 1L, 2L, 4L, 5L).map { today.minusDays(it).toString() }.toSet()
+        ctx.getSharedPreferences("progress", Context.MODE_PRIVATE).edit()
+            .putStringSet("installed", setOf("luau", "python", "html"))
+            .putStringSet("completed", setOf("luau-output", "luau-variables", "luau-strings", "py-print"))
+            .putStringSet("activeDays", days)
+            .putInt("bestStreak", 6)
+            .putString("lastLesson", "luau/luau-strings")
+            .putString("placement_python", "intermediate")
+            .commit()
+        return AppState(ctx)
+    }
+
+    private fun shot(name: String, screen: Screen? = null) {
+        val s = state()
+        if (screen != null) s.go(screen)
+        captureRoboImage("build/screens/$name.png") { CodrApp(s) }
+    }
+
+    @Test fun home() = shot("home")
+    @Test @Config(qualifiers = "+night") fun homeDark() = shot("home_dark")
+    @Test fun course() = shot("course_luau", Screen.Course("luau"))
+    @Test fun coursePython() = shot("course_python", Screen.Course("python"))
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun lesson() = shot("lesson", Screen.Lesson("luau", "luau-instances"))
+    @Test @Config(qualifiers = "w400dp-h2400dp-night-xhdpi") fun lessonDark() = shot("lesson_dark", Screen.Lesson("python", "py-lists"))
+    @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun quizLesson() = shot("lesson_java", Screen.Lesson("java", "java-control"))
+    @Test fun placement() = shot("placement", Screen.Placement("luau"))
+    @Test fun playground() = shot("playground", Screen.Playground("luau"))
+    @Test fun courseNotInstalled() = shot("course_js", Screen.Course("javascript"))
+    @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun settings() = shot("settings", Screen.Settings)
+}

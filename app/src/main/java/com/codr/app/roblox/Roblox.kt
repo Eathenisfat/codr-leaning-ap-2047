@@ -2,8 +2,9 @@ package com.codr.app.roblox
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import com.codr.app.workspace.Part
 import com.codr.app.workspace.Shape
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +12,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -158,32 +164,59 @@ data class RobloxTarget(val apiKey: String, val universeId: String, val placeId:
     val complete get() = apiKey.isNotBlank() && universeId.isNotBlank() && placeId.isNotBlank()
 }
 
-/** Stores the Open Cloud API key encrypted on the phone. */
+/**
+ * Stores the Open Cloud API key on the phone, encrypted with a key that lives in the
+ * Android Keystore (it can't be copied off the device).
+ */
 class RobloxSettings(context: Context) {
-    private val prefs: SharedPreferences = try {
-        val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        EncryptedSharedPreferences.create(
-            context, "roblox_secure", key,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    private val prefs: SharedPreferences = context.getSharedPreferences("roblox", Context.MODE_PRIVATE)
+
+    private fun secretKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
         )
+        return gen.generateKey()
+    }
+
+    private fun encrypt(plain: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val out = cipher.iv + cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(out, Base64.NO_WRAP)
+    }
+
+    private fun decrypt(stored: String): String = try {
+        val data = Base64.decode(stored, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, data, 0, 12))
+        String(cipher.doFinal(data, 12, data.size - 12), Charsets.UTF_8)
     } catch (e: Exception) {
-        // Some phones have a broken keystore. Fall back to app-private storage.
-        context.getSharedPreferences("roblox_plain", Context.MODE_PRIVATE)
+        "" // key was lost (e.g. app data restored on another phone); ask for it again
     }
 
     fun load() = RobloxTarget(
-        prefs.getString("apiKey", "") ?: "",
+        prefs.getString("apiKey", null)?.let { decrypt(it) } ?: "",
         prefs.getString("universeId", "") ?: "",
         prefs.getString("placeId", "") ?: "",
     )
 
     fun save(t: RobloxTarget) {
         prefs.edit()
-            .putString("apiKey", t.apiKey.trim())
+            .putString("apiKey", if (t.apiKey.isBlank()) null else encrypt(t.apiKey.trim()))
             .putString("universeId", t.universeId.trim())
             .putString("placeId", t.placeId.trim())
             .apply()
+    }
+
+    private companion object {
+        const val ALIAS = "codr_roblox_api_key"
     }
 }
 

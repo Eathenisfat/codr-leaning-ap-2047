@@ -85,6 +85,8 @@ private val LightScheme = lightColorScheme(
     onPrimaryContainer = Color(0xFF4A1505),
     secondary = Color(0xFF3D5A80),
     onSecondary = Color.White,
+    secondaryContainer = Color(0xFFEDE6DA),
+    onSecondaryContainer = Color(0xFF1C1B19),
     background = Color(0xFFF7F5F0),
     onBackground = Color(0xFF1C1B19),
     surface = Color(0xFFFFFFFF),
@@ -107,6 +109,8 @@ private val DarkScheme = darkColorScheme(
     onPrimaryContainer = Color(0xFFFFDCCD),
     secondary = Color(0xFF9DB7DA),
     onSecondary = Color(0xFF0D1B2C),
+    secondaryContainer = Color(0xFF34312C),
+    onSecondaryContainer = Color(0xFFECE9E3),
     background = Color(0xFF131312),
     onBackground = Color(0xFFECE9E3),
     surface = Color(0xFF1C1B19),
@@ -124,17 +128,20 @@ private val DarkScheme = darkColorScheme(
 
 private val Type = Typography().let { t ->
     t.copy(
-        displaySmall = t.displaySmall.copy(fontFamily = Mono, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
+        displaySmall = t.displaySmall.copy(fontFamily = Mono, fontFeatureSettings = NO_LIGATURES, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
         headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
         headlineSmall = t.headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
         titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
         titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelSmall = t.labelSmall.copy(fontFamily = Mono, letterSpacing = 0.5.sp),
+        labelSmall = t.labelSmall.copy(fontFamily = Mono, letterSpacing = 0.5.sp, fontFeatureSettings = NO_LIGATURES),
         bodyLarge = t.bodyLarge.copy(lineHeight = 25.sp),
     )
 }
 
-val CodeStyle = TextStyle(fontFamily = Mono, fontSize = 13.5.sp, lineHeight = 20.sp)
+/** Ligatures off: beginners should see `<=` and `++`, not merged symbols. */
+const val NO_LIGATURES = "liga 0, calt 0"
+
+val CodeStyle = TextStyle(fontFamily = Mono, fontSize = 13.5.sp, lineHeight = 20.sp, fontFeatureSettings = NO_LIGATURES)
 
 /** Small colour square per language, so courses are easy to tell apart. */
 fun languageColor(language: String): Color = when (language) {
