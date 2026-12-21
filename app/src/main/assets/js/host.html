@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script>
+// Runs learner JavaScript in a Web Worker so it can be stopped at any time.
+// Talks to the app through window.CodrHost (out, done, ready).
+const Host = window.CodrHost;
+
+const PRELUDE = String.raw`
+"use strict";
+const __post = (k, s) => postMessage({ t: "out", k, s });
+const __timers = new Set();
+const __st = self.setTimeout.bind(self), __ct = self.clearTimeout.bind(self);
+const __si = self.setInterval.bind(self), __ci = self.clearInterval.bind(self);
+let __doneSent = false;
+function __check() {
+  __st(() => {
+    if (__timers.size === 0 && !__doneSent) { __doneSent = true; postMessage({ t: "done" }); }
+  }, 15); // a short delay lets unhandled promise rejections report first
+}
+self.setTimeout = (fn, ms, ...args) => {
+  const id = __st(() => {
+    __timers.delete(id);
+    try { if (typeof fn === "function") fn(...args); } finally { __check(); }
+  }, ms);
+  __timers.add(id);
+  return id;
+};
+self.clearTimeout = (id) => { __timers.delete(id); __ct(id); __check(); };
+self.setInterval = (fn, ms, ...args) => {
+  const id = __si(() => fn(...args), ms);
+  __timers.add(id);
+  return id;
+};
+self.clearInterval = (id) => { __timers.delete(id); __ci(id); __check(); };
+
+function __inspect(v, depth, seen) {
+  if (typeof v === "string") return depth === 0 ? v : "'" + v + "'";
+  if (typeof v === "function") return v.name ? "[Function: " + v.name + "]" : "[Function (anonymous)]";
+  if (typeof v === "bigint") return v + "n";
+  if (typeof v === "symbol") return v.toString();
+  if (v === null || typeof v !== "object") return String(v);
+  if (seen.has(v)) return "[Circular]";
+  if (v instanceof Error) return v.stack || (v.name + ": " + v.message);
+  if (depth > 3) return Array.isArray(v) ? "[Array]" : "[Object]";
+  seen.add(v);
+  let out;
+  if (Array.isArray(v)) {
+    const items = v.map((x) => __inspect(x, depth + 1, seen));
+    out = items.length ? "[ " + items.join(", ") + " ]" : "[]";
+  } else if (v instanceof Map) {
+    const items = [...v].map(([k, x]) => __inspect(k, depth + 1, seen) + " => " + __inspect(x, depth + 1, seen));
+    out = "Map(" + v.size + ") {" + (items.length ? " " + items.join(", ") + " " : "") + "}";
+  } else if (v instanceof Set) {
+    const items = [...v].map((x) => __inspect(x, depth + 1, seen));
+    out = "Set(" + v.size + ") {" + (items.length ? " " + items.join(", ") + " " : "") + "}";
+  } else if (v instanceof Promise) {
+    out = "Promise { <pending> }";
+  } else {
+    const keys = Object.keys(v);
+    const name = v.constructor && v.constructor !== Object && v.constructor.name ? v.constructor.name + " " : "";
+    const items = keys.map((k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : "'" + k + "'") + ": " + __inspect(v[k], depth + 1, seen));
+    out = name + (items.length ? "{ " + items.join(", ") + " }" : "{}");
+  }
+  seen.delete(v);
+  return out;
+}
+const __fmt = (args) => args.map((a) => __inspect(a, 0, new Set())).join(" ");
+self.console = {
+  log: (...a) => __post(0, __fmt(a)),
+  info: (...a) => __post(0, __fmt(a)),
+  debug: (...a) => __post(0, __fmt(a)),
+  warn: (...a) => __post(1, __fmt(a)),
+  error: (...a) => __post(2, __fmt(a)),
+  table: (...a) => __post(0, __fmt(a)),
+};
+self.alert = (m) => __post(3, "alert: " + m);
+self.prompt = () => null;
+
+let __userUrl = "";
+function __lineOf(err) {
+  const stack = String(err && err.stack || "");
+  const i = __userUrl ? stack.indexOf(__userUrl + ":") : -1;
+  if (i < 0) return null;
+  const m = stack.slice(i + __userUrl.length).match(/^:(\d+):\d+/);
+  return m ? Number(m[1]) : null;
+}
+self.onunhandledrejection = (e) => {
+  const r = e.reason;
+  const line = __lineOf(r);
+  __post(2, "Uncaught (in promise) " + (r instanceof Error ? r.name + ": " + r.message : __inspect(r, 1, new Set())) + (line ? " (line " + line + ")" : ""));
+  e.preventDefault();
+  __check();
+};
+function __start(url) {
+  __userUrl = url;
+  try {
+    importScripts(url);
+  } catch (e) {
+    if (e instanceof Error) {
+      const line = __lineOf(e);
+      const msg = e.message.replace(/^Failed to execute 'importScripts' on 'WorkerGlobalScope': /, "");
+      __post(2, "Uncaught " + e.name + ": " + msg + (line ? " (line " + line + ")" : ""));
+    } else {
+      __post(2, "Uncaught " + __inspect(e, 1, new Set()));
+    }
+    postMessage({ t: "done" });
+    return;
+  }
+  __check();
+}
+`;
+
+let worker = null;
+let timer = null;
+
+function cleanup() {
+  if (timer) { clearTimeout(timer); timer = null; }
+  if (worker) { worker.terminate(); worker = null; }
+}
+
+function finish() {
+  cleanup();
+  Host.done();
+}
+
+function runCode(code, limitMs) {
+  cleanup();
+  const userUrl = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  const src = PRELUDE + "\n__start(" + JSON.stringify(userUrl) + ");\n";
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.t === "out") Host.out(m.k, m.s);
+    else if (m.t === "done") finish();
+  };
+  worker.onerror = (e) => {
+    e.preventDefault();
+    let msg = e.message || "Error";
+    if (!msg.startsWith("Uncaught")) msg = "Uncaught " + msg;
+    // errors in the learner's file report its line number; errors in our prelude don't
+    if (e.filename === userUrl && e.lineno) msg += " (line " + e.lineno + ")";
+    Host.out(2, msg);
+    finish();
+  };
+  timer = setTimeout(() => {
+    Host.out(2, "Time limit reached (" + limitMs / 1000 + "s). Is there a loop that never ends?");
+    finish();
+  }, limitMs);
+}
+
+function stopCode() {
+  if (!worker) return;
+  Host.out(3, "Stopped");
+  finish();
+}
+
+Host.ready();
+</script>
+</body>
+</html>

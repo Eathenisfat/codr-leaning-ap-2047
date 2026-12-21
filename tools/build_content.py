@@ -76,7 +76,8 @@ def take_code(lines, i):
         i += 1
     if i >= len(lines):
         raise ParseError("unclosed code fence")
-    return lang, "\n".join(buf), i + 1
+    # tabs become 4 spaces: the app editor shows spaces consistently
+    return lang, "\n".join(buf).replace("\t", "    "), i + 1
 
 
 def parse_questions(lines, with_level):

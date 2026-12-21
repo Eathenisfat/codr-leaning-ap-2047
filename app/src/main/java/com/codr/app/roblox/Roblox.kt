@@ -1,0 +1,235 @@
+package com.codr.app.roblox
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import com.codr.app.workspace.Part
+import com.codr.app.workspace.Shape
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Writes a Roblox place file (.rbxlx, the XML format Roblox Studio can open).
+ *
+ * Two kinds of export:
+ *  - script: your Luau script goes into ServerScriptService and builds everything when the game starts
+ *  - snapshot: the parts currently in the 3D view are saved as plain parts, with no script
+ */
+object RbxlxWriter {
+    private var nextRef = 0
+
+    private fun ref() = "RBX" + String.format(Locale.US, "%032X", nextRef++)
+
+    private fun num(d: Double): String {
+        if (d == d.roundToInt().toDouble() && abs(d) < 1e9) return d.roundToInt().toString()
+        return String.format(Locale.US, "%.6f", d).trimEnd('0').trimEnd('.')
+    }
+
+    private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+    private fun cdata(s: String) = "<![CDATA[" + s.replace("]]>", "]]]]><![CDATA[>") + "]]>"
+
+    private data class P(
+        val className: String,
+        val name: String,
+        val pos: DoubleArray,
+        val size: DoubleArray,
+        val rot: DoubleArray,
+        val r: Float, val g: Float, val b: Float,
+        val transparency: Float,
+        val anchored: Boolean,
+        val canCollide: Boolean,
+        val shape: Int?,
+        val locked: Boolean = false,
+    )
+
+    private fun partXml(p: P): String {
+        val color = (0xFF shl 24) or
+            ((p.r * 255).roundToInt().coerceIn(0, 255) shl 16) or
+            ((p.g * 255).roundToInt().coerceIn(0, 255) shl 8) or
+            (p.b * 255).roundToInt().coerceIn(0, 255)
+        val sb = StringBuilder()
+        sb.append("<Item class=\"${p.className}\" referent=\"${ref()}\"><Properties>")
+        sb.append("<string name=\"Name\">${esc(p.name)}</string>")
+        sb.append("<bool name=\"Anchored\">${p.anchored}</bool>")
+        sb.append("<bool name=\"CanCollide\">${p.canCollide}</bool>")
+        sb.append("<bool name=\"Locked\">${p.locked}</bool>")
+        sb.append("<CoordinateFrame name=\"CFrame\">")
+        sb.append("<X>${num(p.pos[0])}</X><Y>${num(p.pos[1])}</Y><Z>${num(p.pos[2])}</Z>")
+        val names = listOf("R00", "R01", "R02", "R10", "R11", "R12", "R20", "R21", "R22")
+        for (i in 0..8) sb.append("<${names[i]}>${num(p.rot[i])}</${names[i]}>")
+        sb.append("</CoordinateFrame>")
+        sb.append("<Color3uint8 name=\"Color3uint8\">${color.toUInt()}</Color3uint8>")
+        sb.append("<float name=\"Transparency\">${num(p.transparency.toDouble())}</float>")
+        sb.append("<Vector3 name=\"size\"><X>${num(p.size[0])}</X><Y>${num(p.size[1])}</Y><Z>${num(p.size[2])}</Z></Vector3>")
+        sb.append("<token name=\"TopSurface\">0</token><token name=\"BottomSurface\">0</token>")
+        p.shape?.let { sb.append("<token name=\"shape\">$it</token>") }
+        if (p.className == "SpawnLocation") {
+            sb.append("<bool name=\"Neutral\">true</bool><int name=\"Duration\">0</int>")
+        }
+        sb.append("</Properties></Item>")
+        return sb.toString()
+    }
+
+    private val identity = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+
+    private fun baseplate() = P(
+        "Part", "Baseplate", doubleArrayOf(0.0, -8.0, 0.0), doubleArrayOf(512.0, 16.0, 512.0), identity,
+        91 / 255f, 93 / 255f, 105 / 255f, 0f, anchored = true, canCollide = true, shape = 1, locked = true,
+    )
+
+    // Out of the way of builds near the middle of the map.
+    private fun spawn() = P(
+        "SpawnLocation", "SpawnLocation", doubleArrayOf(0.0, 0.5, 60.0), doubleArrayOf(12.0, 1.0, 12.0), identity,
+        163 / 255f, 162 / 255f, 165 / 255f, 0f, anchored = true, canCollide = true, shape = null,
+    )
+
+    private fun isBaseplate(p: Part) =
+        p.anchored && abs(p.size[0] - 512) < 0.01 && abs(p.size[1] - 16) < 0.01 && abs(p.size[2] - 512) < 0.01
+
+    private fun wrap(workspaceItems: String, scriptXml: String?): String = buildString {
+        append("<roblox xmlns:xmime=\"http://www.w3.org/2005/05/xmlmime\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" ")
+        append("xsi:noNamespaceSchemaLocation=\"http://www.roblox.com/roblox.xsd\" version=\"4\">\n")
+        append("<External>null</External><External>nil</External>\n")
+        append("<Item class=\"Workspace\" referent=\"${ref()}\"><Properties><string name=\"Name\">Workspace</string></Properties>\n")
+        append(workspaceItems)
+        append("</Item>\n")
+        if (scriptXml != null) {
+            append("<Item class=\"ServerScriptService\" referent=\"${ref()}\"><Properties><string name=\"Name\">ServerScriptService</string></Properties>\n")
+            append(scriptXml)
+            append("</Item>\n")
+        }
+        append("</roblox>\n")
+    }
+
+    @Synchronized
+    fun withScript(source: String, scriptName: String = "CodrScript"): String {
+        nextRef = 0
+        val items = partXml(baseplate()) + "\n" + partXml(spawn()) + "\n"
+        val script = "<Item class=\"Script\" referent=\"${ref()}\"><Properties>" +
+            "<string name=\"Name\">${esc(scriptName)}</string>" +
+            "<bool name=\"Disabled\">false</bool>" +
+            "<token name=\"RunContext\">0</token>" +
+            "<ProtectedString name=\"Source\">${cdata(source)}</ProtectedString>" +
+            "</Properties></Item>\n"
+        return wrap(items, script)
+    }
+
+    @Synchronized
+    fun snapshot(parts: List<Part>): String {
+        nextRef = 0
+        val sb = StringBuilder()
+        var hasBaseplate = false
+        var n = 1
+        for (p in parts) {
+            if (isBaseplate(p)) {
+                hasBaseplate = true
+                sb.append(partXml(baseplate().copy(r = p.color[0], g = p.color[1], b = p.color[2]))).append('\n')
+                continue
+            }
+            val (cls, shape) = when (p.shape) {
+                Shape.BALL -> "Part" to 0
+                Shape.CYLINDER -> "Part" to 2
+                Shape.WEDGE, Shape.CORNER_WEDGE -> "WedgePart" to null
+                else -> "Part" to 1
+            }
+            // snapshot parts stay where they are; unanchored ones would fall from their current spot anyway
+            sb.append(
+                partXml(
+                    P(cls, "Part${n++}", p.pos, p.size, p.rot, p.color[0], p.color[1], p.color[2],
+                        p.transparency, anchored = p.anchored, canCollide = p.canCollide, shape = shape)
+                )
+            ).append('\n')
+        }
+        if (!hasBaseplate) sb.append(partXml(baseplate())).append('\n')
+        sb.append(partXml(spawn())).append('\n')
+        return wrap(sb.toString(), null)
+    }
+}
+
+data class RobloxTarget(val apiKey: String, val universeId: String, val placeId: String) {
+    val complete get() = apiKey.isNotBlank() && universeId.isNotBlank() && placeId.isNotBlank()
+}
+
+/** Stores the Open Cloud API key encrypted on the phone. */
+class RobloxSettings(context: Context) {
+    private val prefs: SharedPreferences = try {
+        val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        EncryptedSharedPreferences.create(
+            context, "roblox_secure", key,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    } catch (e: Exception) {
+        // Some phones have a broken keystore. Fall back to app-private storage.
+        context.getSharedPreferences("roblox_plain", Context.MODE_PRIVATE)
+    }
+
+    fun load() = RobloxTarget(
+        prefs.getString("apiKey", "") ?: "",
+        prefs.getString("universeId", "") ?: "",
+        prefs.getString("placeId", "") ?: "",
+    )
+
+    fun save(t: RobloxTarget) {
+        prefs.edit()
+            .putString("apiKey", t.apiKey.trim())
+            .putString("universeId", t.universeId.trim())
+            .putString("placeId", t.placeId.trim())
+            .apply()
+    }
+}
+
+/** Publishes a place through Roblox Open Cloud (Place Publishing API). */
+object RobloxPublisher {
+    sealed interface Result {
+        data class Ok(val version: Int?) : Result
+        data class Failed(val message: String) : Result
+    }
+
+    suspend fun publish(target: RobloxTarget, rbxlx: String): Result = withContext(Dispatchers.IO) {
+        if (!target.universeId.all { it.isDigit() } || !target.placeId.all { it.isDigit() }) {
+            return@withContext Result.Failed("Universe ID and Place ID should be numbers.")
+        }
+        val url = URL("https://apis.roblox.com/universes/v1/${target.universeId}/places/${target.placeId}/versions?versionType=Published")
+        val conn = url.openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 60_000
+            conn.setRequestProperty("x-api-key", target.apiKey.trim())
+            conn.setRequestProperty("Content-Type", "application/xml")
+            conn.outputStream.use { it.write(rbxlx.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code in 200..299) {
+                val version = runCatching { JSONObject(body).getInt("versionNumber") }.getOrNull()
+                Result.Ok(version)
+            } else {
+                val detail = runCatching { JSONObject(body).optString("message") }.getOrNull()?.takeIf { it.isNotBlank() } ?: body.take(300)
+                val hint = when (code) {
+                    401 -> "The API key was rejected. Check you copied all of it."
+                    403 -> "The key isn't allowed to publish to this experience. Give it universe-places write access for this experience, and check the IP restrictions on the key."
+                    404 -> "Roblox couldn't find that universe/place. Check both IDs."
+                    409 -> "Roblox says the place is busy. Try again in a moment."
+                    429 -> "Too many requests. Wait a minute and try again."
+                    else -> null
+                }
+                Result.Failed(listOfNotNull("Roblox answered $code.", hint, detail.takeIf { it.isNotBlank() }).joinToString(" "))
+            }
+        } catch (e: java.io.IOException) {
+            Result.Failed("Couldn't reach Roblox: ${e.message ?: e.javaClass.simpleName}. Are you online?")
+        } finally {
+            conn.disconnect()
+        }
+    }
+}

@@ -1,0 +1,154 @@
+package com.codr.app.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class Level(val key: String, val label: String) {
+    BEGINNER("beginner", "Beginner"),
+    INTERMEDIATE("intermediate", "Intermediate"),
+    ADVANCED("advanced", "Advanced");
+
+    companion object {
+        fun of(key: String) = entries.first { it.key == key }
+    }
+}
+
+sealed interface Block {
+    data class Paragraph(val text: String) : Block
+    data class Heading(val text: String) : Block
+    data class Code(val lang: String, val code: String) : Block
+    data class Tip(val text: String) : Block
+    data class Bullets(val ordered: Boolean, val items: List<String>) : Block
+}
+
+data class Question(
+    val text: String,
+    val code: String?,
+    val options: List<String>,
+    val answer: Int,
+    val explain: String?,
+    val level: Level?,
+)
+
+data class Requirement(val regex: Regex, val message: String)
+
+data class Exercise(
+    val prompt: List<Block>,
+    val starter: String,
+    val solution: String,
+    val output: String?,
+    val contains: String?,
+    val require: List<Requirement>,
+    val hint: String?,
+)
+
+data class Lesson(
+    val id: String,
+    val level: Level,
+    val title: String,
+    val body: List<Block>,
+    val exercise: Exercise?,
+    val quiz: List<Question>,
+)
+
+data class CourseInfo(
+    val language: String,
+    val name: String,
+    val blurb: String,
+    val runnable: Boolean,
+    val lessonCount: Int,
+)
+
+data class Course(
+    val info: CourseInfo,
+    val lessons: List<Lesson>,
+    val placement: List<Question>,
+) {
+    fun lessonsAt(level: Level) = lessons.filter { it.level == level }
+}
+
+/** Loads the course JSON files that tools/build_content.py writes into assets. */
+class CourseRepository(private val context: Context) {
+    private val cache = HashMap<String, Course>()
+
+    val index: List<CourseInfo> by lazy {
+        val arr = JSONArray(read("courses/index.json"))
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            CourseInfo(
+                language = o.getString("language"),
+                name = o.getString("name"),
+                blurb = o.optString("blurb"),
+                runnable = o.getBoolean("runnable"),
+                lessonCount = o.getInt("lessons"),
+            )
+        }
+    }
+
+    fun info(language: String) = index.first { it.language == language }
+
+    @Synchronized
+    fun course(language: String): Course = cache.getOrPut(language) {
+        val o = JSONObject(read("courses/$language.json"))
+        Course(
+            info = info(language),
+            lessons = o.getJSONArray("lessons").map { parseLesson(it) },
+            placement = o.getJSONArray("placement").map { parseQuestion(it) },
+        )
+    }
+
+    private fun read(path: String) =
+        context.assets.open(path).bufferedReader().use { it.readText() }
+
+    private fun parseLesson(o: JSONObject) = Lesson(
+        id = o.getString("id"),
+        level = Level.of(o.getString("level")),
+        title = o.getString("title"),
+        body = parseBlocks(o.getJSONArray("body")),
+        exercise = o.optJSONObject("exercise")?.let { parseExercise(it) },
+        quiz = o.optJSONArray("quiz")?.map { parseQuestion(it) } ?: emptyList(),
+    )
+
+    private fun parseExercise(o: JSONObject) = Exercise(
+        prompt = parseBlocks(o.getJSONArray("prompt")),
+        starter = o.optString("starter"),
+        solution = o.getString("solution"),
+        output = o.optStringOrNull("output"),
+        contains = o.optStringOrNull("contains"),
+        require = o.optJSONArray("require")?.map {
+            Requirement(Regex(it.getString("re"), RegexOption.DOT_MATCHES_ALL), it.getString("msg"))
+        } ?: emptyList(),
+        hint = o.optStringOrNull("hint"),
+    )
+
+    private fun parseQuestion(o: JSONObject): Question {
+        val opts = o.getJSONArray("options")
+        return Question(
+            text = o.getString("q"),
+            code = o.optStringOrNull("code"),
+            options = (0 until opts.length()).map { opts.getString(it) },
+            answer = o.getInt("answer"),
+            explain = o.optStringOrNull("explain"),
+            level = o.optStringOrNull("level")?.let { Level.of(it) },
+        )
+    }
+
+    private fun parseBlocks(arr: JSONArray): List<Block> = arr.map { b ->
+        when (b.getString("t")) {
+            "p" -> Block.Paragraph(b.getString("text"))
+            "h" -> Block.Heading(b.getString("text"))
+            "code" -> Block.Code(b.optString("lang"), b.getString("text"))
+            "tip" -> Block.Tip(b.getString("text"))
+            "list" -> {
+                val items = b.getJSONArray("items")
+                Block.Bullets(b.optBoolean("ordered"), (0 until items.length()).map { items.getString(it) })
+            }
+            else -> Block.Paragraph(b.optString("text"))
+        }
+    }
+}
+
+private fun <T> JSONArray.map(f: (JSONObject) -> T): List<T> = (0 until length()).map { f(getJSONObject(it)) }
+
+private fun JSONObject.optStringOrNull(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null
