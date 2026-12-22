@@ -49,21 +49,30 @@ data class ChatTurn(val fromUser: Boolean, val text: String)
 class ClaudeException(message: String) : Exception(message)
 
 /** Talks to Claude through the official Anthropic Java SDK. */
-class Claude(private val settings: ClaudeSettings) {
+class Claude(
+    private val apiKey: () -> String,
+    private val modelChoice: () -> ClaudeModel,
+    /** Only set in tests, to talk to a fake server. */
+    private val baseUrl: String? = null,
+) {
+    constructor(settings: ClaudeSettings) : this({ settings.apiKey }, { settings.model })
+
     @Volatile private var cached: Pair<String, AnthropicClient>? = null
 
     fun client(): AnthropicClient {
-        val key = settings.apiKey
+        val key = apiKey()
         if (key.isBlank()) throw ClaudeException("Add an Anthropic API key in Settings → Claude first.")
         cached?.let { (k, c) -> if (k == key) return c }
-        val c = AnthropicOkHttpClient.builder().apiKey(key).build()
+        val b = AnthropicOkHttpClient.builder().apiKey(key)
+        if (baseUrl != null) b.baseUrl(baseUrl)
+        val c = b.build()
         cached = key to c
         return c
     }
 
     /** Request settings shared by every call: the chosen model, medium effort, and refusal fallbacks. */
     fun baseParams(system: String, maxTokens: Long = 16000L): MessageCreateParams.Builder {
-        val model = settings.model
+        val model = modelChoice()
         val b = MessageCreateParams.builder()
             .model(model.id)
             .maxTokens(maxTokens)
@@ -103,7 +112,7 @@ class Claude(private val settings: ClaudeSettings) {
         } catch (e: UnauthorizedException) {
             throw ClaudeException("Anthropic didn't accept the API key. Check it in Settings → Claude.")
         } catch (e: PermissionDeniedException) {
-            throw ClaudeException("This API key isn't allowed to use ${settings.model.label}. Try another model in Settings.")
+            throw ClaudeException("This API key isn't allowed to use ${modelChoice().label}. Try another model in Settings.")
         } catch (e: RateLimitException) {
             throw ClaudeException("Too many requests right now. Wait a moment and try again.")
         } catch (e: AnthropicServiceException) {

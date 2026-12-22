@@ -58,6 +58,7 @@ android {
                 it.systemProperty("roborazzi.test.record", "true")
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.maxHeapSize = "3g"
+                System.getenv("CODR_MCP_CLIENT")?.let { c -> it.environment("CODR_MCP_CLIENT", c) }
             }
         }
     }
@@ -93,6 +94,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // Claude (Explain button, Ask Bit, the workspace assistant)
     implementation("com.anthropic:anthropic-java:3.26.0")
+    // optional public tunnel for a claude.ai connector (SSH reverse tunnel)
+    implementation("com.github.mwiede:jsch:2.28.9")
 
     testImplementation("junit:junit:4.13.2")
     // desktop ZSTD for reading .rbxl files in tests (the app uses its own native decoder)

@@ -12,6 +12,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.NavigationBarItem
@@ -54,7 +56,27 @@ class AppState(context: Context) {
     val runners = Runners(appContext)
     val projects = com.codr.app.project.ProjectStore(appContext)
     val claudeSettings = com.codr.app.ai.ClaudeSettings(appContext)
+
+    /** Projects currently loaded, shared by the workspace screen and Claude's tools. */
+    private val openProjects = HashMap<String, com.codr.app.project.Project>()
+
+    /** Bumped when something other than the screen (Claude, MCP) changes a project. */
+    var projectEdits by androidx.compose.runtime.mutableIntStateOf(0)
+
+    fun openProject(id: String): com.codr.app.project.Project? =
+        openProjects[id] ?: projects.load(id)?.also { openProjects[id] = it }
+
+    fun rememberProject(p: com.codr.app.project.Project) {
+        openProjects[p.id] = p
+    }
     val claude = com.codr.app.ai.Claude(claudeSettings)
+    val workspaceTools by lazy { com.codr.app.ai.WorkspaceTools(this) }
+    val assistant by lazy { com.codr.app.ai.WorkspaceAssistant(claude, workspaceTools) }
+
+    /** The MCP server, while it's switched on in Settings. */
+    var mcp by androidx.compose.runtime.mutableStateOf<com.codr.app.ai.McpServer?>(null)
+    var tunnel by androidx.compose.runtime.mutableStateOf<com.codr.app.ai.PublicTunnel?>(null)
+    var tunnelUrl by androidx.compose.runtime.mutableStateOf<String?>(null)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val stack = mutableStateListOf<Screen>(Screen.Home)

@@ -25,6 +25,18 @@ Not published anywhere; build it yourself and sideload the APK.
   `Player`, a character `Model` with a `Humanoid` (Health, WalkSpeed, JumpPower, Died) and body parts, so kill bricks,
   checkpoints and speed pads work the way they do in Roblox. Falling off the map or reaching 0 health respawns you
   after `Players.RespawnTime`
+- Projects in the 3D Workspace: an Explorer like Roblox Studio's, many scripts per game (Script, LocalScript,
+  ModuleScript with `require`), everything saved automatically. Open `.rbxl`/`.rbxlx` files saved from Roblox Studio
+  (parts, scripts, GUIs and values load; meshes show as blocks, terrain isn't shown) and export whole projects back
+- Roblox features for making real games: ScreenGuis (Frame, TextLabel, TextButton), leaderstats, ClickDetector,
+  ProximityPrompt, RemoteEvent/RemoteFunction, Bindables, DataStoreService (saved on the phone per project),
+  CollectionService tags, `workspace:Raycast`, TweenService, Players and characters
+- A game-style look: Bit the mascot, a lesson path, XP and levels, a daily XP goal, chunky buttons
+- Explain buttons on quiz answers, exercise results and lesson code: written explanations offline, and follow-up
+  questions to Claude when you add your own Anthropic API key (Settings → Claude)
+- Ask Bit in the 3D Workspace: Claude reads and edits your project and runs it, using your API key
+- An MCP server (Settings → Connect Claude) so Claude Desktop or Claude Code on the same Wi-Fi can build in the
+  workspace, plus an experimental public tunnel for claude.ai connectors
 - Light and dark theme follow the phone setting
 
 All languages ship inside the APK; "Install" in the app sets a language up on the phone and tests it.
@@ -68,5 +80,6 @@ The steps are in the app under Settings → Publish to Roblox. Publishing replac
 
 ## Licenses
 
-Luau: MIT (`app/src/main/cpp/luau/LICENSE.txt`). JetBrains Mono: SIL OFL (`licenses/`).
+Luau: MIT (`app/src/main/cpp/luau/LICENSE.txt`). zstd: BSD (`app/src/main/cpp/zstd/LICENSE`).
+JetBrains Mono and Nunito: SIL OFL (`licenses/`). Test place files from rbx-test-files: MIT.
 Chaquopy: MIT. Codr is not affiliated with Roblox.

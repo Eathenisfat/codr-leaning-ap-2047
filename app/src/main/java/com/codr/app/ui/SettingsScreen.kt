@@ -62,6 +62,9 @@ fun SettingsScreen(state: AppState) {
             com.codr.app.ai.ClaudeSettingsSection(state)
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            com.codr.app.ai.McpSection(state)
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             RobloxSettingsSection(state)
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

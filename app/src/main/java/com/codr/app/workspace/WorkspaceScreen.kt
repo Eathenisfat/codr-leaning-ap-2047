@@ -162,11 +162,11 @@ fun WorkspaceScreen(state: AppState, projectId: String?, initialCode: String?) {
     val store = state.projects
     val project = remember(projectId, initialCode) {
         when {
-            projectId != null -> store.load(projectId)
-            initialCode != null -> Project.blank("Playground script", initialCode).also { store.saveNow(it) }
-            else -> state.progress.lastProject()?.let { store.load(it) }
-                ?: store.list().firstOrNull()?.let { store.load(it.id) }
-                ?: Project.blank("My first game", loadExample(context, "01_tower")).also { store.saveNow(it) }
+            projectId != null -> state.openProject(projectId)
+            initialCode != null -> Project.blank("Playground script", initialCode).also { store.saveNow(it); state.rememberProject(it) }
+            else -> state.progress.lastProject()?.let { state.openProject(it) }
+                ?: store.list().firstOrNull()?.let { state.openProject(it.id) }
+                ?: Project.blank("My first game", loadExample(context, "01_tower")).also { store.saveNow(it); state.rememberProject(it) }
         }
     }
     if (project == null) {
@@ -221,12 +221,18 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
         store.autosave(project)
     }
 
+    // Claude (in the app or over MCP) can change the project; redraw when it does
+    LaunchedEffect(state.projectEdits) { if (state.projectEdits > 0) version++ }
     val openScript: Node? = selected?.let { project.findById(it) }?.takeIf { it.isScript }
-    var code by remember(openScript?.id) {
+    var code by remember(openScript?.id, state.projectEdits) {
         mutableStateOf(TextFieldValue(openScript?.source ?: "", TextRange(0)))
     }
 
-    LaunchedEffect(project.id) { state.progress.setLastProject(project.id) }
+    LaunchedEffect(project.id) {
+        state.progress.setLastProject(project.id)
+        state.workspaceTools.currentProjectId = project.id
+    }
+    var askBit by remember { mutableStateOf(false) }
 
     fun run(play: Boolean) {
         if (running) {
@@ -302,10 +308,11 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar(project.name, onBack = { state.back() }) {
-            TextButton(onClick = { state.go(Screen.Projects) }) { Text("Projects") }
+            TextButton(onClick = { askBit = true }) { Text("Ask Bit") }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("All projects") }, onClick = { menu = false; state.go(Screen.Projects) })
                     DropdownMenuItem(text = { Text("Rename project") }, onClick = { menu = false; renaming = true })
                     DropdownMenuItem(text = { Text("Save as Roblox place file") }, onClick = { menu = false; exportDialog = "save" })
                     DropdownMenuItem(text = { Text("Publish to Roblox") }, onClick = { menu = false; publishStatus = null; exportDialog = "publish" })
@@ -457,6 +464,8 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
             }
         }
     }
+
+    if (askBit) AssistantSheet(state, project.id, onDismiss = { askBit = false })
 
     if (renaming) {
         var text by remember { mutableStateOf(project.name) }
