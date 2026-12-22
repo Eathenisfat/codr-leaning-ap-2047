@@ -93,6 +93,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
     testImplementation("junit:junit:4.13.2")
+    // desktop ZSTD for reading .rbxl files in tests (the app uses its own native decoder)
+    testImplementation("com.github.luben:zstd-jni:1.6.0-3")
+    // the real org.json for plain JVM tests (Android's copy is only stubs there)
+    testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.52.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.52.0")

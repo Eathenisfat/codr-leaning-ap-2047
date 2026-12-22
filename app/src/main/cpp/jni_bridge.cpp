@@ -51,6 +51,9 @@ public:
         mPos = env->GetMethodID(c, "partPosition", "(I)[D");
         mPoll = env->GetMethodID(c, "pollTouches", "()[I");
         mChar = env->GetMethodID(c, "charCommand", "(Ljava/lang/String;[D)[D");
+        mEvents = env->GetMethodID(c, "pollEvents", "()[Ljava/lang/String;");
+        mGui = env->GetMethodID(c, "onGui", "(Ljava/lang/String;Ljava/lang/String;)V");
+        mStore = env->GetMethodID(c, "store", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
         env->DeleteLocalRef(c);
     }
 
@@ -117,6 +120,41 @@ public:
         return out;
     }
 
+    std::vector<std::string> pollEvents() override {
+        auto arr = (jobjectArray)env->CallObjectMethod(host, mEvents);
+        if (clearException() || !arr)
+            return {};
+        jsize n = env->GetArrayLength(arr);
+        std::vector<std::string> out;
+        for (jsize i = 0; i < n; i++) {
+            auto s = (jstring)env->GetObjectArrayElement(arr, i);
+            out.push_back(toStd(env, s));
+            env->DeleteLocalRef(s);
+        }
+        env->DeleteLocalRef(arr);
+        return out;
+    }
+
+    void gui(const std::string& cmd, const std::string& data) override {
+        jstring a = toJava(env, cmd);
+        jstring b = toJava(env, data);
+        env->CallVoidMethod(host, mGui, a, b);
+        env->DeleteLocalRef(a);
+        env->DeleteLocalRef(b);
+        clearException();
+    }
+
+    std::string store(const std::string& op, const std::string& name, const std::string& key, const std::string& value) override {
+        jstring a = toJava(env, op), b = toJava(env, name), c = toJava(env, key), d = toJava(env, value);
+        auto r = (jstring)env->CallObjectMethod(host, mStore, a, b, c, d);
+        env->DeleteLocalRef(a); env->DeleteLocalRef(b); env->DeleteLocalRef(c); env->DeleteLocalRef(d);
+        if (clearException() || !r)
+            return "";
+        std::string out = toStd(env, r);
+        env->DeleteLocalRef(r);
+        return out;
+    }
+
 private:
     bool clearException() {
         if (env->ExceptionCheck()) {
@@ -128,7 +166,7 @@ private:
 
     JNIEnv* env;
     jobject host;
-    jmethodID mOut, mPart, mRemove, mPos, mPoll, mChar;
+    jmethodID mOut, mPart, mRemove, mPos, mPoll, mChar, mEvents, mGui, mStore;
 };
 
 } // namespace
@@ -148,13 +186,13 @@ JNIEXPORT void JNICALL Java_com_codr_app_run_LuauNative_freeCancelToken(JNIEnv*,
 }
 
 JNIEXPORT jboolean JNICALL Java_com_codr_app_run_LuauNative_run(
-    JNIEnv* env, jclass, jstring shim, jstring code, jint mode, jdouble budget, jlong token, jobject host) {
+    JNIEnv* env, jclass, jstring shim, jstring code, jint mode, jdouble budget, jlong token, jobject host, jstring project) {
     JniHost h(env, host);
     codr::RunOptions opts;
     opts.mode = mode;
     opts.budgetSeconds = budget;
     auto* cancel = reinterpret_cast<std::atomic<bool>*>(token);
-    return codr::runScript(h, toStd(env, shim), toStd(env, code), opts, *cancel) ? JNI_TRUE : JNI_FALSE;
+    return codr::runScript(h, toStd(env, shim), toStd(env, code), opts, *cancel, toStd(env, project)) ? JNI_TRUE : JNI_FALSE;
 }
 
 } // extern "C"

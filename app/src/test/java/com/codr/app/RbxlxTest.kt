@@ -45,3 +45,36 @@ class RbxlxTest {
         assertTrue(xml.contains("<Color3uint8 name=\"Color3uint8\">4294901760</Color3uint8>")) // 0xFFFF0000
     }
 }
+
+class ProjectExportTest {
+    @Test
+    fun projectRoundTripsThroughRobloxXml() {
+        val p = com.codr.app.project.Project.blank("Test", "print('hi') -- ]]> & <tag>")
+        val gui = com.codr.app.project.Node("ScreenGui", "HUD").apply {
+            children += com.codr.app.project.Node("TextLabel", "Score").apply {
+                props["Text"] = com.codr.app.project.PropValue.Str("Score: 0")
+                props["Size"] = com.codr.app.project.PropValue.UDim2(0.0, 200.0, 0.0, 50.0)
+                props["BackgroundColor3"] = com.codr.app.project.PropValue.Color(1.0, 0.5, 0.0)
+            }
+        }
+        p.service("StarterGui").children += gui
+        p.renumber()
+        val xml = RbxlxWriter.project(p.roots)
+        val back = com.codr.app.project.PlaceReader { _, _ -> null }.read(xml.toByteArray())
+        val names = ArrayList<String>()
+        for (r in back.roots) r.walk { names.add(it.className + ":" + it.name) }
+        assertTrue(names.containsAll(listOf("Script:Main", "Part:Baseplate", "SpawnLocation:SpawnLocation", "TextLabel:Score")))
+        var main: com.codr.app.project.Node? = null
+        var label: com.codr.app.project.Node? = null
+        var plate: com.codr.app.project.Node? = null
+        for (r in back.roots) r.walk {
+            if (it.name == "Main") main = it
+            if (it.name == "Score") label = it
+            if (it.name == "Baseplate") plate = it
+        }
+        assertEquals("print('hi') -- ]]> & <tag>", main!!.source)
+        assertEquals(com.codr.app.project.PropValue.Str("Score: 0"), label!!.props["Text"])
+        assertEquals(com.codr.app.project.PropValue.UDim2(0.0, 200.0, 0.0, 50.0), label!!.props["Size"])
+        assertEquals(com.codr.app.project.PropValue.Vec3(512.0, 16.0, 512.0), plate!!.props["Size"])
+    }
+}

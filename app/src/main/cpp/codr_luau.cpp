@@ -23,6 +23,7 @@ struct Context {
     bool killed = false;          // set once a timeout fired, stays set
     const char* killReason = nullptr;
     size_t allocated = 0;
+    bool hasProject = false;
 };
 
 Context* ctxOf(lua_State* L) {
@@ -162,6 +163,59 @@ int n_poll(lua_State* L) {
     return 1;
 }
 
+// __compile(source, chunkname, env) -> function | nil, error
+// Compiles one script of a project; env becomes its globals (holds `script`).
+int n_compile(lua_State* L) {
+    size_t len = 0;
+    const char* src = luaL_checklstring(L, 1, &len);
+    std::string name = std::string("=") + luaL_checkstring(L, 2);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    size_t bcSize = 0;
+    lua_CompileOptions opts = {};
+    opts.optimizationLevel = 0;
+    opts.debugLevel = 1;
+    char* bc = luau_compile(src, len, &opts, &bcSize);
+    int status = luau_load(L, name.c_str(), bc, bcSize, 0);
+    free(bc);
+    if (status != 0) {
+        lua_pushnil(L);
+        lua_insert(L, -2);
+        return 2;
+    }
+    lua_pushvalue(L, 3);
+    lua_setfenv(L, -2);
+    return 1;
+}
+
+int n_events(lua_State* L) {
+    std::vector<std::string> ev = ctxOf(L)->host->pollEvents();
+    lua_createtable(L, (int)ev.size(), 0);
+    for (size_t i = 0; i < ev.size(); i++) {
+        lua_pushlstring(L, ev[i].data(), ev[i].size());
+        lua_rawseti(L, -2, (int)i + 1);
+    }
+    return 1;
+}
+
+int n_gui(lua_State* L) {
+    size_t a = 0, b = 0;
+    const char* cmd = luaL_checklstring(L, 1, &a);
+    const char* data = luaL_optlstring(L, 2, "", &b);
+    ctxOf(L)->host->gui(std::string(cmd, a), std::string(data, b));
+    return 0;
+}
+
+int n_store(lua_State* L) {
+    std::string r = ctxOf(L)->host->store(luaL_checkstring(L, 1), luaL_checkstring(L, 2), luaL_checkstring(L, 3), luaL_optstring(L, 4, ""));
+    lua_pushlstring(L, r.data(), r.size());
+    return 1;
+}
+
+int n_hasproject(lua_State* L) {
+    lua_pushboolean(L, ctxOf(L)->hasProject);
+    return 1;
+}
+
 void reg(lua_State* L, const char* name, lua_CFunction fn) {
     lua_pushcfunction(L, fn, name);
     lua_setglobal(L, name);
@@ -183,12 +237,13 @@ bool loadChunk(lua_State* L, const std::string& src, const char* chunkname, int 
 } // namespace
 
 bool runScript(Host& host, const std::string& shimSource, const std::string& userSource,
-               const RunOptions& options, std::atomic<bool>& cancel) {
+               const RunOptions& options, std::atomic<bool>& cancel, const std::string& projectSource) {
     Context ctx;
     ctx.host = &host;
     ctx.cancel = &cancel;
     ctx.options = options;
     ctx.start = Clock::now();
+    ctx.hasProject = !projectSource.empty();
     resetBudget(&ctx);
 
     lua_State* L = lua_newstate(limitedAlloc, &ctx);
@@ -209,12 +264,27 @@ bool runScript(Host& host, const std::string& shimSource, const std::string& use
     reg(L, "__partpos", n_partpos);
     reg(L, "__poll", n_poll);
     reg(L, "__char", n_char);
+    reg(L, "__compile", n_compile);
+    reg(L, "__events", n_events);
+    reg(L, "__gui", n_gui);
+    reg(L, "__store", n_store);
+    reg(L, "__hasproject", n_hasproject);
 
     // The shim defines globals (print, task, Instance, Vector3...) and __codr_run.
     if (!loadChunk(L, shimSource, "=CodrRuntime", 1) || lua_pcall(L, 0, 0, 0) != 0) {
         host.out(OUT_ERROR, std::string("Internal error in runtime: ") + lua_tostring(L, -1));
         lua_close(L);
         return false;
+    }
+
+    // Build the project's instances before locking the globals.
+    if (!projectSource.empty()) {
+        lua_getglobal(L, "__codr_load");
+        if (!loadChunk(L, projectSource, "=Project", 1) || lua_pcall(L, 0, 1, 0) != 0 || lua_pcall(L, 1, 0, 0) != 0) {
+            host.out(OUT_ERROR, std::string("Couldn't load the project: ") + lua_tostring(L, -1));
+            lua_close(L);
+            return false;
+        }
     }
 
     luaL_sandbox(L);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(codr_luau CXX)
+project(codr_luau C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(L ${CMAKE_CURRENT_SOURCE_DIR}/luau)
@@ -11,7 +11,7 @@ file(GLOB LUAU_SRC
     ${L}/Compiler/src/*.cpp
     ${L}/VM/src/*.cpp)
 
-add_library(codrluau SHARED codr_luau.cpp jni_bridge.cpp ${LUAU_SRC})
+add_library(codrluau SHARED codr_luau.cpp jni_bridge.cpp place_codec.cpp zstd/zstddeclib.c ${LUAU_SRC})
 target_include_directories(codrluau PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${L}/Common/include ${L}/Ast/include ${L}/Bytecode/include

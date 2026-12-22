@@ -34,6 +34,35 @@ struct StdoutHost : codr::Host {
         if (cmd == "spawn") pos[(int)a[3]] = {a[0], a[1], a[2]};
         return {};
     }
+    // CODR_EVENTS="30:click 7,60:gui 1" sends events at the given poll counts
+    int eventPolls = 0;
+    std::vector<std::string> pollEvents() override {
+        eventPolls++;
+        std::vector<std::string> out;
+        const char* spec = getenv("CODR_EVENTS");
+        if (!spec) return out;
+        std::stringstream ss(spec);
+        std::string item;
+        while (std::getline(ss, item, ',')) {
+            auto colon = item.find(':');
+            if (colon != std::string::npos && std::stoi(item.substr(0, colon)) == eventPolls)
+                out.push_back(item.substr(colon + 1));
+        }
+        return out;
+    }
+    void gui(const std::string& cmd, const std::string& data) override {
+        std::string d = data;
+        for (auto& ch : d) if (ch == '\t') ch = '|';
+        std::cout << "[gui " << cmd << "]\n" << d << std::endl;
+    }
+    std::map<std::string, std::string> saved;
+    std::string store(const std::string& op, const std::string& name, const std::string& key, const std::string& value) override {
+        std::string k = name + "/" + key;
+        if (op == "set") { saved[k] = value; std::cout << "[store set " << k << " = " << value << "]" << std::endl; }
+        else if (op == "remove") saved.erase(k);
+        else if (saved.count(k)) return saved[k];
+        return "";
+    }
     bool partPosition(int id, double& x, double& y, double& z) override {
         auto it = pos.find(id); if (it == pos.end()) return false;
         x = it->second[0]; y = it->second[1]; z = it->second[2]; return true;
@@ -47,9 +76,13 @@ int main(int argc, char** argv) {
     StdoutHost host;
     codr::RunOptions opts;
     std::string m = argc > 3 ? argv[3] : "";
+    if (m == "--project") m = "--3d";
     opts.mode = m == "--play" ? codr::MODE_PLAY : m == "--3d" ? codr::MODE_3D : codr::MODE_TEXT;
     opts.budgetSeconds = 3;
     std::atomic<bool> cancel{false};
-    bool ok = codr::runScript(host, slurp(argv[1]), slurp(argv[2]), opts, cancel);
+    std::string project;
+    for (int i = 3; i + 1 < argc; i++)
+        if (std::string(argv[i]) == "--project") project = slurp(argv[i + 1]);
+    bool ok = codr::runScript(host, slurp(argv[1]), slurp(argv[2]), opts, cancel, project);
     return ok ? 0 : 1;
 }

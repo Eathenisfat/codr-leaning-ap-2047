@@ -28,6 +28,12 @@ public:
     virtual std::vector<int> pollTouches() { return {}; }
     // Play mode: commands for the walking character (see shim.luau `CHAR`).
     virtual std::vector<double> charCommand(const std::string& cmd, const std::vector<double>& args) { return {}; }
+    // Input from the app since the last call, e.g. "click 12", "prompt 40", "gui 7", "promptdown 40".
+    virtual std::vector<std::string> pollEvents() { return {}; }
+    // Things for the app to show: leaderstats, GUI trees, proximity prompts.
+    virtual void gui(const std::string& cmd, const std::string& data) {}
+    // Saved game data (DataStoreService). op is "get", "set" or "remove". Returns the stored JSON or "".
+    virtual std::string store(const std::string& op, const std::string& name, const std::string& key, const std::string& value) { return ""; }
 };
 
 enum Mode { MODE_TEXT = 0, MODE_3D = 1, MODE_PLAY = 2 };
@@ -42,7 +48,9 @@ struct RunOptions {
 
 // Blocks until the script (and anything it scheduled) finishes, errors or is cancelled.
 // Returns true if it finished without an uncaught error in the main chunk.
+// projectSource, if not empty, is a Luau chunk describing an instance tree (see LuauTreeWriter.kt).
+// Its scripts run instead of userSource.
 bool runScript(Host& host, const std::string& shimSource, const std::string& userSource,
-               const RunOptions& options, std::atomic<bool>& cancel);
+               const RunOptions& options, std::atomic<bool>& cancel, const std::string& projectSource = "");
 
 } // namespace codr

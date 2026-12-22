@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.codr.app.project.PropValue
 import com.codr.app.workspace.Part
 import com.codr.app.workspace.Shape
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +114,89 @@ object RbxlxWriter {
             append("</Item>\n")
         }
         append("</roblox>\n")
+    }
+
+    /** XML type Roblox expects for each property Codr writes; others are left out. */
+    private val PROP_TYPES = mapOf(
+        "Anchored" to "bool", "CanCollide" to "bool", "CanTouch" to "bool", "Locked" to "bool", "Disabled" to "bool",
+        "Visible" to "bool", "TextScaled" to "bool", "TextWrapped" to "bool", "Enabled" to "bool", "ResetOnSpawn" to "bool",
+        "Neutral" to "bool", "RequiresLineOfSight" to "bool", "CharacterAutoLoads" to "bool", "AutoAssignable" to "bool",
+        "Transparency" to "float", "Reflectance" to "float", "BackgroundTransparency" to "float", "TextSize" to "float",
+        "TextTransparency" to "float", "HoldDuration" to "float", "MaxActivationDistance" to "float",
+        "WalkSpeed" to "float", "JumpPower" to "float", "Health" to "float", "MaxHealth" to "float",
+        "Gravity" to "float", "ClockTime" to "float", "Brightness" to "float", "RespawnTime" to "float",
+        "CharacterWalkSpeed" to "float", "CharacterJumpPower" to "float",
+        "ZIndex" to "int", "LayoutOrder" to "int", "DisplayOrder" to "int", "Duration" to "int", "BorderSizePixel" to "int",
+        "Text" to "string", "ActionText" to "string", "ObjectText" to "string", "Image" to "Content",
+    )
+
+    private fun propXml(className: String, name: String, v: PropValue, refOf: (Int) -> String?): String? {
+        fun t(type: String, n: String, body: String) = "<$type name=\"$n\">$body</$type>"
+        return when {
+            name == "Size" && v is PropValue.Vec3 -> t("Vector3", "size", "<X>${num(v.x)}</X><Y>${num(v.y)}</Y><Z>${num(v.z)}</Z>")
+            name == "Color" && v is PropValue.Color -> {
+                val c = (0xFF shl 24) or ((v.r * 255).roundToInt().coerceIn(0, 255) shl 16) or
+                    ((v.g * 255).roundToInt().coerceIn(0, 255) shl 8) or (v.b * 255).roundToInt().coerceIn(0, 255)
+                t("Color3uint8", "Color3uint8", c.toUInt().toString())
+            }
+            name == "Shape" && v is PropValue.EnumNum -> t("token", "shape", v.v.toString())
+            name == "Material" && v is PropValue.EnumNum -> t("token", "Material", v.v.toString())
+            v is PropValue.CFrame -> {
+                val names = listOf("R00", "R01", "R02", "R10", "R11", "R12", "R20", "R21", "R22")
+                t("CoordinateFrame", name, "<X>${num(v.x)}</X><Y>${num(v.y)}</Y><Z>${num(v.z)}</Z>" +
+                    (0..8).joinToString("") { "<${names[it]}>${num(v.r[it])}</${names[it]}>" })
+            }
+            v is PropValue.UDim2 -> t("UDim2", name, "<XS>${num(v.xs)}</XS><XO>${v.xo.roundToInt()}</XO><YS>${num(v.ys)}</YS><YO>${v.yo.roundToInt()}</YO>")
+            v is PropValue.UDim -> t("UDim", name, "<S>${num(v.s)}</S><O>${v.o.roundToInt()}</O>")
+            v is PropValue.Vec2 -> t("Vector2", name, "<X>${num(v.x)}</X><Y>${num(v.y)}</Y>")
+            v is PropValue.Vec3 -> t("Vector3", name, "<X>${num(v.x)}</X><Y>${num(v.y)}</Y><Z>${num(v.z)}</Z>")
+            v is PropValue.Color -> t("Color3", name, "<R>${num(v.r)}</R><G>${num(v.g)}</G><B>${num(v.b)}</B>")
+            v is PropValue.Ref -> refOf(v.id)?.let { t("Ref", name, it) }
+            name == "Tags" && v is PropValue.Str -> t("BinaryString", "Tags", java.util.Base64.getEncoder().encodeToString(v.v.toByteArray()))
+            name == "Value" -> when (v) {
+                is PropValue.Str -> t("string", name, esc(v.v))
+                is PropValue.Bool -> t("bool", name, v.v.toString())
+                is PropValue.Num -> if (className == "IntValue") t("int64", name, v.v.toLong().toString()) else t("double", name, num(v.v))
+                else -> null
+            }
+            else -> {
+                val type = PROP_TYPES[name] ?: return null
+                when (v) {
+                    is PropValue.Bool -> t(type, name, v.v.toString())
+                    is PropValue.Num -> t(type, name, if (type == "int") v.v.roundToInt().toString() else num(v.v))
+                    is PropValue.Str -> t(type, name, if (type == "Content") "<url>${esc(v.v)}</url>" else esc(v.v))
+                    is PropValue.EnumNum -> t("token", name, v.v.toString())
+                    else -> null
+                }
+            }
+        }
+    }
+
+    /** The whole project: every service, part, GUI and script, ready for Roblox Studio. */
+    @Synchronized
+    fun project(roots: List<com.codr.app.project.Node>): String {
+        nextRef = 0
+        val refs = HashMap<Int, String>()
+        for (r in roots) r.walk { refs[it.id] = ref() }
+        val sb = StringBuilder()
+        sb.append("<roblox xmlns:xmime=\"http://www.w3.org/2005/05/xmlmime\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" ")
+        sb.append("xsi:noNamespaceSchemaLocation=\"http://www.roblox.com/roblox.xsd\" version=\"4\">\n")
+        sb.append("<External>null</External><External>nil</External>\n")
+        fun item(n: com.codr.app.project.Node) {
+            sb.append("<Item class=\"${esc(n.className)}\" referent=\"${refs[n.id]}\"><Properties>")
+            sb.append("<string name=\"Name\">${esc(n.name)}</string>")
+            n.source?.let { sb.append("<ProtectedString name=\"Source\">${cdata(it)}</ProtectedString>") }
+            if (n.className == "Part" || n.className == "SpawnLocation") {
+                sb.append("<token name=\"TopSurface\">0</token><token name=\"BottomSurface\">0</token>")
+            }
+            for ((k, v) in n.props) propXml(n.className, k, v) { refs[it] }?.let { sb.append(it) }
+            sb.append("</Properties>\n")
+            for (c in n.children) item(c)
+            sb.append("</Item>\n")
+        }
+        for (r in roots) item(r)
+        sb.append("</roblox>\n")
+        return sb.toString()
     }
 
     @Synchronized
