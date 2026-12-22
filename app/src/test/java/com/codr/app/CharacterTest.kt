@@ -98,4 +98,40 @@ class CharacterTest {
         assertFalse(s.character!!.alive)
         assertTrue(s.snapshot().none { it.isCharacter })
     }
+
+    @Test
+    fun bodyIsDrawnAroundTheCharacter() {
+        val s = scene()
+        s.spawn(5.0, 3.0, -7.0)
+        s.run(0.5)
+        val c = s.character!!
+        val body = s.snapshot().filter { it.isCharacter }.associateBy { it.id }
+        assertEquals(7, body.size)
+        val head = body[101]!!
+        val torso = body[102]!!
+        val leg = body[105]!!
+        assertEquals(c.pos[1] + 1.5, head.pos[1], 0.01)
+        assertEquals(c.pos[1], torso.pos[1], 0.01)
+        assertEquals(c.pos[1] - 2.0, leg.pos[1], 0.2)
+        assertEquals(5.0, torso.pos[0], 0.01)
+        assertEquals(-7.0, torso.pos[2], 0.01)
+        // feet rest on the baseplate (top at y = 0), not inside it
+        assertTrue(leg.pos[1] - 1.0 > -0.2)
+        // scripts reading a body part's position get the same answer
+        assertEquals(head.pos[1], s.position(101)!![1], 0.01)
+    }
+
+    @Test
+    fun walkingMovesTheBody() {
+        val s = scene()
+        s.spawn(0.0, 3.0, 0.0)
+        s.run(0.3)
+        val c = s.character!!
+        c.inputX = 1.0
+        s.run(1.0)
+        // WalkSpeed 16 for one second
+        assertEquals(16.0, c.pos[0], 0.6)
+        val torso = s.snapshot().first { it.id == 102 }
+        assertEquals(c.pos[0], torso.pos[0], 0.01)
+    }
 }

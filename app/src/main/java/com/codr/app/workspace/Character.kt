@@ -148,11 +148,13 @@ class CharacterSim(
             val oz = dy * s
             val localY = ly + pivotY + oy
             val localZ = oz
+            // computed out here: inside `apply` below, `pos` would mean the new Part's position
             val wx = pos[0] + lx * cosF + localZ * sinF
+            val wy = pos[1] + localY
             val wz = pos[2] - lx * sinF + localZ * cosF
             return Part(id).apply {
                 isCharacter = true
-                this.pos[0] = wx; this.pos[1] = pos[1] + localY; this.pos[2] = wz
+                this.pos[0] = wx; this.pos[1] = wy; this.pos[2] = wz
                 size[0] = sx; size[1] = sy; size[2] = sz
                 // R = Ry(facing) * Rx(angle)
                 rot[0] = cosF; rot[1] = sinF * s; rot[2] = sinF * c
