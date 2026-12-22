@@ -117,6 +117,7 @@ output:
 Hello, Roblox!
 ```
 hint: Use print with the text inside double quotes. Check the comma and the exclamation mark.
+why: `print` takes whatever is in the brackets and writes it to the Output. The quotes make `Hello, Roblox!` a string, so it's printed exactly as written, comma and exclamation mark included.
 
 --- quiz
 ? What happens to a line that starts with `--`?
@@ -181,6 +182,7 @@ output:
 ```
 require: local\s+health :: Create the variable with `local health = 100`.
 hint: `health = health - 25` or `health -= 25` both work.
+why: `local health = 100` creates a box called health holding 100. `health -= 25` is short for `health = health - 25`: Luau reads the old value, subtracts 25, and stores 75 back in the same box. `print(health)` then shows the current value.
 
 --- quiz
 ? What does `typeof(true)` give?
@@ -249,6 +251,7 @@ Level 7 reached!
 ```
 require: level\s*[}.] :: Use the `level` variable in your message, with `..` or backticks.
 hint: Try print(`Level {level} reached!`) with backticks.
+why: Backticks make an interpolated string: anything inside `{}` is worked out and put into the text. So `{level}` becomes 7. Using the variable instead of typing 7 means the message stays right if the level changes.
 
 --- quiz
 ? What does `print(10 % 3)` show?
@@ -320,6 +323,7 @@ Silver
 require: elseif :: Use `elseif` for the middle case.
 require: else\s :: Use `else` for the last case.
 hint: Check the biggest number first: if score >= 100 then ... elseif score >= 50 then ... else ... end
+why: Luau checks each condition from the top and runs only the first one that's true. 72 isn't >= 100, so Gold is skipped; 72 is >= 50, so Silver prints and the rest is skipped. The order matters: if you checked >= 50 first, a score of 120 would wrongly say Silver.
 
 --- quiz
 ? Which of these counts as false in an if statement?
@@ -384,6 +388,7 @@ output:
 ```
 require: for\s :: Use a for loop.
 hint: A step of 2: for i = 2, 10, 2 do
+why: `for i = 2, 10, 2 do` starts i at 2, adds the step (2) each time, and stops after 10. So the body runs with 2, 4, 6, 8, 10, printing each one.
 
 --- quiz
 ? How many times does `for i = 1, 3 do` run?
@@ -459,6 +464,7 @@ output:
 ```
 require: return :: Your function should `return` the answer.
 hint: Inside the function: return width * height
+why: Calling `area(4, 5)` sets width to 4 and height to 5 inside the function. `return width * height` sends 20 back to where the function was called, and `print` shows it. Without `return`, the function would give back nil.
 
 --- quiz
 ? What does a function give back if it has no `return`?
@@ -519,6 +525,7 @@ output:
 ```
 require: for\s :: Use a loop to add them up.
 hint: for _, s in ipairs(scores) do total += s end
+why: `total` starts at 0. `ipairs(scores)` goes through the list one item at a time, and `total += s` adds each score: 0+12, +7, +30, +1 = 50. The `_` is the index, which we don't need.
 
 --- quiz
 ? What is `{"a","b","c"}[1]`?
@@ -591,6 +598,7 @@ output:
 ```
 require: pairs|in\s+stats :: Loop through the dictionary with pairs.
 hint: for name, count in pairs(stats) do ... end
+why: `pairs` visits every key/value pair in a dictionary. We only care about the values (the counts), so each one is added to `total`: 3 + 10 + 2 = 15. The order pairs visits them in doesn't matter for a sum.
 
 --- quiz
 ? How do you remove the key `coins` from `player`?
@@ -659,6 +667,7 @@ Lava
 ```
 require: Anchored\s*=\s*true :: Remember to anchor it.
 hint: Set lava.Name, lava.Anchored and lava.Parent before the print line.
+why: `Instance.new("Part")` makes a part that isn't in the game yet. Setting `Name` lets you find it later as `workspace.Lava`, `Anchored = true` stops it falling, and setting `Parent = workspace` is what actually puts it in the world.
 
 --- quiz
 ? When does a new part show up in the game?
@@ -721,6 +730,7 @@ output:
 ```
 require: Magnitude :: Use .Magnitude
 hint: Subtract the two vectors, then take .Magnitude of the result.
+why: Subtracting two Vector3s gives the arrow from one point to the other: (6, 0, 8). `.Magnitude` is that arrow's length, worked out with Pythagoras: √(6² + 8²) = √100 = 10.
 
 --- quiz
 ? Which axis points up in Roblox?
@@ -794,6 +804,7 @@ Coins: 8
 ```
 require: :Connect :: Use :Connect on the Changed event.
 hint: Connect first, then change the value, otherwise nobody is listening yet.
+why: `coins.Changed:Connect(...)` says "run this function every time Value changes", and IntValue's Changed passes the new value. Connecting first matters: changes made before you connect aren't heard. Each assignment then fires the function once.
 
 --- quiz
 ? What does `:Connect` return?
@@ -862,6 +873,7 @@ Go
 ```
 require: task\.wait|wait\( :: Use task.wait between the prints.
 hint: print, task.wait(0.2), print, task.wait(0.2), print
+why: Scripts run top to bottom. `task.wait(0.2)` pauses this script for 0.2 seconds before carrying on, so the three prints come out spaced apart in order instead of all at once.
 
 --- quiz
 ? What does this print first?
@@ -953,6 +965,7 @@ output:
 ```
 require: setmetatable :: Use setmetatable in Counter.new.
 hint: new: local self = setmetatable({}, Counter); self.count = 0; return self
+why: `setmetatable({}, Counter)` makes a new object whose missing keys are looked up in Counter (because `Counter.__index = Counter`). So `c:increment()` finds the function on Counter. The colon passes `c` as `self`, so `self.count += 1` changes that object's own count.
 
 --- quiz
 ? What does `obj:method(5)` mean?
@@ -1017,6 +1030,7 @@ output:
 ```
 require: :\s*number :: Keep the type annotations.
 hint: Loop through prices, add each one to a sum, return the sum.
+why: The annotations (`: {number}`, `: number`) only describe the types; they don't change how the code runs. The loop adds each price to `sum`, and `return sum` gives back 35. Roblox Studio uses the annotations to warn you about mistakes like passing a string.
 
 --- quiz
 ? What does `rare: boolean?` mean?
@@ -1092,6 +1106,7 @@ output:
 40
 ```
 hint: return function(x) return x * n end
+why: Each call to `makeMultiplier` creates a new function that remembers its own `n`. `triple` remembers 3 and `times8` remembers 8, so `triple(5)` is 15 and `times8(5)` is 40, even though makeMultiplier finished running long ago.
 
 --- quiz
 ? What prints?
@@ -1171,6 +1186,7 @@ Error: cannot divide by zero
 ```
 require: pcall :: Use pcall.
 hint: local ok, err = pcall(divide, 10, 0)
+why: `pcall(divide, 10, 0)` runs divide safely. When it hits `error(...)`, the error is caught instead of stopping the script: pcall returns `false` and the message. Checking `if not ok` lets you print a friendly message and keep going.
 
 --- quiz
 ? What does `pcall(function() return 5 end)` return?
@@ -1238,6 +1254,7 @@ output:
 ```
 require: TweenService:Create :: Use TweenService:Create.
 hint: Create the tween, call :Play(), then tween.Completed:Wait() before printing.
+why: TweenService changes a property a little bit every frame until it reaches the goal. `:Play()` starts it, and `tween.Completed:Wait()` pauses the script until it's finished, so by the time `print` runs, Transparency is exactly 1.
 
 --- quiz
 ? What does `tween.Completed:Wait()` do?

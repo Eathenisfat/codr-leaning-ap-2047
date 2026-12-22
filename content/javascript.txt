@@ -110,6 +110,7 @@ output:
 JavaScript works!
 ```
 hint: console.log("...") with the exact text.
+why: `console.log` writes whatever you give it to the console. The text is in quotes, so it's a string and is printed exactly as written.
 
 --- quiz
 ? Which is a JavaScript comment?
@@ -164,6 +165,7 @@ Total: 45
 require: const\s :: Use const for the price.
 require: ` :: Use a template literal with backticks.
 hint: console.log(`Total: ${price * quantity}`);
+why: `const price` can never be reassigned, which suits a fixed price; `let quantity` could change later. In the template literal, `${price * quantity}` is worked out (45) and placed into the text.
 
 --- quiz
 ? What happens if you reassign a `const`?
@@ -223,6 +225,7 @@ Buzz
 ```
 require: if\s*\( :: Use if statements.
 hint: Check the "both" case first.
+why: 10 % 3 is 1 (not 0), so it isn't divisible by 3; 10 % 5 is 0, so it is divisible by 5. The "both" check comes first so 15 would say FizzBuzz instead of stopping at Fizz. For 10, only the Buzz branch matches.
 
 --- quiz
 ? What does `true && false || true` evaluate to?
@@ -281,6 +284,7 @@ Done
 ```
 require: for\s*\(|while\s*\( :: Use a loop.
 hint: for (let i = 5; i >= 1; i--) { ... }
+why: The loop starts at 5, keeps going while `i >= 1`, and does `i--` after each round, so it logs 5, 4, 3, 2, 1. After the loop ends, the next line logs Done once.
 
 --- quiz
 ? What does `i++` do?
@@ -335,6 +339,7 @@ output:
 ```
 require: => :: Use an arrow function.
 hint: const celsiusToF = (c) => c * 9 / 5 + 32;
+why: An arrow function with a single expression returns it automatically. `celsiusToF(100)` works out 100 × 9 / 5 + 32 = 212.
 
 --- quiz
 ? What does `(x => x + 1)(4)` return?
@@ -386,6 +391,7 @@ output:
 require: filter :: Use filter.
 require: map :: Use map.
 hint: prices.filter(...).map(...) then .join(",")
+why: `filter` keeps prices under 20 ([10, 15, 5]), then `map` turns each into its taxed value, rounded: 11, 17, 6. Each method returns a new array, so they chain. `join(",")` makes the text "11,17,6".
 
 --- quiz
 ? Which method gives a single value from a whole array?
@@ -442,6 +448,7 @@ output:
 {"name":"Lin","score":25}
 ```
 hint: const player = { name: "Lin", score: 0 }; then player.score += 25;
+why: The object starts with score 0; `player.score += 25` changes that property in place. `JSON.stringify` turns the object into JSON text, with keys in the order they were created.
 
 --- quiz
 ? Inside a method like `describe()`, what is `this`?
@@ -497,6 +504,7 @@ Up (2009)
 ```
 require: \{\s*title\s*,\s*year\s*\}\s*= :: Use object destructuring.
 hint: const { title, year } = movie;
+why: `const { title, year } = movie` creates two variables from the object's properties with the same names. The template literal then builds "Up (2009)" from them.
 
 --- quiz
 ? What is `[...[1, 2], ...[3]]`?
@@ -586,6 +594,7 @@ b
 ```
 require: get\s+size :: Make size a getter with `get size()`.
 hint: Make this.items = [] in the constructor and use the array's push/pop.
+why: The constructor gives each Stack its own `items` array. `push` and `pop` just call the array's methods. `get size()` looks like a property from outside (`s.size`) but runs code to return the current length.
 
 --- quiz
 ? What keyword creates an object from a class?
@@ -651,6 +660,7 @@ output:
 setup
 ```
 hint: Keep a `called` flag in once, and check it inside the function you return.
+why: `called` lives inside `once`, and the returned arrow function keeps access to it. The first call sees false, sets it to true and runs fn. Later calls see true and do nothing.
 
 --- quiz
 ? What does this log?
@@ -719,6 +729,7 @@ three
 ```
 require: await :: Use await.
 hint: Mark the function async, and put await before each wait(50).
+why: `await wait(50)` pauses only this async function until the promise resolves, then continues on the next line. So the logs happen in order, 50ms apart, without freezing anything else.
 
 --- quiz
 ? What does this log first?
@@ -788,6 +799,7 @@ Linus
 ```
 require: catch :: Use try/catch.
 hint: Wrap JSON.parse in try, log "bad json" in catch.
+why: `JSON.parse('{oops}')` throws because it isn't valid JSON. The `try` around it means the error jumps to `catch`, which logs "bad json", and the loop continues to the next string.
 
 --- quiz
 ? What property of an Error holds its text?

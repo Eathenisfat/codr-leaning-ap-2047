@@ -14,6 +14,13 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.ViewInAr
+import androidx.compose.material.icons.outlined.Person
 import com.codr.app.data.CourseRepository
 import com.codr.app.data.Progress
 import com.codr.app.run.OutKind
@@ -34,6 +41,8 @@ sealed interface Screen {
     data class Workspace(val projectId: String? = null, val code: String? = null) : Screen
     data object Projects : Screen
     data object Settings : Screen
+    data object Profile : Screen
+    data class LessonDone(val language: String, val lessonId: String, val xp: Int, val accuracy: Int, val nextId: String?) : Screen
 }
 
 enum class InstallState { NOT_INSTALLED, INSTALLING, INSTALLED, FAILED }
@@ -44,6 +53,8 @@ class AppState(context: Context) {
     val progress = Progress(appContext)
     val runners = Runners(appContext)
     val projects = com.codr.app.project.ProjectStore(appContext)
+    val claudeSettings = com.codr.app.ai.ClaudeSettings(appContext)
+    val claude = com.codr.app.ai.Claude(claudeSettings)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val stack = mutableStateListOf<Screen>(Screen.Home)
@@ -56,6 +67,16 @@ class AppState(context: Context) {
     /** Replaces the current screen, e.g. moving to the next lesson. */
     fun replace(screen: Screen) {
         stack[stack.lastIndex] = screen
+    }
+
+    /** The four tabs at the bottom. Switching tabs starts a fresh history. */
+    val tabs = listOf(Screen.Home, Screen.Playground(), Screen.Projects, Screen.Profile)
+
+    fun isTab(s: Screen) = s == Screen.Home || s == Screen.Projects || s == Screen.Profile || s == Screen.Playground()
+
+    fun switchTab(screen: Screen) {
+        stack.clear()
+        stack.add(screen)
     }
 
     fun back(): Boolean {
@@ -115,10 +136,12 @@ fun CodrApp(state: AppState) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BackHandler(enabled = state.stack.size > 1) { state.back() }
             val holder = rememberSaveableStateHolder()
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = state.current,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "screen",
+                modifier = Modifier.weight(1f),
             ) { screen ->
                 holder.SaveableStateProvider(screen.toString()) {
                     when (screen) {
@@ -130,9 +153,42 @@ fun CodrApp(state: AppState) {
                         is Screen.Workspace -> WorkspaceScreen(state, screen.projectId, screen.code)
                         Screen.Projects -> com.codr.app.workspace.ProjectsScreen(state)
                         Screen.Settings -> SettingsScreen(state)
+                        Screen.Profile -> ProfileScreen(state)
+                        is Screen.LessonDone -> LessonDoneScreen(state, screen)
                     }
                 }
             }
+            if (state.stack.size == 1 && state.isTab(state.current)) BottomTabs(state)
+            }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun BottomTabs(state: AppState) {
+    val items = listOf(
+        Triple(Screen.Home, "Learn", androidx.compose.material.icons.Icons.Outlined.School),
+        Triple(Screen.Playground(), "Practice", androidx.compose.material.icons.Icons.Outlined.Code),
+        Triple(Screen.Projects, "Build", androidx.compose.material.icons.Icons.Outlined.ViewInAr),
+        Triple(Screen.Profile, "Profile", androidx.compose.material.icons.Icons.Outlined.Person),
+    )
+    androidx.compose.material3.NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        modifier = Modifier.navigationBarsPadding(),
+    ) {
+        for ((screen, label, icon) in items) {
+            NavigationBarItem(
+                selected = state.current == screen,
+                onClick = { if (state.current != screen) state.switchTab(screen) },
+                icon = { androidx.compose.material3.Icon(icon, contentDescription = null) },
+                label = { androidx.compose.material3.Text(label, style = MaterialTheme.typography.labelMedium) },
+                colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
+            )
         }
     }
 }

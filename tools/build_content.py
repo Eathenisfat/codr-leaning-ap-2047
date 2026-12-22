@@ -196,6 +196,8 @@ def parse_exercise(lines):
             ex["require"].append({"re": rx.strip(), "msg": msg.strip()})
         elif s.startswith("hint:"):
             ex["hint"] = s[5:].strip()
+        elif s.startswith("why:"):
+            ex["why"] = s[4:].strip()
         else:
             prompt.append(lines[i])
         i += 1

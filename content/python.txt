@@ -125,6 +125,7 @@ I am learning Python
 Day 1
 ```
 hint: Two print calls, one per line.
+why: Each `print` call writes its text and then starts a new line, so two calls give two lines. The text must be inside quotes so Python treats it as a string, not as code.
 
 --- quiz
 ? What does `print("a", "b")` show?
@@ -187,6 +188,7 @@ output:
 ```
 require: total\s*= :: Store the answer in a variable called total.
 hint: total = price * tickets
+why: `price * tickets` is worked out first (12 × 3 = 36), then stored in the variable `total`. Printing the variable shows what's stored in it.
 
 --- quiz
 ? What is `type(3.0)`?
@@ -251,6 +253,7 @@ ADA LOVELACE
 ```
 require: upper\( :: Use .upper()
 hint: Join them with a space, then call .upper() on the result.
+why: The f-string `f"{first} {last}"` builds "Ada Lovelace" by putting both variables in with a space between. `.upper()` then returns a capitalised copy of that string, which is what gets printed.
 
 --- quiz
 ? What is `"robot"[1:3]`?
@@ -305,6 +308,7 @@ odd
 require: if\s :: Use an if statement.
 require: % :: The remainder operator % is helpful here.
 hint: A number is even when n % 2 == 0.
+why: `n % 2` is the remainder after dividing by 2: 0 for even numbers, 1 for odd ones. 17 % 2 is 1, so the condition `== 0` is false and the `else` branch prints odd.
 
 --- quiz
 ? Which is the correct way to check equality?
@@ -364,6 +368,7 @@ output:
 ```
 require: for\s|while\s :: Use a loop.
 hint: for i in range(1, 6): and an f-string.
+why: `range(1, 6)` gives 1, 2, 3, 4, 5 (the 6 isn't included). Each time round, the f-string puts the current number and `7 * i` into the text, so you get one line per number.
 
 --- quiz
 ? What numbers does `range(2, 5)` give?
@@ -422,6 +427,7 @@ True
 ```
 require: return :: Return the result.
 hint: You can return the comparison directly: return age >= 18
+why: `age >= 18` is already True or False, so the function can return it directly. 12 >= 18 is False and 30 >= 18 is True, which is exactly what gets printed.
 
 --- quiz
 ? What does `def f(x=1): return x` then `f()` give?
@@ -480,6 +486,7 @@ output:
 [80, 50, 99]
 ```
 hint: Start with passed = [] and append in a loop.
+why: We start with an empty list and look at each score in turn. Only scores that pass the `if` test get `append`ed, so 45 and 12 are left out and the result is [80, 50, 99].
 
 --- quiz
 ? After `a = [1, 2]` and `a.append([3])`, what is `len(a)`?
@@ -536,6 +543,7 @@ output:
 {'b': 1, 'a': 3, 'n': 2}
 ```
 hint: counts[ch] = counts.get(ch, 0) + 1
+why: `counts.get(ch, 0)` gives the current count for a letter, or 0 if it hasn't been seen yet. Adding 1 and storing it back counts each letter. Python dictionaries keep the order keys were first added, so b comes first.
 
 --- quiz
 ? What happens with `d["missing"]` if the key doesn't exist?
@@ -583,6 +591,7 @@ output:
 ```
 require: \[.+for .+ in .+\] :: Use a list comprehension.
 hint: [n.upper() for n in names if n.startswith("A")]
+why: A list comprehension reads like a sentence: "`n.upper()` for each n in names, if n starts with A". The `if` filters first (Ana and Alex; aria starts with a lowercase a), then `.upper()` changes each one that's kept.
 
 --- quiz
 ? What is `[c for c in "hi"]`?
@@ -646,6 +655,7 @@ skip: x
 ```
 require: try: :: Use try/except.
 hint: Put the int() call inside try, and print the skip message in except ValueError.
+why: `int("x")` can't work, so Python raises a ValueError. Because the call is inside `try`, Python jumps to the matching `except` block instead of crashing, prints the skip message, and the loop carries on with the next value.
 
 --- quiz
 ? When does a `finally` block run?
@@ -723,6 +733,7 @@ output:
 Balance: 150
 ```
 hint: Use self.balance in both methods.
+why: `self` is the object the method was called on. `deposit` changes `self.balance`, so the object remembers the new amount. When you `print(acct)`, Python calls `__str__` to decide what text to show.
 
 --- quiz
 ? What is `__init__` for?
@@ -786,6 +797,7 @@ output:
 ```
 require: yield :: Use yield.
 hint: Keep two numbers a, b. Yield a, then set a, b = b, a + b.
+why: `yield` hands back one value and pauses the function right there. Each `next(gen)` resumes it from that point. `a, b = b, a + b` moves along the sequence, so the generator can keep producing Fibonacci numbers forever, one at a time.
 
 --- quiz
 ? Why might you use a generator instead of a list?
@@ -861,6 +873,7 @@ hello
 hello
 ```
 hint: Define a wrapper inside twice that calls func two times, and return the wrapper.
+why: `@twice` means `hello = twice(hello)`. twice returns `wrapper`, a new function that calls the original two times. So calling `hello()` really calls wrapper, which prints hello twice.
 
 --- quiz
 ? `@deco` above `def f(): ...` means the same as...
@@ -923,6 +936,7 @@ Liftoff
 ```
 require: count_down\(n\s*-\s*1\) :: Call count_down from inside itself.
 hint: Base case: when n is 0 print Liftoff. Otherwise print n and call count_down(n - 1).
+why: Each call prints its number and then calls itself with one less. When n reaches 0, the base case prints Liftoff and returns instead of calling again, which stops the chain. Without that base case it would never end.
 
 --- quiz
 ? What is a base case?

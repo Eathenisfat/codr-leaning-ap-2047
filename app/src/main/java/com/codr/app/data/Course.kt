@@ -41,6 +41,8 @@ data class Exercise(
     val contains: String?,
     val require: List<Requirement>,
     val hint: String?,
+    /** Why the solution works, shown by the Explain button. */
+    val why: String? = null,
 )
 
 data class Lesson(
@@ -120,6 +122,7 @@ class CourseRepository(private val context: Context) {
             Requirement(Regex(it.getString("re"), RegexOption.DOT_MATCHES_ALL), it.getString("msg"))
         } ?: emptyList(),
         hint = o.optStringOrNull("hint"),
+        why = o.optStringOrNull("why"),
     )
 
     private fun parseQuestion(o: JSONObject): Question {

@@ -76,18 +76,20 @@ fun PlacementScreen(state: AppState, language: String) {
                     color = extra.muted,
                 )
                 QuestionView(q, language, picked) { picked = it }
-                Button(
+                ChunkyButton(
+                    text = if (index == questions.size - 1) "See result" else "Next",
                     onClick = {
                         answers.add(picked!!)
                         picked = null
                         index++
                         if (index >= questions.size) {
                             state.progress.setPlacement(language, placementLevel(questions, answers))
+                            state.progress.addXp(10)
                         }
                     },
                     enabled = picked != null,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                ) { Text(if (index == questions.size - 1) "See result" else "Next") }
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Text(
                     "Don't know? Pick your best guess. The quiz just suggests a starting point.",
                     style = MaterialTheme.typography.bodySmall,
@@ -95,6 +97,8 @@ fun PlacementScreen(state: AppState, language: String) {
                 )
             } else {
                 val level = placementLevel(questions, answers)
+                Mascot(Mood.CHEER, size = 110.dp)
+                Text("+10 XP", style = MaterialTheme.typography.titleMedium, color = extra.xp)
                 Text("Start at", style = MaterialTheme.typography.titleMedium, color = extra.muted)
                 Text(level.label, style = MaterialTheme.typography.displaySmall)
                 Spacer(Modifier.height(4.dp))
@@ -116,14 +120,15 @@ fun PlacementScreen(state: AppState, language: String) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(
+                ChunkyButton(
+                    text = "Start lesson",
                     onClick = {
                         val target = recommendedLesson(state, course)
                         state.back()
                         if (target != null) state.go(Screen.Lesson(language, target))
                     },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                ) { Text("Start lesson") }
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

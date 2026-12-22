@@ -91,6 +91,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // Claude (Explain button, Ask Bit, the workspace assistant)
+    implementation("com.anthropic:anthropic-java:3.26.0")
 
     testImplementation("junit:junit:4.13.2")
     // desktop ZSTD for reading .rbxl files in tests (the app uses its own native decoder)

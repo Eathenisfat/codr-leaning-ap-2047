@@ -24,11 +24,51 @@ class Progress(context: Context) {
         private set
     var lastLesson by mutableStateOf(prefs.getString("lastLesson", null))
         private set
+    var xp by mutableIntStateOf(prefs.getInt("xp", 0))
+        private set
+    /** XP earned per day ("2026-12-22" -> 45), for the daily goal and the weekly chart. */
+    var xpByDay by mutableStateOf(parseDays(prefs.getString("xpByDay", "") ?: ""))
+        private set
+    var dailyGoal by mutableIntStateOf(prefs.getInt("dailyGoal", 30))
+        private set
+
     /** Changes whenever placement results change, so screens can re-read them. */
     var placementVersion by mutableIntStateOf(0)
         private set
 
     fun isDone(lessonId: String) = lessonId in completed
+
+    // ---- XP and levels ------------------------------------------------------------------------
+
+    fun addXp(amount: Int) {
+        if (amount <= 0) return
+        xp += amount
+        val today = LocalDate.now().toString()
+        val cutoff = LocalDate.now().minusDays(60).toString()
+        xpByDay = (xpByDay + (today to (xpByDay[today] ?: 0) + amount)).filterKeys { it >= cutoff }
+        prefs.edit()
+            .putInt("xp", xp)
+            .putString("xpByDay", xpByDay.entries.joinToString(";") { "${it.key}=${it.value}" })
+            .apply()
+    }
+
+    fun xpOn(day: LocalDate) = xpByDay[day.toString()] ?: 0
+
+    fun xpToday() = xpOn(LocalDate.now())
+
+    fun changeDailyGoal(goal: Int) {
+        dailyGoal = goal
+        prefs.edit().putInt("dailyGoal", goal).apply()
+    }
+
+    /** Level n starts at 25·(n−1)² XP: 0, 25, 100, 225, 400... quick at first, slower later. */
+    fun level(): Int = levelFor(xp)
+
+    fun levelProgress(): Pair<Int, Int> {
+        val lv = level()
+        val start = xpForLevel(lv)
+        return (xp - start) to (xpForLevel(lv + 1) - start)
+    }
 
     fun complete(lessonId: String, language: String) {
         completed = completed + lessonId
@@ -125,11 +165,24 @@ class Progress(context: Context) {
 
     fun resetAll() {
         prefs.edit().clear().apply()
+        xp = 0
+        xpByDay = emptyMap()
+        dailyGoal = 30
         completed = emptySet()
         installed = emptySet()
         activeDays = emptySet()
         bestStreak = 0
         lastLesson = null
         placementVersion++
+    }
+
+    companion object {
+        fun xpForLevel(level: Int) = 25 * (level - 1) * (level - 1)
+        fun levelFor(xp: Int): Int = (kotlin.math.sqrt(xp / 25.0).toInt() + 1).coerceAtLeast(1)
+
+        private fun parseDays(s: String): Map<String, Int> = s.split(';').mapNotNull {
+            val (k, v) = it.split('=').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
+            v.toIntOrNull()?.let { n -> k to n }
+        }.toMap()
     }
 }

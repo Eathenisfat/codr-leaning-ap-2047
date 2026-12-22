@@ -17,6 +17,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.codr.app.R
 
+/** Nunito: a rounded, friendly typeface (variable font, SIL OFL). */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val Rounded = FontFamily(
+    listOf(400, 600, 700, 800, 900).map { w ->
+        Font(R.font.nunito, FontWeight(w), variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(w)))
+    }
+)
+
 val Mono = FontFamily(
     Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
     Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
@@ -40,6 +49,11 @@ data class Extra(
     val error: Color,
     val streak: Color,
     val streakOff: Color,
+    val xp: Color,
+    val level: Color,
+    val teal: Color,
+    /** Bars in the XP chart (checked against the card surface with the dataviz validator). */
+    val chart: Color,
 )
 
 private val LightExtra = Extra(
@@ -52,11 +66,15 @@ private val LightExtra = Extra(
     number = Color(0xFF7A4FB0),
     comment = Color(0xFF8D887E),
     call = Color(0xFF1F5FA8),
-    success = Color(0xFF2E7D4F),
-    warn = Color(0xFFA86A00),
-    error = Color(0xFFC0362C),
-    streak = Color(0xFFE8572A),
-    streakOff = Color(0xFFE6E1D8),
+    success = Color(0xFF22A861),
+    warn = Color(0xFFB86E00),
+    error = Color(0xFFE5394F),
+    streak = Color(0xFFFF8A00),
+    streakOff = Color(0xFFEDE4D8),
+    xp = Color(0xFFFFB020),
+    level = Color(0xFF8E5CF7),
+    teal = Color(0xFF12B5A6),
+    chart = Color(0xFFD97A00),
 )
 
 private val DarkExtra = Extra(
@@ -69,41 +87,45 @@ private val DarkExtra = Extra(
     number = Color(0xFFC3A6F0),
     comment = Color(0xFF7D786F),
     call = Color(0xFF7DB4F0),
-    success = Color(0xFF7CC892),
-    warn = Color(0xFFE8B25A),
-    error = Color(0xFFFF7B70),
-    streak = Color(0xFFFF7A4D),
-    streakOff = Color(0xFF2C2A27),
+    success = Color(0xFF4CD787),
+    warn = Color(0xFFFFC14D),
+    error = Color(0xFFFF6B7D),
+    streak = Color(0xFFFF9A2E),
+    streakOff = Color(0xFF332F38),
+    xp = Color(0xFFFFC14D),
+    level = Color(0xFFA585FF),
+    teal = Color(0xFF2CCDBD),
+    chart = Color(0xFFD98A10),
 )
 
 val LocalExtra = staticCompositionLocalOf { LightExtra }
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFFE0501F),
+    primary = Color(0xFFFF6B2C),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFBE0D3),
+    primaryContainer = Color(0xFFFFE4D4),
     onPrimaryContainer = Color(0xFF4A1505),
     secondary = Color(0xFF3D5A80),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFEDE6DA),
     onSecondaryContainer = Color(0xFF1C1B19),
-    background = Color(0xFFF7F5F0),
-    onBackground = Color(0xFF1C1B19),
+    background = Color(0xFFFFF8F0),
+    onBackground = Color(0xFF2B2522),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1C1B19),
+    onSurface = Color(0xFF2B2522),
     surfaceVariant = Color(0xFFEFEBE4),
     onSurfaceVariant = Color(0xFF4D4A44),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFF3F0EA),
     surfaceContainerHighest = Color(0xFFEDE9E1),
     surfaceContainerLow = Color(0xFFFBFAF7),
-    outline = Color(0xFFD8D2C7),
-    outlineVariant = Color(0xFFE6E1D8),
-    error = Color(0xFFC0362C),
+    outline = Color(0xFFEADFD1),
+    outlineVariant = Color(0xFFF1E8DC),
+    error = Color(0xFFE5394F),
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFFFF7A4D),
+    primary = Color(0xFFFF7D45),
     onPrimary = Color(0xFF2A0C02),
     primaryContainer = Color(0xFF4A2112),
     onPrimaryContainer = Color(0xFFFFDCCD),
@@ -111,30 +133,39 @@ private val DarkScheme = darkColorScheme(
     onSecondary = Color(0xFF0D1B2C),
     secondaryContainer = Color(0xFF34312C),
     onSecondaryContainer = Color(0xFFECE9E3),
-    background = Color(0xFF131312),
-    onBackground = Color(0xFFECE9E3),
-    surface = Color(0xFF1C1B19),
-    onSurface = Color(0xFFECE9E3),
-    surfaceVariant = Color(0xFF262522),
+    background = Color(0xFF17151B),
+    onBackground = Color(0xFFF3EEE9),
+    surface = Color(0xFF222028),
+    onSurface = Color(0xFFF3EEE9),
+    surfaceVariant = Color(0xFF2B2832),
     onSurfaceVariant = Color(0xFFC4BFB6),
-    surfaceContainer = Color(0xFF1C1B19),
-    surfaceContainerHigh = Color(0xFF242320),
-    surfaceContainerHighest = Color(0xFF2B2926),
-    surfaceContainerLow = Color(0xFF181816),
-    outline = Color(0xFF3A3834),
-    outlineVariant = Color(0xFF2E2C29),
+    surfaceContainer = Color(0xFF222028),
+    surfaceContainerHigh = Color(0xFF2A2730),
+    surfaceContainerHighest = Color(0xFF322F39),
+    surfaceContainerLow = Color(0xFF1C1A21),
+    outline = Color(0xFF38343F),
+    outlineVariant = Color(0xFF2E2B34),
     error = Color(0xFFFF7B70),
 )
 
 private val Type = Typography().let { t ->
+    fun r(x: androidx.compose.ui.text.TextStyle, w: FontWeight = FontWeight.SemiBold) = x.copy(fontFamily = Rounded, fontWeight = w)
     t.copy(
-        displaySmall = t.displaySmall.copy(fontFamily = Mono, fontFeatureSettings = NO_LIGATURES, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
-        headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-        headlineSmall = t.headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
-        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelSmall = t.labelSmall.copy(fontFamily = Mono, letterSpacing = 0.5.sp, fontFeatureSettings = NO_LIGATURES),
-        bodyLarge = t.bodyLarge.copy(lineHeight = 25.sp),
+        displayLarge = r(t.displayLarge, FontWeight.Black),
+        displayMedium = r(t.displayMedium, FontWeight.Black),
+        displaySmall = r(t.displaySmall, FontWeight.Black).copy(letterSpacing = (-0.5).sp),
+        headlineLarge = r(t.headlineLarge, FontWeight.ExtraBold),
+        headlineMedium = r(t.headlineMedium, FontWeight.ExtraBold),
+        headlineSmall = r(t.headlineSmall, FontWeight.ExtraBold),
+        titleLarge = r(t.titleLarge, FontWeight.ExtraBold),
+        titleMedium = r(t.titleMedium, FontWeight.Bold),
+        titleSmall = r(t.titleSmall, FontWeight.Bold),
+        bodyLarge = r(t.bodyLarge, FontWeight.SemiBold).copy(lineHeight = 25.sp),
+        bodyMedium = r(t.bodyMedium, FontWeight.SemiBold),
+        bodySmall = r(t.bodySmall, FontWeight.SemiBold),
+        labelLarge = r(t.labelLarge, FontWeight.ExtraBold),
+        labelMedium = r(t.labelMedium, FontWeight.Bold),
+        labelSmall = r(t.labelSmall, FontWeight.ExtraBold).copy(letterSpacing = 0.8.sp),
     )
 }
 

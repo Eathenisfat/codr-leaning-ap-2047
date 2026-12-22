@@ -1,6 +1,7 @@
 package com.codr.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,6 +80,8 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
     val saved = remember(lessonId) { state.progress.lessonState(lessonId) }
     var exercisePassed by remember(lessonId) { mutableStateOf(lesson.exercise == null || state.progress.isDone(lessonId) || saved.second) }
     val answers = remember(lessonId) { mutableStateMapOf<Int, Int>().apply { putAll(saved.first) } }
+    var exerciseFails by remember(lessonId) { mutableIntStateOf(0) }
+    var explaining by remember(lessonId) { mutableStateOf<ExplainRequest?>(null) }
     fun persist() {
         if (!state.progress.isDone(lessonId)) state.progress.saveLessonState(lessonId, answers.toMap(), exercisePassed)
     }
@@ -105,7 +108,9 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
             Text(lesson.title, style = MaterialTheme.typography.headlineSmall)
 
             val tryCode: ((String) -> Unit)? = if (canRun) { code -> state.go(Screen.Playground(language, code)) } else null
-            for (block in lesson.body) BlockView(block, language, tryCode)
+            for (block in lesson.body) BlockView(block, language, tryCode, onExplainCode = { c ->
+                explaining = ExplainRequest.Code(c, language, lesson.title)
+            })
 
             lesson.exercise?.let { ex ->
                 Spacer(Modifier.height(8.dp))
@@ -117,7 +122,7 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
                     if (exercisePassed && saved.second) {
                         Text("You already passed this exercise. You can try it again below.", color = extra.success, style = MaterialTheme.typography.bodyMedium)
                     }
-                    ExerciseView(state, language, lessonId, ex) { exercisePassed = true; persist() }
+                    ExerciseView(state, language, lessonId, ex, onFail = { exerciseFails++ }) { exercisePassed = true; persist() }
                 }
             }
 
@@ -125,31 +130,36 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
                 Spacer(Modifier.height(8.dp))
                 SectionHeader("Quick check")
                 lesson.quiz.forEachIndexed { i, q ->
-                    QuestionView(q, language, answers[i]) { answers[i] = it; persist() }
+                    QuestionView(q, language, answers[i], onExplain = { explaining = ExplainRequest.Quiz(q, answers[i], language, lesson.title) }) {
+                        answers[i] = it
+                        persist()
+                    }
                 }
             }
 
             Spacer(Modifier.height(8.dp))
             val canFinish = exercisePassed && quizDone
             val next = course.lessons.getOrNull(index + 1)
-            Button(
+            ChunkyButton(
+                text = when {
+                    !exercisePassed -> "Pass the exercise first"
+                    !quizDone -> "Answer the questions first"
+                    else -> "Finish lesson"
+                },
                 onClick = {
+                    // XP: 15 for a new lesson, +5 if everything was right first time; 5 for a review
+                    val right = lesson.quiz.withIndex().count { (i, q) -> answers[i] == q.answer }
+                    val items = lesson.quiz.size + (if (lesson.exercise != null) 1 else 0)
+                    val exerciseRight = if (lesson.exercise != null && exerciseFails == 0) 1 else 0
+                    val accuracy = if (items == 0) 100 else ((right + exerciseRight) * 100 / items)
+                    val xp = if (alreadyDone) 5 else 15 + if (accuracy == 100) 5 else 0
                     state.progress.complete(lessonId, language)
-                    if (next != null) state.replace(Screen.Lesson(language, next.id)) else state.back()
+                    state.progress.addXp(xp)
+                    state.replace(Screen.LessonDone(language, lessonId, xp, accuracy, next?.id))
                 },
                 enabled = canFinish,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                Text(
-                    when {
-                        !exercisePassed -> "Pass the exercise to continue"
-                        !quizDone -> "Answer the questions to continue"
-                        next != null -> "Finish · next: ${next.title}"
-                        else -> "Finish course"
-                    },
-                    maxLines = 1,
-                )
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (alreadyDone && next != null) {
                 TextButton(onClick = { state.replace(Screen.Lesson(language, next.id)) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text("Skip to next lesson")
@@ -158,6 +168,7 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
             Spacer(Modifier.height(24.dp))
         }
     }
+    explaining?.let { ExplainSheet(state, it, onDismiss = { explaining = null }) }
 }
 
 @Composable
@@ -166,7 +177,7 @@ fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exercise, onPass: () -> Unit) {
+private fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exercise, onFail: () -> Unit, onPass: () -> Unit) {
     val draftKey = "ex_$lessonId"
     var code by remember(lessonId) {
         val start = state.progress.draft(draftKey) ?: ex.starter
@@ -204,7 +215,7 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
                 result = r
                 if (r.passed) {
                     onPass(); state.progress.markActiveToday()
-                } else fails++
+                } else { fails++; onFail() }
             }
             return
         }
@@ -226,16 +237,21 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
                 if (r.passed) {
                     onPass()
                     state.progress.markActiveToday()
-                } else fails++
+                } else { fails++; onFail() }
             }
         }
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { if (running) runner?.stop() else run(false) }) {
-            Text(if (running) "Stop" else if (language == "html") "Preview" else "Run")
-        }
-        Button(onClick = { run(true) }, enabled = !running) { Text("Check") }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        ChunkyButton(
+            text = if (running) "Stop" else if (language == "html") "Preview" else "Run",
+            onClick = { if (running) runner?.stop() else run(false) },
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.width(110.dp),
+            height = 46.dp,
+        )
+        ChunkyButton(text = "Check", onClick = { run(true) }, enabled = !running, modifier = Modifier.width(120.dp), height = 46.dp, color = extra.success)
         Spacer(Modifier.weight(1f))
         TextButton(onClick = {
             code = TextFieldValue(ex.starter, TextRange(ex.starter.length))
@@ -249,21 +265,22 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
         OutputPanel(output.lines, running, Modifier.fillMaxWidth())
     }
 
+    var explain by remember(lessonId) { mutableStateOf(false) }
     result?.let { r ->
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = (if (r.passed) extra.success else extra.error).copy(alpha = 0.12f),
-            modifier = Modifier.fillMaxWidth(),
+        FeedbackBanner(
+            right = r.passed,
+            title = if (r.passed) "Correct. Nice work!" else "Not yet",
+            onExplain = { explain = true },
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (r.passed) "Correct. Nice work." else "Not yet",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (r.passed) extra.success else extra.error,
-                )
-                for (msg in r.problems) Text(rich(msg), style = MaterialTheme.typography.bodyMedium)
-            }
+            for (msg in r.problems) Text(rich(msg), style = MaterialTheme.typography.bodyMedium)
         }
+    }
+    if (explain) {
+        ExplainSheet(
+            state,
+            ExplainRequest.Exercise(ex, code.text, output.lines.joinToString("\n") { it.text }, result?.problems ?: emptyList(), language),
+            onDismiss = { explain = false },
+        )
     }
 
     Row {
@@ -283,7 +300,7 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
 }
 
 @Composable
-fun QuestionView(q: Question, language: String, selected: Int?, onSelect: (Int) -> Unit) {
+fun QuestionView(q: Question, language: String, selected: Int?, onExplain: (() -> Unit)? = null, onSelect: (Int) -> Unit) {
     val c = extra
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(rich(q.text), style = MaterialTheme.typography.titleMedium)
@@ -296,34 +313,58 @@ fun QuestionView(q: Question, language: String, selected: Int?, onSelect: (Int) 
                 answered && i == selected -> c.error
                 else -> MaterialTheme.colorScheme.outline
             }
-            Surface(
-                shape = RoundedCornerShape(8.dp),
+            ChunkyCard(
+                modifier = Modifier.fillMaxWidth(),
                 color = when {
-                    answered && isRight -> c.success.copy(alpha = 0.1f)
-                    answered && i == selected -> c.error.copy(alpha = 0.1f)
+                    answered && isRight -> c.success.copy(alpha = 0.12f)
+                    answered && i == selected -> c.error.copy(alpha = 0.12f)
                     else -> MaterialTheme.colorScheme.surface
                 },
-                border = BorderStroke(if (answered && (isRight || i == selected)) 1.5.dp else 1.dp, border),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = !answered) { onSelect(i) },
+                edge = border,
+                onClick = if (answered) null else ({ onSelect(i) }),
             ) {
                 Text(
                     rich(opt),
                     style = if (opt.startsWith("<") || opt.contains("(") && !opt.contains(" ")) CodeStyle else MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 )
             }
         }
         if (selected != null) {
             val right = selected == q.answer
-            Text(
-                (if (right) "Right. " else "Not quite. ") + (q.explain ?: ""),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (right) c.success else c.error,
-            )
+            FeedbackBanner(right = right, title = if (right) "Correct!" else "Not quite", onExplain = onExplain) {
+                q.explain?.let { Text(rich(it), style = MaterialTheme.typography.bodyMedium) }
+            }
         }
         Spacer(Modifier.height(4.dp))
+    }
+}
+
+/** Green or red feedback with Bit's reaction and an Explain button. */
+@Composable
+fun FeedbackBanner(right: Boolean, title: String, onExplain: (() -> Unit)?, body: @Composable () -> Unit) {
+    val color = if (right) extra.success else extra.error
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(color.copy(alpha = 0.13f))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Mascot(if (right) Mood.HAPPY else Mood.SAD, size = 56.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = color)
+            body()
+            if (onExplain != null) {
+                Text(
+                    "Explain why",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = color,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onExplain).padding(vertical = 4.dp),
+                )
+            }
+        }
     }
 }

@@ -33,6 +33,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -146,60 +154,129 @@ fun CourseScreen(state: AppState, language: String) {
                 }
             }
 
-            var number = 1
-            for (level in Level.entries) {
-                val lessons = course.lessonsAt(level)
-                if (lessons.isEmpty()) continue
-                Row(Modifier.padding(top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(level.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = extra.muted)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "${lessons.count { p.isDone(it.id) }}/${lessons.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = extra.muted,
+            LessonPath(state, course, startHere)
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+private fun unitColor(level: Level, c: com.codr.app.ui.theme.Extra, primary: Color) = when (level) {
+    Level.BEGINNER -> c.teal
+    Level.INTERMEDIATE -> primary
+    Level.ADVANCED -> c.level
+}
+
+/** Lessons as round buttons on a winding path, one unit per level. */
+@Composable
+private fun LessonPath(state: AppState, course: Course, startHere: String?) {
+    val p = state.progress
+    val language = course.info.language
+    var open by remember { mutableStateOf<String?>(null) }
+    var number = 0
+    for ((unitIndex, level) in Level.entries.withIndex()) {
+        val lessons = course.lessonsAt(level)
+        if (lessons.isEmpty()) continue
+        val color = unitColor(level, extra, MaterialTheme.colorScheme.primary)
+        // unit banner
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp, bottom = 10.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(color.shade(0.18f))
+                .padding(bottom = 4.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(color)
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Column {
+                Text("UNIT ${unitIndex + 1} · ${level.label.uppercase()}", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+                Text(
+                    "${lessons.count { p.isDone(it.id) }} of ${lessons.size} lessons done",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                )
+            }
+        }
+        for ((i, lesson) in lessons.withIndex()) {
+            number++
+            val done = p.isDone(lesson.id)
+            val current = lesson.id == startHere
+            // zig-zag: left, centre, right, centre...
+            val shift = (kotlin.math.sin(i * 1.15 + unitIndex) * 78).dp
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.padding(vertical = 6.dp).offset(x = shift), contentAlignment = Alignment.Center) {
+                    if (current) {
+                        Mascot(Mood.NEUTRAL, size = 64.dp, modifier = Modifier.offset(x = if (shift.value > 0) (-92).dp else 92.dp))
+                    }
+                    PathNode(
+                        done = done,
+                        current = current,
+                        color = color,
+                        label = "$number",
+                        onClick = { open = if (open == lesson.id) null else lesson.id },
                     )
                 }
-                for (lesson in lessons) {
-                    val n = number++
-                    val done = p.isDone(lesson.id)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { state.go(Screen.Lesson(language, lesson.id)) }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .then(
-                                    if (done) Modifier.background(languageColor(language))
-                                    else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (done) {
-                                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(18.dp))
-                            } else {
-                                Text("$n", fontFamily = Mono, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(lesson.title, style = MaterialTheme.typography.bodyLarge)
+                if (open == lesson.id) {
+                    ChunkyCard(Modifier.fillMaxWidth(0.86f).padding(bottom = 8.dp), color = color, edge = color.shade(0.2f)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(lesson.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
                             val parts = buildList {
-                                if (lesson.exercise != null) add("exercise")
+                                if (lesson.exercise != null) add("coding exercise")
                                 if (lesson.quiz.isNotEmpty()) add("${lesson.quiz.size} question${if (lesson.quiz.size == 1) "" else "s"}")
                             }
-                            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = extra.muted)
+                            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
+                            Spacer(Modifier.height(12.dp))
+                            ChunkyButton(
+                                text = if (done) "Review" else "Start  +15 XP",
+                                onClick = { state.go(Screen.Lesson(language, lesson.id)) },
+                                color = Color.White,
+                                contentColor = color,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
-                        if (lesson.id == startHere) Pill("start here", MaterialTheme.colorScheme.primary)
                     }
                 }
             }
-            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun PathNode(done: Boolean, current: Boolean, color: Color, label: String, onClick: () -> Unit) {
+    val face = when {
+        done -> extra.xp
+        current -> color
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val ring = if (LocalStaticUi.current || !current) 1.1f else {
+        val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "node")
+        pulse.animateFloat(
+            1f, 1.18f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "ring",
+        ).value
+    }
+    Box(contentAlignment = Alignment.Center) {
+        if (current) {
+            Box(Modifier.size((84 * ring).dp).clip(CircleShape).background(color.copy(alpha = 0.18f)))
+        }
+        Box(
+            Modifier
+                .size(70.dp)
+                .clip(CircleShape)
+                .background(face.shade(0.2f))
+                .clickable(onClick = onClick)
+                .padding(bottom = 6.dp)
+                .clip(CircleShape)
+                .background(face),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                done -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(34.dp))
+                current -> Icon(Icons.Outlined.Star, contentDescription = "Start here", tint = Color.White, modifier = Modifier.size(34.dp))
+                else -> Text(label, style = MaterialTheme.typography.titleLarge, color = extra.muted)
+            }
         }
     }
 }

@@ -32,6 +32,8 @@ class ScreenshotTest {
             .putInt("bestStreak", 6)
             .putString("lastLesson", "luau/luau-strings")
             .putString("placement_python", "intermediate")
+            .putInt("xp", 140)
+            .putString("xpByDay", listOf(0L to 20, 1L to 35, 2L to 15, 4L to 50, 5L to 10).joinToString(";") { (d, v) -> today.minusDays(d).toString() + "=" + v })
             .commit()
         return AppState(ctx)
     }
@@ -39,7 +41,7 @@ class ScreenshotTest {
     private fun shot(name: String, screen: Screen? = null) {
         val s = state()
         if (screen != null) s.go(screen)
-        captureRoboImage("build/screens/$name.png") { CodrApp(s) }
+        captureRoboImage("build/screens/$name.png") { Static { CodrApp(s) } }
     }
 
     @Test fun home() = shot("home")
@@ -57,7 +59,7 @@ class ScreenshotTest {
         val s = state()
         s.projects.saveNow(com.codr.app.project.Project.blank("Lava obby", "print('hi')"))
         s.go(Screen.Projects)
-        captureRoboImage("build/screens/projects.png") { CodrApp(s) }
+        captureRoboImage("build/screens/projects.png") { Static { CodrApp(s) } }
     }
 
     @Test @Config(qualifiers = "w400dp-h1400dp-xhdpi") fun workspaceExplorer() {
@@ -69,6 +71,14 @@ class ScreenshotTest {
         p.renumber()
         s.projects.saveNow(p)
         s.go(Screen.Workspace(p.id))
-        captureRoboImage("build/screens/workspace.png") { CodrApp(s) }
+        captureRoboImage("build/screens/workspace.png") { Static { CodrApp(s) } }
     }
+    @Test @Config(qualifiers = "w400dp-h1300dp-xhdpi") fun profile() = shot("profile", Screen.Profile)
+    @Test fun lessonDone() = shot("lesson_done", Screen.LessonDone("luau", "luau-if", 20, 100, "luau-loops"))
+    @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun coursePath() = shot("course_path", Screen.Course("luau"))
+    @Test @Config(qualifiers = "w400dp-h1100dp-night-xhdpi") fun homeDarkTall() = shot("home_dark_tall")
 }
+
+@androidx.compose.runtime.Composable
+fun Static(content: @androidx.compose.runtime.Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(com.codr.app.ui.LocalStaticUi provides true, content = content)

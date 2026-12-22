@@ -1,6 +1,5 @@
 package com.codr.app.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,18 +16,16 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,12 +37,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codr.app.data.CourseInfo
-import com.codr.app.ui.theme.Mono
 import com.codr.app.ui.theme.extra
 import com.codr.app.ui.theme.languageColor
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+
+/** The greeting Bit says depends on how today is going. */
+private fun greeting(state: AppState): Pair<String, Mood> {
+    val p = state.progress
+    val today = p.xpToday()
+    val streak = p.currentStreak()
+    return when {
+        p.completed.isEmpty() -> "Hi, I'm Bit! Pick a language below and let's write your first line of code." to Mood.NEUTRAL
+        today >= p.dailyGoal -> "Daily goal done! Anything more today is a bonus." to Mood.CHEER
+        today > 0 -> "Nice start. ${p.dailyGoal - today} XP to go for today's goal." to Mood.HAPPY
+        streak > 0 -> "Your $streak-day streak is waiting. One lesson keeps it going!" to Mood.NEUTRAL
+        else -> "Welcome back! Ready for a quick lesson?" to Mood.NEUTRAL
+    }
+}
 
 @Composable
 fun HomeScreen(state: AppState) {
@@ -59,40 +69,79 @@ fun HomeScreen(state: AppState) {
             .fillMaxSize()
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 18.dp)
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("codr", style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp))
-            Text(
-                "_",
-                style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp),
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { state.go(Screen.Settings) }) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Settings")
-            }
-        }
-        Spacer(Modifier.height(16.dp))
+        TopStats(state)
+        Spacer(Modifier.height(10.dp))
 
-        StreakCard(state)
-        Spacer(Modifier.height(16.dp))
+        val (line, mood) = greeting(state)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Mascot(mood, size = 92.dp)
+            Spacer(Modifier.width(8.dp))
+            SpeechBubble(line, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+
+        DailyGoalCard(state)
+        Spacer(Modifier.height(14.dp))
 
         ContinueCard(state)
 
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolButton("Playground", "Write and run code", Modifier.weight(1f)) { state.go(Screen.Playground()) }
-            ToolButton("3D Workspace", "Build with Luau", Modifier.weight(1f)) { state.go(Screen.Workspace()) }
-        }
-
         if (mine.isNotEmpty()) {
-            SectionLabel("Your languages")
+            SectionLabel("Your courses")
             for (info in mine) CourseRow(state, info)
         }
 
-        SectionLabel(if (mine.isEmpty()) "Pick a language to start" else "Add a language")
+        SectionLabel(if (mine.isEmpty()) "Pick a language" else "Add a language")
         for (info in others) AddCourseRow(state, info)
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Streak, XP and level along the top, like a game's status bar. */
+@Composable
+private fun TopStats(state: AppState) {
+    val p = state.progress
+    @Suppress("UNUSED_VARIABLE") val days = p.activeDays
+    val streak = p.currentStreak()
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { state.switchTab(Screen.Profile) }) {
+            Flame(if (streak > 0) extra.streak else extra.streakOff, Modifier.size(26.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("$streak", style = MaterialTheme.typography.titleLarge, color = if (streak > 0) extra.streak else extra.muted)
+            Spacer(Modifier.width(18.dp))
+            Icon(Icons.Outlined.Bolt, contentDescription = null, tint = extra.xp, modifier = Modifier.size(26.dp))
+            Text("${p.xp}", style = MaterialTheme.typography.titleLarge, color = extra.xp)
+            Spacer(Modifier.width(18.dp))
+            LevelBadge(p.level())
+        }
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = { state.go(Screen.Settings) }) {
+            Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = extra.muted)
+        }
+    }
+}
+
+@Composable
+fun LevelBadge(level: Int, size: Int = 30) {
+    Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) {
+        val c = extra.level
+        Canvas(Modifier.fillMaxSize()) {
+            // a little shield
+            val w = this.size.width
+            val h = this.size.height
+            val shield = Path().apply {
+                moveTo(w * 0.5f, 0f)
+                lineTo(w, h * 0.18f)
+                lineTo(w * 0.92f, h * 0.68f)
+                lineTo(w * 0.5f, h)
+                lineTo(w * 0.08f, h * 0.68f)
+                lineTo(0f, h * 0.18f)
+                close()
+            }
+            drawPath(shield, c)
+        }
+        Text("$level", color = Color.White, fontSize = (size * 0.42).sp, fontWeight = FontWeight.Black)
     }
 }
 
@@ -102,75 +151,48 @@ private fun SectionLabel(text: String) {
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = extra.muted,
-        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
+        modifier = Modifier.padding(top = 22.dp, bottom = 10.dp),
     )
 }
 
 @Composable
-private fun StreakCard(state: AppState) {
+private fun DailyGoalCard(state: AppState) {
     val p = state.progress
-    // reading activeDays here makes this recompose when it changes
-    @Suppress("UNUSED_VARIABLE") val days = p.activeDays
-    val streak = p.currentStreak()
-    val today = LocalDate.now()
-    val c = extra
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Flame(if (streak > 0) c.streak else c.streakOff, Modifier.size(30.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "$streak",
-                    fontFamily = Mono,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 34.sp,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "day streak",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = c.muted,
-                )
-                Spacer(Modifier.weight(1f))
-                Text("best ${p.bestStreak}", style = MaterialTheme.typography.labelSmall, color = c.muted)
+    val today = p.xpToday()
+    val goal = p.dailyGoal
+    val todayDate = LocalDate.now()
+    ChunkyCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProgressRing(today.toFloat() / goal, extra.xp, Modifier.size(74.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$today", style = MaterialTheme.typography.titleLarge)
+                    Text("/ $goal XP", style = MaterialTheme.typography.labelSmall, color = extra.muted)
+                }
             }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (i in 6 downTo 0) {
-                    val day = today.minusDays(i.toLong())
-                    val active = p.wasActive(day)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (active) c.streak else c.streakOff),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (i == 0) MaterialTheme.colorScheme.onSurface else c.muted,
-                            fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal,
-                        )
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Daily goal", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    for (i in 6 downTo 0) {
+                        val day = todayDate.minusDays(i.toLong())
+                        val active = p.wasActive(day)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.size(24.dp).clip(CircleShape).background(if (active) extra.streak else extra.streakOff),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (active) Flame(Color.White, Modifier.size(13.dp))
+                            }
+                            Text(
+                                day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (i == 0) MaterialTheme.colorScheme.onSurface else extra.muted,
+                            )
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                when {
-                    p.doneToday() -> "Done for today. Come back tomorrow to keep it going."
-                    streak > 0 -> "Finish a lesson today to keep your $streak-day streak."
-                    else -> "Finish a lesson or a quiz to start a streak."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.muted,
-            )
         }
     }
 }
@@ -210,89 +232,49 @@ private fun ContinueCard(state: AppState) {
     val course = runCatching { state.courses.course(lang) }.getOrNull() ?: return
     val idx = course.lessons.indexOfFirst { it.id == id }
     if (idx < 0) return
-    // continue with the first unfinished lesson from where they were
-    val next = (course.lessons.drop(idx) + course.lessons.take(idx)).firstOrNull { !state.progress.isDone(it.id) }
-        ?: return
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable { state.go(Screen.Lesson(lang, next.id)) },
+    val next = (course.lessons.drop(idx) + course.lessons.take(idx)).firstOrNull { !state.progress.isDone(it.id) } ?: return
+    ChunkyButton(
+        text = "",
+        onClick = { state.go(Screen.Lesson(lang, next.id)) },
+        modifier = Modifier.fillMaxWidth(),
+        height = 76.dp,
     ) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("CONTINUE · ${course.info.name.uppercase()}", style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.height(4.dp))
-                Text(next.title, style = MaterialTheme.typography.titleLarge)
-            }
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+        Column(Modifier.weight(1f)) {
+            Text("CONTINUE · ${course.info.name.uppercase()}", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+            Text(next.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
         }
-    }
-}
-
-@Composable
-private fun ToolButton(title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = extra.muted)
-        }
+        Text("+15 XP", style = MaterialTheme.typography.labelLarge, color = Color.White)
     }
 }
 
 @Composable
 private fun CourseRow(state: AppState, info: CourseInfo) {
     val done = state.courses.course(info.language).lessons.count { state.progress.isDone(it.id) }
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable { state.go(Screen.Course(info.language)) },
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LanguageDot(languageColor(info.language), 12)
-                Spacer(Modifier.width(10.dp))
-                Text(info.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text("$done/${info.lessonCount}", style = MaterialTheme.typography.labelSmall, color = extra.muted)
+    ChunkyCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), onClick = { state.go(Screen.Course(info.language)) }) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProgressRing(done.toFloat() / info.lessonCount, languageColor(info.language), Modifier.size(48.dp), stroke = 5.dp) {
+                LanguageDot(languageColor(info.language), 14)
             }
-            Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { done.toFloat() / info.lessonCount },
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                color = languageColor(info.language),
-                trackColor = extra.streakOff,
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(info.name, style = MaterialTheme.typography.titleMedium)
+                Text("$done of ${info.lessonCount} lessons", style = MaterialTheme.typography.bodySmall, color = extra.muted)
+            }
         }
     }
 }
 
 @Composable
 private fun AddCourseRow(state: AppState, info: CourseInfo) {
-    val install = state.installState(info.language)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable { state.go(Screen.Course(info.language)) }
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LanguageDot(languageColor(info.language), 12)
+        LanguageDot(languageColor(info.language), 14)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -315,12 +297,16 @@ private fun AddCourseRow(state: AppState, info: CourseInfo) {
 @Composable
 fun InstallButton(state: AppState, info: CourseInfo) {
     when (state.installState(info.language)) {
-        InstallState.INSTALLING -> Box(Modifier.size(width = 88.dp, height = 40.dp), contentAlignment = Alignment.Center) {
+        InstallState.INSTALLING -> Box(Modifier.size(width = 96.dp, height = 44.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         }
         InstallState.INSTALLED -> {}
-        else -> OutlinedButton(onClick = { state.install(info.language) }) {
-            Text(if (info.runnable) "Install" else "Add")
-        }
+        else -> ChunkyButton(
+            text = if (info.runnable) "Install" else "Add",
+            onClick = { state.install(info.language) },
+            modifier = Modifier.width(104.dp),
+            height = 40.dp,
+            color = extra.teal,
+        )
     }
 }
