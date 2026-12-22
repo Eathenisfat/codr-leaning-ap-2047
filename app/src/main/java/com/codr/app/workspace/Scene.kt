@@ -148,6 +148,44 @@ class Scene {
         return out
     }
 
+    /** The part a ray hits first (not the character, not invisible parts), or null. */
+    @Synchronized
+    fun pick(o: DoubleArray, d: DoubleArray, maxDistance: Double = 1000.0): Int? {
+        var best: Int? = null
+        var bestT = maxDistance
+        for (p in parts.values) {
+            if (p.transparency >= 0.99f || p.id < 0) continue
+            val t = rayHit(o, d, p) ?: continue
+            if (t < bestT) { bestT = t; best = p.id }
+        }
+        return best
+    }
+
+    /** Slab test in the part's own (rotated) space. */
+    private fun rayHit(o: DoubleArray, d: DoubleArray, p: Part): Double? {
+        val r = p.rot
+        val px = o[0] - p.pos[0]; val py = o[1] - p.pos[1]; val pz = o[2] - p.pos[2]
+        val lo = doubleArrayOf(r[0] * px + r[3] * py + r[6] * pz, r[1] * px + r[4] * py + r[7] * pz, r[2] * px + r[5] * py + r[8] * pz)
+        val ld = doubleArrayOf(r[0] * d[0] + r[3] * d[1] + r[6] * d[2], r[1] * d[0] + r[4] * d[1] + r[7] * d[2], r[2] * d[0] + r[5] * d[1] + r[8] * d[2])
+        var tmin = Double.NEGATIVE_INFINITY
+        var tmax = Double.POSITIVE_INFINITY
+        for (k in 0..2) {
+            val h = p.size[k] / 2
+            if (kotlin.math.abs(ld[k]) < 1e-9) {
+                if (lo[k] < -h || lo[k] > h) return null
+            } else {
+                var t1 = (-h - lo[k]) / ld[k]
+                var t2 = (h - lo[k]) / ld[k]
+                if (t1 > t2) { val tmp = t1; t1 = t2; t2 = tmp }
+                tmin = maxOf(tmin, t1)
+                tmax = minOf(tmax, t2)
+                if (tmin > tmax) return null
+            }
+        }
+        if (tmax < 0) return null
+        return maxOf(tmin, 0.0)
+    }
+
     /** A copy the renderer can draw without holding the lock. Includes the character's body. */
     @Synchronized
     fun snapshot(): List<Part> {

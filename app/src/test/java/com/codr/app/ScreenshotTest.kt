@@ -53,4 +53,22 @@ class ScreenshotTest {
     @Test fun playground() = shot("playground", Screen.Playground("luau"))
     @Test fun courseNotInstalled() = shot("course_js", Screen.Course("javascript"))
     @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun settings() = shot("settings", Screen.Settings)
+    @Test fun projects() {
+        val s = state()
+        s.projects.saveNow(com.codr.app.project.Project.blank("Lava obby", "print('hi')"))
+        s.go(Screen.Projects)
+        captureRoboImage("build/screens/projects.png") { CodrApp(s) }
+    }
+
+    @Test @Config(qualifiers = "w400dp-h1400dp-xhdpi") fun workspaceExplorer() {
+        val s = state()
+        val p = com.codr.app.project.Project.blank("Lava obby", "print('hi')")
+        p.service("StarterGui").children += com.codr.app.workspace.newNode("ScreenGui").apply {
+            children += com.codr.app.workspace.newNode("TextLabel")
+        }
+        p.renumber()
+        s.projects.saveNow(p)
+        s.go(Screen.Workspace(p.id))
+        captureRoboImage("build/screens/workspace.png") { CodrApp(s) }
+    }
 }

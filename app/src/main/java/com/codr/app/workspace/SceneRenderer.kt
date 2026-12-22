@@ -51,6 +51,33 @@ class Camera {
         targetX = 0f; targetY = 4f; targetZ = 0f
     }
 
+    /**
+     * The ray from the camera through a point on screen (pixels), for tapping parts.
+     * Matches the renderer's 55 degree vertical field of view.
+     */
+    fun ray(x: Float, y: Float, width: Int, height: Int, origin: DoubleArray, dir: DoubleArray) {
+        val e = FloatArray(3)
+        eye(e)
+        val fx = (targetX - e[0]).toDouble(); val fy = (targetY - e[1]).toDouble(); val fz = (targetZ - e[2]).toDouble()
+        val fl = kotlin.math.sqrt(fx * fx + fy * fy + fz * fz)
+        val f = doubleArrayOf(fx / fl, fy / fl, fz / fl)
+        // right = forward x up(0,1,0); up2 = right x forward
+        var r = doubleArrayOf(-f[2], 0.0, f[0])
+        val rl = kotlin.math.sqrt(r[0] * r[0] + r[2] * r[2]).coerceAtLeast(1e-6)
+        r = doubleArrayOf(r[0] / rl, 0.0, r[2] / rl)
+        val u = doubleArrayOf(r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0])
+        val tanHalf = kotlin.math.tan(Math.toRadians(55.0 / 2))
+        val aspect = width.toDouble() / height
+        val nx = (2.0 * x / width - 1.0) * tanHalf * aspect
+        val ny = (1.0 - 2.0 * y / height) * tanHalf
+        for (i in 0..2) {
+            origin[i] = e[i].toDouble()
+            dir[i] = f[i] + r[i] * nx + u[i] * ny
+        }
+        val dl = kotlin.math.sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2])
+        for (i in 0..2) dir[i] /= dl
+    }
+
     fun eye(out: FloatArray) {
         out[0] = targetX + distance * cos(pitch) * sin(yaw)
         out[1] = targetY + distance * sin(pitch)

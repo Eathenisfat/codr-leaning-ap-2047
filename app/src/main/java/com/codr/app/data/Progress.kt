@@ -32,7 +32,7 @@ class Progress(context: Context) {
 
     fun complete(lessonId: String, language: String) {
         completed = completed + lessonId
-        prefs.edit().putStringSet("completed", completed).apply()
+        prefs.edit().putStringSet("completed", completed).remove("lesson_$lessonId").apply()
         markActiveToday()
         setLastLesson(language, lessonId)
     }
@@ -41,6 +41,29 @@ class Progress(context: Context) {
         lastLesson = "$language/$lessonId"
         prefs.edit().putString("lastLesson", lastLesson).apply()
     }
+
+    /** Quiz answers and whether the exercise was passed, for a lesson that isn't finished yet. */
+    fun lessonState(lessonId: String): Pair<Map<Int, Int>, Boolean> {
+        val json = prefs.getString("lesson_$lessonId", null) ?: return emptyMap<Int, Int>() to false
+        return runCatching {
+            val o = org.json.JSONObject(json)
+            val a = o.getJSONObject("answers")
+            a.keys().asSequence().associate { it.toInt() to a.getInt(it) } to o.optBoolean("passed")
+        }.getOrElse { emptyMap<Int, Int>() to false }
+    }
+
+    fun saveLessonState(lessonId: String, answers: Map<Int, Int>, passed: Boolean) {
+        val o = org.json.JSONObject()
+        o.put("answers", org.json.JSONObject().apply { answers.forEach { (k, v) -> put(k.toString(), v) } })
+        o.put("passed", passed)
+        prefs.edit().putString("lesson_$lessonId", o.toString()).apply()
+    }
+
+    fun setLastProject(id: String) {
+        prefs.edit().putString("lastProject", id).apply()
+    }
+
+    fun lastProject(): String? = prefs.getString("lastProject", null)
 
     fun isInstalled(language: String) = language in installed
 

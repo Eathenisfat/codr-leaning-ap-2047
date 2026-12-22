@@ -31,7 +31,8 @@ sealed interface Screen {
     data class Lesson(val language: String, val lessonId: String) : Screen
     data class Placement(val language: String) : Screen
     data class Playground(val language: String? = null, val code: String? = null) : Screen
-    data class Workspace(val code: String? = null) : Screen
+    data class Workspace(val projectId: String? = null, val code: String? = null) : Screen
+    data object Projects : Screen
     data object Settings : Screen
 }
 
@@ -42,6 +43,7 @@ class AppState(context: Context) {
     val courses = CourseRepository(appContext)
     val progress = Progress(appContext)
     val runners = Runners(appContext)
+    val projects = com.codr.app.project.ProjectStore(appContext)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val stack = mutableStateListOf<Screen>(Screen.Home)
@@ -125,7 +127,8 @@ fun CodrApp(state: AppState) {
                         is Screen.Lesson -> LessonScreen(state, screen.language, screen.lessonId)
                         is Screen.Placement -> PlacementScreen(state, screen.language)
                         is Screen.Playground -> PlaygroundScreen(state, screen.language, screen.code)
-                        is Screen.Workspace -> WorkspaceScreen(state, screen.code)
+                        is Screen.Workspace -> WorkspaceScreen(state, screen.projectId, screen.code)
+                        Screen.Projects -> com.codr.app.workspace.ProjectsScreen(state)
                         Screen.Settings -> SettingsScreen(state)
                     }
                 }

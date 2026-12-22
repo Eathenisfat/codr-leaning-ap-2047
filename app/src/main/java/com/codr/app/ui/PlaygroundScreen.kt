@@ -160,7 +160,7 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                     OutlinedButton(onClick = { showInput = !showInput }) { Text(if (showInput) "Hide input" else "Input") }
                 }
                 if (language == "luau") {
-                    OutlinedButton(onClick = { state.go(Screen.Workspace(code.text)) }) { Text("Open in 3D") }
+                    OutlinedButton(onClick = { state.go(Screen.Workspace(code = code.text)) }) { Text("Open in 3D") }
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = {

@@ -75,8 +75,13 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
 
     LaunchedEffect(lessonId) { state.progress.setLastLesson(language, lessonId) }
 
-    var exercisePassed by remember(lessonId) { mutableStateOf(lesson.exercise == null || state.progress.isDone(lessonId)) }
-    val answers = remember(lessonId) { mutableStateMapOf<Int, Int>() }
+    // picks up where the learner left off (answers and a passed exercise are saved as they happen)
+    val saved = remember(lessonId) { state.progress.lessonState(lessonId) }
+    var exercisePassed by remember(lessonId) { mutableStateOf(lesson.exercise == null || state.progress.isDone(lessonId) || saved.second) }
+    val answers = remember(lessonId) { mutableStateMapOf<Int, Int>().apply { putAll(saved.first) } }
+    fun persist() {
+        if (!state.progress.isDone(lessonId)) state.progress.saveLessonState(lessonId, answers.toMap(), exercisePassed)
+    }
     val quizDone = answers.size == lesson.quiz.size
     val alreadyDone = state.progress.isDone(lessonId)
     val scroll = rememberScrollState()
@@ -109,7 +114,10 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
                     for (block in ex.prompt) BlockView(block, language)
                     InstallBanner(state, language)
                 } else {
-                    ExerciseView(state, language, lessonId, ex) { exercisePassed = true }
+                    if (exercisePassed && saved.second) {
+                        Text("You already passed this exercise. You can try it again below.", color = extra.success, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    ExerciseView(state, language, lessonId, ex) { exercisePassed = true; persist() }
                 }
             }
 
@@ -117,7 +125,7 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
                 Spacer(Modifier.height(8.dp))
                 SectionHeader("Quick check")
                 lesson.quiz.forEachIndexed { i, q ->
-                    QuestionView(q, language, answers[i]) { answers[i] = it }
+                    QuestionView(q, language, answers[i]) { answers[i] = it; persist() }
                 }
             }
 
