@@ -1,11 +1,14 @@
 --!nocheck
--- Codr's small imitation of the Roblox engine API, enough to learn with.
--- It is NOT Roblox: no players, characters, GUIs or networking.
+-- Codr's imitation of the Roblox engine API, for learning.
+-- Every Roblox class, property and enum exists here (api.luau, generated from Roblox's API dump).
+-- The ones written out below also do something; the rest only remember what you set.
 
 local OUT, CLOCK, SLEEP, MODE = __out, __clock, __sleep, __mode
 local PART, PARTDEL, PARTPOS, POLL, CHAR = __part, __partdel, __partpos, __poll, __char
 local COMPILE, EVENTS, GUI, STORE = __compile, __events, __gui, __store
 local HASPROJECT = __hasproject()
+local API = __codr_api
+__codr_api = nil
 __out, __clock, __sleep, __mode, __part, __partdel, __partpos, __poll, __char = nil, nil, nil, nil, nil, nil, nil, nil, nil
 __compile, __events, __gui, __store, __hasproject = nil, nil, nil, nil, nil
 
@@ -13,6 +16,7 @@ __compile, __events, __gui, __store, __hasproject = nil, nil, nil, nil, nil
 local IS_PLAY = MODE() == "play"
 local IS3D = MODE() == "3d" or IS_PLAY
 local rawtypeof = typeof
+local type = type
 
 local function fmtArgs(...)
 	local n = select("#", ...)
@@ -267,32 +271,13 @@ Color3 = {
 	end,
 }
 
-local brickColors = {
-	{ "White", 242, 243, 243 },
-	{ "Medium stone grey", 163, 162, 165 },
-	{ "Dark stone grey", 99, 95, 98 },
-	{ "Black", 27, 42, 53 },
-	{ "Really black", 17, 17, 17 },
-	{ "Bright red", 196, 40, 28 },
-	{ "Really red", 255, 0, 0 },
-	{ "Bright orange", 218, 133, 65 },
-	{ "Bright yellow", 245, 205, 48 },
-	{ "New Yeller", 255, 255, 0 },
-	{ "Bright green", 75, 151, 75 },
-	{ "Lime green", 0, 255, 0 },
-	{ "Dark green", 40, 127, 71 },
-	{ "Bright blue", 13, 105, 172 },
-	{ "Really blue", 0, 0, 255 },
-	{ "Cyan", 4, 175, 236 },
-	{ "Toothpaste", 0, 255, 255 },
-	{ "Bright violet", 107, 50, 124 },
-	{ "Magenta", 170, 0, 170 },
-	{ "Pink", 255, 102, 204 },
-	{ "Reddish brown", 105, 64, 40 },
-	{ "Brown", 124, 92, 70 },
-	{ "Sand yellow", 149, 138, 115 },
-	{ "Institutional white", 248, 248, 248 },
-}
+local brickColors = API.brickColors -- { name, r, g, b, number }
+local brickByName, brickByNumber = {}, {}
+for _, e in brickColors do
+	brickByName[e[1]] = e
+	brickByNumber[e[5]] = e
+end
+local GREY = brickByNumber[194]
 local BCmt = {}
 local function bc(entry)
 	local b = setmetatable({ entry }, BCmt)
@@ -305,6 +290,8 @@ BCmt.__index = function(b, k)
 		return e[1]
 	elseif k == "Color" then
 		return c3(e[2] / 255, e[3] / 255, e[4] / 255)
+	elseif k == "Number" then
+		return e[5]
 	elseif k == "r" then
 		return e[2] / 255
 	elseif k == "g" then
@@ -321,7 +308,7 @@ BCmt.__tostring = function(b)
 	return b[1][1]
 end
 local function nearestBrick(c)
-	local best, bestD = brickColors[2], math.huge
+	local best, bestD = GREY, math.huge
 	for _, e in brickColors do
 		local d = (e[2] / 255 - c[1]) ^ 2 + (e[3] / 255 - c[2]) ^ 2 + (e[4] / 255 - c[3]) ^ 2
 		if d < bestD then
@@ -333,47 +320,24 @@ end
 BrickColor = {
 	new = function(a, g, b)
 		if type(a) == "string" then
-			for _, e in brickColors do
-				if e[1] == a then
-					return bc(e)
-				end
-			end
-			return bc(brickColors[2]) -- Roblox falls back to grey too
+			return bc(brickByName[a] or GREY) -- Roblox falls back to grey too
 		elseif kindOf[a] == "Color3" then
 			return nearestBrick(a)
 		elseif type(a) == "number" and g then
 			return nearestBrick(c3(a, g, b))
 		end
-		return bc(brickColors[2])
+		return bc(brickByNumber[a] or GREY)
 	end,
 	random = function()
 		return bc(brickColors[math.random(#brickColors)])
 	end,
-	Random = function()
-		return bc(brickColors[math.random(#brickColors)])
-	end,
-	Red = function()
-		return bc(brickColors[6])
-	end,
-	Green = function()
-		return bc(brickColors[11])
-	end,
-	Blue = function()
-		return bc(brickColors[14])
-	end,
-	White = function()
-		return bc(brickColors[1])
-	end,
-	Black = function()
-		return bc(brickColors[4])
-	end,
-	Yellow = function()
-		return bc(brickColors[9])
-	end,
-	Gray = function()
-		return bc(brickColors[2])
-	end,
 }
+BrickColor.Random = BrickColor.random
+for short, full in { Red = "Bright red", Green = "Dark green", Blue = "Bright blue", White = "White", Black = "Black", Yellow = "Bright yellow", Gray = "Medium stone grey", DarkGray = "Dark stone grey" } do
+	BrickColor[short] = function()
+		return bc(brickByName[full])
+	end
+end
 
 ------------------------------------------------------------------------------------------
 -- CFrame (position + 3x3 rotation, row major)
@@ -597,35 +561,100 @@ CFrame.identity = cf(0, 0, 0)
 ------------------------------------------------------------------------------------------
 -- Enum
 ------------------------------------------------------------------------------------------
-local EnumItemMt = {
-	__tostring = function(e)
-		return "Enum." .. e.EnumType .. "." .. e.Name
+local EnumItemMt = {}
+EnumItemMt.__index = {
+	IsA = function(self, enumName)
+		return tostring(self.EnumType) == enumName
 	end,
 }
-local function enumGroup(name, items)
-	local g = {}
-	for i, itemName in items do
-		local item = setmetatable({ Name = itemName, Value = i - 1, EnumType = name }, EnumItemMt)
-		kindOf[item] = "EnumItem"
-		g[itemName] = item
-	end
-	return setmetatable(g, {
-		__index = function(_, k)
-			error(tostring(k) .. " is not a valid member of \"Enum." .. name .. "\"", 2)
-		end,
-		__tostring = function()
-			return name
-		end,
-	})
+EnumItemMt.__tostring = function(e)
+	return "Enum." .. tostring(e.EnumType) .. "." .. e.Name
 end
-Enum = {
-	PartType = enumGroup("PartType", { "Ball", "Block", "Cylinder", "Wedge", "CornerWedge" }),
-	Material = enumGroup("Material", { "Plastic", "SmoothPlastic", "Neon", "Wood", "Slate", "Concrete", "Grass", "Metal", "Glass", "Ice", "Sand", "Brick", "Fabric" }),
-	EasingStyle = enumGroup("EasingStyle", { "Linear", "Sine", "Quad", "Cubic", "Quart", "Quint", "Exponential", "Back", "Bounce", "Elastic", "Circular" }),
-	EasingDirection = enumGroup("EasingDirection", { "In", "Out", "InOut" }),
-	PlaybackState = enumGroup("PlaybackState", { "Begin", "Delayed", "Playing", "Paused", "Completed", "Cancelled" }),
-	KeyCode = enumGroup("KeyCode", { "Unknown", "Space", "W", "A", "S", "D", "E", "Q", "F" }),
-}
+local enumGroups = {}
+local enumLists = {}
+local function enumFind(name, key)
+	-- by name or by number, the way properties accept them
+	local _ = Enum[name]
+	for _, item in enumLists[name] do
+		if item.Name == key or item.Value == key then
+			return item
+		end
+	end
+	if type(key) == "string" then
+		return rawget(enumGroups[name], key)
+	end
+	return nil
+end
+Enum = setmetatable({}, {
+	__index = function(_, name)
+		if name == "GetEnums" then
+			return function()
+				local all = {}
+				for n in API.enums do
+					table.insert(all, Enum[n])
+				end
+				return all
+			end
+		end
+		local g = enumGroups[name]
+		if g then
+			return g
+		end
+		local text = API.enums[name]
+		if not text then
+			error(tostring(name) .. ' is not a valid member of "Enum"', 2)
+		end
+		g = {}
+		local list, byValue = {}, {}
+		for itemName, value in string.gmatch(text, "([^:;]+):(%-?%d+)") do
+			value = tonumber(value)
+			local item = byValue[value]
+			if not item then
+				item = table.freeze(setmetatable({ Name = itemName, Value = value, EnumType = g }, EnumItemMt))
+				kindOf[item] = "EnumItem"
+				byValue[value] = item
+				table.insert(list, item)
+			end
+			g[itemName] = item
+		end
+		table.sort(list, function(a, b)
+			return a.Value < b.Value
+		end)
+		local methods = {
+			GetEnumItems = function()
+				return table.clone(list)
+			end,
+			FromName = function(_, n)
+				return rawget(g, n)
+			end,
+			FromValue = function(_, v)
+				return byValue[v]
+			end,
+		}
+		setmetatable(g, {
+			__index = function(_, k)
+				if methods[k] then
+					return methods[k]
+				end
+				error(tostring(k) .. ' is not a valid member of "Enum.' .. name .. '"', 2)
+			end,
+			__newindex = function(_, k)
+				error(tostring(k) .. " cannot be assigned to", 2)
+			end,
+			__tostring = function()
+				return name
+			end,
+		})
+		kindOf[g] = "Enum"
+		enumGroups[name] = g
+		enumLists[name] = list
+		return g
+	end,
+	__tostring = function()
+		return "Enums"
+	end,
+})
+kindOf[Enum] = "Enums"
 
 ------------------------------------------------------------------------------------------
 -- Scheduler (task library)
@@ -803,17 +832,121 @@ local nextPartId = 0
 local InstanceMt = {}
 
 local classes = {}
--- props: name -> { kind = "Vector3"|..., default = fn() }
+local parseValue -- text from api.luau -> a value, defined with the datatypes
+local KIND_NAMES = { b = "boolean", n = "number", i = "number", s = "string", O = "Instance" }
+local NEUTRAL = { b = false, n = 0, i = 0, s = "" }
+local toldAbout = {}
+
+-- A method Roblox has but Codr doesn't act out. Scripts keep going, and say so once.
+local function missingMethod(className, name, ret)
+	return function()
+		local key = className .. ":" .. name
+		if not toldAbout[key] then
+			toldAbout[key] = true
+			warn(key .. "() does nothing in Codr. It works when the game runs on Roblox.")
+		end
+		if ret == "t" then
+			return {}
+		end
+		return NEUTRAL[ret]
+	end
+end
+
+local function properName(name)
+	local first = string.sub(name, 1, 1)
+	local upper = string.upper(first)
+	return first ~= upper and upper .. string.sub(name, 2) or nil
+end
+
+local function buildClass(name)
+	local superName, flags, props, methods, events, callbacks = string.match(API.classes[name], "^([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+	local cls = {
+		name = name,
+		parent = superName ~= "" and classes[superName] or nil,
+		props = {},
+		events = {},
+		methods = {},
+		creatable = string.find(flags, "c") ~= nil,
+		service = string.find(flags, "s") ~= nil,
+	}
+	for item in string.gmatch(props, "[^;]+") do
+		local pname, kind, ro, default = string.match(item, "^([^:]+):([^:]+):([^:]*):?(.*)$")
+		local p = { api = true, readonly = ro == "r", text = default }
+		local proper = properName(pname)
+		if proper then
+			-- old spellings such as part.brickColor
+			p.get = function(inst)
+				return inst[proper]
+			end
+			p.set = function(inst, _, v)
+				inst[proper] = v
+			end
+			p.kind = "any"
+		else
+			local c = string.sub(kind, 1, 1)
+			if c == "E" then
+				p.kind, p.enum = "EnumItem", string.sub(kind, 2)
+			elseif c == "T" then
+				p.kind = string.sub(kind, 2)
+				p.loose = p.kind == "Content" or p.kind == "QDir" or p.kind == "QFont"
+			else
+				p.kind = KIND_NAMES[c]
+				p.integer = c == "i"
+			end
+		end
+		cls.props[pname] = p
+	end
+	for item in string.gmatch(methods, "[^;]+") do
+		local mname, ret = string.match(item, "^([^:]+):(.)$")
+		local proper = properName(mname)
+		cls.methods[mname] = proper and function(self, ...)
+			return self[proper](self, ...)
+		end or missingMethod(name, mname, ret)
+	end
+	for e in string.gmatch(events, "[^;]+") do
+		cls.events[e] = properName(e) or true
+	end
+	for c in string.gmatch(callbacks, "[^;]+") do
+		cls.props[c] = { kind = "any", callback = true }
+	end
+	return cls
+end
+setmetatable(classes, {
+	__index = function(t, name)
+		if API.classes[name] then
+			local cls = buildClass(name)
+			rawset(t, name, cls)
+			return cls
+		end
+		return nil
+	end,
+})
+
+-- Gives a class behaviour. props: name -> { kind = "Vector3"|..., default = fn() }
 local function defineClass(name, parent, def)
 	def = def or {}
-	def.name = name
-	def.parent = parent and classes[parent]
-	def.props = def.props or {}
-	def.events = def.events or {}
-	def.methods = def.methods or {}
-	def.creatable = def.creatable ~= false
-	classes[name] = def
-	return def
+	local cls = classes[name]
+	if not cls then
+		cls = { name = name, parent = parent and classes[parent], props = {}, events = {}, methods = {}, creatable = def.creatable ~= false }
+		classes[name] = cls
+	end
+	for k, p in def.props or {} do
+		local old = cls.props[k]
+		if old then
+			p.enum = p.enum or old.enum
+			if not p.default and not p.get then
+				p.api, p.text = old.api, old.text
+			end
+		end
+		cls.props[k] = p
+	end
+	for k, v in def.events or {} do
+		cls.events[k] = v
+	end
+	for k, v in def.methods or {} do
+		cls.methods[k] = v
+	end
+	return cls
 end
 
 local function lookupProp(cls, k)
@@ -834,14 +967,39 @@ local function lookupMethod(cls, k)
 		cls = cls.parent
 	end
 end
+-- the event's name (old lowercase spellings give the current one), or nil
 local function hasEvent(cls, k)
 	while cls do
-		if cls.events[k] then
-			return true
+		local e = cls.events[k]
+		if e then
+			return e == true and k or e
 		end
 		cls = cls.parent
 	end
-	return false
+	return nil
+end
+-- what an untouched property starts as; subclasses can start differently from their parent
+local overrides = {}
+local function apiDefault(cls, k, p)
+	local c = cls
+	while c do
+		local text = API.overrides[c.name]
+		if text then
+			local o = overrides[c.name]
+			if not o then
+				o = {}
+				for prop, value in string.gmatch(text, "([^:;]+):([^;]*)") do
+					o[prop] = value
+				end
+				overrides[c.name] = o
+			end
+			if o[k] then
+				return parseValue(p, o[k])
+			end
+		end
+		c = c.parent
+	end
+	return parseValue(p, p.text)
 end
 local function isA(cls, name)
 	while cls do
@@ -908,7 +1066,7 @@ local function emitPart(inst, setPos)
 	local r = c[4]
 	local size = p.Size
 	local col = p.Color
-	local shape = p.Shape.Value
+	local shape = st.cls.fixedShape or (p.Shape and p.Shape.Value) or 1
 	local first = not st.rendered
 	st.rendered = true
 	PART(
@@ -1028,12 +1186,12 @@ local function newInstance(className, isRoot)
 	local c = cls
 	local chain = {}
 	while c do
-		table.insert(chain, 1, c)
+		table.insert(chain, c)
 		c = c.parent
 	end
 	for _, k in chain do
 		for pname, p in k.props do
-			if p.default then
+			if p.default and st.props[pname] == nil then
 				st.props[pname] = p.default()
 			end
 		end
@@ -1060,14 +1218,20 @@ InstanceMt.__index = function(inst, k)
 		if p.get then
 			return p.get(inst, st)
 		end
-		return st.props[k]
+		local v = st.props[k]
+		if v == nil and p.api then
+			v = apiDefault(st.cls, k, p)
+			st.props[k] = v
+		end
+		return v
 	end
 	local m = lookupMethod(st.cls, k)
 	if m then
 		return m
 	end
-	if hasEvent(st.cls, k) then
-		return getSignal(st, k)
+	local e = hasEvent(st.cls, k)
+	if e then
+		return getSignal(st, e)
 	end
 	for _, child in st.children do
 		if state[child].Name == k then
@@ -1098,24 +1262,37 @@ InstanceMt.__newindex = function(inst, k, v)
 		error("Unable to assign property " .. tostring(k) .. ". Property is read only", 2)
 	end
 	if p.kind then
-		if p.kind == "number" then
+		local kind = p.kind
+		if kind == "any" or p.loose then
+			-- anything goes
+		elseif kind == "number" then
 			local n = tonumber(v)
 			if n == nil then
 				error("Unable to assign property " .. k .. ". number expected, got " .. typeof(v), 2)
 			end
-			v = n
-		elseif p.kind == "string" then
-			v = tostring(v)
-		elseif p.kind == "boolean" then
-			v = not not v
-		elseif p.kind == "any" then
-			-- anything goes
-		elseif p.kind == "EnumItem" then
-			if typeof(v) ~= "EnumItem" then
-				error("Unable to assign property " .. k .. ". EnumItem expected, got " .. typeof(v), 2)
+			v = p.integer and math.round(n) or n
+		elseif kind == "string" then
+			if type(v) ~= "string" and type(v) ~= "number" then
+				error("Unable to assign property " .. k .. ". string expected, got " .. typeof(v), 2)
 			end
-		elseif typeof(v) ~= p.kind then
-			error("Unable to assign property " .. k .. ". " .. p.kind .. " expected, got " .. typeof(v), 2)
+			v = tostring(v)
+		elseif kind == "EnumItem" then
+			local item = v
+			if typeof(v) ~= "EnumItem" then
+				item = p.enum and enumFind(p.enum, v)
+			elseif p.enum and tostring(v.EnumType) ~= p.enum then
+				item = nil
+			end
+			if not item then
+				error("Unable to assign property " .. k .. ". EnumItem of type " .. tostring(p.enum) .. " expected, got " .. (typeof(v) == "EnumItem" and "an EnumItem of type " .. tostring(v.EnumType) or typeof(v)), 2)
+			end
+			v = item
+		elseif kind == "Instance" then
+			if v ~= nil and kindOf[v] ~= "Instance" then
+				error("Unable to assign property " .. k .. ". Object expected, got " .. typeof(v), 2)
+			end
+		elseif typeof(v) ~= kind then
+			error("Unable to assign property " .. k .. ". " .. kind .. " expected, got " .. typeof(v), 2)
 		end
 	end
 	if p.set then
@@ -1512,17 +1689,8 @@ defineClass("Part", "BasePart", {
 	},
 })
 defineClass("SpawnLocation", "Part")
-defineClass("WedgePart", "BasePart", {
-	props = {
-		Shape = {
-			readonly = true,
-			default = function()
-				return Enum.PartType.Wedge
-			end,
-		},
-	},
-})
-defineClass("TrussPart", "Part")
+classes.WedgePart.fixedShape = 3
+classes.CornerWedgePart.fixedShape = 4
 
 defineClass("Model", "PVInstance", {
 	props = {
@@ -2045,6 +2213,9 @@ addService("HttpService")
 
 classes.DataModel.methods.GetService = function(self, name)
 	local s = services[name]
+	if not s and type(name) == "string" and classes[name] and classes[name].service then
+		s = addService(name)
+	end
 	if not s then
 		error("'" .. tostring(name) .. "' is not a valid Service name", 2)
 	end
@@ -2551,6 +2722,738 @@ local function jsonEncode(v)
 end
 
 ------------------------------------------------------------------------------------------
+-- The rest of Roblox's data types
+------------------------------------------------------------------------------------------
+do
+	-- Makes a read-only value type. fields/methods are looked up by name; `show` is tostring.
+	local function valueType(kind, methods, show, meta)
+		local mt = meta or {}
+		mt.__index = function(v, k)
+			local m = methods[k]
+			if m ~= nil then
+				return m
+			end
+			error(tostring(k) .. " is not a valid member of " .. kind, 2)
+		end
+		mt.__newindex = function(_, k)
+			error(tostring(k) .. " cannot be assigned to", 2)
+		end
+		mt.__tostring = show
+		return function(fields)
+			local v = setmetatable(fields, mt)
+			kindOf[v] = kind
+			return v
+		end
+	end
+	local function nums(...)
+		local out = { ... }
+		for i, n in out do
+			out[i] = num(n)
+		end
+		return table.concat(out, ", ")
+	end
+	local function need(v, kind, where)
+		if typeof(v) ~= kind then
+			error("invalid argument to " .. where .. " (" .. kind .. " expected, got " .. typeof(v) .. ")", 3)
+		end
+	end
+
+	-- NumberRange, NumberSequence, ColorSequence
+	local range = valueType("NumberRange", {}, function(r)
+		return num(r.Min) .. " " .. num(r.Max)
+	end, { __eq = function(a, b)
+		return a.Min == b.Min and a.Max == b.Max
+	end })
+	NumberRange = {
+		new = function(a, b)
+			a = tonumber(a) or 0
+			b = tonumber(b) or a
+			if a > b then
+				error("NumberRange: invalid range", 2)
+			end
+			return range({ Min = a, Max = b })
+		end,
+	}
+	local nkey = valueType("NumberSequenceKeypoint", {}, function(k)
+		return num(k.Time) .. " " .. num(k.Value) .. " " .. num(k.Envelope)
+	end)
+	NumberSequenceKeypoint = {
+		new = function(t, v, e)
+			return nkey({ Time = t or 0, Value = v or 0, Envelope = e or 0 })
+		end,
+	}
+	local function checkKeys(keys, kind)
+		if #keys < 2 then
+			error(kind .. ": requires at least 2 keypoints", 3)
+		elseif #keys > 20 then
+			error(kind .. ": table is too long.", 3)
+		elseif keys[1].Time ~= 0 then
+			error(kind .. " must start at time=0.0", 3)
+		elseif math.abs(keys[#keys].Time - 1) > 1e-4 then
+			error(kind .. " must end at time=1.0", 3)
+		end
+		for i = 2, #keys do
+			if keys[i].Time < keys[i - 1].Time then
+				error(kind .. ": all keypoints must be ordered by time", 3)
+			end
+		end
+	end
+	local function showKeys(s)
+		local out = {}
+		for _, k in s.Keypoints do
+			table.insert(out, tostring(k))
+		end
+		return table.concat(out, " ")
+	end
+	local nseq = valueType("NumberSequence", {}, showKeys)
+	NumberSequence = {
+		new = function(a, b)
+			if type(a) == "table" and kindOf[a] == nil then
+				checkKeys(a, "NumberSequence")
+				return nseq({ Keypoints = table.clone(a) })
+			end
+			a = tonumber(a) or 0
+			return nseq({ Keypoints = { NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(1, tonumber(b) or a) } })
+		end,
+	}
+	local ckey = valueType("ColorSequenceKeypoint", {}, function(k)
+		return num(k.Time) .. " " .. nums(k.Value[1], k.Value[2], k.Value[3])
+	end)
+	ColorSequenceKeypoint = {
+		new = function(t, c)
+			need(c, "Color3", "ColorSequenceKeypoint.new")
+			return ckey({ Time = t, Value = c })
+		end,
+	}
+	local cseq = valueType("ColorSequence", {}, showKeys)
+	ColorSequence = {
+		new = function(a, b)
+			if type(a) == "table" and kindOf[a] == nil then
+				checkKeys(a, "ColorSequence")
+				return cseq({ Keypoints = table.clone(a) })
+			end
+			need(a, "Color3", "ColorSequence.new")
+			return cseq({ Keypoints = { ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(1, b or a) } })
+		end,
+	}
+
+	-- Rect, Ray, Region3
+	local rect = valueType("Rect", {}, function(r)
+		return nums(r.Min[1], r.Min[2], r.Max[1], r.Max[2])
+	end)
+	Rect = {
+		new = function(a, b, c, d)
+			if typeof(a) == "Vector2" then
+				a, b, c, d = a[1], a[2], b[1], b[2]
+			end
+			a, b, c, d = a or 0, b or 0, c or 0, d or 0
+			local x0, x1, y0, y1 = math.min(a, c), math.max(a, c), math.min(b, d), math.max(b, d)
+			return rect({ Min = v2(x0, y0), Max = v2(x1, y1), Width = x1 - x0, Height = y1 - y0 })
+		end,
+	}
+	local ray
+	ray = valueType("Ray", {
+		ClosestPoint = function(r, p)
+			local u = r.Direction.Unit
+			return r.Origin + u * math.max(0, (p - r.Origin):Dot(u))
+		end,
+		Distance = function(r, p)
+			return (p - r:ClosestPoint(p)).Magnitude
+		end,
+	}, function(r)
+		return "{" .. tostring(r.Origin) .. "}, {" .. tostring(r.Direction) .. "}"
+	end)
+	Ray = {
+		new = function(o, d)
+			need(o, "Vector3", "Ray.new")
+			need(d, "Vector3", "Ray.new")
+			local u = d.Magnitude > 0 and d.Unit or d
+			return ray({ Origin = o, Direction = d, Unit = u == d and nil or ray({ Origin = o, Direction = u }) })
+		end,
+	}
+	local region = valueType("Region3", {
+		ExpandToGrid = function(r, res)
+			local lo, hi = r.CFrame.Position - r.Size / 2, r.CFrame.Position + r.Size / 2
+			local function snap(v, f)
+				return v3(f(v[1] / res) * res, f(v[2] / res) * res, f(v[3] / res) * res)
+			end
+			return Region3.new(snap(lo, math.floor), snap(hi, math.ceil))
+		end,
+	}, function(r)
+		return tostring(r.CFrame) .. "; " .. tostring(r.Size)
+	end)
+	Region3 = {
+		new = function(a, b)
+			a, b = a or v3(0, 0, 0), b or v3(0, 0, 0)
+			local m = (a + b) / 2
+			return region({ CFrame = cf(m[1], m[2], m[3]), Size = b - a })
+		end,
+	}
+
+	-- the int16 vectors: whole numbers only
+	local function int16(kind, axes)
+		local make
+		local function each(f)
+			return function(a, b)
+				local out = {}
+				for _, ax in axes do
+					local x = type(a) == "number" and a or a[ax]
+					local y = type(b) == "number" and b or b[ax]
+					out[ax] = math.modf(f(x, y))
+				end
+				return make(out)
+			end
+		end
+		make = valueType(kind, {}, function(v)
+			local out = {}
+			for i, ax in axes do
+				out[i] = v[ax]
+			end
+			return nums(table.unpack(out))
+		end, {
+			__add = each(function(a, b)
+				return a + b
+			end),
+			__sub = each(function(a, b)
+				return a - b
+			end),
+			__mul = each(function(a, b)
+				return a * b
+			end),
+			__div = each(function(a, b)
+				return a / b
+			end),
+			__eq = function(a, b)
+				for _, ax in axes do
+					if a[ax] ~= b[ax] then
+						return false
+					end
+				end
+				return true
+			end,
+		})
+		return { new = function(...)
+			local out, args = {}, { ... }
+			for i, ax in axes do
+				out[ax] = math.modf(tonumber(args[i]) or 0)
+			end
+			return make(out)
+		end }
+	end
+	Vector3int16 = int16("Vector3int16", { "X", "Y", "Z" })
+	Vector2int16 = int16("Vector2int16", { "X", "Y" })
+	local region16 = valueType("Region3int16", {}, function(r)
+		return tostring(r.Min) .. "; " .. tostring(r.Max)
+	end)
+	Region3int16 = { new = function(a, b)
+		return region16({ Min = a, Max = b })
+	end }
+
+	-- Faces, Axes, PhysicalProperties
+	local FACES = { "Right", "Top", "Back", "Left", "Bottom", "Front" }
+	local AXES = { "X", "Y", "Z" }
+	local function flags(kind, names)
+		local function show(v)
+			local on = {}
+			for _, n in names do
+				if v[n] then
+					table.insert(on, n)
+				end
+			end
+			return table.concat(on, ", ")
+		end
+		local make = valueType(kind, {}, show)
+		return { new = function(...)
+			local out = {}
+			for _, n in names do
+				out[n] = false
+			end
+			for _, item in { ... } do
+				if out[item.Name] ~= nil then
+					out[item.Name] = true
+				end
+			end
+			return make(out)
+		end }
+	end
+	Faces = flags("Faces", FACES)
+	Axes = flags("Axes", AXES)
+	local physical = valueType("PhysicalProperties", {}, function(p)
+		return nums(p.Density, p.Friction, p.Elasticity, p.FrictionWeight, p.ElasticityWeight)
+	end)
+	-- density, friction, elasticity as Roblox documents them
+	local MATERIAL_PHYSICS = {
+		Plastic = { 0.7, 0.3, 0.5 }, SmoothPlastic = { 0.7, 0.2, 0.5 }, Neon = { 0.7, 0.3, 0.2 }, Wood = { 0.35, 0.48, 0.2 }, WoodPlanks = { 0.35, 0.48, 0.2 },
+		Marble = { 2.563, 0.2, 0.17 }, Slate = { 2.691, 0.4, 0.2 }, Concrete = { 2.403, 0.7, 0.2 }, Granite = { 2.691, 0.4, 0.2 }, Brick = { 1.922, 0.8, 0.15 },
+		Pebble = { 2.403, 0.4, 0.17 }, Cobblestone = { 2.691, 0.5, 0.17 }, CorrodedMetal = { 7.85, 0.7, 0.2 }, DiamondPlate = { 7.85, 0.35, 0.25 }, Foil = { 2.7, 0.4, 0.25 },
+		Metal = { 7.85, 0.4, 0.25 }, Grass = { 0.9, 0.4, 0.1 }, Sand = { 1.602, 0.5, 0.05 }, Fabric = { 0.7, 0.35, 0.05 }, Ice = { 0.919, 0.02, 0.15 }, Glass = { 2.403, 0.25, 0.2 }, ForceField = { 2.403, 0.25, 0.2 },
+	}
+	PhysicalProperties = { new = function(a, friction, elasticity, fw, ew)
+		if typeof(a) == "EnumItem" then
+			local m = MATERIAL_PHYSICS[a.Name] or MATERIAL_PHYSICS.Plastic
+			a, friction, elasticity, fw, ew = m[1], m[2], m[3], a.Name == "Ice" and 3 or 1, 1
+		end
+		return physical({
+			Density = math.clamp(a or 0.7, 0.0001, 100),
+			Friction = math.clamp(friction or 0.3, 0, 2),
+			Elasticity = math.clamp(elasticity or 0.5, 0, 1),
+			FrictionWeight = math.clamp(fw or 1, 0, 100),
+			ElasticityWeight = math.clamp(ew or 1, 0, 100),
+		})
+	end }
+
+	-- Font, Content
+	local font = valueType("Font", {}, function(f)
+		return "Font { Family = " .. f.Family .. ", Weight = " .. f.Weight.Name .. ", Style = " .. f.Style.Name .. " }"
+	end)
+	Font = {
+		new = function(family, weight, style)
+			weight = weight or Enum.FontWeight.Regular
+			return font({ Family = family, Weight = weight, Style = style or Enum.FontStyle.Normal, Bold = weight.Value >= 600 })
+		end,
+		fromName = function(name, weight, style)
+			return Font.new("rbxasset://fonts/families/" .. name .. ".json", weight, style)
+		end,
+		fromEnum = function(item)
+			local family = string.gsub(string.gsub(item.Name, "Bold$", ""), "Black$", "")
+			return Font.fromName(family, string.find(item.Name, "Bold$") and Enum.FontWeight.Bold or string.find(item.Name, "Black$") and Enum.FontWeight.Heavy or nil)
+		end,
+		fromId = function(id, weight, style)
+			return Font.new("rbxassetid://" .. tostring(id), weight, style)
+		end,
+	}
+	local content = valueType("Content", {}, function(c)
+		return c.Uri or ""
+	end)
+	Content = {
+		fromUri = function(uri)
+			return content({ Uri = uri, SourceType = Enum.ContentSourceType.Uri })
+		end,
+		fromAssetId = function(id)
+			return content({ Uri = "rbxassetid://" .. tostring(id), SourceType = Enum.ContentSourceType.Uri })
+		end,
+		none = content({ Uri = "", SourceType = Enum.ContentSourceType.None }),
+	}
+
+	-- Random: PCG, seeded, so the same seed always gives the same numbers
+	local rng
+	local function nextU32(r)
+		-- 32-bit xorshift-multiply; plenty for games
+		local x = bit32.band(r._s[1] + 0x6D2B79F5, 0xFFFFFFFF)
+		r._s[1] = x
+		local function imul(a, b)
+			local ah, al = bit32.rshift(a, 16), bit32.band(a, 0xFFFF)
+			return bit32.band(bit32.lshift(bit32.band(ah * b, 0xFFFF), 16) + al * b, 0xFFFFFFFF)
+		end
+		local t = imul(bit32.bxor(x, bit32.rshift(x, 15)), bit32.bor(x, 1) % 0x100000)
+		t = bit32.bxor(t, bit32.band(t + imul(bit32.bxor(t, bit32.rshift(t, 7)), bit32.bor(t, 61) % 0x100000), 0xFFFFFFFF))
+		return bit32.bxor(t, bit32.rshift(t, 14))
+	end
+	local function unit(r)
+		return (nextU32(r) * 0x200000 + bit32.rshift(nextU32(r), 11)) / 0x20000000000000
+	end
+	rng = valueType("Random", {
+		NextNumber = function(r, a, b)
+			a, b = a or 0, b or 1
+			return a + unit(r) * (b - a)
+		end,
+		NextInteger = function(r, a, b)
+			if type(a) ~= "number" or type(b) ~= "number" then
+				error("Random:NextInteger needs a minimum and a maximum", 2)
+			elseif a > b then
+				error("invalid argument #2 to 'NextInteger' (interval is empty)", 2)
+			end
+			return math.floor(a + unit(r) * (b - a + 1))
+		end,
+		NextUnitVector = function(r)
+			local z, t = unit(r) * 2 - 1, unit(r) * math.pi * 2
+			local m = math.sqrt(1 - z * z)
+			return v3(m * math.cos(t), m * math.sin(t), z)
+		end,
+		Shuffle = function(r, list)
+			for i = #list, 2, -1 do
+				local j = math.floor(1 + unit(r) * i)
+				list[i], list[j] = list[j], list[i]
+			end
+		end,
+		Clone = function(r)
+			return rng({ _s = { r._s[1] } })
+		end,
+	}, function()
+		return "Random"
+	end)
+	Random = { new = function(seed)
+		return rng({ _s = { bit32.band(math.floor(seed or math.random(0, 2147483647)), 0xFFFFFFFF) } })
+	end }
+
+	-- DateTime
+	local dt
+	local function parts(ms, fmt)
+		local d = os.date(fmt, ms // 1000)
+		return { Year = d.year, Month = d.month, Day = d.day, Hour = d.hour, Minute = d.min, Second = d.sec, Millisecond = ms % 1000 }
+	end
+	local TOKENS = {
+		{ "YYYY", "%Y" }, { "YY", "%y" }, { "MMMM", "%B" }, { "MMM", "%b" }, { "MM", "%m" }, { "DD", "%d" }, { "dddd", "%A" }, { "ddd", "%a" },
+		{ "HH", "%H" }, { "hh", "%I" }, { "mm", "%M" }, { "ss", "%S" }, { "A", "%p" },
+	}
+	local function format(ms, text, prefix)
+		local out, i = {}, 1
+		while i <= #text do
+			local hit
+			for _, tk in TOKENS do
+				if string.sub(text, i, i + #tk[1] - 1) == tk[1] then
+					hit = tk
+					break
+				end
+			end
+			if hit then
+				table.insert(out, os.date(prefix .. hit[2], ms // 1000))
+				i += #hit[1]
+			else
+				table.insert(out, string.sub(text, i, i))
+				i += 1
+			end
+		end
+		return table.concat(out)
+	end
+	dt = valueType("DateTime", {
+		ToUniversalTime = function(d)
+			return parts(d.UnixTimestampMillis, "!*t")
+		end,
+		ToLocalTime = function(d)
+			return parts(d.UnixTimestampMillis, "*t")
+		end,
+		ToIsoDate = function(d)
+			return os.date("!%Y-%m-%dT%H:%M:%SZ", d.UnixTimestamp)
+		end,
+		FormatUniversalTime = function(d, text)
+			return format(d.UnixTimestampMillis, text, "!")
+		end,
+		FormatLocalTime = function(d, text)
+			return format(d.UnixTimestampMillis, text, "")
+		end,
+	}, function(d)
+		return tostring(d.UnixTimestampMillis)
+	end)
+	local function fromMs(ms)
+		return dt({ UnixTimestamp = ms // 1000, UnixTimestampMillis = ms })
+	end
+	local function fromParts(y, mo, d, h, mi, s, ms)
+		return fromMs(os.time({ year = y or 1970, month = mo or 1, day = d or 1, hour = h or 0, min = mi or 0, sec = s or 0 }) * 1000 + (ms or 0))
+	end
+	DateTime = {
+		now = function()
+			return fromMs(os.time() * 1000)
+		end,
+		fromUnixTimestamp = function(s)
+			return fromMs(s * 1000)
+		end,
+		fromUnixTimestampMillis = fromMs,
+		fromUniversalTime = fromParts,
+		fromLocalTime = fromParts,
+		fromIsoDate = function(text)
+			local y, mo, d, h, mi, s = string.match(text, "^(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)")
+			if not y then
+				return nil
+			end
+			return fromParts(tonumber(y), tonumber(mo), tonumber(d), tonumber(h), tonumber(mi), tonumber(s))
+		end,
+	}
+
+	-- PathWaypoint, OverlapParams, CatalogSearchParams
+	local waypoint = valueType("PathWaypoint", {}, function(w)
+		return "{" .. tostring(w.Position) .. "} " .. w.Action.Name
+	end)
+	PathWaypoint = { new = function(pos, action, label)
+		return waypoint({ Position = pos or v3(0, 0, 0), Action = action or Enum.PathWaypointAction.Walk, Label = label or "" })
+	end }
+	OverlapParams = { new = function()
+		local p = { FilterDescendantsInstances = {}, FilterType = Enum.RaycastFilterType.Exclude, MaxParts = 0, CollisionGroup = "Default", RespectCanCollide = false, BruteForceAllSlow = false }
+		kindOf[p] = "OverlapParams"
+		return p
+	end }
+
+	-- SharedTable: a plain table here, because Codr runs every script in one place
+	local shared = {}
+	SharedTable = {
+		new = function(t)
+			local s = t and table.clone(t) or {}
+			kindOf[s] = "SharedTable"
+			return s
+		end,
+		clear = table.clear,
+		clone = function(t)
+			return SharedTable.new(t)
+		end,
+		size = function(t)
+			local n = 0
+			for _ in t do
+				n += 1
+			end
+			return n
+		end,
+		increment = function(t, k, d)
+			local old = t[k] or 0
+			t[k] = old + d
+			return old
+		end,
+		update = function(t, k, f)
+			t[k] = f(t[k])
+		end,
+	}
+
+	-- more of Vector3, Vector2 and CFrame
+	v3methods.Ceil = function(a)
+		return v3(math.ceil(a[1]), math.ceil(a[2]), math.ceil(a[3]))
+	end
+	v3methods.Sign = function(a)
+		return v3(math.sign(a[1]), math.sign(a[2]), math.sign(a[3]))
+	end
+	v3methods.Angle = function(a, b, axis)
+		local c = a:Cross(b)
+		local angle = math.atan2(c.Magnitude, a:Dot(b))
+		return axis and axis:Dot(c) < 0 and -angle or angle
+	end
+	V3mt.__idiv = function(a, b)
+		return (a / b):Floor()
+	end
+	local NORMALS = { Right = v3(1, 0, 0), Top = v3(0, 1, 0), Back = v3(0, 0, 1), Left = v3(-1, 0, 0), Bottom = v3(0, -1, 0), Front = v3(0, 0, -1) }
+	V3.FromNormalId = function(id)
+		return NORMALS[id.Name]
+	end
+	V3.fromNormalId = V3.FromNormalId
+	V3.FromAxis = function(axis)
+		return v3(axis.Name == "X" and 1 or 0, axis.Name == "Y" and 1 or 0, axis.Name == "Z" and 1 or 0)
+	end
+	V3.fromAxis = V3.FromAxis
+	Vector2.xAxis, Vector2.yAxis = v2(1, 0), v2(0, 1)
+
+	local function quatToMatrix(x, y, z, w)
+		local m = math.sqrt(x * x + y * y + z * z + w * w)
+		x, y, z, w = x / m, y / m, z / m, w / m
+		return {
+			1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+			2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+			2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y),
+		}
+	end
+	local oldNew = CFrame.new
+	CFrame.new = function(a, b, c, ...)
+		if select("#", ...) == 4 then
+			return cf(a, b, c, quatToMatrix(...))
+		end
+		return oldNew(a, b, c, ...)
+	end
+	CFrame.fromAxisAngle = function(axis, angle)
+		local u, s = axis.Unit, math.sin(angle / 2)
+		return cf(0, 0, 0, quatToMatrix(u[1] * s, u[2] * s, u[3] * s, math.cos(angle / 2)))
+	end
+	CFrame.fromMatrix = function(pos, x, y, z)
+		z = z or x:Cross(y).Unit
+		return cf(pos[1], pos[2], pos[3], { x[1], y[1], z[1], x[2], y[2], z[2], x[3], y[3], z[3] })
+	end
+	CFrame.fromRotationBetweenVectors = function(from, to)
+		local axis = from:Cross(to)
+		if axis.Magnitude < 1e-6 then
+			if from:Dot(to) > 0 then
+				return cf(0, 0, 0)
+			end
+			axis = math.abs(from.Unit[1]) < 0.9 and from:Cross(v3(1, 0, 0)) or from:Cross(v3(0, 1, 0))
+		end
+		return CFrame.fromAxisAngle(axis, math.atan2(from:Cross(to).Magnitude, from:Dot(to)))
+	end
+	CFrame.lookAt = function(at, target, up)
+		local look = target - at
+		if up == nil or look.Magnitude == 0 then
+			return lookAt(at[1], at[2], at[3], target[1], target[2], target[3])
+		end
+		local back = -look.Unit
+		local right = up:Cross(back).Unit
+		return CFrame.fromMatrix(at, right, back:Cross(right), back)
+	end
+	CFrame.lookAlong = function(at, dir, up)
+		return CFrame.lookAt(at, at + dir, up)
+	end
+	CFrame.fromEulerAngles = function(x, y, z, order)
+		local r = { X = rotX(x), Y = rotY(y), Z = rotZ(z) }
+		local o = order and order.Name or "XYZ"
+		return cf(0, 0, 0, matmul(matmul(r[string.sub(o, 1, 1)], r[string.sub(o, 2, 2)]), r[string.sub(o, 3, 3)]))
+	end
+	local function toEulerXYZ(c)
+		local r = c[4]
+		local y = math.asin(math.clamp(r[3], -1, 1))
+		if math.abs(r[3]) < 0.99999 then
+			return math.atan2(-r[6], r[9]), y, math.atan2(-r[2], r[1])
+		end
+		return math.atan2(r[8], r[5]), y, 0
+	end
+	cfmethods.ToEulerAnglesXYZ = toEulerXYZ
+	cfmethods.ToEulerAngles = function(c, order)
+		if order and order.Name == "YXZ" then
+			return toOrientation(c[4])
+		end
+		return toEulerXYZ(c)
+	end
+	cfmethods.ToAxisAngle = function(c)
+		local r = c[4]
+		local angle = math.acos(math.clamp((r[1] + r[5] + r[9] - 1) / 2, -1, 1))
+		if angle < 1e-6 then
+			return v3(1, 0, 0), 0
+		end
+		if math.pi - angle < 1e-4 then
+			-- half a turn: read the axis off the diagonal
+			local x, y, z = math.sqrt(math.max(0, (r[1] + 1) / 2)), math.sqrt(math.max(0, (r[5] + 1) / 2)), math.sqrt(math.max(0, (r[9] + 1) / 2))
+			if r[2] < 0 then
+				y = -y
+			end
+			if r[3] < 0 then
+				z = -z
+			end
+			return v3(x, y, z).Unit, angle
+		end
+		return v3(r[8] - r[6], r[3] - r[7], r[4] - r[2]).Unit, angle
+	end
+	cfmethods.AngleBetween = function(a, b)
+		local _, angle = (a:Inverse() * b):ToAxisAngle()
+		return angle
+	end
+	cfmethods.VectorToWorldSpace = function(c, v)
+		local r = c[4]
+		return v3(r[1] * v[1] + r[2] * v[2] + r[3] * v[3], r[4] * v[1] + r[5] * v[2] + r[6] * v[3], r[7] * v[1] + r[8] * v[2] + r[9] * v[3])
+	end
+	cfmethods.VectorToObjectSpace = function(c, v)
+		local r = c[4]
+		return v3(r[1] * v[1] + r[4] * v[2] + r[7] * v[3], r[2] * v[1] + r[5] * v[2] + r[8] * v[3], r[3] * v[1] + r[6] * v[2] + r[9] * v[3])
+	end
+	cfmethods.Orthonormalize = function(c)
+		local r = c[4]
+		local x = v3(r[1], r[4], r[7]).Unit
+		local y = v3(r[2], r[5], r[8])
+		y = (y - x * x:Dot(y)).Unit
+		return CFrame.fromMatrix(v3(c[1], c[2], c[3]), x, y)
+	end
+	cfmethods.FuzzyEq = function(a, b, eps)
+		eps = eps or 1e-5
+		for i = 1, 3 do
+			if math.abs(a[i] - b[i]) > eps then
+				return false
+			end
+		end
+		for i = 1, 9 do
+			if math.abs(a[4][i] - b[4][i]) > eps then
+				return false
+			end
+		end
+		return true
+	end
+	-- rotations blend around one axis, so a half-way door is half open
+	cfmethods.Lerp = function(a, b, t)
+		local axis, angle = (a:Inverse() * b):ToAxisAngle()
+		local rot = angle == 0 and a[4] or matmul(a[4], CFrame.fromAxisAngle(axis, angle * t)[4])
+		return cf(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, rot)
+	end
+
+	-- turns the text form used in api.luau into a value
+	local function split(text)
+		local out = {}
+		for n in string.gmatch(text, "[^,]+") do
+			table.insert(out, n == "inf" and math.huge or n == "-inf" and -math.huge or tonumber(n))
+		end
+		return out
+	end
+	local ZERO = {
+		Vector3 = function()
+			return v3(0, 0, 0)
+		end,
+		Vector2 = function()
+			return v2(0, 0)
+		end,
+		Color3 = function()
+			return c3(0, 0, 0)
+		end,
+		CFrame = function()
+			return cf(0, 0, 0)
+		end,
+		UDim2 = function()
+			return udim2(0, 0, 0, 0)
+		end,
+		UDim = function()
+			return udim(0, 0)
+		end,
+		NumberRange = function()
+			return NumberRange.new(0)
+		end,
+		Rect = function()
+			return Rect.new(0, 0, 0, 0)
+		end,
+		Faces = function()
+			return Faces.new()
+		end,
+		Axes = function()
+			return Axes.new()
+		end,
+		Font = function()
+			return Font.fromName("SourceSansPro")
+		end,
+	}
+	parseValue = function(p, text)
+		local kind = p.kind
+		if kind == "boolean" then
+			return text == "1"
+		elseif kind == "string" then
+			return text or ""
+		elseif text == nil or text == "" then
+			if kind == "number" then
+				return 0
+			elseif kind == "EnumItem" then
+				return p.enum and enumFind(p.enum, 0) or nil
+			end
+			return ZERO[kind] and ZERO[kind]() or nil
+		end
+		if kind == "Font" or kind == "any" or p.loose then
+			return ZERO[kind] and ZERO[kind]() or nil
+		end
+		local n = split(text)
+		if kind == "number" then
+			return n[1]
+		elseif kind == "EnumItem" then
+			return enumFind(p.enum, n[1])
+		elseif kind == "Vector3" then
+			return v3(n[1], n[2], n[3])
+		elseif kind == "Vector2" then
+			return v2(n[1], n[2])
+		elseif kind == "Color3" then
+			return c3(n[1], n[2], n[3])
+		elseif kind == "UDim2" then
+			return udim2(n[1], n[2], n[3], n[4])
+		elseif kind == "UDim" then
+			return udim(n[1], n[2])
+		elseif kind == "Rect" then
+			return Rect.new(n[1], n[2], n[3], n[4])
+		elseif kind == "BrickColor" then
+			return BrickColor.new(n[1])
+		elseif kind == "NumberRange" then
+			return NumberRange.new(n[1], n[2])
+		elseif kind == "CFrame" then
+			return cf(n[1], n[2], n[3], { table.unpack(n, 4, 12) })
+		elseif kind == "NumberSequence" then
+			local keys = {}
+			for i = 1, #n, 3 do
+				table.insert(keys, NumberSequenceKeypoint.new(n[i], n[i + 1], n[i + 2]))
+			end
+			return NumberSequence.new(keys)
+		elseif kind == "ColorSequence" then
+			local keys = {}
+			for i = 1, #n, 4 do
+				table.insert(keys, ColorSequenceKeypoint.new(n[i], c3(n[i + 1], n[i + 2], n[i + 3])))
+			end
+			return ColorSequence.new(keys)
+		end
+		return nil
+	end
+end
+
+------------------------------------------------------------------------------------------
 -- More instance classes
 ------------------------------------------------------------------------------------------
 for _, name in { "Script", "LocalScript", "ModuleScript" } do
@@ -2573,13 +3476,6 @@ for _, name in { "Script", "LocalScript", "ModuleScript" } do
 			error("The current thread cannot access 'Source' (lacking capability)", 3)
 		end,
 	}
-end
-
--- loose part-like classes from real places draw as blocks
-for _, name in { "MeshPart", "UnionOperation", "PartOperation", "NegateOperation", "IntersectOperation", "CornerWedgePart", "Seat", "VehicleSeat", "SkateboardPlatform" } do
-	if not classes[name] then
-		defineClass(name, "Part")
-	end
 end
 
 defineClass("Team", "Instance", {
@@ -2620,7 +3516,7 @@ defineClass("GuiObject", "GuiBase2d", {
 			return udim2(0, 0, 0, 0)
 		end },
 		Size = { kind = "UDim2", default = function()
-			return udim2(0, 100, 0, 100)
+			return udim2(0, 0, 0, 0)
 		end },
 		AnchorPoint = { kind = "Vector2", default = function()
 			return v2(0, 0)
@@ -2661,7 +3557,7 @@ local textProps = {
 		return c3(27 / 255, 42 / 255, 53 / 255)
 	end },
 	TextSize = { kind = "number", default = function()
-		return 14
+		return 8
 	end },
 	TextScaled = { kind = "boolean", default = function()
 		return false
@@ -2698,23 +3594,10 @@ defineClass("UIListLayout", "Instance", {
 		SortOrder = { kind = "EnumItem" },
 	},
 })
-for _, name in { "UICorner", "UIStroke", "UIPadding", "UIGradient", "UIAspectRatioConstraint", "UIScale", "UIGridLayout", "UISizeConstraint", "UITextSizeConstraint" } do
-	defineClass(name, "Instance")
-end
 defineClass("PlayerGui", "Instance", { creatable = false })
 defineClass("PlayerScripts", "Instance", { creatable = false })
 defineClass("Backpack", "Instance", { creatable = false })
 defineClass("StarterGui", "Instance", { creatable = false })
-
-Enum.Font = enumGroup("Font", { "Legacy", "Arial", "ArialBold", "SourceSans", "SourceSansBold", "SourceSansLight", "SourceSansItalic", "Bodoni", "Garamond", "Cartoon", "Code", "Highway", "SciFi", "Arcade", "Fantasy", "Antique", "Gotham", "GothamBold", "GothamBlack", "FredokaOne", "Bangers", "LuckiestGuy", "Ubuntu" })
-Enum.FillDirection = enumGroup("FillDirection", { "Horizontal", "Vertical" })
-Enum.HorizontalAlignment = enumGroup("HorizontalAlignment", { "Center", "Left", "Right" })
-Enum.SortOrder = enumGroup("SortOrder", { "Name", "Custom", "LayoutOrder" })
-Enum.RaycastFilterType = enumGroup("RaycastFilterType", { "Exclude", "Include" })
-Enum.RaycastFilterType.Blacklist = Enum.RaycastFilterType.Exclude
-Enum.RaycastFilterType.Whitelist = Enum.RaycastFilterType.Include
-Enum.UserInputType = enumGroup("UserInputType", { "MouseButton1", "MouseButton2", "Touch", "Keyboard", "Gamepad1" })
-Enum.ProximityPromptStyle = enumGroup("ProximityPromptStyle", { "Default", "Custom" })
 
 -- clicks and prompts ----------------------------------------------------------------------
 defineClass("ClickDetector", "Instance", {
@@ -2770,7 +3653,9 @@ defineClass("RemoteEvent", "Instance", {
 		end,
 	},
 })
-defineClass("UnreliableRemoteEvent", "RemoteEvent")
+for _, m in { "FireServer", "FireClient", "FireAllClients" } do
+	classes.UnreliableRemoteEvent.methods[m] = classes.RemoteEvent.methods[m]
+end
 defineClass("RemoteFunction", "Instance", {
 	props = {
 		OnServerInvoke = { kind = "any" },
@@ -3118,11 +4003,6 @@ end
 ------------------------------------------------------------------------------------------
 -- Loading a project's instance tree (called from C++ before the sandbox locks globals)
 ------------------------------------------------------------------------------------------
-local MATERIALS = {
-	[256] = "Plastic", [272] = "SmoothPlastic", [288] = "Neon", [512] = "Wood", [800] = "Slate", [816] = "Concrete",
-	[1280] = "Grass", [1040] = "Metal", [1568] = "Glass", [1536] = "Ice", [1296] = "Sand", [848] = "Brick", [1312] = "Fabric",
-}
-
 local function makeClass(name)
 	if not classes[name] then
 		defineClass(name, "Instance")
@@ -3148,19 +4028,16 @@ local function applyProps(inst, props, pendingRefs)
 			continue
 		end
 		if type(value) == "table" and rawget(value, "__enum") then
-			local item
-			if name == "Shape" then
-				local names = { [0] = "Ball", [1] = "Block", [2] = "Cylinder" }
-				item = Enum.PartType[names[value.__enum] or "Block"]
-			elseif name == "Material" then
-				item = Enum.Material[MATERIALS[value.__enum] or "Plastic"]
-			end
+			local item = def.enum and enumFind(def.enum, value.__enum)
 			if not item then
 				continue
 			end
 			value = item
 		end
-		if def.kind and def.kind ~= "any" and def.kind ~= "EnumItem" and typeof(value) ~= def.kind then
+		if def.kind == "BrickColor" and type(value) == "number" then
+			value = BrickColor.new(value)
+		end
+		if def.kind and def.kind ~= "any" and not def.loose and typeof(value) ~= def.kind then
 			continue
 		end
 		if def.set then

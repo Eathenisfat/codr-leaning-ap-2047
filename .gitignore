@@ -9,3 +9,4 @@ local.properties
 *.keystore
 !debug.keystore
 !signing/codr.keystore
+__pycache__/

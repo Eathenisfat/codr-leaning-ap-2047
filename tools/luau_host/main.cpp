@@ -83,6 +83,10 @@ int main(int argc, char** argv) {
     std::string project;
     for (int i = 3; i + 1 < argc; i++)
         if (std::string(argv[i]) == "--project") project = slurp(argv[i + 1]);
-    bool ok = codr::runScript(host, slurp(argv[1]), slurp(argv[2]), opts, cancel, project);
+    // api.luau (the generated class list) sits next to the shim and runs first, as in the app
+    std::string shim = argv[1];
+    auto slash = shim.find_last_of('/');
+    std::string api = (slash == std::string::npos ? "" : shim.substr(0, slash + 1)) + "api.luau";
+    bool ok = codr::runScript(host, slurp(api.c_str()) + slurp(argv[1]), slurp(argv[2]), opts, cancel, project);
     return ok ? 0 : 1;
 }
