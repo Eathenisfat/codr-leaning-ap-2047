@@ -38,11 +38,11 @@ async function start() {
 
 let input = "", limit = 10000, waiting = false;
 
-function runCode(code, stdin, limitMs) {
+function runCode(code, stdin, limitMs, compileMs = 60000) {
   stopRunner();
   input = stdin; limit = limitMs; waiting = true;
   compiler.postMessage({ id: ++job, code });
-  timer = setTimeout(() => { Host.out(2, "This takes too long to compile.\n"); restart(); finish(false); }, 60000);
+  timer = setTimeout(() => { Host.out(2, "This takes too long to compile.\n"); restart(); finish(false); }, compileMs);
 }
 
 function compiled(m) {

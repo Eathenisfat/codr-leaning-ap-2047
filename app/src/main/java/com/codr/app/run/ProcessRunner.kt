@@ -36,12 +36,13 @@ class ProcessRunner(private val context: Context, private val service: Class<out
         var pid = 0
         val inbox = Messenger(Handler(Looper.getMainLooper()) { hear(this, it); true })
 
-        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            if (binder == null) return
             program = Messenger(binder)
             ask(ProgramService.READY)
         }
 
-        override fun onServiceDisconnected(name: ComponentName) {
+        override fun onServiceDisconnected(name: ComponentName?) {
             if (link !== this) return
             drop()
             current?.end(OutKind.ERROR, "The program ended suddenly. It may have run out of memory, or a function keeps calling itself.\n")
@@ -91,7 +92,7 @@ class ProcessRunner(private val context: Context, private val service: Class<out
             link = it
             context.bindService(Intent(context, service), it, Context.BIND_AUTO_CREATE)
         }
-        if (withTimeoutOrNull(120_000) { l.ready.await() } == null) { drop(); null } else l
+        if (withTimeoutOrNull(Patience.of(120_000)) { l.ready.await() } == null) { drop(); null } else l
     }
 
     override suspend fun warmUp() {
@@ -106,10 +107,10 @@ class ProcessRunner(private val context: Context, private val service: Class<out
             val l = connect()
             if (l == null) job.end(OutKind.ERROR, "The $name compiler didn't start.\n")
             else if (!job.done.isCompleted) l.ask(ProgramService.RUN, Bundle().apply { putString("code", code); putString("input", input) })
-            withTimeoutOrNull(60_000) {
+            withTimeoutOrNull(Patience.of(60_000)) {
                 kotlinx.coroutines.selects.select { job.started.onAwait {}; job.done.onAwait {} }
             }
-            val ok = withTimeoutOrNull(10_000) { job.done.await() }
+            val ok = withTimeoutOrNull(Patience.of(10_000)) { job.done.await() }
             if (ok == null) {
                 onOutput(OutKind.ERROR, "\nTime limit reached (10s). Is there a loop that never ends?\n")
                 drop()

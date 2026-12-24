@@ -4,7 +4,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <fcntl.h>
 #include <string>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 using Say = void (*)(int kind, const char* text, int length);
 using Run = int (*)(const char* code, const char* input, Say say);
@@ -14,6 +18,30 @@ static void* host;
 static unsigned domain;
 
 template <typename F> static F find(const char* name) { return reinterpret_cast<F>(dlsym(clr, name)); }
+
+static std::string core;
+
+/** .NET looks for its core library beside libcoreclr.so, where an app can't put it. So it asks here for it. */
+static bool probe(const char* path, void** data, int64_t* size) {
+    if (std::string(path) != "System.Private.CoreLib.dll") return false;
+    int fd = open(core.c_str(), O_RDONLY);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st)) return false;
+    *data = mmap(nullptr, static_cast<size_t>(st.st_size), PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
+    *size = st.st_size;
+    close(fd);
+    return *data != MAP_FAILED;
+}
+
+/** host_runtime_contract.h of the .NET runtime. */
+static struct {
+    size_t size;
+    void* context;
+    size_t (*property)(const char*, char*, size_t, void*);
+    bool (*bundle)(const char*, int64_t*, int64_t*, int64_t*);
+    const void* (*pinvoke)(const char*, const char*);
+    bool (*assembly)(const char*, void**, int64_t*);
+} contract = {sizeof contract, nullptr, nullptr, nullptr, nullptr, probe};
 
 /** [files]: every .dll, with ':' between them. [libs]: the folder with the native libraries. Gives 0, or what went wrong. */
 static int startNet(const char* files, const char* libs, const char* home) {
@@ -28,11 +56,16 @@ static int startNet(const char* files, const char* libs, const char* home) {
     clr = dlopen(where.c_str(), RTLD_NOW | RTLD_GLOBAL);
     if (!clr) clr = dlopen("libcoreclr.so", RTLD_NOW | RTLD_GLOBAL);
     if (!clr) { fprintf(stderr, "%s\n", dlerror()); return -1; }
+    std::string all = files;
+    size_t end = all.find("/System.Private.CoreLib.dll"), begin = all.rfind(':', end);
+    core = all.substr(begin == std::string::npos ? 0 : begin + 1, end - (begin == std::string::npos ? 0 : begin + 1)) + "/System.Private.CoreLib.dll";
+    char hooks[32];
+    snprintf(hooks, sizeof hooks, "%p", static_cast<void*>(&contract));
     const char* keys[] = {"TRUSTED_PLATFORM_ASSEMBLIES", "NATIVE_DLL_SEARCH_DIRECTORIES", "APP_CONTEXT_BASE_DIRECTORY",
-                          "System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization", "System.Globalization.PredefinedCulturesOnly"};
-    const char* values[] = {files, libs, home, "false", "false"};
+                          "System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization", "System.Globalization.PredefinedCulturesOnly", "HOST_RUNTIME_CONTRACT"};
+    const char* values[] = {files, libs, home, "false", "false", hooks};
     auto init = find<int (*)(const char*, const char*, int, const char**, const char**, void**, unsigned*)>("coreclr_initialize");
-    return init(home, "codr", 5, keys, values, &host, &domain);
+    return init(home, "codr", 6, keys, values, &host, &domain);
 }
 
 static void* managed(const char* method) {

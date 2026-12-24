@@ -479,7 +479,7 @@ System.Console.WriteLine("\\u0001ok"); } }
 
 def compiled_check(lang, code, ex):
     """The learner's code with the check attached. The same as checkedCode in LessonScreen.kt."""
-    return code if "check" not in ex else code + CHECKS[lang] % ex["check"]
+    return code if "check" not in ex else code + CHECKS[lang].replace("\n%s\n", "\n" + ex["check"] + "\n")
 
 
 CPP_USES = re.findall(r'\["([\w.]+)", "([^"]+)"(?:, \[([^\]]*)\])?\]', open(os.path.join(ROOT, "tools/cpp/includes.js")).read())

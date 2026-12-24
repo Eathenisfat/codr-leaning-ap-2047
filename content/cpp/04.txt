@@ -1,0 +1,763 @@
+=== unit Containers | Every way the library stores things
+
+=== lesson cpp-map | intermediate | map: look things up by name
+A `std::map` stores pairs of a key and a value. Each key exists once, and they're kept in order:
+
+```cpp
+#include <iostream>
+#include <map>
+#include <string>
+
+int main() {
+    std::map<std::string, int> ages = {{"Ben", 27}, {"Ana", 31}};
+    ages["Cem"] = 19;
+    ages["Ben"]++;
+
+    for (const auto& [name, age] : ages) std::cout << name << " " << age << "\n";
+
+    if (ages.contains("Dov")) std::cout << "found\n";
+    if (auto it = ages.find("Ana"); it != ages.end()) std::cout << it->first << "=" << it->second << "\n";
+    std::cout << ages.at("Cem") << " " << ages.erase("Cem") << ages.size() << "\n";
+}
+```
+
+`auto& [name, age]` splits the pair into two names. That's a **structured binding**, and it works for any struct.
+
+Careful: `ages["Zoe"]` **adds** Zoe with 0 when she isn't there. To only look, use `find`, `contains` or `at`, which throws an error if the key is missing.
+
+--- exercise
+Count how often each word comes up. The counting takes a single line.
+code:
+```cpp
+#include <iostream>
+#include <map>
+#include <string>
+
+int main() {
+    std::map<std::string, int> count;
+    std::string word;
+    while (std::cin >> word) {
+//< one line
+        count[word]++;
+//>
+    }
+    for (const auto& [w, n] : count) std::cout << w << " " << n << "\n";
+}
+```
+input:
+```
+the cat and the dog and the fish
+```
+output:
+```
+and 2
+cat 1
+dog 1
+fish 1
+the 3
+```
+hint: count[word] starts at 0 for a new word.
+why: Here the adding behaviour of `[]` is exactly what you want.
+
+=== lesson cpp-unordered | intermediate | unordered_map, and which one is faster
+`std::unordered_map` works the same, but doesn't keep an order. In return, looking up is faster when there's a lot in it:
+
+```cpp
+#include <iostream>
+#include <string>
+#include <unordered_map>
+
+int main() {
+    std::unordered_map<std::string, int> price = {{"sword", 100}, {"apple", 2}};
+    price.insert({"bow", 80});
+    price.insert_or_assign("apple", 3);
+    auto [where, isNew] = price.try_emplace("bow", 999);     // it's already there
+    std::cout << price["apple"] << " " << where->second << " " << isNew << "\n";
+}
+```
+
+It turns every key into a number, a **hash**, to jump straight to the right place. For your own type as a key, you have to say how:
+
+```cpp
+#include <functional>
+#include <iostream>
+#include <unordered_map>
+
+struct Cell { int x, y; bool operator==(const Cell&) const = default; };
+
+template <> struct std::hash<Cell> {
+    size_t operator()(const Cell& c) const { return std::hash<int>{}(c.x * 1000 + c.y); }
+};
+
+int main() {
+    std::unordered_map<Cell, char> board;
+    board[{2, 3}] = 'X';
+    std::cout << board.at({2, 3}) << "\n";
+}
+```
+
+For a `std::map` your type needs `<` instead. `multimap` and `unordered_multimap` allow the same key several times: `m.equal_range(key)` gives them all, `m.count(key)` tells how many.
+
+--- quiz
+? You want to print names alphabetically from a container. Which one?
+* map
+- unordered_map
+! map keeps its keys sorted all the time.
+
+=== lesson cpp-set | intermediate | set: each thing once
+A `std::set` is a map without values. It's for asking "have I seen this before?":
+
+```cpp
+#include <iostream>
+#include <set>
+
+int main() {
+    std::set<int> seen;
+    for (int n : {5, 2, 5, 9, 2}) {
+        if (!seen.insert(n).second) std::cout << n << " again\n";
+    }
+    for (int n : seen) std::cout << n << " ";
+    std::cout << "\n" << *seen.begin() << " to " << *seen.rbegin() << "\n";
+    std::cout << *seen.lower_bound(3) << "\n";        // the first that's 3 or more
+
+    std::multiset<int> dice = {6, 1, 6};
+    std::cout << dice.count(6) << " sixes\n";
+}
+```
+
+`insert` gives back a pair: where it is, and whether it was new. There's `std::unordered_set` as well, faster and without order.
+
+Turn a vector into a set and you've removed all doubles: `std::set<int> s(v.begin(), v.end());`
+
+--- exercise
+Print how many different numbers are in the vector.
+code:
+```cpp
+#include <iostream>
+#include <set>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {4, 8, 4, 1, 8, 8, 3};
+//< put them in a set, print its size
+    std::set<int> s(v.begin(), v.end());
+    std::cout << s.size() << "\n";
+//>
+}
+```
+output:
+```
+4
+```
+hint: A set can be made straight from v.begin() and v.end().
+
+=== lesson cpp-stack-queue | intermediate | stack, queue and priority_queue
+Sometimes you want fewer possibilities. These three only let you take things from one place:
+
+```cpp
+#include <iostream>
+#include <queue>
+#include <stack>
+#include <string>
+#include <vector>
+
+int main() {
+    std::stack<std::string> undo;              // last in, first out
+    undo.push("draw line");
+    undo.push("draw circle");
+    std::cout << "undo " << undo.top() << "\n";
+    undo.pop();
+
+    std::queue<std::string> line;              // first in, first out
+    line.push("Ana");
+    line.push("Ben");
+    std::cout << line.front() << " is next, " << line.back() << " is last\n";
+    line.pop();
+
+    std::priority_queue<int> scores;           // the biggest comes first
+    for (int n : {30, 90, 60}) scores.push(n);
+    while (!scores.empty()) { std::cout << scores.top() << " "; scores.pop(); }
+    std::cout << "\n";
+
+    std::priority_queue<int, std::vector<int>, std::greater<int>> smallest;
+    smallest.push(5);
+    smallest.push(2);
+    std::cout << smallest.top() << "\n";
+}
+```
+
+`pop` removes but gives nothing back, so look at `top` or `front` first.
+
+--- exercise
+Print the word backwards with a stack.
+code:
+```cpp
+#include <iostream>
+#include <stack>
+#include <string>
+
+int main() {
+    std::string word = "stressed";
+    std::stack<char> letters;
+//< push every letter, then take them off
+    for (char c : word) letters.push(c);
+    while (!letters.empty()) {
+        std::cout << letters.top();
+        letters.pop();
+    }
+//>
+    std::cout << "\n";
+}
+```
+output:
+```
+desserts
+```
+require: push|emplace :: Put the letters on the stack with push.
+hint: What goes on last comes off first.
+
+=== lesson cpp-deque-list | intermediate | deque, list and forward_list
+A `vector` is the right choice nearly always. The others each have one thing they're better at:
+
+```cpp
+#include <deque>
+#include <forward_list>
+#include <iostream>
+#include <iterator>
+#include <list>
+
+int main() {
+    std::deque<int> d = {2, 3};
+    d.push_front(1);                      // quick at both ends
+    d.push_back(4);
+    std::cout << d[0] << d.back() << "\n";
+
+    std::list<int> l = {5, 1, 4};
+    auto it = std::next(l.begin());
+    l.insert(it, 9);                      // quick anywhere, once you're there
+    l.sort();
+    l.remove(4);
+    for (int n : l) std::cout << n << " ";
+    std::list<int> more = {2, 6};
+    l.merge(more);                        // joins two sorted lists
+    l.splice(l.begin(), std::list<int>{0});
+    l.reverse();
+    std::cout << l.front() << l.size() << "\n";
+
+    std::forward_list<int> f = {1, 2};    // only goes forwards, very small
+    f.push_front(0);
+    f.insert_after(f.begin(), 7);
+    std::cout << *std::next(f.begin()) << "\n";
+}
+```
+
+- `deque`: adding and removing at the front. `queue` and `stack` use it inside.
+- `list`: items never move in memory, so pointers to them stay good. No `[]`.
+- Newer: `std::flat_map` and `std::flat_set` (C++23) keep their data in a sorted vector, quick to read and slow to change.
+
+--- quiz
+? You often add to the front and the back. Which container?
+* deque
+- vector
+- set
+! A vector would have to move everything for each push to the front.
+
+=== lesson cpp-pair-tuple | intermediate | pair, tuple, optional and variant
+Small helpers for "two things", "maybe a thing" and "one of these things":
+
+```cpp
+#include <iostream>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <utility>
+
+std::tuple<std::string, int, double> stats() { return {"Mia", 12, 1.5}; }
+
+std::optional<int> parseAge(const std::string& s) {
+    if (s.empty() || s.find_first_not_of("0123456789") != s.npos) return std::nullopt;
+    return std::stoi(s);
+}
+
+int main() {
+    std::pair<int, std::string> p = {1, "one"};
+    std::cout << p.first << p.second << "\n";
+
+    auto [name, level, speed] = stats();
+    std::cout << name << level << speed << " " << std::get<1>(stats()) << "\n";
+
+    if (auto age = parseAge("41")) std::cout << *age + 1 << "\n";
+    std::cout << parseAge("abc").value_or(-1) << "\n";
+}
+```
+
+An `optional` says in its type that there may be nothing. That's clearer than returning -1 and hoping everybody knows.
+
+A `variant` holds exactly one of several types:
+
+```cpp
+#include <iostream>
+#include <string>
+#include <variant>
+
+int main() {
+    std::variant<int, std::string> v = "hello";
+    std::cout << std::holds_alternative<std::string>(v) << v.index() << "\n";
+    v = 5;
+    if (int* n = std::get_if<int>(&v)) std::cout << *n << "\n";
+    std::visit([](const auto& x) { std::cout << x << "\n"; }, v);
+}
+```
+
+There's also `std::any`, which can hold really anything, but you have to know what you put in: `std::any_cast<int>(a)`.
+
+--- exercise
+Write `half`, which returns half of an even number, and nothing for an odd one.
+code:
+```cpp
+#include <iostream>
+#include <optional>
+
+//< std::optional<int> half(int n)
+std::optional<int> half(int n) {
+    if (n % 2 != 0) return std::nullopt;
+    return n / 2;
+}
+//>
+
+int main() {
+    std::cout << half(10).value_or(-1) << " " << half(7).value_or(-1) << "\n";
+}
+```
+check:
+```cpp
+check(half(10) == 5, "half(10) should be 5.");
+check(!half(7).has_value(), "half(7) should be empty: return std::nullopt.");
+check(half(0).has_value() && *half(0) == 0, "half(0) should be 0, not empty.");
+```
+hint: return std::nullopt; means "nothing".
+
+=== lesson cpp-iterators | intermediate | Iterators
+An **iterator** points at a place in a container. They're how the library's algorithms work with every container in the same way:
+
+```cpp
+#include <iostream>
+#include <iterator>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {10, 20, 30, 40};
+    for (auto it = v.begin(); it != v.end(); ++it) std::cout << *it << " ";
+    std::cout << "\n";
+    for (auto it = v.rbegin(); it != v.rend(); ++it) std::cout << *it << " ";   // backwards
+    std::cout << "\n";
+
+    auto it = std::next(v.begin(), 2);
+    std::cout << *it << " is number " << std::distance(v.begin(), it) << "\n";
+    std::advance(it, 1);
+    std::cout << *it << " " << *std::prev(it) << "\n";
+}
+```
+
+`end()` is one place **past** the last item. It means "nothing found" or "done", and there's nothing to read there.
+
+Changing a container can make its iterators useless. After `push_back`, all iterators into a vector may be bad, since it might have moved to a bigger piece of memory. `erase` helps by returning the next good one: `it = v.erase(it);`
+
+`std::back_inserter(v)` is an iterator that does a `push_back` for everything written to it. You'll see it with `copy` and `transform`.
+
+--- quiz
+? What does `*v.end()` give?
+* Nothing useful, it's past the last item
+- The last item
+- 0
+! The last item is *std::prev(v.end()), or v.back().
+
+=== unit Algorithms | Let the library do the loop
+
+=== lesson cpp-sort | intermediate | Sorting
+Algorithms live in `<algorithm>`. The ones in `std::ranges` take the whole container:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+
+struct Player { std::string name; int score; };
+
+int main() {
+    std::vector<int> v = {5, 2, 8, 1};
+    std::ranges::sort(v);
+    for (int n : v) std::cout << n << " ";
+    std::ranges::sort(v, std::greater{});              // big to small
+    std::cout << v[0] << "\n";
+
+    std::vector<Player> p = {{"Mia", 30}, {"Leo", 50}, {"Ada", 40}};
+    std::ranges::sort(p, {}, &Player::score);          // by a member
+    std::cout << p.back().name << "\n";
+    std::sort(p.begin(), p.end(), [](const Player& a, const Player& b) { return a.name < b.name; });
+    std::cout << p[0].name << "\n";
+}
+```
+
+The older form takes a begin and an end, and works with parts too: `std::sort(v.begin(), v.begin() + 3)`.
+
+Your own comparison must answer "does a go **before** b?". Use `<`, never `<=`: saying yes to two equal things breaks the sorting.
+
+- `stable_sort` keeps equal items in the order they were.
+- `partial_sort` only gets the first few right, `nth_element` only one. Both are quicker.
+- `is_sorted` tells whether it's done already.
+
+--- exercise
+Sort the words by length, shortest first.
+code:
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<std::string> words = {"banana", "fig", "apple", "kiwi"};
+//< sort by size
+    std::ranges::sort(words, [](const std::string& a, const std::string& b) { return a.size() < b.size(); });
+//>
+    for (const auto& w : words) std::cout << w << " ";
+    std::cout << "\n";
+}
+```
+output:
+```
+fig kiwi apple banana 
+```
+hint: The lambda gets two words, and returns whether the first is shorter.
+
+=== lesson cpp-find | intermediate | Finding and counting
+Before you write a loop that searches, look here:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {4, 7, 1, 7, 9};
+    namespace r = std::ranges;
+
+    if (auto it = r::find(v, 7); it != v.end()) std::cout << "7 at " << it - v.begin() << "\n";
+    auto big = r::find_if(v, [](int n) { return n > 8; });
+    std::cout << *big << "\n";
+    std::cout << r::count(v, 7) << r::count_if(v, [](int n) { return n < 5; }) << "\n";
+    std::cout << r::any_of(v, [](int n) { return n == 1; }) << r::all_of(v, [](int n) { return n > 0; })
+              << r::none_of(v, [](int n) { return n > 100; }) << r::contains(v, 9) << "\n";
+    std::cout << r::max(v) << r::min(v) << " " << r::max_element(v) - v.begin() << "\n";
+    auto [lo, hi] = r::minmax(v);
+    std::cout << lo << hi << "\n";
+}
+```
+
+`find` gives an iterator, `end()` if there's nothing. `max` gives the value, `max_element` tells where it is.
+
+In a **sorted** container, searching goes much faster, by halving each time. A million items take just 20 steps:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {1, 3, 3, 3, 8, 12};
+    std::cout << std::ranges::binary_search(v, 8) << "\n";
+    auto first = std::ranges::lower_bound(v, 3);     // the first 3 or more
+    auto after = std::ranges::upper_bound(v, 3);     // the first above 3
+    std::cout << after - first << " threes\n";
+}
+```
+
+--- exercise
+Set `allGood` to whether every temperature is between 18 and 24. Use an algorithm, no loop.
+code:
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> temps = {19, 22, 24, 18};
+//< bool allGood = ...
+    bool allGood = std::ranges::all_of(temps, [](int t) { return t >= 18 && t <= 24; });
+//>
+    std::cout << std::boolalpha << allGood << "\n";
+}
+```
+output:
+```
+true
+```
+require: all_of|none_of|any_of :: Use all_of.
+hint: std::ranges::all_of(temps, a lambda)
+
+=== lesson cpp-transform | intermediate | Changing, copying, removing
+These make new content from old:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <vector>
+
+void show(const std::vector<int>& v) { for (int n : v) std::cout << n << " "; std::cout << "\n"; }
+
+int main() {
+    namespace r = std::ranges;
+    std::vector<int> v = {1, 2, 3, 4, 5, 6}, out;
+
+    r::transform(v, std::back_inserter(out), [](int n) { return n * n; });
+    show(out);
+    out.clear();
+    r::copy_if(v, std::back_inserter(out), [](int n) { return n % 2 == 0; });
+    show(out);
+
+    r::replace(v, 3, 30);
+    r::reverse(v);
+    show(v);
+    r::rotate(v, v.begin() + 2);              // the third becomes the first
+    show(v);
+    r::fill(out, 7);
+    r::for_each(out, [](int& n) { n++; });
+    show(out);
+
+    std::vector<int> d = {1, 1, 2, 2, 2, 3, 1};
+    auto [from, to] = r::unique(d);           // doubles next to each other
+    d.erase(from, to);
+    show(d);
+}
+```
+
+`unique` and `remove_if` can't make a container shorter, since they only see iterators. They put the good ones in front, and `erase` cuts off the rest. For vectors, `std::erase_if(v, ...)` does it in one go.
+
+More of them: `copy`, `copy_n`, `move`, `swap_ranges`, `generate`, `remove_copy`, `replace_if`, `partition` (those that match come first), `shuffle`, `sample`, `shift_left`.
+
+--- exercise
+Fill `prices` with all prices plus 10 percent, using `transform`.
+code:
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <vector>
+
+int main() {
+    std::vector<double> old = {10, 20, 50}, prices;
+//< transform
+    std::ranges::transform(old, std::back_inserter(prices), [](double p) { return p * 1.1; });
+//>
+    for (double p : prices) std::cout << p << " ";
+    std::cout << "\n";
+}
+```
+output:
+```
+11 22 55 
+```
+hint: prices is empty, so write through std::back_inserter(prices).
+
+=== lesson cpp-numeric | intermediate | Adding things up
+`<numeric>` is about lists of numbers:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <numeric>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {1, 2, 3, 4};
+    std::cout << std::accumulate(v.begin(), v.end(), 0) << "\n";
+    std::cout << std::accumulate(v.begin(), v.end(), 1, std::multiplies{}) << "\n";
+    std::cout << std::ranges::fold_left(v, 0, std::plus{}) << "\n";            // the newer way
+
+    std::vector<int> run;
+    std::partial_sum(v.begin(), v.end(), std::back_inserter(run));             // 1 3 6 10
+    std::cout << run.back() << "\n";
+    std::cout << std::inner_product(v.begin(), v.end(), v.begin(), 0) << "\n"; // 1*1 + 2*2 + ...
+
+    std::vector<int> ids(5);
+    std::iota(ids.begin(), ids.end(), 100);                                    // 100 101 102...
+    std::cout << ids.back() << "\n";
+    std::cout << std::gcd(12, 18) << std::lcm(4, 6) << std::midpoint(10, 20) << "\n";
+}
+```
+
+The third value is where it starts, and it decides the **type**: with `0` you add up as `int`, even when the vector holds doubles. Write `0.0` for those.
+
+--- exercise
+The sum should be 4.5, but it comes out as 3. Fix it.
+starter:
+```cpp
+#include <iostream>
+#include <numeric>
+#include <vector>
+
+int main() {
+    std::vector<double> v = {1.5, 1.5, 1.5};
+    std::cout << std::accumulate(v.begin(), v.end(), 0) << "\n";
+}
+```
+solution:
+```cpp
+#include <iostream>
+#include <numeric>
+#include <vector>
+
+int main() {
+    std::vector<double> v = {1.5, 1.5, 1.5};
+    std::cout << std::accumulate(v.begin(), v.end(), 0.0) << "\n";
+}
+```
+output:
+```
+4.5
+```
+hint: What type is 0?
+why: 0 + 1.5 was cut to 1, then 1 + 1.5 to 2, then 2 + 1.5 to 3.
+
+=== lesson cpp-sets-heaps | advanced | Sorted sets, heaps and permutations
+Sorted ranges can be combined like sets, whatever container they're in:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<int> a = {1, 2, 3, 5}, b = {2, 3, 4}, out;
+    std::ranges::set_intersection(a, b, std::back_inserter(out));    // in both
+    std::ranges::set_difference(a, b, std::back_inserter(out));      // only in a
+    for (int n : out) std::cout << n << " ";
+    std::cout << std::ranges::includes(a, std::vector{1, 5}) << "\n";
+
+    std::string s = "abc";
+    do std::cout << s << " "; while (std::ranges::next_permutation(s).found);   // every order
+    std::cout << "\n";
+
+    std::vector<int> h = {3, 9, 4};
+    std::ranges::make_heap(h);
+    std::cout << h.front() << "\n";                                  // the biggest is in front
+}
+```
+
+`set_union`, `set_symmetric_difference`, `merge` and `inplace_merge` complete the set. `push_heap`, `pop_heap` and `sort_heap` do what's inside a `priority_queue`.
+
+Comparing two ranges: `equal`, `mismatch`, `lexicographical_compare`, `is_permutation`. Finding one in another: `search`, `starts_with`, `ends_with`, `contains_subrange`.
+
+--- exercise
+Print whether the two words are anagrams, so have the same letters in another order.
+code:
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string a = "listen", b = "silent";
+//< bool same = ...
+    bool same = std::ranges::is_permutation(a, b);
+//>
+    std::cout << std::boolalpha << same << "\n";
+}
+```
+output:
+```
+true
+```
+hint: is_permutation does it. Or sort both and compare.
+
+=== lesson cpp-views | advanced | Views: chains of steps
+A **view** looks at a range in another way, without copying. You put them in a row with `|`:
+
+```cpp
+#include <iostream>
+#include <ranges>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {1, 2, 3, 4, 5, 6, 7, 8};
+    namespace w = std::views;
+
+    auto result = v | w::filter([](int n) { return n % 2 == 0; })
+                    | w::transform([](int n) { return n * 10; })
+                    | w::take(3);
+    for (int n : result) std::cout << n << " ";
+    std::cout << "\n";
+
+    for (int n : w::iota(1, 6) | w::reverse) std::cout << n << " ";     // counting
+    std::cout << "\n";
+    for (auto [i, n] : w::zip(w::iota(0), v | w::drop(5))) std::cout << i << ":" << n << " ";   // numbered
+    std::cout << "\n";
+
+    auto list = w::iota(1) | w::transform([](int n) { return n * n; })
+                           | w::take_while([](int n) { return n < 50; })
+                           | std::ranges::to<std::vector>();             // now a real vector
+    std::cout << list.size() << "\n";
+}
+```
+
+Nothing is calculated until the loop asks for it. That's why `iota(1)`, which never ends, is fine.
+
+More views:
+
+```cpp
+#include <iostream>
+#include <map>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <vector>
+
+int main() {
+    namespace w = std::views;
+    for (auto part : std::string_view("a,bb,c") | w::split(',')) std::cout << std::string_view(part) << "/";
+    std::map<std::string, int> m = {{"x", 1}, {"y", 2}};
+    for (const auto& k : m | w::keys) std::cout << k;
+    for (int n : m | w::values) std::cout << n;
+    std::cout << "\n";
+
+    std::vector<int> v = {1, 2, 3, 4, 5}, u = {9, 8, 7};
+    for (auto [a, b] : w::zip(v, u)) std::cout << " " << a * b;    // side by side
+    std::cout << "\n";
+    std::vector<std::vector<int>> grid = {{1, 2}, {3}};
+    for (int n : grid | w::join) std::cout << n;                   // one level flatter
+    std::cout << "\n";
+}
+```
+
+C++23 also has `enumerate`, `chunk`, `chunk_by`, `slide`, `stride` and `cartesian_product`. The library that comes with Clang, and so with Codr, doesn't have all of them yet. The compiler tells you.
+
+--- exercise
+Print the squares of the odd numbers in `v`, as one chain of views.
+code:
+```cpp
+#include <iostream>
+#include <ranges>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {1, 2, 3, 4, 5};
+//< auto odd = v | ... | ...;
+    auto odd = v | std::views::filter([](int n) { return n % 2 != 0; })
+                 | std::views::transform([](int n) { return n * n; });
+//>
+    for (int n : odd) std::cout << n << " ";
+    std::cout << "\n";
+}
+```
+output:
+```
+1 9 25 
+```
+hint: First filter, then transform.

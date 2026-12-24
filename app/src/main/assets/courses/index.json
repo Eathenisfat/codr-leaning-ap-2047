@@ -45,7 +45,7 @@
   "blurb": "Fast and powerful. Used for game engines, Unreal Engine and performance-heavy apps.",
   "runnable": true,
   "order": 6,
-  "lessons": 9
+  "lessons": 99
  },
  {
   "language": "csharp",

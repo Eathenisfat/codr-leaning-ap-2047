@@ -1,0 +1,1257 @@
+=== unit Your own types | struct, enum and class
+
+=== lesson cpp-struct | beginner | struct: values that belong together
+A player has a name, a score and lives. A `struct` makes one type of them:
+
+```cpp
+#include <iostream>
+#include <string>
+#include <vector>
+
+struct Player {
+    std::string name;
+    int score = 0;
+    int lives = 3;
+};
+
+int main() {
+    Player p{"Mia", 50};          // in the order of the struct, lives stays 3
+    p.score += 10;
+    std::cout << p.name << " " << p.score << " " << p.lives << "\n";
+
+    Player q{.name = "Leo", .lives = 5};     // or with the names
+    std::vector<Player> team = {p, q};
+    for (const Player& one : team) std::cout << one.name << "\n";
+}
+```
+
+The dot gets to a **member**. Don't forget the semicolon after the closing brace, the compiler's message about it can be confusing.
+
+--- exercise
+Make a struct `Point` with two ints, `x` and `y`, both 0 unless given.
+code:
+```cpp
+#include <iostream>
+
+//< struct Point
+struct Point {
+    int x = 0;
+    int y = 0;
+};
+//>
+
+int main() {
+    Point p{3, 4};
+    std::cout << p.x * p.x + p.y * p.y << "\n";
+}
+```
+check:
+```cpp
+Point zero;
+check(zero.x == 0 && zero.y == 0, "A new Point should start at 0, 0.");
+Point p{3, 4};
+check(p.x == 3 && p.y == 4, "Point{3, 4} should have x 3 and y 4.");
+```
+hint: struct Point { int x = 0; ... };
+
+=== lesson cpp-enum | beginner | enum class: a choice from a list
+When something can only be one of a few things, give them names:
+
+```cpp
+#include <iostream>
+
+enum class State { Idle, Walking, Jumping };
+
+int main() {
+    State s = State::Walking;
+    switch (s) {
+        case State::Idle:    std::cout << "standing\n"; break;
+        case State::Walking: std::cout << "walking\n"; break;
+        case State::Jumping: std::cout << "jumping\n"; break;
+    }
+    std::cout << static_cast<int>(s) << "\n";   // 1, counting from 0
+}
+```
+
+A typo in a name is an error, where a typo in a string or a wrong number would just go unnoticed. The compiler also warns if a `switch` forgets one.
+
+`using enum State;` lets you leave out the `State::` in that block. The older `enum State { ... }` without `class` mixes its names into everything around it and turns into an int silently, so prefer `enum class`.
+
+--- exercise
+Make an enum class `Light` with Red, Yellow and Green, and complete `next`: Red, Green, Yellow, Red...
+code:
+```cpp
+#include <iostream>
+
+//< the enum
+enum class Light { Red, Yellow, Green };
+//>
+
+Light next(Light l) {
+//< a switch with three returns
+    switch (l) {
+        case Light::Red: return Light::Green;
+        case Light::Green: return Light::Yellow;
+        case Light::Yellow: return Light::Red;
+    }
+    return l;
+//>
+}
+
+int main() {
+    std::cout << (next(Light::Red) == Light::Green ? "go" : "stop") << "\n";
+}
+```
+check:
+```cpp
+check(next(Light::Red) == Light::Green, "After Red comes Green.");
+check(next(Light::Green) == Light::Yellow, "After Green comes Yellow.");
+check(next(Light::Yellow) == Light::Red, "After Yellow comes Red.");
+```
+hint: case Light::Red: return Light::Green;
+
+=== lesson cpp-methods | beginner | Functions inside a struct
+Functions can belong to a type. They're called **methods**, and they see the members directly:
+
+```cpp
+#include <iostream>
+
+struct Counter {
+    int value = 0;
+
+    void add(int n) { value += n; }
+    bool isEven() const { return value % 2 == 0; }
+};
+
+int main() {
+    Counter c;
+    c.add(4);
+    c.add(3);
+    std::cout << c.value << (c.isEven() ? " even" : " odd") << "\n";
+}
+```
+
+`const` after the brackets promises that the method changes nothing. That matters: on a `const` object, only `const` methods can be called.
+
+Inside a method, `this` is a pointer to the object itself. You rarely need it.
+
+--- exercise
+Give `Rect` the methods `area` and `grow`, which makes both sides `n` longer.
+code:
+```cpp
+#include <iostream>
+
+struct Rect {
+    int w = 0, h = 0;
+//< area and grow
+    int area() const { return w * h; }
+    void grow(int n) {
+        w += n;
+        h += n;
+    }
+//>
+};
+
+int main() {
+    Rect r{2, 3};
+    r.grow(1);
+    std::cout << r.area() << "\n";
+}
+```
+check:
+```cpp
+const Rect fixed{5, 4};
+check(fixed.area() == 20, "A 5 by 4 Rect has area 20.");
+Rect r{1, 1};
+r.grow(2);
+check(r.w == 3 && r.h == 3, "grow(2) should make a 1 by 1 Rect 3 by 3.");
+```
+hint: area changes nothing, so it needs const.
+
+=== lesson cpp-classes | intermediate | class, public and private
+A `class` can hide its insides. Then nobody can break the rules by accident:
+
+```cpp
+#include <iostream>
+
+class Account {
+public:
+    void deposit(int amount) { if (amount > 0) balance += amount; }
+    bool withdraw(int amount) {
+        if (amount <= 0 || amount > balance) return false;
+        balance -= amount;
+        return true;
+    }
+    int total() const { return balance; }
+
+private:
+    int balance = 0;
+};
+
+int main() {
+    Account a;
+    a.deposit(100);
+    std::cout << a.withdraw(500) << a.withdraw(30) << " " << a.total() << "\n";
+}
+```
+
+From outside, `a.balance` is an error:
+
+```cpp error
+class Account { int balance = 0; };
+int main() { Account a; a.balance = 1000000; }
+```
+
+The only difference between `struct` and `class` is that a struct starts out public and a class private. The habit: `struct` for plain bundles of data, `class` when there are rules to protect.
+
+--- exercise
+Health must stay between 0 and 100. Complete the class.
+code:
+```cpp
+#include <algorithm>
+#include <iostream>
+
+class Health {
+public:
+    int get() const { return hp; }
+//< damage(int n) and heal(int n)
+    void damage(int n) { hp = std::max(0, hp - n); }
+    void heal(int n) { hp = std::min(100, hp + n); }
+//>
+
+private:
+    int hp = 100;
+};
+
+int main() {
+    Health h;
+    h.damage(30);
+    std::cout << h.get() << "\n";
+}
+```
+check:
+```cpp
+Health h;
+h.damage(30);
+check(h.get() == 70, "100 minus 30 should be 70.");
+h.heal(500);
+check(h.get() == 100, "Healing shouldn't go over 100.");
+h.damage(1000);
+check(h.get() == 0, "Damage shouldn't go below 0.");
+```
+hint: std::max(0, hp - n) is never below 0.
+why: Because `hp` is private, these two methods are the only way to change it, and both keep the rule.
+
+=== lesson cpp-constructors | intermediate | Constructors
+A constructor runs when an object is made. It has the name of the class and no return type:
+
+```cpp
+#include <iostream>
+#include <string>
+
+class Enemy {
+public:
+    Enemy(std::string name, int hp) : name(name), hp(hp) {
+        std::cout << name << " appears\n";
+    }
+    explicit Enemy(int hp) : Enemy("Slime", hp) {}      // uses the other one
+    int health() const { return hp; }
+
+private:
+    std::string name;
+    int hp;
+};
+
+int main() {
+    Enemy a("Goblin", 30);
+    Enemy b{12};
+    std::cout << a.health() + b.health() << "\n";
+}
+```
+
+- The part after the colon is the **initialiser list**: it gives the members their first value. It's better than assigning in the body, and the only way for `const` members and references.
+- As soon as you write a constructor, `Enemy e;` without values stops working. Add `Enemy() = default;` to keep it.
+- `explicit` stops C++ from turning a plain number into an Enemy behind your back. Use it on constructors with one parameter.
+
+--- exercise
+Write a constructor for `Timer` that takes minutes and seconds and stores everything in seconds.
+code:
+```cpp
+#include <iostream>
+
+class Timer {
+public:
+//< the constructor
+    Timer(int minutes, int seconds) : total(minutes * 60 + seconds) {}
+//>
+    int seconds() const { return total; }
+
+private:
+    int total;
+};
+
+int main() {
+    Timer t(2, 30);
+    std::cout << t.seconds() << "\n";
+}
+```
+check:
+```cpp
+check(Timer(2, 30).seconds() == 150, "2 minutes and 30 seconds is 150 seconds.");
+check(Timer(0, 5).seconds() == 5, "Timer(0, 5) should be 5 seconds.");
+```
+hint: Timer(int minutes, int seconds) : total(...) {}
+
+=== lesson cpp-destructors | intermediate | Destructors, and why they matter
+A **destructor** runs when an object's life ends, at the closing brace of its block:
+
+```cpp
+#include <iostream>
+#include <string>
+
+struct Noisy {
+    std::string name;
+    Noisy(std::string n) : name(n) { std::cout << "hello " << name << "\n"; }
+    ~Noisy() { std::cout << "bye " << name << "\n"; }
+};
+
+int main() {
+    Noisy a("a");
+    {
+        Noisy b("b");
+    }
+    Noisy c("c");
+    std::cout << "end of main\n";
+}
+```
+
+They end in reverse order: the last one made goes first.
+
+This is C++'s best idea. Whatever an object takes (memory, a file, a lock) its destructor gives back, always, even when an error jumps out of the function. The name is **RAII**. It's why you never have to close a `std::ofstream` or free a `std::vector`.
+
+--- exercise
+Make a destructor that prints `door closed`.
+code:
+```cpp
+#include <iostream>
+
+struct Door {
+    Door() { std::cout << "door open\n"; }
+//< the destructor
+    ~Door() { std::cout << "door closed\n"; }
+//>
+};
+
+int main() {
+    {
+        Door d;
+        std::cout << "walking through\n";
+    }
+    std::cout << "outside\n";
+}
+```
+output:
+```
+door open
+walking through
+door closed
+outside
+```
+hint: It's called ~Door and takes nothing.
+
+=== lesson cpp-static | intermediate | static members
+A `static` member belongs to the class, not to one object. There's just one, shared by all:
+
+```cpp
+#include <iostream>
+
+class Ticket {
+public:
+    Ticket() : number(++made) {}
+    int number;
+    static int count() { return made; }
+
+private:
+    static inline int made = 0;
+};
+
+int main() {
+    Ticket a, b, c;
+    std::cout << c.number << " of " << Ticket::count() << "\n";
+}
+```
+
+You get at it with the class name and `::`. The `inline` lets you give the starting value right there.
+
+A `static` variable inside a function is something else: it keeps its value between calls.
+
+```cpp
+#include <iostream>
+
+int next() {
+    static int n = 0;
+    return ++n;
+}
+
+int main() { std::cout << next(); std::cout << next(); std::cout << next() << "\n"; }
+```
+
+--- quiz
+? 50 enemies are made from a class with `static inline int alive`. How many `alive` variables are there?
+* 1
+- 50
+- 51
+! Static members are shared by the whole class.
+
+=== lesson cpp-operators | intermediate | Your own + and ==
+Operators are functions with a special name, so your types can have them:
+
+```cpp
+#include <iostream>
+
+struct Vec {
+    int x = 0, y = 0;
+    Vec operator+(const Vec& o) const { return {x + o.x, y + o.y}; }
+    Vec& operator+=(const Vec& o) { x += o.x; y += o.y; return *this; }
+    Vec operator-() const { return {-x, -y}; }
+    bool operator==(const Vec&) const = default;
+};
+
+Vec operator*(int n, const Vec& v) { return {n * v.x, n * v.y}; }
+
+std::ostream& operator<<(std::ostream& out, const Vec& v) {
+    return out << "(" << v.x << ", " << v.y << ")";
+}
+
+int main() {
+    Vec a{1, 2}, b{3, 4};
+    a += b;
+    std::cout << a << " " << 2 * b + -a << " " << (a == b) << "\n";
+}
+```
+
+`= default` lets the compiler write it, comparing all members. One line gives you every comparison at once:
+
+```cpp
+#include <compare>
+#include <iostream>
+
+struct Version {
+    int major, minor;
+    auto operator<=>(const Version&) const = default;
+};
+
+int main() {
+    std::cout << (Version{1, 9} < Version{2, 0}) << (Version{1, 9} >= Version{1, 9}) << "\n";
+}
+```
+
+`[]` and `()` can be yours too: `operator[]` makes a type feel like a list, `operator()` makes objects you can call. Only do it where the meaning is obvious.
+
+--- exercise
+Give `Money` a `+` and the `<<` for printing, as `3.05`.
+code:
+```cpp
+#include <iostream>
+
+struct Money {
+    int cents = 0;
+//< operator+
+    Money operator+(const Money& o) const { return {cents + o.cents}; }
+//>
+};
+
+//< operator<<
+std::ostream& operator<<(std::ostream& out, const Money& m) {
+    return out << m.cents / 100 << "." << m.cents % 100 / 10 << m.cents % 10;
+}
+//>
+
+int main() {
+    std::cout << Money{250} + Money{55} << "\n";
+}
+```
+output:
+```
+3.05
+```
+hint: The whole part is cents / 100. Then print the two digits after the dot one by one, or 5 cents turns into .5
+why: `operator<<` can't be a method of Money, because the left side is the stream. So it stands outside.
+
+=== lesson cpp-friends | intermediate | friend, const and mutable
+`friend` lets one outside function or class see the private parts:
+
+```cpp
+#include <iostream>
+
+class Safe {
+    int code = 1234;
+    friend void inspect(const Safe& s);
+};
+
+void inspect(const Safe& s) { std::cout << s.code << "\n"; }
+
+int main() { inspect(Safe{}); }
+```
+
+It's most used for `operator<<`, which has to stand outside the class.
+
+`mutable` marks a member that may change even in a `const` method, for things nobody can see from outside, like remembered results:
+
+```cpp
+#include <iostream>
+
+class Circle {
+public:
+    explicit Circle(double r) : r(r) {}
+    double area() const {
+        if (known < 0) known = 3.14159 * r * r;
+        return known;
+    }
+
+private:
+    double r;
+    mutable double known = -1;
+};
+
+int main() {
+    const Circle c(2);
+    std::cout << c.area() << "\n";
+}
+```
+
+--- quiz
+? What can a `const` method not do?
+* Change normal members of its object
+- Return a value
+- Take parameters
+! That's the promise. mutable members are the exception.
+
+=== lesson cpp-headers | intermediate | Splitting a program into files
+Real projects have a pair of files per class. The header says what there is:
+
+```cpp part
+// door.hpp
+#pragma once
+
+class Door {
+public:
+    void open();
+    bool isOpen() const;
+
+private:
+    bool state = false;
+};
+```
+
+The source file says how it works, with `Door::` in front of the names:
+
+```cpp part
+// door.cpp
+#include "door.hpp"
+
+void Door::open() { state = true; }
+bool Door::isOpen() const { return state; }
+```
+
+Others `#include "door.hpp"` and the **linker** joins all compiled pieces. `#pragma once` keeps a header from being pasted in twice. Quotes are for your own headers, angle brackets for libraries.
+
+Defining methods outside the class works in one file too, which is what you do in Codr, where a program is a single file:
+
+```cpp
+#include <iostream>
+
+class Door {
+public:
+    void open();
+    bool isOpen() const { return state; }
+
+private:
+    bool state = false;
+};
+
+void Door::open() { state = true; }
+
+int main() {
+    Door d;
+    d.open();
+    std::cout << d.isOpen() << "\n";
+}
+```
+
+--- quiz
+? You get `undefined symbol: Door::open()`. What's missing?
+* The body of Door::open
+- The semicolon after the class
+- An #include of iostream
+! The declaration was found, but no code for it. That error comes from the linker.
+
+=== unit Memory | Pointers, ownership and moving
+
+=== lesson cpp-references | intermediate | References
+A reference is a second name for a variable that already exists:
+
+```cpp
+int score = 10;
+int& s = score;
+s += 5;
+std::cout << score << "\n";    // 15
+
+const int& look = score;       // may look, not touch
+std::cout << look << "\n";
+```
+
+It must refer to something from the start, and can't switch to another variable later. `s = other;` copies the value of `other` into `score`.
+
+Returning a reference lets the caller change something inside:
+
+```cpp
+#include <iostream>
+#include <vector>
+
+int& biggest(std::vector<int>& v) {
+    int at = 0;
+    for (int i = 1; i < static_cast<int>(v.size()); i++) if (v[i] > v[at]) at = i;
+    return v[at];
+}
+
+int main() {
+    std::vector<int> v = {3, 9, 4};
+    biggest(v) = 0;
+    std::cout << v[1] << "\n";
+}
+```
+
+Never return a reference to a local variable. It's gone by the time the caller looks. Older C++ only warned about it, C++23 refuses:
+
+```cpp error
+#include <iostream>
+
+int& bad() { int x = 5; return x; }
+
+int main() { std::cout << "don't use bad()\n"; }
+```
+
+--- quiz
+? `int a = 1, b = 2; int& r = a; r = b;` What is `a` now?
+* 2
+- 1
+- r now refers to b, so 1
+! r stays a's second name. The value of b goes into a.
+
+=== lesson cpp-pointers | intermediate | Pointers
+A **pointer** holds the address of something in memory:
+
+```cpp
+int a = 42;
+int* p = &a;                  // & gives the address
+std::cout << *p << "\n";      // * goes there: 42
+*p = 7;
+std::cout << a << "\n";       // 7
+
+int b = 1;
+p = &b;                       // unlike a reference, it can point elsewhere
+p = nullptr;                  // or nowhere
+if (p == nullptr) std::cout << "nothing\n";
+```
+
+Following a pointer that points nowhere ends the program:
+
+```cpp error
+int* p = nullptr;
+std::cout << *p << "\n";
+```
+
+For members there's an arrow: `player->score` is short for `(*player).score`.
+
+```cpp
+#include <iostream>
+
+struct Player { int score = 0; };
+
+void reward(Player* p) {
+    if (!p) return;
+    p->score += 10;
+}
+
+int main() {
+    Player mia;
+    reward(&mia);
+    reward(nullptr);
+    std::cout << mia.score << "\n";
+}
+```
+
+Use a reference when there's always something, a pointer when there may be nothing.
+
+--- exercise
+Write `find`, which returns a pointer to the first number that equals `wanted`, or `nullptr`.
+code:
+```cpp
+#include <iostream>
+#include <vector>
+
+int* find(std::vector<int>& v, int wanted) {
+//< look through v
+    for (int& n : v) {
+        if (n == wanted) return &n;
+    }
+    return nullptr;
+//>
+}
+
+int main() {
+    std::vector<int> v = {5, 8, 13};
+    if (int* p = find(v, 8)) *p = 80;
+    std::cout << v[1] << "\n";
+}
+```
+check:
+```cpp
+std::vector<int> v = {5, 8, 13};
+int* p = find(v, 13);
+check(p == &v[2], "Return a pointer to the number inside the vector, not to a copy. Loop with int&.");
+check(find(v, 99) == nullptr, "When it isn't there, return nullptr.");
+```
+hint: for (int& n : v), and return &n.
+
+--- quiz
+? What does `*p` mean when p is a pointer?
+* The thing p points to
+- The address of p
+- p times something
+! & gets an address, * follows one.
+
+=== lesson cpp-pointer-math | intermediate | Pointers and arrays
+An old-style array turns into a pointer to its first item. Adding 1 to a pointer goes to the next item:
+
+```cpp
+int nums[] = {10, 20, 30};
+int* p = nums;
+std::cout << *p << " " << *(p + 1) << " " << p[2] << "\n";
+
+for (int* at = nums; at != nums + 3; ++at) std::cout << *at << " ";
+std::cout << "\n" << (&nums[2] - &nums[0]) << "\n";
+```
+
+So `p[2]` is just `*(p + 2)`. That's also why arrays count from 0.
+
+Text from C is a `const char*`: a pointer to the first character. The end is marked by a zero, written `'\0'`.
+
+```cpp
+const char* word = "hey";
+int length = 0;
+while (word[length] != '\0') length++;
+std::cout << length << "\n";
+```
+
+`std::span` is the modern way to pass "some items in a row". It knows its size, and takes arrays and vectors alike:
+
+```cpp
+#include <iostream>
+#include <span>
+#include <vector>
+
+int sum(std::span<const int> items) {
+    int s = 0;
+    for (int n : items) s += n;
+    return s;
+}
+
+int main() {
+    int old[] = {1, 2, 3};
+    std::vector<int> v = {4, 5, 6, 7};
+    std::cout << sum(old) << " " << sum(v) << " " << sum(std::span(v).first(2)) << "\n";
+}
+```
+
+--- quiz
+? `int a[] = {5, 6, 7}; int* p = a + 1;` What is `p[1]`?
+- 5
+- 6
+* 7
+! p points at the 6, and p[1] is one further.
+
+=== lesson cpp-new-delete | intermediate | The heap, new and delete
+Normal variables live on the **stack** and vanish at the end of their block. With `new` you ask for memory on the **heap**, which stays until you give it back with `delete`:
+
+```cpp
+int* p = new int(5);
+std::cout << *p << "\n";
+delete p;
+
+int* many = new int[100]{};
+many[99] = 1;
+delete[] many;          // arrays need the []
+```
+
+This is where most of C++'s bad name comes from:
+
+- Forget the `delete`, and memory **leaks**: the program uses more and more.
+- Use it after the `delete`, or delete twice, and anything can happen.
+
+Codr's checks don't catch all of these. The good news: in modern C++ you hardly ever write `new`. The next lesson shows what to use instead. You need to know this to read older code.
+
+--- quiz
+? What goes with `new int[10]`?
+- delete p;
+* delete[] p;
+- free(p);
+! Arrays need the square brackets.
+
+=== lesson cpp-smart | intermediate | Smart pointers
+A `std::unique_ptr` owns something on the heap, and deletes it when it goes away itself:
+
+```cpp
+#include <iostream>
+#include <memory>
+
+struct Monster {
+    int hp = 10;
+    ~Monster() { std::cout << "gone\n"; }
+};
+
+int main() {
+    auto m = std::make_unique<Monster>();
+    m->hp -= 3;
+    std::cout << m->hp << "\n";
+
+    std::unique_ptr<Monster> other = std::move(m);     // one owner: hand it over
+    std::cout << (m == nullptr) << "\n";
+    other.reset();                                     // delete it now
+    std::cout << "still running\n";
+}
+```
+
+A `std::shared_ptr` can have several owners. It counts them, and the last one cleans up:
+
+```cpp
+#include <iostream>
+#include <memory>
+
+int main() {
+    auto a = std::make_shared<int>(7);
+    {
+        auto b = a;
+        std::cout << a.use_count() << "\n";
+    }
+    std::cout << a.use_count() << "\n";
+
+    std::weak_ptr<int> w = a;                      // looks, doesn't own
+    if (auto p = w.lock()) std::cout << *p << "\n";
+    a.reset();
+    std::cout << w.expired() << "\n";
+}
+```
+
+Two objects that own each other with `shared_ptr` never get deleted. Make one of the two a `weak_ptr`.
+
+Start with a plain variable or a vector. If that's not possible, take `unique_ptr`. Take `shared_ptr` only when there really are several owners.
+
+--- exercise
+Make `spawn` return a new Monster with the given hp, owned by a `unique_ptr`.
+code:
+```cpp
+#include <iostream>
+#include <memory>
+
+struct Monster { int hp; };
+
+//< std::unique_ptr<Monster> spawn(...)
+std::unique_ptr<Monster> spawn(int hp) {
+    return std::make_unique<Monster>(hp);
+}
+//>
+
+int main() {
+    auto m = spawn(25);
+    std::cout << m->hp << "\n";
+}
+```
+check:
+```cpp
+std::unique_ptr<Monster> a = spawn(25), b = spawn(1);
+check(a && a->hp == 25, "spawn(25) should make a Monster with 25 hp.");
+check(b && b->hp == 1 && a != b, "Every spawn should make a new Monster.");
+```
+hint: std::make_unique<Monster>(hp)
+why: The return type alone tells the reader who has to clean up: whoever receives it, automatically.
+
+=== lesson cpp-copy | intermediate | Copying objects
+`Type b = a;` copies all members one by one. For most types that's right. Not for one that owns something through a plain pointer: both would delete the same memory. Then you write the copying yourself:
+
+```cpp
+#include <iostream>
+
+class Buffer {
+public:
+    explicit Buffer(int n) : size(n), data(new int[n]{}) {}
+    ~Buffer() { delete[] data; }
+
+    Buffer(const Buffer& o) : Buffer(o.size) {                       // copy constructor
+        for (int i = 0; i < size; i++) data[i] = o.data[i];
+    }
+    Buffer& operator=(const Buffer& o) {                             // copy assignment
+        if (this != &o) { Buffer copy(o); std::swap(size, copy.size); std::swap(data, copy.data); }
+        return *this;
+    }
+    int& operator[](int i) { return data[i]; }
+
+private:
+    int size;
+    int* data;
+};
+
+int main() {
+    Buffer a(3);
+    a[0] = 1;
+    Buffer b = a;
+    b[0] = 99;
+    std::cout << a[0] << " " << b[0] << "\n";
+}
+```
+
+The **rule of three**: if you need one of destructor, copy constructor or copy assignment, you need all three. The **rule of zero** is better: build your class from vectors, strings and smart pointers, and write none of them.
+
+You can also forbid copying: `Buffer(const Buffer&) = delete;`.
+
+--- quiz
+? A class has just a `std::string` and a `std::vector<int>`. What do you write for copying?
+* Nothing, it works by itself
+- A copy constructor
+- A destructor, copy constructor and copy assignment
+! Its members know how to copy themselves. That's the rule of zero.
+
+=== lesson cpp-move | advanced | Moving instead of copying
+Copying a vector with a million items is slow. If the original is about to disappear anyway, its insides can simply be **moved** to the new one:
+
+```cpp
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+int main() {
+    std::vector<int> big(1'000'000, 1);
+    std::vector<int> taken = std::move(big);
+    std::cout << taken.size() << " " << big.size() << "\n";
+
+    std::vector<std::string> names;
+    std::string name = "a long name that lives on the heap";
+    names.push_back(std::move(name));
+    std::cout << names[0] << "\n";
+}
+```
+
+`std::move` moves nothing by itself. It says "I don't need this any more", and the receiver may take it apart. After that, only give the old variable a new value or let it go.
+
+Returning a local variable is already fast. Don't write `return std::move(x);`.
+
+Your own type can take part through `&&`, an **rvalue reference**:
+
+```cpp
+#include <iostream>
+#include <utility>
+
+class Buffer {
+public:
+    explicit Buffer(int n) : size(n), data(new int[n]{}) {}
+    ~Buffer() { delete[] data; }
+    Buffer(Buffer&& o) noexcept : size(std::exchange(o.size, 0)), data(std::exchange(o.data, nullptr)) {}
+    Buffer& operator=(Buffer&& o) noexcept { std::swap(size, o.size); std::swap(data, o.data); return *this; }
+    int size;
+
+private:
+    int* data;
+};
+
+int main() {
+    Buffer a(100);
+    Buffer b = std::move(a);
+    std::cout << a.size << " " << b.size << "\n";
+}
+```
+
+With these two added, the rule of three becomes the **rule of five**. `noexcept` matters: a growing vector only moves its items if moving can't fail.
+
+--- exercise
+`Inventory` should take over the item without copying it. Change the marked line.
+code:
+```cpp
+#include <iostream>
+#include <memory>
+#include <utility>
+#include <vector>
+
+struct Inventory {
+    std::vector<std::unique_ptr<int>> items;
+    void add(std::unique_ptr<int> item) {
+//< put item at the end of items
+        items.push_back(std::move(item));
+//>
+    }
+};
+
+int main() {
+    Inventory inv;
+    inv.add(std::make_unique<int>(5));
+    std::cout << inv.items.size() << " " << *inv.items[0] << "\n";
+}
+```
+output:
+```
+1 5
+```
+hint: A unique_ptr can't be copied, so push_back(item) won't compile.
+why: `item` has a name, so C++ won't take it apart unless you say so with `std::move`.
+
+=== lesson cpp-casts | advanced | The four casts
+`static_cast` you know. There are three more, for special jobs:
+
+```cpp
+#include <bit>
+#include <cstdint>
+#include <iostream>
+
+struct Base { virtual ~Base() = default; };
+struct Cat : Base { void meow() { std::cout << "meow\n"; } };
+struct Dog : Base {};
+
+int main() {
+    Cat cat;
+    Base* b = &cat;
+    if (Cat* c = dynamic_cast<Cat*>(b)) c->meow();                   // checks while running
+    std::cout << (dynamic_cast<Dog*>(b) == nullptr) << "\n";
+
+    float f = 1.0f;
+    std::cout << std::hex << std::bit_cast<std::uint32_t>(f) << "\n";  // the same bits, as another type
+}
+```
+
+- `static_cast`: ordinary conversions, checked while compiling.
+- `dynamic_cast`: from a base class to a derived one. Gives `nullptr` if it isn't one.
+- `const_cast`: takes `const` away. Nearly always a sign that something else is wrong.
+- `reinterpret_cast`: treats memory as another type, with no checks at all. Needed for hardware and network code. For looking at bits, `std::bit_cast` is the safe way.
+
+The old C form, `(int)x`, tries them all without telling you which. Avoid it.
+
+--- quiz
+? `Base* b` may point to a Cat or a Dog. How do you find out safely?
+- static_cast<Cat*>(b)
+* dynamic_cast<Cat*>(b), and check for nullptr
+- (Cat*)b
+! Only dynamic_cast looks at the real object.
+
+=== unit Inheritance | Types built on other types
+
+=== lesson cpp-inherit | intermediate | Inheritance
+A class can build on another. It gets everything the **base** class has, and adds to it:
+
+```cpp
+#include <iostream>
+#include <string>
+
+class Character {
+public:
+    explicit Character(std::string name) : name(name) {}
+    void greet() const { std::cout << "I'm " << name << "\n"; }
+
+protected:
+    std::string name;
+};
+
+class Wizard : public Character {
+public:
+    Wizard(std::string name, int mana) : Character(name), mana(mana) {}
+    void cast() { mana -= 10; std::cout << name << " casts, " << mana << " mana left\n"; }
+
+private:
+    int mana;
+};
+
+int main() {
+    Wizard w("Merl", 50);
+    w.greet();
+    w.cast();
+}
+```
+
+- `: public Character` means a Wizard **is a** Character.
+- The base part is constructed first, from the initialiser list, and destroyed last.
+- `protected` members can be used in derived classes, but not from outside.
+
+If "is a" sounds wrong, don't inherit, use a member. A car **has an** engine.
+
+--- exercise
+Make `Boss`, an Enemy with a `shield` that's added to its strength.
+code:
+```cpp
+#include <iostream>
+
+class Enemy {
+public:
+    explicit Enemy(int hp) : hp(hp) {}
+    int health() const { return hp; }
+
+private:
+    int hp;
+};
+
+//< class Boss
+class Boss : public Enemy {
+public:
+    Boss(int hp, int shield) : Enemy(hp), shield(shield) {}
+    int strength() const { return health() + shield; }
+
+private:
+    int shield;
+};
+//>
+
+int main() {
+    Boss b(100, 40);
+    std::cout << b.health() << " " << b.strength() << "\n";
+}
+```
+check:
+```cpp
+Boss b(100, 40);
+check(b.health() == 100, "Give the hp to Enemy's constructor.");
+check(b.strength() == 140, "strength() should be the hp plus the shield.");
+Enemy& e = b;
+check(e.health() == 100, "Use public inheritance: class Boss : public Enemy.");
+```
+hint: hp is private in Enemy, so use health().
+
+=== lesson cpp-virtual | intermediate | virtual: the right version for each object
+With `virtual`, a call goes to the version that belongs to the real object, even through a pointer to the base:
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <vector>
+
+class Shape {
+public:
+    virtual ~Shape() = default;
+    virtual double area() const = 0;                    // = 0: every shape must have its own
+    virtual const char* name() const { return "shape"; }
+};
+
+class Square : public Shape {
+public:
+    explicit Square(double s) : side(s) {}
+    double area() const override { return side * side; }
+    const char* name() const override { return "square"; }
+
+private:
+    double side;
+};
+
+class Circle : public Shape {
+public:
+    explicit Circle(double r) : r(r) {}
+    double area() const override { return 3.14159 * r * r; }
+
+private:
+    double r;
+};
+
+int main() {
+    std::vector<std::unique_ptr<Shape>> all;
+    all.push_back(std::make_unique<Square>(2));
+    all.push_back(std::make_unique<Circle>(1));
+    for (const auto& s : all) std::cout << s->name() << " " << s->area() << "\n";
+}
+```
+
+- A function with `= 0` has no body in the base. A class with one is **abstract**: you can't make objects of it.
+- Always write `override`. Then the compiler tells you if the names or types don't match.
+- A base class with virtual functions needs a `virtual` destructor, or deleting through a base pointer goes wrong.
+- `final` stops others from overriding or inheriting further.
+
+--- exercise
+Add `Dog`, whose `sound` returns "woof".
+code:
+```cpp
+#include <iostream>
+#include <string>
+
+struct Animal {
+    virtual ~Animal() = default;
+    virtual std::string sound() const = 0;
+};
+
+//< struct Dog
+struct Dog : Animal {
+    std::string sound() const override { return "woof"; }
+};
+//>
+
+void speak(const Animal& a) { std::cout << a.sound() << "\n"; }
+
+int main() {
+    speak(Dog{});
+}
+```
+output:
+```
+woof
+```
+require: override :: Write override, so the compiler checks it.
+hint: The line has to match exactly: std::string sound() const override
+
+--- quiz
+? `area` isn't virtual, and `Shape* s` points to a Square. Which `area` does `s->area()` call?
+* Shape's
+- Square's
+! Without virtual, the type of the pointer decides.
+
+=== lesson cpp-slicing | advanced | Slicing, and more than one base
+Copying a derived object into a base **variable** cuts off the extra part. That's called slicing:
+
+```cpp
+#include <iostream>
+
+struct Animal { virtual ~Animal() = default; virtual const char* sound() const { return "..."; } };
+struct Cat : Animal { const char* sound() const override { return "meow"; } };
+
+int main() {
+    Cat cat;
+    Animal sliced = cat;          // only the Animal part
+    Animal& whole = cat;          // still the Cat
+    std::cout << sliced.sound() << " " << whole.sound() << "\n";
+}
+```
+
+So keep different kinds in a vector of pointers, never in a `std::vector<Animal>`.
+
+A class can have several bases. It works well when they're **interfaces**, with only `= 0` functions:
+
+```cpp
+#include <iostream>
+
+struct Drawable { virtual ~Drawable() = default; virtual void draw() const = 0; };
+struct Clickable { virtual ~Clickable() = default; virtual void click() = 0; };
+
+struct Button : Drawable, Clickable {
+    int clicks = 0;
+    void draw() const override { std::cout << "[" << clicks << "]\n"; }
+    void click() override { clicks++; }
+};
+
+int main() {
+    Button b;
+    b.click();
+    b.draw();
+}
+```
+
+If two bases share the same base, you get it twice, unless both inherit it with `virtual`. That's the famous diamond problem, and a good reason to keep it simple.
+
+--- quiz
+? Why does `std::vector<Animal>` not work for cats and dogs?
+* They'd be sliced down to plain Animals
+- Vectors can't hold classes
+- It's too slow
+! Every slot has exactly the size of an Animal.

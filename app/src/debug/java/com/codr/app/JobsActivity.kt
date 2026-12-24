@@ -14,14 +14,15 @@ import java.io.File
 /**
  * Only in debug builds: runs programs from a file on a phone or emulator, for tools/on_phone.py.
  *   adb shell am start -n com.codr.app/.JobsActivity --es language java
- * Reads jobs.json from the app's external files, [{ id, code, input }], and writes a line to results.jsonl for each.
+ * Reads jobs.json from the app's own files, [{ id, code, input }], and writes a line to results.jsonl for each.
  */
 class JobsActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val dir = getExternalFilesDir(null)!!
+        val dir = filesDir
         val jobs = JSONArray(File(dir, "jobs.json").readText())
         val results = File(dir, "results.jsonl").apply { writeText("") }
+        com.codr.app.run.Patience.times = intent.getIntExtra("patience", 1)
         val runner = Runners(applicationContext).forLanguage(intent.getStringExtra("language")!!)!!
         MainScope().launch {
             val t0 = System.currentTimeMillis()

@@ -1,0 +1,1330 @@
+=== unit Templates | Code that works for any type
+
+=== lesson cpp-templates | intermediate | Function templates
+A template is a recipe. The compiler makes a real function from it for each type you use:
+
+```cpp
+#include <iostream>
+#include <string>
+
+template <typename T>
+T bigger(T a, T b) { return a > b ? a : b; }
+
+int main() {
+    std::cout << bigger(3, 8) << " " << bigger(2.5, 1.5) << " "
+              << bigger<std::string>("cat", "dog") << "\n";
+}
+```
+
+Usually it works out `T` from what you pass. In `bigger(3, 2.5)` the two disagree, so there you'd write `bigger<double>(3, 2.5)`.
+
+A shorter way to write a template is `auto` as the type of a parameter:
+
+```cpp
+#include <iostream>
+
+void show(const auto& x) { std::cout << "[" << x << "]\n"; }
+
+int main() { show(5); show("text"); }
+```
+
+--- exercise
+Write a template `sum` that adds up any vector.
+code:
+```cpp
+#include <iostream>
+#include <vector>
+
+//< template <typename T> ...
+template <typename T>
+T sum(const std::vector<T>& v) {
+    T total{};
+    for (const T& x : v) total += x;
+    return total;
+}
+//>
+
+int main() {
+    std::cout << sum(std::vector<int>{1, 2, 3}) << " " << sum(std::vector<double>{0.5, 0.25}) << "\n";
+}
+```
+check:
+```cpp
+check(sum(std::vector<int>{1, 2, 3}) == 6, "1 + 2 + 3 should be 6.");
+check(sum(std::vector<double>{0.5, 0.25}) == 0.75, "It has to work with doubles too. Is your total a T?");
+```
+hint: T total{}; starts at zero, whatever T is.
+
+=== lesson cpp-class-templates | intermediate | Class templates
+Classes can be templates too. `std::vector<int>` is one. Here's a small one of our own, with a number as a second parameter:
+
+```cpp
+#include <array>
+#include <iostream>
+
+template <typename T, int Size = 4>
+class Ring {
+public:
+    void add(const T& x) { items[at++ % Size] = x; }
+    const T& operator[](int i) const { return items[i]; }
+    static constexpr int size() { return Size; }
+
+private:
+    std::array<T, Size> items{};
+    int at = 0;
+};
+
+int main() {
+    Ring<int, 2> r;
+    r.add(1); r.add(2); r.add(3);
+    std::cout << r[0] << r[1] << " " << Ring<char>::size() << "\n";
+}
+```
+
+`Ring<int, 2>` and `Ring<int, 3>` are two different types.
+
+A template can have a special version for one type, a **specialisation**:
+
+```cpp
+#include <iostream>
+
+template <typename T> struct Name { static constexpr const char* value = "something"; };
+template <> struct Name<int> { static constexpr const char* value = "a whole number"; };
+template <typename T> struct Name<T*> { static constexpr const char* value = "a pointer"; };
+
+int main() { std::cout << Name<int>::value << ", " << Name<char*>::value << ", " << Name<bool>::value << "\n"; }
+```
+
+`template <typename T> using Grid = std::vector<std::vector<T>>;` makes a short name for a long type.
+
+> Templates have to be in the header, with their bodies. The compiler needs the recipe wherever it's used.
+
+--- exercise
+Complete `Box`, which holds one value of any type.
+code:
+```cpp
+#include <iostream>
+#include <string>
+
+//< template class Box with a constructor, get() and set()
+template <typename T>
+class Box {
+public:
+    Box(T value) : value(value) {}
+    const T& get() const { return value; }
+    void set(const T& v) { value = v; }
+
+private:
+    T value;
+};
+//>
+
+int main() {
+    Box<std::string> b("apple");
+    b.set("pear");
+    std::cout << b.get() << "\n";
+}
+```
+check:
+```cpp
+Box<int> b(5);
+check(b.get() == 5, "get() should give the value from the constructor.");
+b.set(6);
+check(b.get() == 6, "set(6) should change it.");
+```
+hint: Start with template <typename T>, then use T wherever the type goes.
+
+=== lesson cpp-concepts | advanced | Concepts
+A template that gets the wrong type gives long, confusing errors. A **concept** says up front what's needed:
+
+```cpp
+#include <concepts>
+#include <iostream>
+#include <string>
+
+template <typename T>
+concept Named = requires(const T& t) {
+    { t.name() } -> std::convertible_to<std::string>;
+};
+
+struct Cat { std::string name() const { return "Tom"; } };
+
+void greet(const Named auto& x) { std::cout << "Hi " << x.name() << "\n"; }
+
+template <std::integral T>
+bool even(T n) { return n % 2 == 0; }
+
+int main() {
+    greet(Cat{});
+    std::cout << even(4) << "\n";
+}
+```
+
+`greet(5)` now gives a short, clear message:
+
+```cpp error
+#include <concepts>
+
+template <std::integral T>
+bool even(T n) { return n % 2 == 0; }
+
+int main() { even(2.5); }
+```
+
+`<concepts>` has many ready: `integral`, `floating_point`, `same_as`, `derived_from`, `convertible_to`, `equality_comparable`, `totally_ordered`, `invocable`, `copyable`, `movable`. Ranges have theirs: `std::ranges::range`, `std::ranges::sized_range`, `std::random_access_iterator`.
+
+--- exercise
+Make a concept `HasArea` for everything with an `area()` that converts to double.
+code:
+```cpp
+#include <concepts>
+#include <iostream>
+
+//< template <typename T> concept HasArea = ...
+template <typename T>
+concept HasArea = requires(const T& t) {
+    { t.area() } -> std::convertible_to<double>;
+};
+//>
+
+struct Square { double side; double area() const { return side * side; } };
+
+int main() {
+    std::cout << std::boolalpha << HasArea<Square> << " " << HasArea<int> << "\n";
+}
+```
+output:
+```
+true false
+```
+hint: requires(const T& t) { { t.area() } -> std::convertible_to<double>; };
+
+=== lesson cpp-variadic | advanced | Any number of arguments
+Three dots mean "any number of". A **fold** puts an operator between all of them:
+
+```cpp
+#include <iostream>
+
+template <typename... Ts>
+auto sum(Ts... xs) { return (xs + ... + 0); }
+
+template <typename... Ts>
+void printAll(const Ts&... xs) {
+    ((std::cout << xs << " "), ...);
+    std::cout << "(" << sizeof...(xs) << ")\n";
+}
+
+int main() {
+    std::cout << sum(1, 2, 3, 4) << "\n";
+    printAll("a", 5, 2.5);
+}
+```
+
+This is how `std::make_unique` and `emplace_back` pass everything on to a constructor. To pass it on exactly as it came, copies as copies and movables as movables, there's `std::forward`:
+
+```cpp
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+template <typename T, typename... Args>
+T& addTo(std::vector<T>& v, Args&&... args) {
+    return v.emplace_back(std::forward<Args>(args)...);
+}
+
+int main() {
+    std::vector<std::string> v;
+    std::cout << addTo(v, 3, 'x') << addTo(v, "yz") << "\n";
+}
+```
+
+--- exercise
+Write `allTrue`, which takes any number of bools and says whether they're all true.
+code:
+```cpp
+#include <iostream>
+
+//< template <typename... Ts> bool allTrue(...)
+template <typename... Ts>
+bool allTrue(Ts... xs) { return (xs && ...); }
+//>
+
+int main() {
+    std::cout << allTrue(true, true) << allTrue(true, false, true) << "\n";
+}
+```
+check:
+```cpp
+check(allTrue(true, true), "allTrue(true, true) should be true.");
+check(!allTrue(true, false, true), "One false makes it false.");
+check(allTrue(true), "It should work with one, too.");
+```
+hint: (xs && ...)
+
+=== lesson cpp-constexpr | advanced | Work done while compiling
+A `constexpr` function can run inside the compiler. Then the answer is just a number in your program:
+
+```cpp
+#include <array>
+#include <iostream>
+
+constexpr int factorial(int n) { return n <= 1 ? 1 : n * factorial(n - 1); }
+
+consteval int seconds(int minutes) { return minutes * 60; }      // only while compiling
+
+constexpr auto squares = [] {
+    std::array<int, 5> a{};
+    for (int i = 0; i < 5; i++) a[i] = i * i;
+    return a;
+}();
+
+int main() {
+    static_assert(factorial(5) == 120);      // checked before the program exists
+    std::cout << squares[4] << " " << seconds(2) << "\n";
+}
+```
+
+`if constexpr` picks a branch while compiling, and the other one isn't even translated. It makes one template act differently per type:
+
+```cpp
+#include <iostream>
+#include <type_traits>
+
+void describe(const auto& x) {
+    using T = std::decay_t<decltype(x)>;
+    if constexpr (std::is_integral_v<T>) std::cout << x << " is whole, half is " << x / 2 << "\n";
+    else if constexpr (std::is_floating_point_v<T>) std::cout << x << " has decimals\n";
+    else std::cout << x << " is something else\n";
+}
+
+int main() { describe(7); describe(1.5); describe("hi"); }
+```
+
+`decltype(x)` is the type of an expression. `<type_traits>` asks and changes: `is_same_v`, `is_pointer_v`, `is_const_v`, `is_base_of_v`, `is_class_v`, `remove_reference_t`, `remove_const_t`, `conditional_t`, `common_type_t`, `underlying_type_t`.
+
+--- quiz
+? What does `static_assert(sizeof(int) == 4);` do when it's not true?
+* The program doesn't compile
+- It stops while running
+- It prints a warning
+! It's checked by the compiler and costs nothing later.
+
+=== lesson cpp-function | intermediate | Functions as values
+`std::function` can hold anything you can call: a function, a lambda, an object with `()`:
+
+```cpp
+#include <functional>
+#include <iostream>
+#include <map>
+#include <string>
+
+int add(int a, int b) { return a + b; }
+
+int main() {
+    std::map<std::string, std::function<int(int, int)>> ops = {
+        {"+", add},
+        {"-", [](int a, int b) { return a - b; }},
+        {"*", std::multiplies<int>{}},
+    };
+    std::cout << ops["+"](6, 3) << ops["-"](6, 3) << ops["*"](6, 3) << "\n";
+
+    int (*plain)(int, int) = add;                       // a plain function pointer
+    auto addFive = std::bind_front(add, 5);             // fill in the first value
+    std::cout << plain(1, 1) << addFive(10) << "\n";
+}
+```
+
+An empty one throws `std::bad_function_call` when you call it, so test with `if (f)`.
+
+Lambdas can do more, too: `[count = 0]() mutable { return ++count; }` has its own variable, and `[p = std::move(p)]` takes something over.
+
+```cpp
+#include <iostream>
+
+auto counter() { return [n = 0]() mutable { return ++n; }; }
+
+int main() {
+    auto a = counter(), b = counter();
+    a(); a();
+    std::cout << a() << b() << "\n";
+}
+```
+
+--- exercise
+Write `repeat(times, action)`, which calls `action` with 0, 1, 2 and so on.
+code:
+```cpp
+#include <functional>
+#include <iostream>
+
+//< void repeat(...)
+void repeat(int times, const std::function<void(int)>& action) {
+    for (int i = 0; i < times; i++) action(i);
+}
+//>
+
+int main() {
+    repeat(3, [](int i) { std::cout << "round " << i << "\n"; });
+}
+```
+output:
+```
+round 0
+round 1
+round 2
+```
+hint: The type for the action is std::function<void(int)>.
+
+=== unit When things go wrong | Exceptions and checks
+
+=== lesson cpp-exceptions | intermediate | throw, try and catch
+When a function can't do its job, it can **throw**. The program leaves every function until something catches it:
+
+```cpp
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+int divide(int a, int b) {
+    if (b == 0) throw std::invalid_argument("can't divide by zero");
+    return a / b;
+}
+
+int main() {
+    try {
+        std::cout << divide(10, 2) << "\n";
+        std::cout << divide(1, 0) << "\n";
+        std::cout << "never here\n";
+    } catch (const std::invalid_argument& e) {
+        std::cout << "Error: " << e.what() << "\n";
+    }
+
+    try {
+        std::cout << std::stoi("abc");
+    } catch (const std::exception& e) {       // catches everything from the library
+        std::cout << "not a number\n";
+    }
+}
+```
+
+Catch by `const &`. The first catch that fits is used, so put the special ones above `std::exception`. `catch (...)` takes anything, and `throw;` inside a catch passes it on.
+
+On the way out, all destructors run, so nothing stays open. If nobody catches it, the program ends:
+
+```cpp error
+#include <stdexcept>
+
+int main() { throw std::runtime_error("nobody home"); }
+```
+
+--- exercise
+`v.at(10)` throws `std::out_of_range`. Catch it and print `no such item`.
+code:
+```cpp
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {1, 2, 3};
+//< try and catch
+    try {
+        std::cout << v.at(10) << "\n";
+    } catch (const std::out_of_range&) {
+        std::cout << "no such item\n";
+    }
+//>
+}
+```
+output:
+```
+no such item
+```
+require: \.at\( :: Use v.at(10).
+hint: The v.at(10) goes inside the try block.
+
+=== lesson cpp-own-exceptions | intermediate | Your own errors, and other ways
+Build your own on one of the standard ones:
+
+```cpp
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+class NotEnoughGold : public std::runtime_error {
+public:
+    explicit NotEnoughGold(int missing)
+        : std::runtime_error("you need " + std::to_string(missing) + " more gold"), missing(missing) {}
+    int missing;
+};
+
+int main() {
+    try {
+        throw NotEnoughGold(15);
+    } catch (const NotEnoughGold& e) {
+        std::cout << e.what() << " (" << e.missing << ")\n";
+    }
+}
+```
+
+From `std::logic_error` come `invalid_argument`, `out_of_range`, `length_error` and `domain_error`: mistakes in the program. From `std::runtime_error` come `range_error`, `overflow_error` and `system_error`: things that go wrong outside.
+
+If failing is normal, `std::expected` is often better. It holds either the result or the reason:
+
+```cpp
+#include <expected>
+#include <iostream>
+#include <string>
+
+std::expected<int, std::string> parse(const std::string& s) {
+    if (s.empty()) return std::unexpected("empty");
+    for (char c : s) if (c < '0' || c > '9') return std::unexpected(std::string("bad letter ") + c);
+    return std::stoi(s);
+}
+
+int main() {
+    for (std::string s : {"42", "4x", ""}) {
+        if (auto r = parse(s)) std::cout << *r << "\n";
+        else std::cout << r.error() << "\n";
+    }
+}
+```
+
+`noexcept` after a function promises it never throws. If it does anyway, the program ends.
+
+--- quiz
+? Reading a number that a person typed. Typos are normal. What fits best?
+* std::optional or std::expected
+- Throwing an exception
+- Ending the program
+! Exceptions are for the unusual. Here a wrong value is part of the job.
+
+=== lesson cpp-assert | intermediate | assert: checking yourself
+`assert` checks something that must be true. If it isn't, the program stops and says where:
+
+```cpp error
+#include <cassert>
+#include <iostream>
+
+int average(int sum, int count) {
+    assert(count > 0);
+    return sum / count;
+}
+
+int main() { std::cout << average(10, 0) << "\n"; }
+```
+
+Use it for mistakes **you** might make, not for wrong input. Finished programs are often built with `-DNDEBUG`, which removes all asserts, so never put anything needed inside one.
+
+Codr compiles your code with extra checks on: numbers that overflow, positions outside a vector, missing `return`, null pointers. On a computer you get these with `-fsanitize=undefined,address -Wall -Wextra`. Use them always while you're writing.
+
+`std::source_location` and `<stacktrace>` help with messages: 
+
+```cpp
+#include <iostream>
+#include <source_location>
+
+void log(const char* what, std::source_location at = std::source_location::current()) {
+    std::cout << "line " << at.line() << ": " << what << "\n";
+}
+
+int main() {
+    log("here");
+}
+```
+
+--- quiz
+? What should `assert` check?
+* Things that can only be false if the code has a mistake
+- Whether a file exists
+- What the user typed
+! In a finished program the asserts may be gone.
+
+=== unit Files, time and chance | The outside world
+
+=== lesson cpp-files | intermediate | Reading and writing files
+Files work like `cin` and `cout`:
+
+```cpp
+#include <fstream>
+#include <iostream>
+#include <string>
+
+int main() {
+    {
+        std::ofstream out("scores.txt");
+        out << "Mia 30\nLeo 50\n";
+    }                                            // closed here, by its destructor
+
+    std::ofstream("scores.txt", std::ios::app) << "Ada 40\n";     // add at the end
+
+    std::ifstream in("scores.txt");
+    if (!in) { std::cout << "can't open it\n"; return 1; }
+    std::string name;
+    int score = 0, total = 0;
+    while (in >> name >> score) total += score;
+    std::cout << "total " << total << "\n";
+
+    std::ifstream again("scores.txt");
+    for (std::string line; std::getline(again, line);) std::cout << "> " << line << "\n";
+}
+```
+
+A stream in an `if` or `while` tells whether everything went well so far. That's why `while (in >> x)` stops by itself at the end.
+
+> In Codr your program has its own empty folder in memory. The files are gone when it ends.
+
+For bytes instead of text, open with `std::ios::binary` and use `read` and `write`. `seekg` and `tellg` move around in the file.
+
+--- exercise
+Write the numbers 1 to 5 to `n.txt`, one per line. The rest reads them back.
+code:
+```cpp
+#include <fstream>
+#include <iostream>
+
+int main() {
+//< write the file, and make sure it gets closed
+    {
+        std::ofstream out("n.txt");
+        for (int i = 1; i <= 5; i++) out << i << "\n";
+    }
+//>
+    std::ifstream in("n.txt");
+    int n = 0, sum = 0;
+    while (in >> n) sum += n;
+    std::cout << sum << "\n";
+}
+```
+output:
+```
+15
+```
+require: ofstream :: Write with a std::ofstream.
+hint: Put the ofstream in its own { } block, so it's closed before the reading starts.
+
+=== lesson cpp-stringstream | intermediate | String streams, and taking lines apart
+A `std::stringstream` is a stream that reads from or writes to a string. It's the easy way to split a line:
+
+```cpp
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+int main() {
+    std::istringstream line("move 10 20");
+    std::string word;
+    int x = 0, y = 0;
+    line >> word >> x >> y;
+    std::cout << word << "|" << x + y << "\n";
+
+    std::istringstream csv("red,green,blue");
+    std::vector<std::string> parts;
+    for (std::string p; std::getline(csv, p, ',');) parts.push_back(p);
+    std::cout << parts.size() << " " << parts[1] << "\n";
+
+    std::ostringstream out;
+    out << "x=" << x << " y=" << y;
+    std::string result = out.str();
+    std::cout << result.size() << "\n";
+}
+```
+
+After a failed read, a stream refuses everything until you call `clear()`. To let someone try again after a wrong input:
+
+```cpp part
+int n;
+while (!(std::cin >> n)) {
+    std::cin.clear();
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    std::cout << "A number, please: ";
+}
+```
+
+The fast, plain functions for numbers are in `<charconv>`: `std::from_chars` and `std::to_chars`.
+
+--- exercise
+Add up the numbers in `text`, which are separated by `;`.
+code:
+```cpp
+#include <iostream>
+#include <sstream>
+#include <string>
+
+int main() {
+    std::string text = "10;20;12";
+    int sum = 0;
+//< split at the ;
+    std::istringstream in(text);
+    for (std::string part; std::getline(in, part, ';');) sum += std::stoi(part);
+//>
+    std::cout << sum << "\n";
+}
+```
+output:
+```
+42
+```
+hint: std::getline(stream, part, ';') reads up to the next ;
+
+=== lesson cpp-filesystem | intermediate | Folders and paths
+`<filesystem>` handles names, folders and copies:
+
+```cpp
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+
+namespace fs = std::filesystem;
+
+int main() {
+    fs::path p = "saves/world1.dat";                   // no real file needed for this
+    std::cout << p.filename() << p.stem() << p.extension() << p.parent_path() << "\n";
+
+    fs::create_directories("saves/old");
+    std::ofstream(p) << "12345";
+    std::cout << fs::exists(p) << fs::file_size(p) << fs::is_directory("saves") << "\n";
+
+    fs::copy_file(p, fs::path("saves") / "old" / "copy.dat");
+    fs::rename(p, "saves/world2.dat");
+    int files = 0;
+    for (const auto& e : fs::recursive_directory_iterator("saves")) if (e.is_regular_file()) files++;
+    std::cout << files << " files\n";
+    std::cout << fs::remove_all("saves") << " removed\n";
+}
+```
+
+`/` joins two parts with the right kind of slash for the system. Every function throws `fs::filesystem_error` when it fails, or takes a `std::error_code` as an extra argument if you'd rather check.
+
+--- quiz
+? What does `fs::path("a") / "b.txt"` give?
+* The path a/b.txt
+- An error, you can't divide paths
+- The size of the file
+! The / operator was borrowed for joining paths.
+
+=== lesson cpp-random | intermediate | Random numbers
+You need two things: an engine that makes chaos, and a distribution that shapes it:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <random>
+#include <vector>
+
+int main() {
+    std::mt19937 rng(std::random_device{}());
+    std::uniform_int_distribution<int> die(1, 6);         // 1 and 6 included
+    std::uniform_real_distribution<double> part(0, 1);
+    std::bernoulli_distribution lucky(0.25);              // true in one of four
+
+    std::cout << die(rng) << " " << die(rng) << "\n";
+    std::cout << part(rng) << " " << lucky(rng) << "\n";
+
+    std::vector<int> cards = {1, 2, 3, 4, 5};
+    std::ranges::shuffle(cards, rng);
+    for (int c : cards) std::cout << c;
+    std::cout << "\n";
+}
+```
+
+Make the engine **once** and keep it. Giving it a fixed number, `std::mt19937 rng(42)`, makes the same "random" numbers every time, which is great for tests and for worlds with a seed.
+
+More shapes: `normal_distribution` (most values near the middle), `discrete_distribution` (your own chances, for loot), `poisson_distribution`, `exponential_distribution`.
+
+Older code has `rand() % 6 + 1`. It's less random than it looks. For passwords and keys, neither is safe.
+
+--- exercise
+Roll a die 1000 times and count the sixes in `sixes`.
+code:
+```cpp
+#include <iostream>
+#include <random>
+
+int main() {
+    std::mt19937 rng(7);
+    int sixes = 0;
+//< a die and a loop
+    std::uniform_int_distribution<int> die(1, 6);
+    for (int i = 0; i < 1000; i++) {
+        if (die(rng) == 6) sixes++;
+    }
+//>
+    std::cout << (sixes > 120 && sixes < 215 ? "fair die" : "something's off") << "\n";
+}
+```
+output:
+```
+fair die
+```
+hint: std::uniform_int_distribution<int> die(1, 6); then die(rng)
+
+=== lesson cpp-chrono | intermediate | Time and dates
+`<chrono>` knows units, so you can't mix up seconds and milliseconds:
+
+```cpp
+#include <chrono>
+#include <iostream>
+#include <thread>
+
+int main() {
+    using namespace std::chrono_literals;
+    namespace ch = std::chrono;
+
+    auto start = ch::steady_clock::now();
+    std::this_thread::sleep_for(50ms);
+    auto took = ch::steady_clock::now() - start;
+    std::cout << (took >= 50ms) << "\n";
+
+    auto film = 1h + 45min;
+    std::cout << film.count() << " minutes, " << ch::duration_cast<ch::seconds>(film).count() << " seconds\n";
+
+    ch::year_month_day day = ch::year(2026) / 2 / 28;
+    ch::year_month_day later = ch::sys_days(day) + ch::days(2);
+    std::cout << static_cast<unsigned>(later.month()) << "/" << static_cast<unsigned>(later.day()) << "\n";
+    std::cout << (ch::sys_days(ch::year(2027) / 1 / 1) - ch::sys_days(day)).count() << " days\n";
+    std::cout << ch::weekday(ch::sys_days(day)).iso_encoding() << " (6 is Saturday)\n";
+}
+```
+
+`steady_clock` is for measuring, because it never jumps. `system_clock` is the time on the wall, `system_clock::now()`.
+
+--- exercise
+How many days are there from 1 March 2026 to Christmas Day (25 December) of that year?
+code:
+```cpp
+#include <chrono>
+#include <iostream>
+
+int main() {
+    namespace ch = std::chrono;
+    ch::sys_days from = ch::year(2026) / 3 / 1;
+//< make "to", and count the days between
+    ch::sys_days to = ch::year(2026) / 12 / 25;
+    auto days = (to - from).count();
+//>
+    std::cout << days << "\n";
+}
+```
+output:
+```
+299
+```
+hint: Subtracting two sys_days gives a number of days. count() makes it a plain number.
+
+=== lesson cpp-math-lib | beginner | The maths functions
+They're in `<cmath>`, and the constants are in `<numbers>`:
+
+```cpp
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <numbers>
+
+int main() {
+    std::cout << std::sqrt(81) << " " << std::pow(2, 10) << " " << std::cbrt(27) << " " << std::hypot(3, 4) << "\n";
+    std::cout << std::floor(2.7) << std::ceil(2.1) << std::round(2.5) << std::trunc(-2.7) << "\n";
+    std::cout << std::abs(-5) << " " << std::fmod(7.5, 2) << " " << std::clamp(15, 0, 10) << "\n";
+    std::cout << std::sin(std::numbers::pi / 2) << " " << std::atan2(1, 1) * 180 / std::numbers::pi << "\n";
+    std::cout << std::exp(1) << " " << std::log(std::numbers::e) << " " << std::log2(8) << std::log10(1000) << "\n";
+    std::cout << std::lerp(10.0, 20.0, 0.25) << " " << std::isnan(std::sqrt(-1.0)) << std::isinf(1.0 / 0.0) << "\n";
+}
+```
+
+- Angles are in **radians**. Multiply degrees by pi and divide by 180.
+- `lround` rounds to a whole number type. `std::min({3, 1, 2})` takes a list.
+- `^` isn't power in C++. `2 ^ 3` is 1.
+
+`<complex>` has complex numbers, and `<cmath>` also has special ones such as `tgamma`, `erf` and `legendre`.
+
+--- exercise
+Print the distance between the points (1, 2) and (4, 6).
+code:
+```cpp
+#include <cmath>
+#include <iostream>
+
+int main() {
+    double x1 = 1, y1 = 2, x2 = 4, y2 = 6;
+//< double d = ...
+    double d = std::hypot(x2 - x1, y2 - y1);
+//>
+    std::cout << d << "\n";
+}
+```
+output:
+```
+5
+```
+hint: std::hypot(a, b) is the square root of a*a + b*b.
+
+=== lesson cpp-bits | advanced | Working with bits
+Numbers are rows of ones and zeros, and you can work on them directly:
+
+```cpp
+#include <bit>
+#include <bitset>
+#include <cstdint>
+#include <iostream>
+
+int main() {
+    std::uint8_t a = 0b1100, b = 0b1010;
+    std::cout << (a & b) << " " << (a | b) << " " << (a ^ b) << " " << (1 << 4) << " " << (a >> 2) << "\n";
+
+    unsigned flags = 0;
+    constexpr unsigned Fly = 1 << 0, Swim = 1 << 1;
+    flags |= Fly | Swim;          // on
+    flags &= ~Fly;                // off
+    flags ^= Swim;                // the other way round
+    std::cout << (flags & Swim) << "\n";
+
+    std::bitset<8> set("10010110");
+    set.flip(0).set(3);
+    std::cout << set << " " << set.count() << set.test(3) << " " << set.to_ulong() << "\n";
+    std::cout << std::popcount(255u) << std::countl_zero(std::uint8_t{1}) << std::has_single_bit(64u) << " "
+              << std::bit_ceil(100u) << " " << std::bit_width(100u) << "\n";
+}
+```
+
+- `&` both, `|` either, `^` exactly one, `~` all turned over, `<<` and `>>` move.
+- One number holds 32 yes-or-no flags. Networks, files and hardware do this all the time.
+- `&` is not `&&`. Put brackets around it: `a & b == c` means `a & (b == c)`.
+
+--- exercise
+Write `isOn`, which says whether bit number `i` of `n` is a 1. Bit 0 is the last one.
+code:
+```cpp
+#include <iostream>
+
+//< bool isOn(unsigned n, int i)
+bool isOn(unsigned n, int i) { return (n >> i) & 1u; }
+//>
+
+int main() {
+    std::cout << isOn(0b0100, 2) << isOn(0b0100, 1) << "\n";
+}
+```
+check:
+```cpp
+check(isOn(0b0100, 2), "Bit 2 of 0100 is on.");
+check(!isOn(0b0100, 1), "Bit 1 of 0100 is off.");
+check(isOn(0x80000000u, 31), "It should work up to bit 31.");
+```
+hint: Move the bit you want to the end with >>, then keep just that one with & 1.
+
+=== unit Doing two things at once | Threads, locks and coroutines
+
+=== lesson cpp-threads | advanced | Threads
+A thread runs a function next to the rest of the program:
+
+```cpp
+#include <iostream>
+#include <thread>
+#include <vector>
+
+int main() {
+    std::vector<int> result(4);
+    {
+        std::vector<std::jthread> team;
+        for (int i = 0; i < 4; i++) team.emplace_back([i, &result] { result[i] = i * i; });
+    }                                     // each jthread waits for its thread here
+    for (int n : result) std::cout << n << " ";
+    std::cout << "\n";
+
+    std::thread t([] { std::cout << "working\n"; });
+    t.join();                             // a plain std::thread needs this
+}
+```
+
+A `std::thread` that's destroyed without `join()` or `detach()` ends the whole program. `std::jthread` joins by itself.
+
+> Codr can't run threads side by side. Each thread runs from start to end at the moment it's made. Programs that are correct give the right answer, but nothing gets faster, and a thread that waits for something the main program does later gets stuck. Codr says so when that happens.
+
+--- quiz
+? What happens to a `std::thread` that's never joined or detached?
+* Its destructor ends the program
+- It goes on in the background
+- Nothing
+! std::jthread was added because everybody forgot this.
+
+=== lesson cpp-mutex | advanced | Sharing safely
+When two threads change the same variable at the same moment, the result is garbage. That's a **data race**. A **mutex** lets one in at a time:
+
+```cpp
+#include <iostream>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+int main() {
+    int total = 0;
+    std::mutex m;
+    {
+        std::vector<std::jthread> team;
+        for (int t = 0; t < 4; t++) team.emplace_back([&] {
+            for (int i = 0; i < 1000; i++) {
+                std::lock_guard lock(m);        // locked until the end of the block
+                total++;
+            }
+        });
+    }
+    std::cout << total << "\n";
+}
+```
+
+- `lock_guard` for a simple block, `unique_lock` if you need to unlock early, `scoped_lock(a, b)` for several at once. Locking two in different orders is how programs freeze forever: a **deadlock**.
+- `shared_mutex` lets many read or one write.
+- For single numbers, `std::atomic<int>` is simpler and faster: `total++` on one is always safe.
+
+```cpp
+#include <atomic>
+#include <iostream>
+#include <thread>
+
+int main() {
+    std::atomic<int> hits = 0;
+    { std::jthread a([&] { hits += 5; }), b([&] { hits++; }); }
+    std::cout << hits.load() << "\n";
+}
+```
+
+To wait for something, use a `std::condition_variable` instead of a loop that keeps looking. `std::counting_semaphore`, `std::latch` and `std::barrier` cover common cases.
+
+--- exercise
+Protect `log` with the mutex.
+code:
+```cpp
+#include <iostream>
+#include <mutex>
+#include <string>
+#include <thread>
+
+std::string text;
+std::mutex guard;
+
+void log(const std::string& s) {
+//< lock it first
+    std::lock_guard lock(guard);
+//>
+    text += s + "\n";
+}
+
+int main() {
+    { std::jthread a([] { log("a"); }), b([] { log("b"); }); }
+    std::cout << text.size() << "\n";
+}
+```
+output:
+```
+4
+```
+require: (lock_guard|scoped_lock|unique_lock)[^;]*guard :: Make a std::lock_guard with the mutex called guard.
+hint: std::lock_guard lock(guard);
+
+=== lesson cpp-async | advanced | Results from another thread
+`std::async` starts work, and hands you a `future`, a ticket for the answer:
+
+```cpp
+#include <future>
+#include <iostream>
+#include <numeric>
+#include <vector>
+
+long long sumOf(const std::vector<int>& v, size_t from, size_t to) {
+    return std::accumulate(v.begin() + from, v.begin() + to, 0LL);
+}
+
+int main() {
+    std::vector<int> v(100'000, 2);
+    auto left = std::async(std::launch::async, sumOf, std::cref(v), 0, v.size() / 2);
+    long long right = sumOf(v, v.size() / 2, v.size());
+    std::cout << left.get() + right << "\n";        // get waits until it's done
+}
+```
+
+If the function throws, the error comes out of `get()`. Arguments are copied, and `std::cref` passes a reference instead.
+
+A `std::promise` is the other end: one thread sets the value, another waits for the future.
+
+```cpp
+#include <future>
+#include <iostream>
+#include <thread>
+
+int main() {
+    std::promise<int> p;
+    std::future<int> f = p.get_future();
+    std::jthread t([&p] { p.set_value(42); });
+    std::cout << f.get() << "\n";
+}
+```
+
+--- quiz
+? How often can you call `get()` on a future?
+* Once
+- As often as you like
+! It moves the value out. A std::shared_future allows more.
+
+=== lesson cpp-coroutines | advanced | Coroutines
+A **coroutine** can pause in the middle and go on later. With `std::generator` it makes values one by one, only when asked. The library in Codr doesn't have that class yet, so here's a small one:
+
+```cpp
+#include <coroutine>
+#include <iostream>
+#include <utility>
+
+struct Numbers {
+    struct promise_type {
+        int value = 0;
+        Numbers get_return_object() { return Numbers(std::coroutine_handle<promise_type>::from_promise(*this)); }
+        std::suspend_always initial_suspend() { return {}; }
+        std::suspend_always final_suspend() noexcept { return {}; }
+        std::suspend_always yield_value(int v) { value = v; return {}; }
+        void return_void() {}
+        void unhandled_exception() { throw; }
+    };
+    explicit Numbers(std::coroutine_handle<promise_type> h) : h(h) {}
+    Numbers(Numbers&& o) noexcept : h(std::exchange(o.h, {})) {}
+    ~Numbers() { if (h) h.destroy(); }
+    bool next() { h.resume(); return !h.done(); }
+    int value() const { return h.promise().value; }
+
+private:
+    std::coroutine_handle<promise_type> h;
+};
+
+Numbers fibonacci() {
+    int a = 0, b = 1;
+    while (true) {
+        co_yield a;                       // hand out a value, and pause here
+        a = std::exchange(b, a + b);
+    }
+}
+
+int main() {
+    Numbers f = fibonacci();
+    for (int i = 0; i < 10 && f.next(); i++) std::cout << f.value() << " ";
+    std::cout << "\n";
+}
+```
+
+A function is a coroutine as soon as it uses `co_yield` (give a value), `co_await` (wait for something) or `co_return`. The type it returns decides what those mean, and that's the difficult part. Normally a library has it for you, and you only write functions like `fibonacci`.
+
+--- quiz
+? The loop in `fibonacci` never ends. Why does the program?
+* The coroutine pauses at co_yield until someone asks for more
+- while (true) stops after 10 rounds
+- The compiler limits it
+! main just stops asking.
+
+=== unit The rest of the language | What you'll meet in other people's code
+
+=== lesson cpp-preprocessor | intermediate | The preprocessor
+Lines with `#` are handled before the real compiling, as plain text:
+
+```cpp
+#include <iostream>
+
+#define PLAYERS 4
+#define SQUARE(x) ((x) * (x))
+#define DEBUG
+
+int main() {
+    std::cout << PLAYERS << " " << SQUARE(2 + 1) << "\n";
+#ifdef DEBUG
+    std::cout << "debug build\n";
+#else
+    std::cout << "normal build\n";
+#endif
+#if __cplusplus >= 202302L
+    std::cout << "C++23 or newer\n";
+#endif
+    std::cout << __LINE__ << "\n";
+}
+```
+
+A macro is replaced without any understanding. Without the brackets, `SQUARE(2 + 1)` would become `2 + 1 * 2 + 1`, which is 5.
+
+Use `constexpr` for constants and templates for functions. Macros are still useful for switching parts on and off per system: `#ifdef _WIN32`, `#ifdef __ANDROID__`. `#error "text"` stops the compiling, `#pragma once` guards a header, and `__has_include(<format>)` asks if a header exists.
+
+Newer still are **modules**: `import std;` instead of all the includes. Few projects use them yet, and Codr doesn't support them.
+
+--- quiz
+? `#define TWICE(x) x + x`, then `TWICE(3) * 2`. What do you get?
+- 12
+* 9
+- 6
+! It becomes 3 + 3 * 2. Macros need brackets around everything.
+
+=== lesson cpp-attributes | intermediate | Attributes and small keywords
+Attributes in `[[ ]]` tell the compiler something extra:
+
+```cpp warn
+#include <iostream>
+
+[[nodiscard]] int save() { return 0; }                     // warn if the result is ignored
+[[deprecated("use save")]] void oldSave() {}
+
+int main() {
+    save();
+    oldSave();
+    [[maybe_unused]] int x = 5;                             // no warning if it's never used
+    std::cout << "done\n";
+}
+```
+
+Also: `[[noreturn]]` for a function that never comes back, `[[fallthrough]]` in a switch, `[[likely]]` and `[[unlikely]]` on branches, `[[assume(x > 0)]]`.
+
+Other words you'll come across:
+
+- `typedef int Score;` is the old form of `using Score = int;`.
+- `extern int n;` says that a variable is in another file. `static` in front of a global keeps it to this file. So does a namespace without a name.
+- `volatile` is for memory that hardware changes. It doesn't make threads safe.
+- `inline` lets a function or variable be defined in a header.
+- `thread_local` gives every thread its own copy, `alignas(16)` sets how memory lines up.
+- `goto` jumps to a label. Nearly nobody uses it, and you don't need to either.
+- `union` puts several members in the same memory. `std::variant` is the safe version.
+
+--- quiz
+? Which one is the safe replacement for a `union`?
+- std::tuple
+* std::variant
+- std::any
+! A variant remembers which of its types it holds.
+
+=== lesson cpp-user-literals | advanced | Your own literals and allocators
+You can teach C++ a new ending for numbers:
+
+```cpp
+#include <iostream>
+
+struct Meters { double value; };
+constexpr Meters operator""_km(long double v) { return {static_cast<double>(v) * 1000}; }
+constexpr Meters operator""_m(unsigned long long v) { return {static_cast<double>(v)}; }
+
+int main() {
+    std::cout << (1.5_km).value + (20_m).value << "\n";
+}
+```
+
+Your own must start with `_`. The library has some without: `"text"s`, `"text"sv`, `50ms`, `2i`.
+
+Where containers get their memory can be changed as well. With `<memory_resource>` they take it from a piece you prepared, which is very fast and popular in games:
+
+```cpp
+#include <array>
+#include <cstddef>
+#include <iostream>
+#include <memory_resource>
+#include <vector>
+
+int main() {
+    std::array<std::byte, 1024> room;
+    std::pmr::monotonic_buffer_resource pool(room.data(), room.size());
+    std::pmr::vector<int> v(&pool);
+    for (int i = 0; i < 20; i++) v.push_back(i);
+    std::cout << v.size() << " numbers, no heap used\n";
+}
+```
+
+--- quiz
+? What does `90_deg` need to work?
+* A function called operator""_deg
+- Nothing, it's built in
+- A macro
+! Endings that start with _ are yours to define.
+
+=== lesson cpp-regex | intermediate | Patterns with regex
+A **regular expression** describes what text looks like:
+
+```cpp
+#include <iostream>
+#include <regex>
+#include <string>
+
+int main() {
+    std::regex date(R"((\d{4})-(\d\d)-(\d\d))");
+    std::string text = "from 2026-01-15 to 2026-02-03";
+
+    std::cout << std::regex_match("2026-01-15", date) << std::regex_match(text, date) << "\n";   // all of it
+    std::smatch m;
+    if (std::regex_search(text, m, date)) std::cout << m[0] << " year " << m[1] << "\n";         // somewhere
+
+    for (std::sregex_iterator it(text.begin(), text.end(), date), end; it != end; ++it) std::cout << (*it)[2] << " ";
+    std::cout << "\n" << std::regex_replace(text, date, "$3.$2.$1") << "\n";
+}
+```
+
+- `\d` a digit, `\w` a letter, digit or _, `\s` a space, `.` anything, `[abc]` one of these, `[^abc]` none of these.
+- `*` any number, `+` at least one, `?` maybe, `{2,4}` two to four.
+- `^` start, `$` end, `( )` a group you can get back, `a|b` one or the other.
+
+Write them as raw strings, or you need two backslashes everywhere. `std::regex` is slow, so for simple searching use `find`.
+
+--- exercise
+Check whether `code` has the form of two capital letters, a dash and three digits, like `AB-123`.
+code:
+```cpp
+#include <iostream>
+#include <regex>
+#include <string>
+
+int main() {
+    std::string code = "KX-042";
+//< bool ok = ...
+    bool ok = std::regex_match(code, std::regex(R"([A-Z]{2}-\d{3})"));
+//>
+    std::cout << std::boolalpha << ok << "\n";
+}
+```
+output:
+```
+true
+```
+require: regex :: Use std::regex_match.
+hint: [A-Z]{2} is two capital letters.
+
+=== lesson cpp-c | intermediate | What came from C
+C++ grew out of C, and you'll see C's functions everywhere. Their headers start with a `c`:
+
+```cpp
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+
+int main() {
+    std::printf("%d %5.2f %s %c %x\n", 42, 3.14159, "text", 'z', 255);
+    char word[20] = "cat";
+    std::strcat(word, "fish");
+    std::printf("%zu %d %s\n", std::strlen(word), std::strcmp("a", "b") < 0, std::strstr(word, "fish"));
+
+    int a[3] = {1, 2, 3}, b[3];
+    std::memcpy(b, a, sizeof a);
+    std::printf("%d %d\n", b[2], std::atoi("17"));
+
+    int* p = static_cast<int*>(std::malloc(4 * sizeof(int)));
+    p[0] = 9;
+    std::printf("%d\n", p[0]);
+    std::free(p);
+
+    std::time_t day = 0;
+    char out[20];
+    std::strftime(out, sizeof out, "%Y-%m-%d", std::gmtime(&day));
+    std::puts(out);
+}
+```
+
+- `printf` types: `%d` int, `%f` double, `%s` C text, `%c` char, `%zu` sizes, `%lld` long long, `%p` pointer. A wrong one prints garbage.
+- `strcpy` and `strcat` don't check if there's room. Many famous security holes come from exactly that. Use `std::string`.
+- `malloc` and `free` don't run constructors or destructors.
+- `std::exit(1)` ends the program anywhere, `std::getenv` reads settings of the system, `std::qsort` sorts.
+
+--- quiz
+? Why is `strcpy(small, longText)` dangerous?
+* It writes past the end of small
+- It's slow
+- It changes longText
+! It copies until the zero at the end, however much room there is.

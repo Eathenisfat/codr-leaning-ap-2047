@@ -1,0 +1,1122 @@
+=== unit Loops | Doing things again and again
+
+=== lesson cpp-while | beginner | while
+`while` repeats its block as long as the condition is true. It checks before every round:
+
+```cpp
+int fuel = 3;
+while (fuel > 0) {
+    std::cout << "Flying, fuel " << fuel << "\n";
+    fuel--;
+}
+std::cout << "Landed\n";
+```
+
+Something in the block has to make the condition false one day. If not, the loop runs forever. In Codr you can press Stop.
+
+`do ... while` checks after the round, so it always runs at least once:
+
+```cpp
+int n = 100;
+do {
+    std::cout << "once, although " << n << " isn't below 10\n";
+} while (n < 10);
+```
+
+--- exercise
+Money doubles every year. Starting with 1, count how many years it takes to reach at least 1000.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    int money = 1, years = 0;
+//< while there isn't enough money
+    while (money < 1000) {
+        money *= 2;
+        years++;
+    }
+//>
+    std::cout << years << "\n";
+}
+```
+output:
+```
+10
+```
+require: while :: Use a while loop.
+hint: Two things change every round: the money and the years.
+why: `while` is the right loop when you don't know beforehand how many rounds it takes.
+
+=== lesson cpp-for | beginner | for
+When you do know how often, `for` puts everything about the counting in one line:
+
+```cpp
+for (int i = 0; i < 5; i++) {
+    std::cout << i << " ";
+}
+std::cout << "\n";
+```
+
+It has three parts: the start, the condition checked before every round, and what happens after every round.
+
+Counting from 0 with `<` is the habit in C++, because that's how lists are numbered. You can count any way you like:
+
+```cpp
+for (int i = 10; i > 0; i -= 3) std::cout << i << " ";
+std::cout << "\n";
+```
+
+--- exercise
+Print the 7 times table from 1 to 5, one per line, like `7 x 1 = 7`.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+//< a for loop from 1 to 5
+    for (int i = 1; i <= 5; i++) {
+        std::cout << "7 x " << i << " = " << 7 * i << "\n";
+    }
+//>
+}
+```
+output:
+```
+7 x 1 = 7
+7 x 2 = 14
+7 x 3 = 21
+7 x 4 = 28
+7 x 5 = 35
+```
+require: for\s*\( :: Use a for loop.
+hint: Start at 1 and go on while i <= 5.
+
+--- quiz
+? How many rounds does `for (int i = 0; i < 10; i += 2)` make?
+* 5
+- 10
+- 6
+! i is 0, 2, 4, 6 and 8.
+
+=== lesson cpp-break | beginner | break and continue
+`break` ends the loop at once. `continue` skips the rest of this round and goes on with the next:
+
+```cpp
+for (int i = 1; i <= 10; i++) {
+    if (i % 2 == 0) continue;   // skip even numbers
+    if (i > 7) break;           // enough
+    std::cout << i << " ";
+}
+std::cout << "\n";
+```
+
+`while (true)` with a `break` in the middle is normal C++, for when the best place to stop is halfway:
+
+```cpp
+#include <iostream>
+
+int main() {
+    int sum = 0;
+    while (true) {
+        int n = 0;
+        if (!(std::cin >> n)) break;   // no more input
+        sum += n;
+    }
+    std::cout << "sum " << sum << "\n";
+}
+```
+
+--- exercise
+Find the first number above 100 that can be divided by both 7 and 9.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    int n = 101;
+    while (true) {
+//< stop at the right number
+        if (n % 7 == 0 && n % 9 == 0) break;
+//>
+        n++;
+    }
+    std::cout << n << "\n";
+}
+```
+output:
+```
+126
+```
+hint: A number divides evenly when the remainder (%) is 0.
+
+=== lesson cpp-nested | beginner | Loops inside loops
+For grids, put one loop in another. The inner loop does all its rounds for every single round of the outer one:
+
+```cpp
+for (int row = 0; row < 3; row++) {
+    for (int col = 0; col < 5; col++) {
+        std::cout << (row == col ? "#" : ".");
+    }
+    std::cout << "\n";
+}
+```
+
+`break` only leaves the loop it's in. To get out of both, the simplest way is to put the loops in a function and `return`.
+
+--- exercise
+Draw stairs of 4 steps with `#`.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    for (int row = 1; row <= 4; row++) {
+//< print as many # as the number of the row
+        for (int i = 0; i < row; i++) std::cout << "#";
+//>
+        std::cout << "\n";
+    }
+}
+```
+output:
+```
+#
+##
+###
+####
+```
+hint: The inner loop's limit is row.
+why: The inner limit can depend on the outer loop. That's how triangles, tables and most grid tricks work.
+
+--- quiz
+? An outer loop of 10 rounds has an inner loop of 10 rounds. How often does the inside run?
+- 20
+* 100
+- 10
+! 10 rounds, 10 times.
+
+=== unit Functions | Give code a name and use it again
+
+=== lesson cpp-functions | beginner | Functions
+A function is a piece of code with a name. It can take values in and give one back:
+
+```cpp
+#include <iostream>
+
+int add(int a, int b) {
+    return a + b;
+}
+
+void greet() {
+    std::cout << "Hi there\n";
+}
+
+int main() {
+    greet();
+    std::cout << add(2, 3) << "\n";
+}
+```
+
+- The type in front is what comes back. `void` means nothing does.
+- The things in brackets are **parameters**. Each needs its own type.
+- `return` hands back the value and leaves the function right there.
+
+--- exercise
+Write `area`, which takes a width and a height (both `int`) and returns the area.
+code:
+```cpp
+#include <iostream>
+
+//< int area(...)
+int area(int width, int height) {
+    return width * height;
+}
+//>
+
+int main() {
+    std::cout << area(4, 6) << "\n";
+}
+```
+check:
+```cpp
+check(area(4, 6) == 24, "area(4, 6) should be 24.");
+check(area(3, 3) == 9, "area(3, 3) should be 9. Use both parameters.");
+check(area(0, 5) == 0, "area(0, 5) should be 0.");
+```
+hint: int area(int width, int height) { return ...; }
+why: Returning the value instead of printing it lets the caller decide what to do with it.
+
+--- quiz
+? What does a `void` function give back?
+* Nothing
+- 0
+- An empty text
+! Its work is what it does, like printing.
+
+=== lesson cpp-declare | beginner | Order matters
+The compiler reads from top to bottom, so it must have seen a function before you use it:
+
+```cpp error
+#include <iostream>
+
+int main() {
+    std::cout << twice(4) << "\n";
+}
+
+int twice(int n) { return n * 2; }
+```
+
+Either put the function above, or announce it with a **declaration**, which is the first line with a semicolon:
+
+```cpp
+#include <iostream>
+
+int twice(int n);
+
+int main() {
+    std::cout << twice(4) << "\n";
+}
+
+int twice(int n) { return n * 2; }
+```
+
+Bigger programs keep the declarations in header files (`.h` or `.hpp`), and `#include` pastes them in. That's all an include is.
+
+--- exercise
+Fix the program without moving any function: add the missing declaration.
+starter:
+```cpp
+#include <iostream>
+
+int main() {
+    std::cout << square(9) << "\n";
+}
+
+int square(int n) { return n * n; }
+```
+solution:
+```cpp
+#include <iostream>
+
+int square(int n);
+
+int main() {
+    std::cout << square(9) << "\n";
+}
+
+int square(int n) { return n * n; }
+```
+output:
+```
+81
+```
+require: square\(int( n)?\)\s*; :: Add the declaration, with a semicolon, above main.
+hint: It's the first line of the function, with ; instead of the body.
+
+=== lesson cpp-defaults | beginner | Default values and overloading
+A parameter can have a value for when the caller leaves it out. Those come last:
+
+```cpp
+#include <iostream>
+#include <string>
+
+void hit(std::string who, int damage = 10) {
+    std::cout << who << " loses " << damage << "\n";
+}
+
+int main() {
+    hit("Goblin");
+    hit("Dragon", 25);
+}
+```
+
+Several functions may share a name if their parameters differ. That's **overloading**, and the compiler picks the one that fits:
+
+```cpp
+#include <iostream>
+#include <string>
+
+int longer(int a, int b) { return a > b ? a : b; }
+std::string longer(std::string a, std::string b) { return a.size() > b.size() ? a : b; }
+
+int main() {
+    std::cout << longer(3, 8) << " " << longer("cat", "horse") << "\n";
+}
+```
+
+A different return type alone isn't enough.
+
+--- exercise
+Write `power(base, exponent)` for ints, where the exponent is 2 when it's left out.
+code:
+```cpp
+#include <iostream>
+
+//< int power(...)
+int power(int base, int exponent = 2) {
+    int result = 1;
+    for (int i = 0; i < exponent; i++) result *= base;
+    return result;
+}
+//>
+
+int main() {
+    std::cout << power(5) << " " << power(2, 10) << "\n";
+}
+```
+check:
+```cpp
+check(power(5) == 25, "power(5) should be 25: the exponent is 2 by default.");
+check(power(2, 10) == 1024, "power(2, 10) should be 1024.");
+check(power(7, 0) == 1, "power(7, 0) should be 1.");
+```
+hint: Start with 1 and multiply by base, exponent times.
+
+=== lesson cpp-reference-param | beginner | Changing the caller's variable
+A function gets a **copy** of what you pass. Changing it does nothing outside. With `&` it gets the real thing, a **reference**:
+
+```cpp
+#include <iostream>
+
+void copyBonus(int score) { score += 100; }
+void realBonus(int& score) { score += 100; }
+
+int main() {
+    int points = 5;
+    copyBonus(points);
+    std::cout << points << "\n";   // 5
+    realBonus(points);
+    std::cout << points << "\n";   // 105
+}
+```
+
+For big things like text, copying is wasted work. `const std::string&` means: no copy, and I promise not to change it.
+
+```cpp
+#include <iostream>
+#include <string>
+
+void shout(const std::string& text) { std::cout << text << "!\n"; }
+
+int main() { shout("Run"); }
+```
+
+A good rule: small things (`int`, `double`, `bool`) as they are, big things as `const &`, and plain `&` only when changing the caller's variable is the point.
+
+--- exercise
+Write `swapThem`, which swaps the values of two int variables.
+code:
+```cpp
+#include <iostream>
+
+//< void swapThem(...)
+void swapThem(int& a, int& b) {
+    int old = a;
+    a = b;
+    b = old;
+}
+//>
+
+int main() {
+    int left = 1, right = 2;
+    swapThem(left, right);
+    std::cout << left << " " << right << "\n";
+}
+```
+output:
+```
+2 1
+```
+check:
+```cpp
+int x = 10, y = -3;
+swapThem(x, y);
+check(x == -3 && y == 10, "After swapThem(x, y), the two should have traded values.");
+```
+hint: You need a third variable to remember one of them. And two & signs.
+why: The library has this ready: `std::swap(a, b)`.
+
+--- quiz
+? What is `x` afterwards?
+```cpp
+void change(int x) { x = 50; }
+int x = 1;
+change(x);
+```
+* 1
+- 50
+! No &, so the function changed its own copy.
+
+=== lesson cpp-recursion | beginner | Functions that call themselves
+A function may call itself, on a smaller piece of the problem. It needs a case where it stops:
+
+```cpp
+#include <iostream>
+
+int factorial(int n) {
+    if (n <= 1) return 1;             // stop here
+    return n * factorial(n - 1);      // a smaller problem
+}
+
+int main() { std::cout << factorial(5) << "\n"; }
+```
+
+Without the stop, it goes on until the memory for calls (the **stack**) is full:
+
+```cpp error
+#include <iostream>
+
+int forever(int n) { return forever(n + 1) + 1; }
+
+int main() { std::cout << forever(1) << "\n"; }
+```
+
+Recursion fits things that contain smaller copies of themselves, like folders in folders. For plain counting, use a loop.
+
+--- exercise
+Write `sumTo(n)` with recursion: the sum of all numbers from 1 to n.
+code:
+```cpp
+#include <iostream>
+
+//< int sumTo(int n)
+int sumTo(int n) {
+    if (n == 0) return 0;
+    return n + sumTo(n - 1);
+}
+//>
+
+int main() {
+    std::cout << sumTo(10) << "\n";
+}
+```
+check:
+```cpp
+check(sumTo(10) == 55, "sumTo(10) should be 55.");
+check(sumTo(1) == 1, "sumTo(1) should be 1.");
+check(sumTo(0) == 0, "sumTo(0) should be 0.");
+```
+hint: The sum to 10 is 10 plus the sum to 9.
+
+=== lesson cpp-lambda-first | intermediate | Functions without a name
+A **lambda** is a function you write right where you need it, and can store in a variable:
+
+```cpp
+auto twice = [](int n) { return n * 2; };
+std::cout << twice(21) << "\n";
+```
+
+The square brackets say which variables from outside it may use:
+
+```cpp
+int bonus = 5;
+int calls = 0;
+auto reward = [bonus, &calls](int points) {
+    calls++;
+    return points + bonus;
+};
+std::cout << reward(10) << " " << reward(20) << " after " << calls << " calls\n";
+```
+
+`[bonus]` takes a copy at that moment, `[&calls]` uses the real variable. `[=]` copies everything it uses, `[&]` refers to everything.
+
+You'll use them all the time with the library's algorithms, later in this course.
+
+--- exercise
+Make a lambda `isPassed` that tells if a grade is at least `limit`, which it takes from outside.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    int limit = 55;
+//< auto isPassed = ...
+    auto isPassed = [limit](int grade) { return grade >= limit; };
+//>
+    std::cout << std::boolalpha << isPassed(60) << " " << isPassed(54) << "\n";
+}
+```
+output:
+```
+true false
+```
+require: \[(limit|&limit|=|&)\] :: Let the lambda use limit by naming it between the [ ].
+hint: [limit](int grade) { return ...; }
+
+=== lesson cpp-namespace | beginner | Namespaces, and what std:: is
+Names can be put in a **namespace**, so two libraries can both have a `move` or a `print` without getting mixed up:
+
+```cpp
+#include <iostream>
+
+namespace robot { void move() { std::cout << "wheels turning\n"; } }
+namespace chess { void move() { std::cout << "pawn to e4\n"; } }
+
+int main() {
+    robot::move();
+    chess::move();
+}
+```
+
+Everything in the standard library is in `std`. You can bring in one name, or all of them:
+
+```cpp
+#include <iostream>
+
+using std::cout;          // just this one
+using namespace std;      // everything
+
+int main() { cout << "short" << endl; }
+```
+
+`using namespace std;` is common in small programs and school books. In bigger ones it leads to clashes, for example with your own `count`, so this course writes `std::`.
+
+--- quiz
+? What does `std::` in front of a name mean?
+* It's the one from the standard library
+- It makes the code faster
+- It's a comment
+! std is the namespace of the standard library.
+
+=== unit Text | Everything about strings
+
+=== lesson cpp-strings | beginner | Working with text
+`std::string` holds text of any length, and grows when needed:
+
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string name = "Luna";
+    name += " the cat";
+    std::cout << name << " has " << name.size() << " characters\n";
+    std::cout << name[0] << " " << name.front() << name.back() << "\n";
+    name[0] = 'T';
+    std::cout << name << "\n";
+    std::cout << (name == "Tuna the cat") << name.empty() << "\n";
+}
+```
+
+The first character is number **0**, so the last one is `size() - 1`. Going past the end is a mistake. Codr stops the program, but many compilers don't check it. `name.at(99)` always checks.
+
+You can compare text with `==` and `<` (alphabetical, with capitals before small letters).
+
+--- exercise
+Print the first and the last letter of the word that's typed in.
+code:
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string word;
+    std::cin >> word;
+//< first and last letter, right after each other
+    std::cout << word.front() << word.back() << "\n";
+//>
+}
+```
+input:
+```
+planet
+```
+output:
+```
+pt
+```
+hint: word[0] and word[word.size() - 1], or front() and back().
+
+--- quiz
+? Which character is `text[1]` when text is "Hey"?
+- H
+* e
+- y
+! Counting starts at 0.
+
+=== lesson cpp-string-parts | beginner | Finding and cutting
+These search in text and take pieces out of it:
+
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string file = "photo.old.png";
+    std::cout << file.substr(0, 5) << "\n";          // photo: from 0, 5 long
+    std::cout << file.find('.') << "\n";             // 5: the first dot
+    std::cout << file.rfind('.') << "\n";            // 9: the last dot
+    std::cout << file.substr(file.rfind('.') + 1) << "\n";   // png: to the end
+
+    if (file.find("cat") == std::string::npos) std::cout << "no cat\n";
+    std::cout << std::boolalpha << file.contains("old") << file.starts_with("photo") << file.ends_with(".gif") << "\n";
+}
+```
+
+`find` gives a position, or `std::string::npos` when there's nothing. `find_first_of("aeiou")` looks for any of those characters, and `find_first_not_of(" ")` for the first that isn't one of them.
+
+--- exercise
+Print only the part of the email address before the `@`.
+code:
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string email = "robin@example.com";
+//< find the @ and cut there
+    std::string user = email.substr(0, email.find('@'));
+//>
+    std::cout << user << "\n";
+}
+```
+output:
+```
+robin
+```
+hint: The position of the @ is also the number of characters before it.
+why: Counting from 0 has a nice side effect: something at position 5 has exactly 5 characters in front of it.
+
+=== lesson cpp-string-change | beginner | Changing text
+All of these change the string itself:
+
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string s = "I like tea";
+    s.replace(7, 3, "coffee");     // from 7, 3 characters
+    std::cout << s << "\n";
+    s.insert(2, "really ");
+    std::cout << s << "\n";
+    s.erase(0, 2);
+    std::cout << s << "\n";
+    s.push_back('!');
+    s.append(2, '!');
+    s.pop_back();
+    std::cout << s << "\n";
+    s.resize(6);
+    std::cout << s << "\n";
+    s.clear();
+    std::cout << s.empty() << std::string(10, '-') << "\n";
+}
+```
+
+To replace every occurrence, repeat `find` and `replace`:
+
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string s = "a-b-c";
+    for (size_t at = 0; (at = s.find('-', at)) != std::string::npos; at += 2) s.replace(at, 1, "->");
+    std::cout << s << "\n";
+}
+```
+
+`size_t` is the type for sizes and positions, a whole number that can't be negative.
+
+--- exercise
+Write `censor`, which returns the text with every `bug` replaced by `***`.
+code:
+```cpp
+#include <iostream>
+#include <string>
+
+std::string censor(std::string text) {
+//< while there's a bug in it
+    while (text.contains("bug")) text.replace(text.find("bug"), 3, "***");
+//>
+    return text;
+}
+
+int main() {
+    std::cout << censor("a bug on a bug") << "\n";
+}
+```
+check:
+```cpp
+check(censor("a bug on a bug") == "a *** on a ***", "Every bug has to go, not just the first.");
+check(censor("clean") == "clean", "Text without a bug should stay as it is.");
+```
+hint: while (text.contains("bug")) text.replace(...)
+
+=== lesson cpp-chars | beginner | Characters are numbers
+A `char` is a small number that stands for a character. You can calculate with it:
+
+```cpp
+char c = 'A';
+std::cout << static_cast<int>(c) << "\n";                   // 65
+std::cout << static_cast<char>(c + 1) << "\n";              // B
+std::cout << '7' - '0' << "\n";                             // 7, as a number
+```
+
+`<cctype>` has tests and changes for single characters:
+
+```cpp
+#include <cctype>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string s = "Room 42!";
+    int digits = 0;
+    for (char& c : s) {
+        if (std::isdigit(c)) digits++;
+        c = static_cast<char>(std::toupper(c));
+    }
+    std::cout << s << " has " << digits << " digits\n";
+}
+```
+
+There's `isalpha`, `isdigit`, `isalnum`, `isspace`, `isupper`, `islower`, `ispunct`, `toupper` and `tolower`. `for (char& c : s)` goes over every character. The `&` lets you change them.
+
+> These only know English letters. An `é` takes two chars in a string and an emoji four, so `size()` counts bytes, not letters.
+
+--- exercise
+Count the capital letters in the line.
+code:
+```cpp
+#include <cctype>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string line = "NASA sent Voyager 1 in 1977";
+    int capitals = 0;
+//< go over the characters
+    for (char c : line) {
+        if (std::isupper(c)) capitals++;
+    }
+//>
+    std::cout << capitals << "\n";
+}
+```
+output:
+```
+5
+```
+hint: std::isupper(c) tells if c is a capital.
+
+=== lesson cpp-raw-strings | intermediate | Raw strings and string views
+Text with many quotes and backslashes is easier as a **raw string**. Everything between `R"(` and `)"` is taken as it is, new lines included:
+
+```cpp
+std::cout << R"(C:\games\new "folder"
+second line)" << "\n";
+```
+
+`std::string_view` looks at text without copying it. It's light, and fits parameters that only read:
+
+```cpp
+#include <iostream>
+#include <string>
+#include <string_view>
+
+int words(std::string_view text) {
+    int n = 0;
+    while (!text.empty()) {
+        size_t end = text.find(' ');
+        if (end != 0) n++;
+        if (end == text.npos) break;
+        text.remove_prefix(end + 1);
+    }
+    return n;
+}
+
+int main() {
+    std::string s = "the quick brown fox";
+    std::cout << words(s) << words("two words") << "\n";
+}
+```
+
+A view doesn't own its text. Don't keep one longer than the string it looks at.
+
+--- quiz
+? When is a string_view dangerous?
+* When the string it looks at is gone
+- When the text is long
+- When it's a parameter
+! Then it points at memory that's used for something else.
+
+=== lesson cpp-format | intermediate | Neat output with format
+In `std::println` and `std::format`, a colon in the braces says how to write the value:
+
+```cpp
+#include <format>
+#include <print>
+#include <string>
+
+int main() {
+    std::println("[{:6}] [{:<6}] [{:>6}] [{:^6}]", 42, 42, 42, 42);   // width and side
+    std::println("[{:06}] [{:*^9}]", 42, "hi");                       // fill
+    std::println("{:.2f} {:.3e} {:+}", 3.14159, 12345.678, 5);        // decimals, sign
+    std::println("{:x} {:#x} {:b} {:o}", 255, 255, 5, 8);             // hex, binary, octal
+    std::println("{1} before {0}", "b", "a");                         // choose the order
+    std::string s = std::format("{:>5}%", 80);
+    std::println("{} is {} long, and {{}} are braces", s, s.size());
+}
+```
+
+`std::format` gives you a string instead of printing it.
+
+With `cout` it's done by `<iomanip>`:
+
+```cpp
+#include <iomanip>
+#include <iostream>
+
+int main() {
+    std::cout << std::fixed << std::setprecision(2) << 3.14159 << "\n";
+    std::cout << std::setw(6) << 42 << std::setfill('.') << std::setw(6) << 7 << "\n";
+    std::cout << std::hex << 255 << std::dec << " " << 255 << "\n";
+}
+```
+
+--- exercise
+Print the price with exactly two decimals, right-aligned in 8 places: `[    4.50]`.
+code:
+```cpp
+#include <print>
+
+int main() {
+    double price = 4.5;
+//< one println
+    std::println("[{:8.2f}]", price);
+//>
+}
+```
+output:
+```
+[    4.50]
+```
+hint: Width 8, then .2f for two decimals.
+why: The order is always: fill and side, then width, then a dot and the decimals, then the kind.
+
+=== unit Lists | vector, array and grids
+
+=== lesson cpp-vectors | beginner | vector: a list that grows
+A `std::vector` holds any number of values of one type, in order:
+
+```cpp
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> nums = {3, 1, 4};
+    nums.push_back(1);
+    nums[0] = 30;
+    std::cout << nums.size() << " numbers, first " << nums.front() << ", last " << nums.back() << "\n";
+
+    for (int n : nums) std::cout << n << " ";
+    std::cout << "\n";
+
+    nums.pop_back();
+    std::vector<std::string> empty;
+    std::vector<int> zeros(5);        // five zeros
+    std::vector<int> nines(3, 9);     // 9 9 9
+    std::cout << nums.size() << empty.size() << zeros.size() << nines.size() << "\n";
+}
+```
+
+`for (int n : nums)` goes through all the values. Read it as "for each n in nums". Use `int&` to change them, and `const auto&` for big values you only read.
+
+Like strings, vectors count from 0. Reaching outside stops the program in Codr:
+
+```cpp error
+std::vector<int> v = {1, 2, 3};
+std::cout << v[3] << "\n";
+```
+
+--- exercise
+Read 5 numbers into a vector and print the biggest.
+code:
+```cpp
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> nums;
+//< fill the vector
+    for (int i = 0; i < 5; i++) {
+        int n = 0;
+        std::cin >> n;
+        nums.push_back(n);
+    }
+//>
+    int best = nums[0];
+    for (int n : nums) {
+        if (n > best) best = n;
+    }
+    std::cout << best << "\n";
+}
+```
+input:
+```
+4 19 7 23 11
+```
+output:
+```
+23
+```
+hint: A for loop of 5 rounds, with >> and push_back.
+
+--- quiz
+? What's the last valid position in a vector with 4 items?
+- 4
+* 3
+- 5
+! 0, 1, 2, 3.
+
+=== lesson cpp-vector-edit | beginner | Putting in and taking out
+Inserting and erasing needs a place. `v.begin()` is the start, and `v.begin() + 2` two further:
+
+```cpp
+#include <iostream>
+#include <vector>
+
+void show(const std::vector<int>& v) {
+    for (int n : v) std::cout << n << " ";
+    std::cout << "\n";
+}
+
+int main() {
+    std::vector<int> v = {10, 20, 30, 40};
+    v.insert(v.begin() + 1, 15);
+    show(v);
+    v.erase(v.begin());                       // one
+    v.erase(v.begin() + 1, v.begin() + 3);    // from 1 up to, not including, 3
+    show(v);
+    v.insert(v.end(), {7, 8, 7});             // several
+    show(v);
+    std::erase(v, 7);                         // every 7
+    std::erase_if(v, [](int n) { return n > 30; });
+    show(v);
+    v.resize(4);
+    v.clear();
+    show(v);
+}
+```
+
+`push_back` and `pop_back` are quick. Inserting at the front has to move everything else along, so avoid doing that a lot in a big vector.
+
+> Don't add to or erase from a vector while a `for (x : v)` loop goes through it. `erase_if` is the safe way.
+
+--- exercise
+Remove all scores below 50 from the vector.
+code:
+```cpp
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> scores = {70, 12, 55, 49, 90};
+//< one line with erase_if
+    std::erase_if(scores, [](int s) { return s < 50; });
+//>
+    for (int s : scores) std::cout << s << " ";
+    std::cout << "\n";
+}
+```
+output:
+```
+70 55 90 
+```
+hint: std::erase_if(scores, a lambda that's true for what has to go)
+
+=== lesson cpp-grid | beginner | Grids
+A grid is a vector of rows, and every row is a vector:
+
+```cpp
+#include <iostream>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<std::vector<int>> grid(3, std::vector<int>(4, 0));   // 3 rows of 4 zeros
+    grid[1][2] = 7;                                                  // row 1, column 2
+    for (const auto& row : grid) {
+        for (int cell : row) std::cout << cell << " ";
+        std::cout << "\n";
+    }
+
+    std::vector<std::string> map = {
+        "#####",
+        "#..@#",
+        "#####",
+    };
+    std::cout << map[1][3] << "\n";
+}
+```
+
+For a map of characters, a vector of strings is easiest to write and read. Row first, then column.
+
+--- exercise
+Count the coins (`o`) in the map.
+code:
+```cpp
+#include <iostream>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<std::string> map = {
+        "#o..#",
+        "#.oo#",
+        "o...#",
+    };
+    int coins = 0;
+//< two loops
+    for (const auto& row : map) {
+        for (char c : row) {
+            if (c == 'o') coins++;
+        }
+    }
+//>
+    std::cout << coins << "\n";
+}
+```
+output:
+```
+4
+```
+hint: The outer loop goes over the rows, the inner one over the characters of a row.
+
+=== lesson cpp-array | intermediate | array and old arrays
+`std::array` has a fixed size that's part of its type. It needs no extra memory, so it's great for small sets that never grow:
+
+```cpp
+#include <array>
+#include <iostream>
+
+int main() {
+    std::array<int, 4> dice = {3, 6, 1, 5};
+    int sum = 0;
+    for (int d : dice) sum += d;
+    std::cout << sum << " with " << dice.size() << " dice\n";
+    dice.fill(1);
+    std::cout << dice[3] << "\n";
+}
+```
+
+The oldest kind comes from C: `int dice[4] = {3, 6, 1, 5};`. You'll see it in a lot of code. It doesn't know its size when you give it to a function, can't be copied with `=`, and normally nobody checks the position. Prefer `std::array` or `std::vector`.
+
+```cpp
+int old[] = {1, 2, 3};
+std::cout << std::size(old) << "\n";
+```
+
+--- quiz
+? You need a list of players that come and go. What do you use?
+* std::vector
+- std::array
+- int[]
+! The size changes, so only a vector fits.
+
+? What about the 12 names of the months?
+* std::array
+- std::map
+! There will always be 12.

@@ -1,0 +1,63 @@
+@language cpp
+@name C++
+@order 6
+@runnable yes
+@blurb Fast and powerful. Used for game engines, Unreal Engine and performance-heavy apps.
+
+=== placement
+? [beginner] Which line prints Hello in C++?
+* std::cout << "Hello";
+- print("Hello");
+- System.out.println("Hello");
+- echo Hello;
+! cout with << writes to the console.
+
+? [beginner] What does `#include <iostream>` do?
+* Brings in the input/output library
+- Starts the program
+- Declares a variable
+! #include pulls in code from headers.
+
+? [beginner] What is `7 / 2` with two ints?
+- 3.5
+* 3
+- 4
+! Integer division drops the decimal.
+
+? [intermediate] What does `&` mean in `void grow(int& x)`?
+* x is a reference to the caller's variable
+- x is the address of an int
+- x is a boolean
+! Changes to x change the original.
+
+? [intermediate] Which container is a resizable array?
+- std::array
+* std::vector
+- std::map
+- std::list
+! vector grows as you push_back.
+
+? [intermediate] What does `int* p = &a;` store in p?
+* The memory address of a
+- A copy of a
+- a times p
+! & takes the address; * declares a pointer.
+
+? [advanced] What problem do smart pointers like `std::unique_ptr` solve?
+* Forgetting to delete memory you allocated
+- Slow loops
+- Missing semicolons
+! They delete the object automatically when no longer needed.
+
+? [advanced] What is `template<typename T>` used for?
+* Writing code that works with many types
+- Making a class abstract
+- Including a file
+! Templates are generated per type at compile time.
+
+? [advanced] What does `virtual` allow?
+* A derived class's version of a method to be called through a base pointer
+- A method to be skipped
+- Faster calls
+! virtual enables runtime polymorphism.
+

@@ -26,9 +26,10 @@ csc=$W/microsoft.net.compilers.toolset/tasks/netcore/bincore
   -out:hostout/CodrHost.dll -res:ref.zip,ref.zip $(for r in microsoft.netcore.app.ref/ref/$BAND/*.dll hostout/Microsoft*.dll; do echo -r:$r; done) usings.cs "$here"/*.cs
 
 mkdir -p "$main/assets/dotnet"
-rm -f "$main"/assets/dotnet/*.bin; (cd hostout && zip -qj9X "$main/assets/dotnet/compiler.bin" *.dll)
+rm -f "$main/assets/dotnet/compiler.bin"; (cd hostout && zip -qj9X "$main/assets/dotnet/compiler.bin" *.dll)
 for abi in $ABIS; do
   p=microsoft.netcore.app.runtime.$(rid $abi)/runtimes/$(rid $abi)
+  rm -f "$main/assets/dotnet/$abi.bin"
   (cd "$p/lib/$BAND" && zip -qj9X "$main/assets/dotnet/$abi.bin" *.dll)
   [ -f "$p/native/System.Private.CoreLib.dll" ] && zip -qj9X "$main/assets/dotnet/$abi.bin" "$p/native/System.Private.CoreLib.dll"
   mkdir -p "$main/jniLibs/$abi"; cp "$p"/native/lib{coreclr,clrjit,System.Native,System.Globalization.Native,System.IO.Compression.Native,System.Security.Cryptography.Native.Android}.so "$main/jniLibs/$abi/"

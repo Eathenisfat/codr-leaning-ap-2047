@@ -1,3 +1,10 @@
+import com.android.build.api.instrumentation.*
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.SimpleRemapper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -138,4 +145,29 @@ dependencies {
     testRuntimeOnly("org.lwjgl:lwjgl:3.3.4:natives-linux")
     testRuntimeOnly("org.lwjgl:lwjgl-opengles:3.3.4:natives-linux")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+/** The Eclipse compiler uses a few parts of Java that Android 13 and older don't have. This points it to javarun/Older.java instead. */
+abstract class OlderAndroid : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun isInstrumentable(classData: ClassData) =
+        classData.className in setOf("org.eclipse.jdt.internal.compiler.parser.Parser", "org.eclipse.jdt.internal.compiler.parser.Scanner")
+
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
+        object : ClassVisitor(Opcodes.ASM9, ClassRemapper(nextClassVisitor, SimpleRemapper("java/lang/Runtime\$Version", "com/codr/app/javarun/Older"))) {
+            override fun visitMethod(access: Int, name: String?, descriptor: String?, signature: String?, exceptions: Array<out String>?): MethodVisitor =
+                object : MethodVisitor(Opcodes.ASM9, super.visitMethod(access, name, descriptor, signature, exceptions)) {
+                    override fun visitMethodInsn(opcode: Int, owner: String, name: String, descriptor: String, isInterface: Boolean) {
+                        if (owner == "java/lang/String" && (name == "stripIndent" || name == "translateEscapes"))
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "com/codr/app/javarun/Older", name, "(Ljava/lang/String;)Ljava/lang/String;", false)
+                        else super.visitMethodInsn(opcode, owner, name, descriptor, isInterface)
+                    }
+                }
+        }
+}
+
+androidComponents {
+    onVariants { v ->
+        v.instrumentation.transformClassesWith(OlderAndroid::class.java, InstrumentationScope.ALL) {}
+        v.instrumentation.setAsmFramesComputationMode(FramesComputationMode.COPY_FRAMES)
+    }
 }

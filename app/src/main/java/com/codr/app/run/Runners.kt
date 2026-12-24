@@ -299,7 +299,7 @@ class CompilerRunner(private val context: Context, private val folder: String, p
                 webView = wv
             }
         }
-        val problem = withTimeoutOrNull(120_000) { r.await() ?: "" } ?: "The $name compiler didn't start in two minutes."
+        val problem = withTimeoutOrNull(Patience.of(120_000)) { r.await() ?: "" } ?: "The $name compiler didn't start in two minutes."
         if (problem.isEmpty()) return null
         withContext(Dispatchers.Main) {
             // so that the next Run tries again
@@ -323,11 +323,11 @@ class CompilerRunner(private val context: Context, private val folder: String, p
             }
             if (job.done.isCompleted) return false
             withContext(Dispatchers.Main) {
-                webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, ${JSONObject.quote(input)}, 10000)", null)
+                webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, ${JSONObject.quote(input)}, ${Patience.of(10_000)}, ${Patience.of(60_000)})", null)
                     ?: job.done.complete(false)
             }
             // the page has limits of its own; this is a safety net
-            return withTimeoutOrNull(90_000) { job.done.await() } ?: false
+            return withTimeoutOrNull(Patience.of(90_000)) { job.done.await() } ?: false
         } finally {
             if (current === job) current = null
         }
@@ -337,6 +337,12 @@ class CompilerRunner(private val context: Context, private val folder: String, p
         if (ready?.isCompleted != true) current?.done?.complete(false)
         main.post { webView?.evaluateJavascript("stopCode()", null) }
     }
+}
+
+/** How long things may take. Tests on a slow emulator stretch it. */
+object Patience {
+    @Volatile var times = 1
+    fun of(ms: Long) = ms * times
 }
 
 /** One runner per language, created on first use. */

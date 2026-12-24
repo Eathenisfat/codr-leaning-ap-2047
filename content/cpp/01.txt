@@ -1,0 +1,909 @@
+=== unit First steps | Printing, comments and what a program looks like
+
+=== lesson cpp-hello | beginner | Your first program
+C++ is used where speed matters: game engines (Unreal is written in it), browsers, operating systems and robots.
+
+```cpp
+#include <iostream>
+
+int main() {
+    std::cout << "Hello, C++!\n";
+}
+```
+
+- `#include <iostream>` brings in the part of the library that reads and writes text.
+- `int main() { ... }` is where every program starts. It runs the lines between the braces, top to bottom.
+- `std::cout << "..."` sends text to the screen. `\n` ends the line.
+- Every instruction ends with a semicolon.
+
+> The Try it button really compiles your code with Clang, a compiler that Google and Apple use, on your phone. The first run takes longest.
+
+--- exercise
+Print exactly `Ready, player one`
+code:
+```cpp
+#include <iostream>
+
+int main() {
+//< print the message here
+    std::cout << "Ready, player one\n";
+//>
+}
+```
+output:
+```
+Ready, player one
+```
+hint: std::cout << "..."; with the text between the quotes, and a semicolon at the end.
+why: `<<` points the way the text travels: from the quotes into `std::cout`, the console.
+
+--- quiz
+? Where does a C++ program start?
+- At the first line of the file
+* In main
+- Wherever cout is
+! The computer looks for main, wherever it stands in the file.
+
+=== lesson cpp-chain | beginner | Printing several things
+You can send several things in one go. Numbers don't need quotes.
+
+```cpp
+#include <iostream>
+
+int main() {
+    std::cout << "Lives: " << 3 << "\n";
+    std::cout << "Two\nlines\n";
+    std::cout << "A tab:\tdone, and a \"quote\"\n";
+}
+```
+
+Inside quotes a backslash starts a special character: `\n` new line, `\t` tab, `\"` a quote, `\\` one backslash.
+
+`<<` adds no spaces and no new lines by itself. You write them where you want them.
+
+--- exercise
+Print `Score: 250 points` using the number 250 outside the quotes.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+//< use << three times
+    std::cout << "Score: " << 250 << " points\n";
+//>
+}
+```
+output:
+```
+Score: 250 points
+```
+require: <<\s*250 :: Send the number 250 by itself, without quotes.
+hint: Mind the spaces: one after the colon, and one before points.
+why: Text and numbers can be mixed freely, because `<<` knows how to print each kind.
+
+--- quiz
+? What does this print?
+```cpp
+std::cout << "a" << 1 << "b";
+```
+* a1b
+- a 1 b
+- a, 1, b
+! Things end up right next to each other.
+
+=== lesson cpp-println | beginner | print and println
+Newer C++ has a second way to print. `{}` marks where a value goes:
+
+```cpp
+#include <print>
+
+int main() {
+    std::println("Lives: {}", 3);
+    std::print("no new line ");
+    std::println("here it ends");
+    std::println("{} + {} = {}", 2, 3, 2 + 3);
+}
+```
+
+`println` ends the line for you, `print` doesn't. Use whichever you like. You'll meet `std::cout` in nearly all code that exists, because `println` only came with C++23.
+
+--- exercise
+Use `std::println` with two `{}` to print `Level 4, 90 coins`.
+code:
+```cpp
+#include <print>
+
+int main() {
+//< one println
+    std::println("Level {}, {} coins", 4, 90);
+//>
+}
+```
+output:
+```
+Level 4, 90 coins
+```
+require: \{\}.*\{\} :: Put two {} in the text, and the numbers after it.
+hint: The numbers come after the text, with commas between them.
+why: The first `{}` gets the first value, the second `{}` gets the second.
+
+=== lesson cpp-comments | beginner | Comments
+The compiler skips comments. They're notes for people.
+
+```cpp
+#include <iostream>
+
+int main() {
+    // from two slashes to the end of the line
+    std::cout << 1 << "\n";   // also after code
+
+    /* from here
+       to here, over several lines */
+    std::cout << 2 << "\n";
+}
+```
+
+Putting `//` in front of a line is a quick way to switch it off while you look for a mistake.
+
+Good comments say why, not what. `// add one` next to `lives + 1` tells nobody anything.
+
+--- exercise
+The boss line shouldn't run yet. Switch it off with a comment.
+starter:
+```cpp
+#include <iostream>
+
+int main() {
+    std::cout << "A quiet room\n";
+    std::cout << "The boss appears!\n";
+}
+```
+solution:
+```cpp
+#include <iostream>
+
+int main() {
+    std::cout << "A quiet room\n";
+    // std::cout << "The boss appears!\n";
+}
+```
+output:
+```
+A quiet room
+```
+hint: Put // at the start of the boss line.
+
+=== lesson cpp-errors | beginner | Reading error messages
+A C++ program is **compiled** first: turned into machine code. If the compiler can't understand it, nothing runs, and you get an error with the line number.
+
+```cpp error
+#include <iostream>
+
+int main() {
+    std::cout << "Hi\n"
+}
+```
+
+It says `expected ';' after expression` and points at the spot. Two habits save a lot of time:
+
+- Fix the **first** error, then run again. One mistake often causes a whole list.
+- If the line looks fine, look at the end of the line above.
+
+A **warning** is different: the program runs, but the compiler thinks something is off. It's usually right.
+
+--- exercise
+This has two mistakes. Find them with the help of the messages.
+starter:
+```cpp
+#include <iostream>
+
+int main() {
+    std::cout << "Fixed\n"
+    std::cuot << "it\n";
+}
+```
+solution:
+```cpp
+#include <iostream>
+
+int main() {
+    std::cout << "Fixed\n";
+    std::cout << "it\n";
+}
+```
+output:
+```
+Fixed
+it
+```
+hint: One line misses its semicolon. The other has two letters swapped.
+why: Every C++ programmer gets these errors daily. Being quick at reading them is most of the skill.
+
+--- quiz
+? The compiler shows 12 errors. What do you do?
+* Fix the first one and run again
+- Start with the last one
+- Start over
+! Later errors are often just the first one's echo.
+
+=== unit Values and variables | Numbers, text, true and false
+
+=== lesson cpp-variables | beginner | Variables
+A variable is a named box for a value. In C++ you say what kind of value goes in, its **type**:
+
+```cpp
+int coins = 10;
+std::cout << coins << "\n";
+
+coins = 25;             // a new value, no type this time
+coins = coins + 5;
+std::cout << coins << "\n";
+```
+
+`int` is a whole number. The type is only written once, where the variable is made, and it never changes.
+
+Names can have letters, digits and `_`, but can't start with a digit. `Coins` and `coins` are two different names.
+
+> A variable inside a function that you don't give a value holds whatever was in that bit of memory. Always write a starting value.
+
+--- exercise
+Make an `int` called `lives` that's 3. Then take one away and print it.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+//< make lives, then change it
+    int lives = 3;
+    lives = lives - 1;
+//>
+    std::cout << lives << "\n";
+}
+```
+output:
+```
+2
+```
+require: lives\s*(=|-=|--) :: Change the variable lives.
+hint: lives = lives - 1; works out the right side first, then stores it.
+why: `=` doesn't mean "is equal to". It means "put this in that box".
+
+--- quiz
+? What's wrong with writing `int coins = 5;` twice in the same function?
+* The second one tries to make a variable that already exists
+- Nothing
+- 5 is too small
+! To change it, leave out the type: coins = 5;
+
+=== lesson cpp-types | beginner | The basic types
+These five cover most needs:
+
+```cpp
+int    level = 7;          // whole number
+double speed = 12.5;       // number with a decimal point
+bool   alive = true;       // true or false
+char   grade = 'A';        // one character, single quotes
+std::string name = "Kim";  // text, double quotes
+
+std::cout << level << " " << speed << " " << grade << " " << name << "\n";
+std::cout << alive << "\n";
+```
+
+The last line prints `1`: that's how `cout` shows `true`. Send `std::boolalpha` first and it prints the word:
+
+```cpp
+bool alive = true;
+std::cout << std::boolalpha << alive << "\n";
+```
+
+`std::string` lives in `#include <string>`.
+
+--- exercise
+Make the three variables that the last line prints: a double `height` of 1.75, a char `team` of B, and a string `nick` of Zed.
+code:
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+//< three variables
+    double height = 1.75;
+    char team = 'B';
+    std::string nick = "Zed";
+//>
+    std::cout << nick << " " << team << " " << height << "\n";
+}
+```
+output:
+```
+Zed B 1.75
+```
+hint: Single quotes for one character, double quotes for text.
+why: `'B'` and `"B"` look alike but have different types: one character, and a text that happens to have one character in it.
+
+--- quiz
+? Which type fits a price of 2.99?
+- int
+* double
+- bool
+! An int would cut it down to 2.
+
+=== lesson cpp-math | beginner | Doing sums
+`+` `-` `*` `/` do what you'd expect, and `*` and `/` go before `+` and `-`. The surprise is division:
+
+```cpp
+std::cout << 7 / 2 << "\n";      // 3: two ints give an int
+std::cout << 7.0 / 2 << "\n";    // 3.5: one double is enough
+std::cout << 7 % 2 << "\n";      // 1: what's left over
+std::cout << (2 + 3) * 4 << "\n";
+```
+
+`%` is the **remainder**. `n % 2 == 0` means n is even, and `minutes % 60` is what's left after the full hours.
+
+Dividing an int by zero stops the program:
+
+```cpp error
+int players = 0;
+std::cout << 100 / players << "\n";
+```
+
+--- exercise
+Turn 135 minutes into hours and minutes: print `2h 15m`.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    int total = 135;
+//< work out hours and minutes
+    int hours = total / 60;
+    int minutes = total % 60;
+//>
+    std::cout << hours << "h " << minutes << "m\n";
+}
+```
+output:
+```
+2h 15m
+```
+require: % :: Use % to get what's left after the full hours.
+hint: / gives the full hours, % gives the rest.
+why: Whole number division throws the rest away, and `%` is exactly what got thrown away.
+
+--- quiz
+? What does `9 / 4` give?
+- 2.25
+* 2
+- 1
+! Both are ints, so the decimals are cut off, not rounded.
+
+=== lesson cpp-shortcuts | beginner | Shorter ways to change a number
+Changing a variable based on itself is so common that it has short forms:
+
+```cpp
+int score = 10;
+score += 5;    // score = score + 5
+score *= 2;    // also -=  /=  %=
+score++;       // one more
+score--;       // one less
+std::cout << score << "\n";
+```
+
+`++` can stand on either side. Alone it makes no difference, but inside something bigger it does:
+
+```cpp
+int a = 5;
+std::cout << a++ << "\n";   // 5: uses the old value, then adds
+std::cout << ++a << "\n";   // 7: adds first
+```
+
+--- exercise
+Start from 100 health: lose 30, double it, then add one. Use a short form for each step.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    int health = 100;
+//< three short lines
+    health -= 30;
+    health *= 2;
+    health++;
+//>
+    std::cout << health << "\n";
+}
+```
+output:
+```
+141
+```
+require: -= :: Use -= to lose the 30.
+hint: -= then *= then ++
+why: 100 - 30 is 70, times 2 is 140, plus one is 141.
+
+=== lesson cpp-input | beginner | Asking for input
+`std::cin >>` reads what the user types into a variable. The arrows point the other way: from the keyboard into the box.
+
+```cpp
+int age = 0;
+std::cout << "How old are you? ";
+std::cin >> age;
+std::cout << "In ten years you'll be " << age + 10 << "\n";
+```
+
+In Codr, type the answers in the input box before you run.
+
+`>>` reads one word at a time. For a whole line with spaces, use `std::getline`:
+
+```cpp
+std::string name;
+std::getline(std::cin, name);
+std::cout << "Hi " << name << "!\n";
+```
+
+--- exercise
+Read two whole numbers and print their sum.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    int a = 0, b = 0;
+//< read a and b
+    std::cin >> a >> b;
+//>
+    std::cout << a + b << "\n";
+}
+```
+input:
+```
+12 30
+```
+output:
+```
+42
+```
+hint: You can read both in one line: std::cin >> a >> b;
+why: `>>` skips spaces and new lines, so the numbers can be on one line or on two.
+
+--- quiz
+? Someone types `Ana Maria`. What does `std::cin >> name` store?
+* Ana
+- Ana Maria
+- Nothing
+! >> stops at the first space. std::getline takes the whole line.
+
+=== lesson cpp-const | beginner | Values that never change
+Put `const` in front, and the compiler won't let anyone change the variable:
+
+```cpp error
+const int maxPlayers = 8;
+maxPlayers = 9;
+```
+
+`constexpr` goes further: the value is worked out while compiling, so it costs nothing when the program runs.
+
+```cpp
+constexpr int secondsPerDay = 24 * 60 * 60;
+const double pi = 3.14159;
+std::cout << secondsPerDay << " " << pi << "\n";
+```
+
+Use names like these instead of loose numbers. `if (count == maxPlayers)` explains itself, and there's one place to change it.
+
+--- exercise
+Give the loose number 0.2 a name: a `const double` called `taxRate`, and use it.
+starter:
+```cpp
+#include <iostream>
+
+int main() {
+    double price = 50;
+    std::cout << price + price * 0.2 << "\n";
+}
+```
+solution:
+```cpp
+#include <iostream>
+
+int main() {
+    const double taxRate = 0.2;
+    double price = 50;
+    std::cout << price + price * taxRate << "\n";
+}
+```
+output:
+```
+60
+```
+require: const(expr)?\s+double\s+taxRate :: Make a const double called taxRate.
+require: \*\s*taxRate|taxRate\s*\* :: Use taxRate in the sum.
+hint: const double taxRate = 0.2; goes above the line that uses it.
+
+=== lesson cpp-auto | beginner | auto
+With `auto` the compiler works out the type from the value:
+
+```cpp
+auto lives = 3;        // int
+auto speed = 1.5;      // double
+auto letter = 'x';     // char
+std::cout << lives * speed << "\n";
+```
+
+It's still a fixed type, not a box for anything. This doesn't work:
+
+```cpp error
+auto lives = 3;
+lives = "three";
+```
+
+One trap: `auto name = "Kim";` isn't a `std::string` but the older, simpler kind of text. Write `std::string name = "Kim";`, or `"Kim"s` after `using namespace std::string_literals;`.
+
+> `auto` shines when the type is long and obvious. For plain numbers, writing `int` is clearer.
+
+--- quiz
+? What's the type of `x` in `auto x = 3.0;`?
+- int
+* double
+- auto
+! 3.0 has a decimal point, so it's a double.
+
+? Can an `auto` variable change its type later?
+* No
+- Yes
+! The type is fixed the moment it's made.
+
+=== lesson cpp-convert | beginner | From one type to another
+Numbers convert by themselves when needed, sometimes with a loss:
+
+```cpp warn
+int whole = 7.9;        // 7: the decimals are gone
+double d = whole;       // 7.0
+std::cout << whole << " " << d / 2 << "\n";
+```
+
+When you mean it, say so with `static_cast`. It also fixes the division problem:
+
+```cpp
+int won = 3, played = 4;
+std::cout << static_cast<double>(won) / played << "\n";   // 0.75
+```
+
+Braces refuse to lose anything, which is a good way to catch mistakes:
+
+```cpp error
+int coins{7.9};
+```
+
+Text and numbers need a function: `std::stoi("42")` and `std::stod("2.5")` read a number from text, `std::to_string(42)` goes back.
+
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string text = "42";
+    int n = std::stoi(text) + 1;
+    std::string back = "n is " + std::to_string(n);
+    std::cout << back << "\n";
+}
+```
+
+--- exercise
+Print the average of the two whole numbers with its decimals: 7.5
+starter:
+```cpp
+#include <iostream>
+
+int main() {
+    int a = 7, b = 8;
+    std::cout << (a + b) / 2 << "\n";
+}
+```
+solution:
+```cpp
+#include <iostream>
+
+int main() {
+    int a = 7, b = 8;
+    std::cout << static_cast<double>(a + b) / 2 << "\n";
+}
+```
+output:
+```
+7.5
+```
+hint: One side of the / has to be a double. / 2.0 works too.
+why: 15 / 2 is 7 with ints. As soon as either side is a double, the decimals stay.
+
+=== lesson cpp-sizes | beginner | How big can a number get?
+An `int` has 4 bytes, so it goes up to about 2.1 billion. Past that, the result is wrong, and C++ calls it **undefined behaviour**: anything may happen. Codr checks for it and stops:
+
+```cpp error
+#include <iostream>
+#include <limits>
+
+int main() {
+    int big = std::numeric_limits<int>::max();
+    std::cout << big << "\n";
+    big = big + 1;
+    std::cout << big << "\n";
+}
+```
+
+For bigger numbers use `long long`, which reaches 9 quintillion. Write big numbers with `'` to keep them readable:
+
+```cpp
+long long stars = 200'000'000'000;
+std::cout << stars * 2 << "\n";
+std::cout << sizeof(int) << " " << sizeof(stars) << " bytes\n";
+```
+
+- `unsigned` types have no negative numbers. Going below 0 wraps around to a huge number, so avoid them for counting down.
+- `<cstdint>` has types with the size in the name: `std::int8_t`, `std::uint32_t`, `std::int64_t`.
+- `float` is a smaller, less exact `double`. `long double` is a bigger one on some machines.
+
+--- exercise
+A game sells 1.5 billion copies on each of two consoles, at 20 dollars. Fix the program so the total comes out right.
+starter:
+```cpp
+#include <iostream>
+
+int main() {
+    int copies = 1'500'000'000;
+    int total = copies * 2 * 20;
+    std::cout << total << "\n";
+}
+```
+solution:
+```cpp
+#include <iostream>
+
+int main() {
+    long long copies = 1'500'000'000;
+    long long total = copies * 2 * 20;
+    std::cout << total << "\n";
+}
+```
+output:
+```
+60000000000
+```
+hint: Both variables need to be long long. If only total is, the sum itself still happens with ints.
+why: The type of a sum comes from what goes in, not from where the answer is stored.
+
+--- quiz
+? Why is `0.1 + 0.2 == 0.3` false?
+* A double stores numbers in binary, and 0.1 has no exact binary form
+- It's a bug in C++
+- == doesn't work on doubles
+! Compare doubles by checking that the difference is tiny.
+
+=== unit Decisions | if, comparisons and switch
+
+=== lesson cpp-if | beginner | if and else
+An `if` runs its block only when the condition is true:
+
+```cpp
+int hp = 40;
+if (hp <= 0) {
+    std::cout << "Dead\n";
+} else if (hp < 50) {
+    std::cout << "Hurt\n";
+} else {
+    std::cout << "Fine\n";
+}
+```
+
+They're tried from top to bottom, and only the first one that fits runs.
+
+Compare with `==` (equal), `!=` (not equal), `<`, `>`, `<=` and `>=`. The classic mistake is one `=` too few:
+
+```cpp warn
+int lives = 3;
+if (lives = 0) std::cout << "Game over\n";
+std::cout << lives << "\n";
+```
+
+That stores 0 in `lives` instead of comparing. The compiler warns about it.
+
+--- exercise
+Print `Gold` from 100 points up, `Silver` from 50 up, and `Bronze` below that.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    int points = 0;
+    std::cin >> points;
+//< if, else if, else
+    if (points >= 100) {
+        std::cout << "Gold\n";
+    } else if (points >= 50) {
+        std::cout << "Silver\n";
+    } else {
+        std::cout << "Bronze\n";
+    }
+//>
+}
+```
+input:
+```
+50
+```
+output:
+```
+Silver
+```
+require: Gold[\s\S]*Bronze|Bronze[\s\S]*Gold :: All three medals need a place in the program.
+hint: Use >= so that exactly 50 counts as Silver.
+why: The order matters. Starting with `points >= 50` would give Silver to someone with 200.
+
+=== lesson cpp-logic | beginner | and, or, not
+Combine conditions with `&&` (and), `||` (or) and `!` (not):
+
+```cpp
+int level = 12;
+bool hasKey = false;
+
+if (level >= 10 && !hasKey) std::cout << "Find the key\n";
+if (level > 50 || hasKey) std::cout << "Come in\n";
+```
+
+C++ stops as soon as the answer is clear. In `a != 0 && 10 / a > 2` the division never happens when `a` is 0, so it's safe.
+
+`10 < x < 20` compiles, but doesn't do what it says. Write `10 < x && x < 20`.
+
+> The words `and`, `or` and `not` work too. Most code uses the signs.
+
+--- exercise
+A ride needs you to be at least 140 cm, and either 12 or older or with an adult. Set `allowed`.
+code:
+```cpp
+#include <iostream>
+
+int main() {
+    int height = 150, age = 10;
+    bool withAdult = true;
+//< bool allowed = ...
+    bool allowed = height >= 140 && (age >= 12 || withAdult);
+//>
+    std::cout << (allowed ? "Enjoy!" : "Sorry") << "\n";
+}
+```
+output:
+```
+Enjoy!
+```
+require: && :: You need && for "and".
+require: \|\| :: You need || for "or".
+hint: Put the "or" part in brackets.
+why: `&&` goes before `||`, like `*` before `+`. Without the brackets it would mean something else.
+
+=== lesson cpp-ternary | beginner | Choosing a value
+`condition ? a : b` is a small if that gives a value:
+
+```cpp
+int coins = 1;
+std::cout << coins << (coins == 1 ? " coin" : " coins") << "\n";
+
+int a = 4, b = 9;
+int bigger = a > b ? a : b;
+std::cout << bigger << "\n";
+```
+
+It's handy for short choices. If you're tempted to put one inside another, use a normal `if`.
+
+--- exercise
+Make `text` "even" or "odd" depending on `n`, in one line with `? :`.
+code:
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    int n = 0;
+    std::cin >> n;
+//< std::string text = ...
+    std::string text = n % 2 == 0 ? "even" : "odd";
+//>
+    std::cout << text << "\n";
+}
+```
+input:
+```
+7
+```
+output:
+```
+odd
+```
+require: \? :: Use the ? : form.
+hint: n % 2 == 0 is true for even numbers.
+
+=== lesson cpp-switch | beginner | switch
+When one value has many possible cases, `switch` reads better than a row of ifs:
+
+```cpp
+char key = 'a';
+switch (key) {
+    case 'w': std::cout << "up\n"; break;
+    case 's': std::cout << "down\n"; break;
+    case 'a':
+    case 'd': std::cout << "sideways\n"; break;
+    default:  std::cout << "?\n";
+}
+```
+
+- `break` leaves the switch. Without it, the next case runs too. That's called falling through, and it's usually a mistake.
+- Two cases above each other share their code.
+- `default` catches everything else.
+
+If you do want to fall through, say so with `[[fallthrough]];`.
+
+It works with whole numbers, characters and enums, not with strings or doubles.
+
+--- exercise
+The program prints too much. Find out why, and fix it so it only prints `Tuesday`.
+starter:
+```cpp
+#include <iostream>
+
+int main() {
+    int day = 2;
+    switch (day) {
+        case 1: std::cout << "Monday\n";
+        case 2: std::cout << "Tuesday\n";
+        case 3: std::cout << "Wednesday\n";
+        default: std::cout << "Some other day\n";
+    }
+}
+```
+solution:
+```cpp
+#include <iostream>
+
+int main() {
+    int day = 2;
+    switch (day) {
+        case 1: std::cout << "Monday\n"; break;
+        case 2: std::cout << "Tuesday\n"; break;
+        case 3: std::cout << "Wednesday\n"; break;
+        default: std::cout << "Some other day\n";
+    }
+}
+```
+output:
+```
+Tuesday
+```
+hint: What ends a case?
+
+=== lesson cpp-ifinit | intermediate | A variable just for the if
+You can make a variable inside the `if` itself. It exists in the if and its else, and nowhere else:
+
+```cpp
+if (int damage = 17 - 5; damage > 10) {
+    std::cout << "Big hit: " << damage << "\n";
+} else {
+    std::cout << "Scratch: " << damage << "\n";
+}
+```
+
+First comes the variable, then a semicolon, then the condition. `switch` can do it too. It keeps short-lived names from lying around in the rest of the function.
+
+This is about **scope**: a variable lives from where it's made to the end of the block (the `{ }`) it's in.
+
+```cpp error
+if (true) {
+    int inside = 5;
+}
+std::cout << inside << "\n";
+```
+
+--- quiz
+? Where does a variable made inside `{ }` stop existing?
+* At the closing brace
+- At the end of the program
+- At the next semicolon
+! Leaving the block ends it. That becomes very useful later on.
