@@ -1,6 +1,17 @@
 package com.codr.app.workspace
 
 import android.content.Intent
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.input.ImeAction
+import com.codr.app.roblox.RobloxAssets
 import android.opengl.GLSurfaceView
 import android.os.Handler
 import android.os.Looper
@@ -112,20 +123,36 @@ val examples = listOf(
 
 /** What the running game wants shown on top of the 3D view. */
 class GameUiState {
-    var gui by mutableStateOf<List<GuiItem>>(emptyList())
+    var gui by mutableStateOf(GuiPage.EMPTY)
+    var tools by mutableStateOf<List<ToolSlot>>(emptyList())
+    /** ContextActionService buttons: name and title. */
+    var actions by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    val chat = mutableStateListOf<Pair<String, String>>()
+    val notes = mutableStateListOf<GameNote>()
+    val bubbles = mutableStateListOf<GameBubble>()
+    var purchase by mutableStateOf<Pair<String, String>?>(null)
+    var typing by mutableStateOf(0)
+    var hidden by mutableStateOf<Set<String>>(emptySet())
     var leaderstats by mutableStateOf<List<Pair<String, String>>>(emptyList())
     var prompts by mutableStateOf<List<PromptInfo>>(emptyList())
 
     fun clear() {
-        gui = emptyList(); leaderstats = emptyList(); prompts = emptyList()
+        gui = GuiPage.EMPTY; leaderstats = emptyList(); prompts = emptyList()
+        tools = emptyList(); actions = emptyList(); chat.clear(); notes.clear(); bubbles.clear()
+        purchase = null; typing = 0; hidden = emptySet()
     }
 }
+
+class GameNote(val title: String, val text: String, val until: Long)
+class GameBubble(val part: Int, val text: String, val until: Long)
 
 /** Connects the Luau runtime to the 3D scene, the game UI and saved data. */
 private class SceneHost(
     private val scene: Scene,
     private val ui: GameUiState,
     private val events: ConcurrentLinkedQueue<String>,
+    private val camera: Camera,
+    private val sounds: SoundPlayer,
     private val store: (String, String, String, String) -> String,
     sink: (OutKind, String) -> Unit,
 ) : LuauHost(sink) {
@@ -141,9 +168,22 @@ private class SceneHost(
         return out.toTypedArray()
     }
     override fun onGui(cmd: String, data: String) {
+        if (scene.stage.command(cmd, data)) return
+        when (cmd) {
+            "camera" -> return camera.command(data)
+            "sound" -> return sounds.command(data)
+        }
         main.post {
             when (cmd) {
-                "gui" -> ui.gui = parseGui(data)
+                "gui" -> ui.gui = GuiPage.parse(data)
+                "tools" -> ui.tools = parseTools(data)
+                "actions" -> ui.actions = data.lines().filter { it.isNotBlank() }.map { it.split('\t') }.sortedBy { it[2].toInt() }.map { it[0] to it[1] }
+                "chat" -> { val f = data.split('\t'); ui.chat += f[0] to f[1]; if (ui.chat.size > 60) ui.chat.removeAt(0) }
+                "notify" -> { val f = data.split('\t'); ui.notes += GameNote(f[0], f[1], System.currentTimeMillis() + (f[2].toFloat() * 1000).toLong()) }
+                "bubble" -> { val f = data.split('\t'); ui.bubbles += GameBubble(f[0].toInt(), f[1], System.currentTimeMillis() + 6000) }
+                "purchase" -> { val f = data.split('\t'); ui.purchase = f[0] to f[1] }
+                "focus" -> ui.typing = data.toIntOrNull() ?: 0
+                "coregui" -> ui.hidden = data.split(' ').toSet()
                 "leaderstats" -> ui.leaderstats = parseLeaderstats(data)
                 "prompts" -> ui.prompts = parsePrompts(data)
             }
@@ -187,12 +227,16 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
     val store = state.projects
     val scene = remember { Scene() }
     val camera = remember { Camera() }
-    val dark = isSystemInDarkTheme()
+    val assets = remember { RobloxAssets.get(context) }
+    val density = LocalDensity.current.density
     val scope = rememberCoroutineScope()
     val luau = state.runners.luau
     val output = remember { OutputBuffer() }
     val ui = remember { GameUiState() }
     val events = remember { ConcurrentLinkedQueue<String>() }
+    val sounds = remember { SoundPlayer(assets, { scene.position(it) }, { camera.frame() }, { events.add(it) }) }
+    val renderer = remember { SceneRenderer(scene, camera, assets, density) }
+    renderer.panels = ui.gui.panels
     var running by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
@@ -205,6 +249,8 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
     var publishStatus by remember { mutableStateOf<String?>(null) }
     var publishing by remember { mutableStateOf(false) }
     var pendingFile by remember { mutableStateOf<String?>(null) }
+    var pressed by remember { mutableIntStateOf(0) }
+    val painter = remember { GuiPainter(assets) }
     var hud by remember { mutableStateOf(Hud()) }
     var viewSize by remember { mutableStateOf(IntSize(1, 1)) }
 
@@ -238,6 +284,7 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
         events.clear()
         scene.clear()
         if (!play) tab = 2
+        camera.script = null
         camera.follow = play
         if (play) {
             camera.distance = 22f
@@ -245,7 +292,7 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
         }
         state.progress.markActiveToday()
         val tree = LuauTreeWriter.write(project.roots)
-        val host = SceneHost(scene, ui, events, { op, name, key, value ->
+        val host = SceneHost(scene, ui, events, camera, sounds, { op, name, key, value ->
             when (op) {
                 "get" -> store.dataGet(project.id, name, key)
                 "set" -> { store.dataSet(project.id, name, key, value); "" }
@@ -264,8 +311,22 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
             running = false
             playing = false
             camera.follow = false
+            camera.script = null
+            camera.fov = 55f
+            camera.minDistance = 5f
+            camera.zoom(1f)
+            sounds.stopAll()
             ui.clear()
             scene.character?.let { it.inputX = 0.0; it.inputZ = 0.0; it.jumpHeld = false }
+        }
+    }
+
+    // where the camera is and how big the view is, for workspace.CurrentCamera
+    LaunchedEffect(running) {
+        while (running) {
+            val c = camera.frame()
+            events.add("view ${viewSize.width / density} ${viewSize.height / density} " + c.joinToString(" "))
+            delay(33)
         }
     }
 
@@ -282,6 +343,9 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
         onDispose {
             luau.stop()
             store.flush(project)
+            sounds.close()
+            renderer.paused = true
+            scene.close()
         }
     }
 
@@ -343,48 +407,39 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
                 factory = { ctx ->
                     GLSurfaceView(ctx).apply {
                         setEGLContextClientVersion(2)
-                        setEGLConfigChooser(8, 8, 8, 8, 16, 4)
-                        setRenderer(SceneRenderer(scene, camera, dark))
+                        setEGLConfigChooser(8, 8, 8, 8, 24, 8)
+                        setRenderer(renderer)
                         renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                     }
                 },
                 onRelease = { it.onPause() },
                 modifier = Modifier.fillMaxSize(),
             )
-            // gestures: drag to orbit, two fingers to pan and zoom, tap to click a part
+            // drag to look around, two fingers to pan and zoom, tap to click; the game's own buttons come first
             Box(
-                Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val start = down.position
-                            val startTime = System.currentTimeMillis()
-                            var moved = 0f
-                            var multi = false
-                            do {
-                                val event = awaitPointerEvent()
-                                val pressed = event.changes.filter { it.pressed }
-                                if (pressed.size == 1) {
-                                    val d = pressed[0].positionChange()
-                                    moved += kotlin.math.abs(d.x) + kotlin.math.abs(d.y)
-                                    camera.orbit(d.x, d.y)
-                                } else if (pressed.size >= 2) {
-                                    multi = true
-                                    camera.zoom(event.calculateZoom())
-                                    val pan = event.calculatePan()
-                                    camera.pan(pan.x, pan.y)
-                                }
-                                event.changes.forEach { it.consume() }
-                            } while (event.changes.any { it.pressed })
-                            if (!multi && moved < 18f && System.currentTimeMillis() - startTime < 350) {
-                                tapPart(scene, camera, start, viewSize)?.let { events.add("click $it") }
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    playTouches(
+                        camera, page = { ui.gui },
+                        onWorldTap = { at ->
+                            val (item, part) = worldTap(scene, camera, ui.gui, at, viewSize.width, viewSize.height, density)
+                            if (item != null) {
+                                if (item.isButton) { events.add("g ${item.id} down"); events.add("g ${item.id} up"); events.add("g ${item.id} click") }
+                                else if (item.kind == "box") { events.add("focus ${item.id}"); ui.typing = item.id }
+                            } else if (part != null) {
+                                events.add("click $part")
                             }
-                        }
-                    }
+                        },
+                        onPressed = { pressed = it },
+                        onHold = { events.add(if (it) "use 1" else "use 0") },
+                        send = { e ->
+                            if (e.startsWith("focus ")) ui.typing = e.substring(6).toInt()
+                            if (running) events.add(e)
+                        },
+                    )
+                }
             )
             if (playing) {
-                PlayOverlay(scene, camera, hud, output, ui, events, onStop = { luau.stop() })
+                PlayOverlay(scene, camera, hud, output, ui, events, painter, pressed, assets.version, onStop = { luau.stop() })
             } else {
                 IconButton(
                     onClick = { camera.reset() },
@@ -526,13 +581,6 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
     }
 }
 
-private fun tapPart(scene: Scene, camera: Camera, at: Offset, size: IntSize): Int? {
-    val o = DoubleArray(3)
-    val d = DoubleArray(3)
-    camera.ray(at.x, at.y, size.width, size.height, o, d)
-    return scene.pick(o, d)
-}
-
 @Composable
 private fun ScriptPicker(project: Project, current: Node? = null, onPick: (Node) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -584,10 +632,14 @@ private fun BoxScope.PlayOverlay(
     output: OutputBuffer,
     ui: GameUiState,
     events: ConcurrentLinkedQueue<String>,
+    painter: GuiPainter,
+    pressed: Int,
+    pictures: Int,
     onStop: () -> Unit,
 ) {
     // the game's own ScreenGuis sit under Codr's controls
-    GameGui(ui.gui) { id -> events.add("gui $id") }
+    GameGui(ui.gui, painter, pressed, pictures)
+    Bubbles(scene, camera, ui)
 
     val recent = output.lines.takeLast(4)
     Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 170.dp).fillMaxWidth(0.62f)) {
@@ -609,11 +661,11 @@ private fun BoxScope.PlayOverlay(
         }
     }
     Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.Top) {
-        Leaderstats(ui.leaderstats, "Player1")
+        if ("PlayerList" !in ui.hidden && "All" !in ui.hidden) Leaderstats(ui.leaderstats, "Player1")
         Spacer(Modifier.width(8.dp))
         Button(onClick = onStop) { Text("Stop") }
     }
-    if (hud.hasCharacter) {
+    if (hud.hasCharacter && "Health" !in ui.hidden && "All" !in ui.hidden) {
         HealthBar(hud.health, hud.maxHealth, Modifier.align(Alignment.TopCenter).padding(top = 58.dp))
     }
     if (hud.hasCharacter && !hud.alive) {
@@ -644,6 +696,15 @@ private fun BoxScope.PlayOverlay(
         onHeld = { held -> scene.character?.jumpHeld = held },
         modifier = Modifier.align(Alignment.BottomEnd).padding(28.dp),
     )
+    if (ui.actions.isNotEmpty()) {
+        Row(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 118.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((name, title) in ui.actions.takeLast(4)) ActionButton(title, onHeld = { events.add("action ${if (it) 1 else 0} $name") })
+        }
+    }
+    if (ui.tools.isNotEmpty() && "Backpack" !in ui.hidden && "All" !in ui.hidden) {
+        Hotbar(ui.tools, onPick = { events.add("tool $it") }, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).fillMaxWidth(0.46f))
+    }
+    GameExtras(ui, events)
     // keep "forward" relative to the camera while the camera turns and the stick is held,
     // and pass input on to a newly spawned character
     LaunchedEffect(Unit) {
@@ -664,3 +725,112 @@ private fun BoxScope.PlayOverlay(
 }
 
 private val lastStick = FloatArray(2)
+
+/** Chat, notifications, the practice shop prompt and the typing bar. */
+@Composable
+private fun BoxScope.GameExtras(ui: GameUiState, events: ConcurrentLinkedQueue<String>) {
+    var chatOpen by remember { mutableStateOf(false) }
+    var line by remember { mutableStateOf("") }
+    if ("Chat" !in ui.hidden && "All" !in ui.hidden) {
+        Column(Modifier.align(Alignment.TopStart).padding(8.dp).fillMaxWidth(0.6f)) {
+            TextButton(
+                onClick = { chatOpen = !chatOpen },
+                colors = ButtonDefaults.textButtonColors(containerColor = Color.Black.copy(alpha = 0.35f), contentColor = Color.White),
+            ) { Text(if (chatOpen) "Close chat" else "Chat") }
+            val shown = if (chatOpen) ui.chat.takeLast(9) else ui.chat.takeLast(2)
+            for ((who, text) in shown) {
+                Text(
+                    if (who.isEmpty()) text else "$who $text", color = Color.White, fontSize = 13.sp,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            if (chatOpen) {
+                OutlinedTextField(
+                    line, { line = it }, singleLine = true, placeholder = { Text("Say something") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = {
+                        if (line.isNotBlank()) events.add("chat " + line.trim())
+                        line = ""
+                    }),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface),
+                )
+            }
+        }
+    }
+    if (ui.notes.isNotEmpty()) {
+        LaunchedEffect(ui.notes.size) {
+            while (ui.notes.isNotEmpty()) { delay(300); ui.notes.removeAll { it.until < System.currentTimeMillis() } }
+        }
+        Column(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (n in ui.notes.takeLast(3)) {
+                Column(Modifier.width(210.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(10.dp)) {
+                    Text(n.title, color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    if (n.text.isNotEmpty()) Text(n.text, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                }
+            }
+        }
+    }
+    ui.purchase?.let { (kind, id) ->
+        fun answer(yes: Boolean) { events.add("bought $kind $id ${if (yes) 1 else 0}"); ui.purchase = null }
+        AlertDialog(
+            onDismissRequest = { answer(false) },
+            title = { Text(when (kind) { "pass" -> "Buy game pass $id?"; "product" -> "Buy product $id?"; else -> "Buy item $id?" }) },
+            text = { Text("This is practice: no Robux and no real purchase. Pick what the player does, and see how your game handles it.") },
+            confirmButton = { TextButton(onClick = { answer(true) }) { Text("Player buys it") } },
+            dismissButton = { TextButton(onClick = { answer(false) }) { Text("Player cancels") } },
+        )
+    }
+    if (ui.typing != 0) {
+        val id = ui.typing
+        val item = ui.gui.screen.firstOrNull { it.id == id } ?: ui.gui.panels.firstNotNullOfOrNull { p -> p.items.firstOrNull { it.id == id } }
+        val focus = remember(id) { FocusRequester() }
+        var text by remember(id) { mutableStateOf(item?.text ?: "") }
+        // the script may empty the box as it's picked (ClearTextOnFocus)
+        LaunchedEffect(id) { delay(120); text = ui.gui.screen.firstOrNull { it.id == id }?.text ?: text; focus.requestFocus() }
+        fun done(enter: Boolean) { events.add("blur $id ${if (enter) 1 else 0}"); ui.typing = 0 }
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                text,
+                { text = it; events.add("text $id " + it.replace("\\", "\\\\").replace("\n", "\\n")) },
+                singleLine = true, modifier = Modifier.weight(1f).focusRequester(focus),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { done(true) }),
+            )
+            TextButton(onClick = { done(true) }) { Text("Done") }
+        }
+    }
+}
+
+/** Speech bubbles over heads. */
+@Composable
+private fun Bubbles(scene: Scene, camera: Camera, ui: GameUiState) {
+    if (ui.bubbles.isEmpty()) return
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos { tick++ }
+            if (ui.bubbles.any { it.until < System.currentTimeMillis() }) ui.bubbles.removeAll { it.until < System.currentTimeMillis() }
+        }
+    }
+    for ((part, list) in ui.bubbles.groupBy { it.part }) {
+        Column(
+            Modifier.layout { m, c ->
+                tick.hashCode()
+                val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = 220.dp.roundToPx()))
+                layout(0, 0) {
+                    val at = scene.position(part) ?: return@layout
+                    val s = camera.screen(at[0], at[1] + 1.6, at[2]) ?: return@layout
+                    p.place((s.first - p.width / 2).toInt(), (s.second - p.height).toInt())
+                }
+            },
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            for (b in list.takeLast(3)) {
+                Text(b.text, color = Color(0xFF26282C), fontSize = 14.sp, modifier = Modifier.background(Color.White, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
+            }
+        }
+    }
+}

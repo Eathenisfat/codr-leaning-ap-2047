@@ -93,7 +93,11 @@ fun RobloxSettingsSection(state: AppState) {
             }) { Text("Forget key") }
         }
         Text(
-            "The key is stored encrypted on this phone and is only sent to apis.roblox.com when you press Publish.",
+            "To see and hear Roblox pictures, meshes and sounds in the 3D workspace, also give the key **legacy-asset** access with **manage**. Without it Codr shows stand-ins.".replace("**", ""),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            "The key is stored encrypted on this phone. It's only sent to apis.roblox.com: when you press Publish, and when a game uses a Roblox asset.",
             style = MaterialTheme.typography.bodySmall,
             color = extra.muted,
         )

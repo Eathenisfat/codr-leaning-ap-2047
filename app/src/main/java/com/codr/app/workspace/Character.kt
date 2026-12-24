@@ -27,7 +27,7 @@ class PlayerCharacter(
 
 /** Turns a joystick vector into a world direction relative to where the camera looks. */
 fun cameraRelative(camera: Camera, jx: Float, jy: Float): Pair<Double, Double> {
-    val yaw = camera.yaw.toDouble()
+    val yaw = camera.heading()
     // forward = from camera towards target, flattened
     val fx = -sin(yaw); val fz = -cos(yaw)
     val rx = cos(yaw); val rz = -sin(yaw)

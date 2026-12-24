@@ -68,6 +68,9 @@ android {
                 it.systemProperty("roborazzi.test.record", "true")
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.maxHeapSize = "3g"
+                // folders with libcodrluau.so and with libEGL.so.1 and libGLESv2.so.2 for this computer (see README)
+                System.getenv("CODR_NATIVE")?.let { d -> it.systemProperty("java.library.path", d) }
+                System.getenv("CODR_GLES")?.let { d -> it.systemProperty("codr.gles", d) }
                 System.getenv("CODR_MCP_CLIENT")?.let { c -> it.environment("CODR_MCP_CLIENT", c) }
             }
         }
@@ -116,5 +119,11 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.52.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.52.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    // OpenGL ES on a computer, to look at what the 3D view really draws
+    testImplementation("org.lwjgl:lwjgl:3.3.4")
+    testImplementation("org.lwjgl:lwjgl-opengles:3.3.4")
+    testImplementation("org.lwjgl:lwjgl-egl:3.3.4")
+    testRuntimeOnly("org.lwjgl:lwjgl:3.3.4:natives-linux")
+    testRuntimeOnly("org.lwjgl:lwjgl-opengles:3.3.4:natives-linux")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

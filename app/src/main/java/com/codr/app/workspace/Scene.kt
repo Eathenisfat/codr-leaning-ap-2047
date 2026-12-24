@@ -22,6 +22,7 @@ class Part(val id: Int) {
     var anchored = false
     var canCollide = true
     var isCharacter = false
+    var head = false
 
     fun place(t: DoubleArray, at: Int = 0) {
         for (i in 0..2) pos[i] = t[at + i]
@@ -32,7 +33,7 @@ class Part(val id: Int) {
         it.shape = shape
         pos.copyInto(it.pos); size.copyInto(it.size); rot.copyInto(it.rot); color.copyInto(it.color)
         it.transparency = transparency; it.reflectance = reflectance; it.material = material
-        it.anchored = anchored; it.canCollide = canCollide; it.isCharacter = isCharacter
+        it.anchored = anchored; it.canCollide = canCollide; it.isCharacter = isCharacter; it.head = head
     }
 }
 
@@ -41,6 +42,7 @@ class Part(val id: Int) {
  * [Physics]. The script thread changes things, the renderer's thread steps and draws them.
  */
 class Scene(private val physics: Physics? = Physics.open()) {
+    val stage = Stage()
     private val parts = LinkedHashMap<Int, Part>()
 
     /** The walking character in play mode, or null. */
@@ -61,6 +63,7 @@ class Scene(private val physics: Physics? = Physics.open()) {
     fun clear() {
         character = null
         looks.clear()
+        stage.clear()
         busy = false
         parts.clear()
         physics?.clear()
@@ -141,6 +144,10 @@ class Scene(private val physics: Physics? = Physics.open()) {
         return best
     }
 
+    /** How far along the ray a part is. */
+    @Synchronized
+    fun distance(o: DoubleArray, d: DoubleArray, id: Int): Double? = parts[id]?.let { rayHit(o, d, it) }
+
     /** Slab test in the part's own (rotated) space. */
     private fun rayHit(o: DoubleArray, d: DoubleArray, p: Part): Double? {
         val r = p.rot
@@ -175,6 +182,7 @@ class Scene(private val physics: Physics? = Physics.open()) {
         for (i in 0 until body.size / 13) {
             list.add(Part(body[i * 13].toInt()).apply {
                 isCharacter = true
+                head = i == 1
                 place(body, i * 13 + 1)
                 val look = looks[id]
                 val s = BODY_SIZES[i]
