@@ -74,7 +74,7 @@ uniform vec3 uAmbient;
 uniform vec3 uFog;
 uniform vec2 uFogRange;
 uniform vec3 uSky;
-uniform sampler2D uShadowMap;
+uniform highp sampler2D uShadowMap; // without highp, phones may round what they read
 uniform float uGrain;
 uniform sampler2D uTexture;
 uniform float uTextured;
@@ -103,7 +103,7 @@ float near(vec2 at, float slack) {
 }
 // uGrain is how wide a shadow pixel is. Flat light needs more slack than light from straight above.
 float lit(float sun) {
-    float slack = (0.08 + uGrain * 3.2 * min(sqrt(1.0 - sun * sun) / sun, 8.0)) / 899.0;
+    float slack = (0.15 + uGrain * 3.2 * min(sqrt(max(1.0 - sun * sun, 0.0)) / sun, 8.0)) / 899.0;
     vec2 edge = abs(vShade.xy - 0.5);
     if (edge.x > 0.495 || edge.y > 0.495 || vShade.z > 1.0) return 1.0;
     float s = 0.0;
@@ -211,9 +211,11 @@ void main() {
 private const val DEPTH_FRAGMENT = """
 precision highp float;
 varying vec4 vColor;
+varying vec3 vShade;
 void main() {
     if (vColor.a < 0.99) discard;
-    vec4 e = fract(gl_FragCoord.z * vec4(1.0, 255.0, 65025.0, 16581375.0));
+    // not gl_FragCoord.z: phones may round that to half a stud, which shades everything in stripes
+    vec4 e = fract(vShade.z * vec4(1.0, 255.0, 65025.0, 16581375.0));
     gl_FragColor = e - e.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);
 }
 """
@@ -333,7 +335,7 @@ class SceneRenderer(
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         solid = link(VERTEX, FRAGMENT)
-        depth = link(VERTEX, DEPTH_FRAGMENT)
+        depth = link(VERTEX.replace("gl_Position = uViewProj * world;", "gl_Position = uViewProj * world; vShade = gl_Position.xyz * 0.5 + 0.5;"), DEPTH_FRAGMENT)
         skyProgram = link(SKY_VERTEX, SKY_FRAGMENT)
         flat = link(FLAT_VERTEX, FLAT_FRAGMENT)
         shapes.clear(); meshes.clear(); terrain.clear(); textures.clear(); signs.clear()
