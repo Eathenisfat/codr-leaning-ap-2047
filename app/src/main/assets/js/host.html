@@ -3,6 +3,12 @@
 <head><meta charset="utf-8"></head>
 <body>
 <script>
+//ACORN
+</script>
+<script>
+//STEPS
+</script>
+<script>
 // Runs learner JavaScript in a Web Worker so it can be stopped at any time.
 // Talks to the app through window.CodrHost (out, done, ready).
 const Host = window.CodrHost;
@@ -93,6 +99,30 @@ self.onunhandledrejection = (e) => {
   e.preventDefault();
   __check();
 };
+let __steps = 0, __last = null;
+self.__s = (line, fn, vars) => {
+  if (__steps > 2000) return;
+  const seen = [];
+  for (const [name, get] of vars()) {
+    let v;
+    try { v = get(); } catch (e) { continue; } // doesn't have a value yet
+    if (typeof v === "function") continue;
+    let s;
+    try { s = v === undefined ? "undefined" : __inspect(v, 1, new Set()); } catch (e) { s = "?"; }
+    seen.push(name, s.length > 200 ? s.slice(0, 200) + "…" : s);
+  }
+  const row = [line, fn, ...seen].map((x) => String(x).replace(/\t/g, " ").replace(/\n/g, "\\n")).join("\t");
+  if (row === __last) return;
+  __last = row;
+  if (++__steps > 2000) {
+    if (__steps === 2001) {
+      __post(3, "Only the first 2000 steps are kept.");
+      postMessage({ t: "done" });
+    }
+    return;
+  }
+  postMessage({ t: "step", s: row });
+};
 function __start(url) {
   __userUrl = url;
   try {
@@ -125,14 +155,18 @@ function finish() {
   Host.done();
 }
 
-function runCode(code, limitMs) {
+function runCode(code, limitMs, steps) {
   cleanup();
+  if (steps) {
+    try { code = addSteps(code); } catch (e) { /* the engine explains the mistake better */ }
+  }
   const userUrl = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
   const src = PRELUDE + "\n__start(" + JSON.stringify(userUrl) + ");\n";
   worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
   worker.onmessage = (e) => {
     const m = e.data;
     if (m.t === "out") Host.out(m.k, m.s);
+    else if (m.t === "step") Host.step(m.s);
     else if (m.t === "done") finish();
   };
   worker.onerror = (e) => {

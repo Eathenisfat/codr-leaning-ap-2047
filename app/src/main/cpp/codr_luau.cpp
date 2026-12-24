@@ -1,3 +1,4 @@
+#include <map>
 #include <sstream>
 #include "codr_luau.h"
 
@@ -32,6 +33,9 @@ struct Context {
     const char* killReason = nullptr;
     size_t allocated = 0;
     bool hasProject = false;
+    int steps = 0;
+    const void* wholeScript = nullptr; // the function that is the script itself
+    std::map<lua_State*, std::vector<int>> lines; // the line each function on the stack was at
 };
 
 Context* ctxOf(lua_State* L) {
@@ -76,12 +80,140 @@ void onInterrupt(lua_State* L, int gc) {
     }
 }
 
+// ---- going through a script step by step -------------------------------------------------
+
+constexpr int MAX_STEPS = 2000;
+
+bool ofRuntime(lua_State* L, int level) {
+    lua_Debug d;
+    return !lua_getinfo(L, level, "s", &d) || strcmp(d.source, "=Script") != 0;
+}
+
+void showValue(lua_State* L, int index, std::string& out, int depth) {
+    if (out.size() > 200) return;
+    index = lua_absindex(L, index);
+    luaL_checkstack(L, 6, "step");
+    switch (lua_type(L, index)) {
+    case LUA_TNIL: out += "nil"; return;
+    case LUA_TBOOLEAN: out += lua_toboolean(L, index) ? "true" : "false"; return;
+    case LUA_TSTRING: {
+        size_t n = 0;
+        const char* s = lua_tolstring(L, index, &n);
+        out += '"' + std::string(s, n) + '"';
+        return;
+    }
+    case LUA_TNUMBER:
+        lua_pushvalue(L, index);
+        out += lua_tostring(L, -1);
+        lua_pop(L, 1);
+        return;
+    case LUA_TFUNCTION: out += "function"; return;
+    case LUA_TTHREAD: out += "thread"; return;
+    }
+    // Vector3, Instance and so on know how to show themselves. The script's own __tostring isn't run: it could print.
+    if (luaL_getmetafield(L, index, "__tostring")) {
+        lua_Debug d;
+        lua_pushvalue(L, -1);
+        bool ours = lua_getinfo(L, -1, "s", &d) && strcmp(d.source, "=Script") != 0;
+        lua_pop(L, 1);
+        if (ours) {
+            lua_pushvalue(L, index);
+            if (lua_pcall(L, 1, 1, 0) == 0 && lua_isstring(L, -1)) {
+                out += lua_tostring(L, -1);
+                lua_pop(L, 1);
+                return;
+            }
+        }
+        lua_pop(L, 1);
+    }
+    if (!lua_istable(L, index)) { out += luaL_typename(L, index); return; }
+    if (depth > 2) { out += "{…}"; return; }
+    out += "{";
+    int shown = 0, length = lua_objlen(L, index);
+    for (int i = 1; i <= length && shown < 30; i++, shown++) {
+        if (shown) out += ", ";
+        lua_rawgeti(L, index, i);
+        showValue(L, -1, out, depth + 1);
+        lua_pop(L, 1);
+    }
+    lua_pushnil(L);
+    while (lua_next(L, index)) {
+        double k = lua_type(L, -2) == LUA_TNUMBER ? lua_tonumber(L, -2) : 0;
+        if (!(k >= 1 && k <= length && k == (int)k) && !lua_isfunction(L, -1)) {
+            if (shown++ > 30) { lua_pop(L, 2); break; }
+            if (shown > 1) out += ", ";
+            if (lua_type(L, -2) == LUA_TSTRING) out += lua_tostring(L, -2);
+            else { out += "["; showValue(L, -2, out, depth + 1); out += "]"; }
+            out += " = ";
+            showValue(L, -1, out, depth + 1);
+        }
+        lua_pop(L, 1);
+    }
+    out += "}";
+}
+
+void onStep(lua_State* L, lua_Debug* at) {
+    Context* ctx = ctxOf(L);
+    if (ctx->killed) return;
+    std::vector<int>& lines = ctx->lines[L];
+    int depth = lua_stackdepth(L);
+    lines.resize(depth, -1);
+    int line = at->currentline;
+    if (line == lines[depth - 1] || ofRuntime(L, 0)) return;
+    lines[depth - 1] = line;
+    if (++ctx->steps > MAX_STEPS) {
+        ctx->host->out(OUT_INFO, "Only the first 2000 steps are kept.");
+        ctx->cancel->store(true);
+        ctx->killed = true;
+        ctx->killReason = "";
+        return; // onInterrupt ends the script
+    }
+    lua_singlestep(L, false);
+    int top = lua_gettop(L);
+    luaL_checkstack(L, 10, "step");
+    std::vector<std::string> path;
+    lua_Debug d;
+    for (int i = depth - 1; i >= 0; i--) {
+        if (!lua_getinfo(L, i, "sf", &d)) continue;
+        const void* f = lua_topointer(L, -1);
+        lua_pop(L, 1);
+        if (strcmp(d.source, "=Script") == 0 && !ctx->wholeScript) ctx->wholeScript = f;
+        if (strcmp(d.source, "=Script") == 0 && f != ctx->wholeScript && lua_getinfo(L, i, "n", &d)) path.push_back(d.name ? d.name : "a function");
+    }
+    std::string row = std::to_string(line) + "\t";
+    if (path.size() > 3) row += "… › ";
+    for (size_t i = path.size() > 3 ? path.size() - 3 : 0; i < path.size(); i++) row += path[i] + (i + 1 < path.size() ? " › " : "");
+    auto add = [&](const char* name) {
+        if (name && *name && *name != '(' && !lua_isfunction(L, -1)) {
+            std::string v;
+            showValue(L, -1, v, 0);
+            if (v.size() > 200) {
+                size_t n = 200;
+                while (n > 0 && (v[n] & 0xC0) == 0x80) n--; // not in the middle of a character
+                v = v.substr(0, n) + "…";
+            }
+            row += std::string("\t") + name + "\t";
+            for (char c : v) { if (c == '\n') row += "\\n"; else row += c == '\t' ? ' ' : c; }
+        }
+        lua_settop(L, top);
+    };
+    lua_getinfo(L, 0, "f", &d);
+    int f = lua_gettop(L);
+    top = f;
+    for (int i = 1; const char* name = lua_getupvalue(L, f, i); i++) add(name);
+    for (int i = 1; const char* name = lua_getlocal(L, 0, i); i++) add(name);
+    lua_settop(L, f - 1);
+    ctx->host->gui("step", row);
+    lua_singlestep(L, true);
+}
+
 // ---- native functions used by shim.luau -------------------------------------------------
 
 int n_out(lua_State* L) {
     int kind = luaL_checkinteger(L, 1);
     size_t len = 0;
     const char* s = luaL_checklstring(L, 2, &len);
+    if (len == 0 && kind == OUT_ERROR && ctxOf(L)->killed) return 0; // it was enough steps, which isn't an error
     ctxOf(L)->host->out(kind, std::string(s, len));
     return 0;
 }
@@ -238,12 +370,12 @@ void reg(lua_State* L, const char* name, lua_CFunction fn) {
 }
 
 // Compiles and pushes a chunk. On failure pushes the error message and returns false.
-bool loadChunk(lua_State* L, const std::string& src, const char* chunkname, int optLevel) {
+bool loadChunk(lua_State* L, const std::string& src, const char* chunkname, int optLevel, int debugLevel = 1) {
     size_t bcSize = 0;
     lua_CompileOptions opts = {};
     // Level 0 keeps the compiler from inlining builtins like typeof, which the runtime overrides.
     opts.optimizationLevel = optLevel;
-    opts.debugLevel = 1;
+    opts.debugLevel = debugLevel;
     char* bc = luau_compile(src.data(), src.size(), &opts, &bcSize);
     int status = luau_load(L, chunkname, bc, bcSize, 0);
     free(bc);
@@ -366,14 +498,19 @@ bool runScript(Host& host, const std::string& shimSource, const std::string& use
     luaL_sandboxthread(T);
 
     bool ok = true;
-    if (!loadChunk(T, user, "=Script", 0)) {
+    if (!loadChunk(T, user, "=Script", 0, options.steps ? 2 : 1)) {
         host.out(OUT_ERROR, lua_tostring(T, -1));
         ok = false;
     } else {
+        if (options.steps) {
+            lua_callbacks(L)->debugstep = onStep;
+            lua_singlestep(L, true); // threads get it from the one that makes them
+            lua_singlestep(T, true);
+        }
         lua_getglobal(T, "__codr_run");
         lua_insert(T, -2); // __codr_run(userChunk)
         if (lua_pcall(T, 1, 1, 0) != 0) {
-            host.out(OUT_ERROR, lua_tostring(T, -1));
+            if (*lua_tostring(T, -1)) host.out(OUT_ERROR, lua_tostring(T, -1));
             ok = false;
         } else {
             ok = lua_toboolean(T, -1) != 0;

@@ -23,6 +23,21 @@ import java.util.zip.GZIPInputStream
 
 enum class OutKind { OUT, WARN, ERROR, INFO }
 
+/** One moment of a program: about to do [line] (0 when it's finished), inside [where], with these variables. */
+class Step(val line: Int, val where: String, val vars: List<Pair<String, String>>) {
+    companion object {
+        fun parse(row: String): Step {
+            val f = row.split('\t')
+            return Step(f[0].toIntOrNull() ?: 0, f.getOrElse(1) { "" }, f.drop(2).chunked(2).filter { it.size == 2 }.map { it[0] to it[1] })
+        }
+    }
+}
+
+/** A runner that can also tell about every line it does. */
+interface StepRunner : CodeRunner {
+    suspend fun steps(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: (Step) -> Unit): Boolean
+}
+
 /** Something that can run learner code and stream back what it prints. */
 interface CodeRunner {
     /** Prepares the language (first run can take a few seconds). Safe to call repeatedly. */
@@ -59,6 +74,8 @@ object LuauNative {
     const val MODE_TEXT = 0
     const val MODE_3D = 1
     const val MODE_PLAY = 2
+    /** Added to MODE_TEXT: the host's onGui gets step for every line. */
+    const val STEPS = 16
 
     @Volatile private var shimSource: String? = null
 
@@ -84,7 +101,7 @@ open class LuauHost(private val sink: (OutKind, String) -> Unit) {
     open fun store(op: String, name: String, key: String, value: String): String = ""
 }
 
-class LuauRunner(private val context: Context) : CodeRunner {
+class LuauRunner(private val context: Context) : StepRunner {
     @Volatile private var token = 0L
 
     override suspend fun warmUp() = withContext(Dispatchers.IO) {
@@ -95,12 +112,19 @@ class LuauRunner(private val context: Context) : CodeRunner {
     override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean =
         runWithHost(code, LuauHost(onOutput), LuauNative.MODE_TEXT)
 
+    override suspend fun steps(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: (Step) -> Unit): Boolean =
+        runWithHost(code, object : LuauHost(onOutput) {
+            override fun onGui(cmd: String, data: String) {
+                if (cmd == "step") onStep(Step.parse(data))
+            }
+        }, LuauNative.STEPS)
+
     suspend fun runWithHost(code: String, host: LuauHost, mode: Int, project: String = ""): Boolean = withContext(Dispatchers.Default) {
         val shim = LuauNative.shim(context)
         val t = LuauNative.newCancelToken()
         token = t
         try {
-            LuauNative.run(shim, code, mode, if (mode == LuauNative.MODE_TEXT) 5.0 else 8.0, t, host, project)
+            LuauNative.run(shim, code, mode, if (mode and 15 == LuauNative.MODE_TEXT) 5.0 else 8.0, t, host, project)
         } finally {
             token = 0L
             LuauNative.freeCancelToken(t)
@@ -117,11 +141,12 @@ class LuauRunner(private val context: Context) : CodeRunner {
 // Python (Chaquopy)
 // ---------------------------------------------------------------------------------------------
 
-class PythonRunner(private val context: Context) : CodeRunner {
+class PythonRunner(private val context: Context) : StepRunner {
     private var module: PyObject? = null
 
     /** Called from Python. Must stay public with this exact signature. */
-    class Sink(private val f: (OutKind, String) -> Unit) {
+    class Sink(private val f: (OutKind, String) -> Unit, private val step: (Step) -> Unit = {}) {
+        fun onStep(row: String) = step(Step.parse(row))
         fun onOutput(kind: Int, text: String) = f(OutKind.entries[kind], text)
     }
 
@@ -142,6 +167,11 @@ class PythonRunner(private val context: Context) : CodeRunner {
             module().callAttr("run", code, Sink(onOutput), input, 10.0).toBoolean()
         }
 
+    override suspend fun steps(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: (Step) -> Unit): Boolean =
+        withContext(Dispatchers.Default) {
+            module().callAttr("run", code, Sink(onOutput, onStep), input, 10.0, true).toBoolean()
+        }
+
     override fun stop() {
         module?.callAttr("cancel")
     }
@@ -152,13 +182,13 @@ class PythonRunner(private val context: Context) : CodeRunner {
 // up-to-date JavaScript engine. A worker can be killed, which handles infinite loops.
 // ---------------------------------------------------------------------------------------------
 
-class JsRunner(private val context: Context) : CodeRunner {
+class JsRunner(private val context: Context) : StepRunner {
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var ready: CompletableDeferred<Unit>? = null
     @Volatile private var current: Job? = null
 
-    private class Job(val sink: (OutKind, String) -> Unit) {
+    private class Job(val sink: (OutKind, String) -> Unit, val step: ((Step) -> Unit)?) {
         val done = CompletableDeferred<Boolean>()
         var failed = false
     }
@@ -174,6 +204,11 @@ class JsRunner(private val context: Context) : CodeRunner {
             val job = current ?: return
             if (kind == OutKind.ERROR.ordinal) job.failed = true
             job.sink(OutKind.entries[kind], text + "\n")
+        }
+
+        @JavascriptInterface
+        fun step(row: String) {
+            current?.step?.invoke(Step.parse(row))
         }
 
         @JavascriptInterface
@@ -206,7 +241,8 @@ class JsRunner(private val context: Context) : CodeRunner {
                         return true
                     }
                 }
-                val html = context.assets.open("js/host.html").bufferedReader().use { it.readText() }
+                fun asset(name: String) = context.assets.open("js/$name").bufferedReader().use { it.readText() }
+                val html = asset("host.html").replace("//ACORN", asset("acorn.js")).replace("//STEPS", asset("steps.js"))
                 wv.loadDataWithBaseURL("https://codr.invalid/", html, "text/html", "utf-8", null)
                 webView = wv
             }
@@ -214,8 +250,12 @@ class JsRunner(private val context: Context) : CodeRunner {
         r.await()
     }
 
-    override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean {
-        val job = Job(onOutput)
+    override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean = start(code, onOutput, null)
+
+    override suspend fun steps(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: (Step) -> Unit): Boolean = start(code, onOutput, onStep)
+
+    private suspend fun start(code: String, onOutput: (OutKind, String) -> Unit, onStep: ((Step) -> Unit)?): Boolean {
+        val job = Job(onOutput, onStep)
         try {
             warmUp()
         } catch (e: IllegalStateException) {
@@ -225,7 +265,7 @@ class JsRunner(private val context: Context) : CodeRunner {
         }
         current = job
         withContext(Dispatchers.Main) {
-            webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, 10000)", null)
+            webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, 10000, ${onStep != null})", null)
         }
         // the page enforces the 10 s limit itself; this is a safety net
         val ok = withTimeoutOrNull(15_000) { job.done.await() }

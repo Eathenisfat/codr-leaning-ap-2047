@@ -52,6 +52,19 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun lesson() = shot("lesson", Screen.Lesson("luau", "lu-properties"))
     @Test @Config(qualifiers = "w400dp-h2400dp-night-xhdpi") fun lessonDark() = shot("lesson_dark", Screen.Lesson("python", "py-lists"))
     @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun quizLesson() = shot("lesson_java", Screen.Lesson("java", "java-files"))
+    @Test fun steps() {
+        val code = "def add(a, b):\n    c = a + b\n    return c\n\ntotal = 0\nfor n in [3, 4]:\n    total = add(total, n)\n    print(\"So far\", total)\n"
+        fun step(line: Int, where: String, vararg v: Pair<String, String>) = com.codr.app.run.Step(line, where, v.toList())
+        val rec = com.codr.app.ui.Recording(
+            listOf(step(2, "add", "a" to "0", "b" to "3"), step(8, "", "total" to "3", "n" to "3"), step(7, "", "total" to "3", "n" to "4"),
+                step(2, "add", "a" to "3", "b" to "4"), step(3, "add", "a" to "3", "b" to "4", "c" to "7")),
+            listOf(com.codr.app.ui.OutLine(com.codr.app.run.OutKind.OUT, "So far 3")), listOf(0, 0, 1, 1, 1),
+        )
+        captureRoboImage("build/screens/steps.png") { Static { com.codr.app.ui.theme.CodrTheme { androidx.compose.material3.Surface { com.codr.app.ui.StepView(rec, "python", code, startAt = 4) {} } } } }
+    }
+    @Test fun players() = captureRoboImage("build/screens/players.png") { Static { com.codr.app.ui.theme.CodrTheme { androidx.compose.material3.Surface {
+        com.codr.app.workspace.PlayersPanel(com.codr.app.workspace.Others.parse("p\tZoe\np\tMax\nm\tZoe\tBuy\t\"welcome\", {1, 2}\nr\tReplicatedStorage.Buy\tRemoteEvent\nr\tReplicatedStorage.Trade\tRemoteFunction")) {}
+    } } } }
     @Test fun hunts() = shot("hunts", Screen.Hunts("python"))
     @Test @Config(qualifiers = "w400dp-h1100dp-xhdpi") fun hunt() = shot("hunt", Screen.Hunt("java", "hunt-ja-4"))
     @Test @Config(qualifiers = "w400dp-h1100dp-xhdpi") fun review() = shot("review", Screen.Review)

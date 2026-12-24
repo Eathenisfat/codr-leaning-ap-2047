@@ -385,8 +385,48 @@
 		end
 		return true
 	end
+	-- How a script would write it, for the list of what a player got
+	local function written(v, depth)
+		if type(v) == "string" then
+			return string.format("%q", v)
+		elseif type(v) == "table" and not kindOf[v] then
+			if depth > 2 then return "{...}" end
+			local out = {}
+			for i, x in ipairs(v) do table.insert(out, written(x, depth + 1)) end
+			for k, x in v do
+				if type(k) == "string" then table.insert(out, k .. " = " .. written(x, depth + 1)) end
+			end
+			return "{" .. table.concat(out, ", ") .. "}"
+		end
+		return tostring(v)
+	end
+	-- Who's there, which remotes there are, and the last things the others were sent
+	local function tellApp()
+		local lines = {}
+		for _, p in players:GetPlayers() do
+			if bots[p] then
+				table.insert(lines, "p\t" .. state[p].Name)
+				local got = bots[p].received
+				for i = math.max(1, #got - 5), #got do
+					local args = {}
+					for j, v in ipairs(got[i]) do args[j] = written(v, 0) end
+					table.insert(lines, `m\t{state[p].Name}\t{got[i].remote}\t{(string.gsub(table.concat(args, ", "), "[%c]", " "))}`)
+				end
+			end
+		end
+		for _, d in game:GetDescendants() do
+			local class = state[d].cls.name
+			if class == "RemoteEvent" or class == "UnreliableRemoteEvent" or class == "RemoteFunction" then
+				table.insert(lines, `r\t{fullName(d)}\t{class}`)
+			end
+		end
+		GUI("players", table.concat(lines, "\n"))
+	end
 	hooks.event.bot = function(text)
 		local what, name, rest = string.match(text, "^(%S+)\t([^\t]*)\t?(.*)$")
+		if what == "list" then
+			return tellApp()
+		end
 		if what == "join" then
 			if not find(name) then
 				join(name)

@@ -288,6 +288,9 @@ fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exerci
         if (ex.run != null) TextButton(onClick = {
             state.go(Screen.Workspace(code = LessonScripts.inWorld(ex.world, code.text), start = if (ex.run == "play") "play" else "run", title = "Exercise"))
         }) { Text("See it") }
+        if (runner is com.codr.app.run.StepRunner && ex.run == null && ex.world == null && !code.several && code.head == null) {
+            TextButton(enabled = !running, onClick = { state.go(Screen.Steps(language, code.text, ex.input.orEmpty())) }) { Text("Step through") }
+        }
         TextButton(onClick = {
             code.set(ex.starter)
             state.progress.saveDraft(draftKey, ex.starter)

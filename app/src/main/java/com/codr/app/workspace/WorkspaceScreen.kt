@@ -136,11 +136,12 @@ class GameUiState {
     var hidden by mutableStateOf<Set<String>>(emptySet())
     var leaderstats by mutableStateOf<List<Pair<String, String>>>(emptyList())
     var prompts by mutableStateOf<List<PromptInfo>>(emptyList())
+    var others by mutableStateOf(Others())
 
     fun clear() {
         gui = GuiPage.EMPTY; leaderstats = emptyList(); prompts = emptyList()
         tools = emptyList(); actions = emptyList(); chat.clear(); notes.clear(); bubbles.clear()
-        purchase = null; typing = 0; hidden = emptySet()
+        purchase = null; typing = 0; hidden = emptySet(); others = Others()
     }
 }
 
@@ -186,6 +187,7 @@ private class SceneHost(
                 "focus" -> ui.typing = data.toIntOrNull() ?: 0
                 "coregui" -> ui.hidden = data.split(' ').toSet()
                 "leaderstats" -> ui.leaderstats = parseLeaderstats(data)
+                "players" -> ui.others = Others.parse(data)
                 "prompts" -> ui.prompts = parsePrompts(data)
             }
         }
@@ -741,6 +743,7 @@ private fun BoxScope.PlayOverlay(
     pictures: Int,
     onStop: () -> Unit,
 ) {
+    var players by remember { mutableStateOf(false) }
     // the game's own ScreenGuis sit under Codr's controls
     GameGui(ui.gui, painter, pressed, pictures)
     Bubbles(scene, camera, ui)
@@ -767,8 +770,15 @@ private fun BoxScope.PlayOverlay(
     Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.Top) {
         if ("PlayerList" !in ui.hidden && "All" !in ui.hidden) Leaderstats(ui.leaderstats, "Player1")
         Spacer(Modifier.width(8.dp))
-        Button(onClick = onStop) { Text("Stop") }
+        Column(horizontalAlignment = Alignment.End) {
+            Button(onClick = onStop) { Text("Stop") }
+            TextButton(
+                onClick = { players = true },
+                colors = ButtonDefaults.textButtonColors(containerColor = Color.Black.copy(alpha = 0.35f), contentColor = Color.White),
+            ) { Text("Players") }
+        }
     }
+    if (players) PlayersSheet(ui, send = { events.add(it) }, onDismiss = { players = false })
     if (hud.hasCharacter && "Health" !in ui.hidden && "All" !in ui.hidden) {
         HealthBar(hud.health, hud.maxHealth, Modifier.align(Alignment.TopCenter).padding(top = 58.dp))
     }

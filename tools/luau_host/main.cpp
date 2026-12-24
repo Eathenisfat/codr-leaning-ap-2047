@@ -54,6 +54,7 @@ struct StdoutHost : codr::Host {
         return out;
     }
     void gui(const std::string& cmd, const std::string& data) override {
+        if (cmd == "step") std::cout << "[step] " << data << std::endl;
         if (!verbose) return;
         std::string d = data;
         for (auto& ch : d) if (ch == '\t') ch = '|';
@@ -79,6 +80,7 @@ int main(int argc, char** argv) {
     if (m == "--project") m = "--3d";
     opts.mode = m == "--play" ? codr::MODE_PLAY : m == "--3d" ? codr::MODE_3D : codr::MODE_TEXT;
     opts.budgetSeconds = 3;
+    opts.steps = m == "--steps"; // tells about every line that runs
     std::atomic<bool> cancel{false};
     std::string project;
     for (int i = 3; i + 1 < argc; i++)

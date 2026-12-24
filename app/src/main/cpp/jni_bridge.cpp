@@ -186,7 +186,8 @@ JNIEXPORT jboolean JNICALL Java_com_codr_app_run_LuauNative_run(
     JNIEnv* env, jclass, jstring shim, jstring code, jint mode, jdouble budget, jlong token, jobject host, jstring project) {
     JniHost h(env, host);
     codr::RunOptions opts;
-    opts.mode = mode;
+    opts.mode = mode & 15;
+    opts.steps = (mode & 16) != 0;
     opts.budgetSeconds = budget;
     auto* cancel = reinterpret_cast<std::atomic<bool>*>(token);
     return codr::runScript(h, toStd(env, shim), toStd(env, code), opts, *cancel, toStd(env, project)) ? JNI_TRUE : JNI_FALSE;

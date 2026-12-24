@@ -42,6 +42,8 @@ sealed interface Screen {
     data class Hunts(val language: String) : Screen
     data class Hunt(val language: String, val id: String) : Screen
     data object Review : Screen
+    /** Goes through a program one line at a time. */
+    data class Steps(val language: String, val code: String, val input: String = "") : Screen
     data class Map(val language: String) : Screen
     data class Playground(val language: String? = null, val code: String? = null) : Screen
     data class Workspace(val projectId: String? = null, val code: String? = null, val start: String? = null, val title: String? = null) : Screen
@@ -137,6 +139,7 @@ fun CodrApp(state: AppState) {
                         is Screen.Lesson -> LessonScreen(state, screen.language, screen.lessonId)
                         is Screen.Hunts -> HuntsScreen(state, screen.language)
                         is Screen.Hunt -> HuntScreen(state, screen.language, screen.id)
+                        is Screen.Steps -> StepScreen(state, screen.language, screen.code, screen.input)
                         Screen.Review -> ReviewScreen(state)
                         is Screen.Map -> MapScreen(state, screen.language)
                         is Screen.Placement -> PlacementScreen(state, screen.language)

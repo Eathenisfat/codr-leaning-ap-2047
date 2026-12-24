@@ -39,6 +39,8 @@ enum Mode { MODE_TEXT = 0, MODE_3D = 1, MODE_PLAY = 2 };
 
 struct RunOptions {
     int mode = MODE_TEXT;
+    // Tells Host::gui "step" about every line of the script, with what's in its variables.
+    bool steps = false;
     // Max seconds a script may run without yielding (task.wait etc).
     double budgetSeconds = 5.0;
     // Max bytes the script may allocate.
