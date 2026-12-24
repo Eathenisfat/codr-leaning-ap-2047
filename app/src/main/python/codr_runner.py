@@ -10,6 +10,7 @@ import threading
 import time
 import traceback
 import types
+import warnings
 
 _cancelled = False
 
@@ -101,6 +102,14 @@ def _fresh_folder():
     return folder
 
 
+def _usual_warnings():
+    """What a computer's Python shows. The app's Python would also warn about things like a database left open."""
+    warnings.resetwarnings()
+    for kind in ResourceWarning, ImportWarning, PendingDeprecationWarning, DeprecationWarning:
+        warnings.simplefilter("ignore", kind)
+    warnings.filterwarnings("default", category=DeprecationWarning, module="__main__")
+
+
 def run(code, sink, stdin_text, budget_seconds, steps=False):
     global _cancelled
     _cancelled = False
@@ -173,6 +182,7 @@ def run(code, sink, stdin_text, budget_seconds, steps=False):
     ok = True
     others = threading.enumerate()
     real_main = sys.modules.get("__main__")
+    _usual_warnings()  # also undoes what the program before this one chose
     try:
         # lets tracebacks show the learner's source lines
         os.chdir(folder)
