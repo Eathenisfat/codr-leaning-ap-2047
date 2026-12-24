@@ -1,0 +1,701 @@
+=== unit Build an obby | An obstacle course with checkpoints, traps and a timer
+
+=== lesson ob-1 | intermediate | 1. The course
+In the next lessons you build one whole game. Every step starts from the finished code of the step before, so you can't get stuck behind a mistake. Tap **Open in the 3D Workspace** at any time to walk around in it. Once you change something there, it's kept as a project of your own.
+
+An obby is a list of platforms. So write it as a list, and let a script do the building:
+
+```luau 3d
+--== ModuleScript in ServerScriptService called Course
+return {
+	{ kind = "Plain", at = Vector3.new(0, 3, 0) },
+	{ kind = "Plain", at = Vector3.new(0, 5, -13) },
+}
+--== Script in ServerScriptService called Build
+local Course = require(script.Parent.Course)
+for _, info in Course do
+	print(info.kind, info.at)
+end
+```
+
+Every platform gets its kind as a **tag**. Each trap then becomes a small script of its own that looks for its tag. Want a harder course later? Add lines to the list.
+
+--- exercise
+Finish `Build`: for every line in the course, set up the part: anchored, named `Platform`, 8 x 1 x 8 in size, at the right place, with the kind as its tag, in the workspace.
+starter:
+```luau
+--== ModuleScript in ServerScriptService called Course
+return {
+	{ kind = "Checkpoint", at = Vector3.new(0, 3, 0) },
+	{ kind = "Plain", at = Vector3.new(0, 5, -13) },
+	{ kind = "Lava", at = Vector3.new(0, 5, -26) },
+	{ kind = "Plain", at = Vector3.new(0, 7, -36) },
+	{ kind = "Checkpoint", at = Vector3.new(0, 9, -49) },
+	{ kind = "Moving", at = Vector3.new(0, 9, -64) },
+	{ kind = "Vanishing", at = Vector3.new(0, 11, -78) },
+	{ kind = "Vanishing", at = Vector3.new(8, 13, -88) },
+	{ kind = "Checkpoint", at = Vector3.new(0, 15, -100) },
+	{ kind = "Finish", at = Vector3.new(0, 17, -114) },
+}
+--== Script in ServerScriptService called Build
+local Course = require(script.Parent.Course)
+local COLORS = {
+	Plain = Color3.fromRGB(120, 160, 190),
+	Checkpoint = Color3.fromRGB(90, 200, 120),
+	Lava = Color3.fromRGB(230, 80, 30),
+	Moving = Color3.fromRGB(230, 190, 70),
+	Vanishing = Color3.fromRGB(190, 130, 220),
+	Finish = Color3.fromRGB(255, 255, 255),
+}
+
+for number, info in Course do
+	-- new players start on the first one
+	local part = Instance.new(if number == 1 then "SpawnLocation" else "Part")
+
+end
+```
+solution:
+```luau
+--== ModuleScript in ServerScriptService called Course
+return {
+	{ kind = "Checkpoint", at = Vector3.new(0, 3, 0) },
+	{ kind = "Plain", at = Vector3.new(0, 5, -13) },
+	{ kind = "Lava", at = Vector3.new(0, 5, -26) },
+	{ kind = "Plain", at = Vector3.new(0, 7, -36) },
+	{ kind = "Checkpoint", at = Vector3.new(0, 9, -49) },
+	{ kind = "Moving", at = Vector3.new(0, 9, -64) },
+	{ kind = "Vanishing", at = Vector3.new(0, 11, -78) },
+	{ kind = "Vanishing", at = Vector3.new(8, 13, -88) },
+	{ kind = "Checkpoint", at = Vector3.new(0, 15, -100) },
+	{ kind = "Finish", at = Vector3.new(0, 17, -114) },
+}
+--== Script in ServerScriptService called Build
+local Course = require(script.Parent.Course)
+local COLORS = {
+	Plain = Color3.fromRGB(120, 160, 190),
+	Checkpoint = Color3.fromRGB(90, 200, 120),
+	Lava = Color3.fromRGB(230, 80, 30),
+	Moving = Color3.fromRGB(230, 190, 70),
+	Vanishing = Color3.fromRGB(190, 130, 220),
+	Finish = Color3.fromRGB(255, 255, 255),
+}
+
+for number, info in Course do
+	local part = Instance.new(if number == 1 then "SpawnLocation" else "Part")
+	part.Name = "Platform"
+	part.Anchored = true
+	part.Size = Vector3.new(8, 1, 8)
+	part.Position = info.at
+	part.Color = COLORS[info.kind]
+	part:SetAttribute("Number", number)
+	part:AddTag(info.kind)
+	part.Parent = workspace
+end
+```
+run: play
+check:
+```
+local n = 0
+for _, p in workspace:GetChildren() do if p.Name == "Platform" then n += 1 check(p.Anchored, "The platforms should be anchored") end end
+check(n == 10, `There should be 10 platforms. There are {n}.`)
+for _, info in require(game.ServerScriptService.Course) do
+local found
+for _, p in game:GetService("CollectionService"):GetTagged(info.kind) do if (p.Position - info.at).Magnitude < 0.1 then found = true end end
+check(found, `No platform tagged {info.kind} at {info.at}`)
+end
+```
+hint: info.at is the Position, and part:AddTag(info.kind) sets the tag. COLORS[info.kind] gives the colour.
+
+=== lesson ob-2 | intermediate | 2. Checkpoints
+Players hate starting over. Touch a checkpoint, and that's where you come back.
+
+The player's stage goes on the leaderboard as `leaderstats.Stage`. Two rules matter:
+
+- A checkpoint only counts if it's **further** than the one you had. Walking back must not lose progress.
+- After every respawn, move the new character to the last checkpoint.
+
+`Number` is an attribute on every platform. `Build` puts it there.
+
+```luau
+local stage = 3
+local function touched(number)
+	stage = math.max(stage, number) -- never backwards
+end
+touched(5)
+touched(1)
+print(stage)
+```
+
+--- exercise
+Finish the two gaps in `Checkpoints`: raise the stage when a higher checkpoint is touched, and move a new character to the checkpoint of their stage.
+builds on: last
+starter:
+```luau
+--== Script in ServerScriptService called Checkpoints
+local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
+
+local function checkpoint(number)
+	for _, part in CollectionService:GetTagged("Checkpoint") do
+		if part:GetAttribute("Number") == number then
+			return part
+		end
+	end
+	return nil
+end
+
+local function setup(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local stage = Instance.new("IntValue", leaderstats)
+	stage.Name = "Stage"
+	stage.Value = 1
+	leaderstats.Parent = player
+
+	player.CharacterAdded:Connect(function(character)
+		task.wait() -- let Roblox place it first
+		local part = checkpoint(stage.Value)
+		-- move the character to 4 studs above the part
+
+	end)
+end
+Players.PlayerAdded:Connect(setup)
+
+for _, part in CollectionService:GetTagged("Checkpoint") do
+	part.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if not player then
+			return
+		end
+		local stage = player.leaderstats.Stage
+		-- a higher number than they had? Then that's their stage now
+
+	end)
+end
+```
+solution:
+```luau
+--== Script in ServerScriptService called Checkpoints
+local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
+
+local function checkpoint(number)
+	for _, part in CollectionService:GetTagged("Checkpoint") do
+		if part:GetAttribute("Number") == number then
+			return part
+		end
+	end
+	return nil
+end
+
+local function setup(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local stage = Instance.new("IntValue", leaderstats)
+	stage.Name = "Stage"
+	stage.Value = 1
+	leaderstats.Parent = player
+
+	player.CharacterAdded:Connect(function(character)
+		task.wait() -- let Roblox place it first
+		local part = checkpoint(stage.Value)
+		if part then
+			character:PivotTo(part.CFrame + Vector3.new(0, 4, 0))
+		end
+	end)
+end
+Players.PlayerAdded:Connect(setup)
+
+for _, part in CollectionService:GetTagged("Checkpoint") do
+	part.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if not player then
+			return
+		end
+		local stage = player.leaderstats.Stage
+		stage.Value = math.max(stage.Value, part:GetAttribute("Number"))
+	end)
+end
+```
+run: play
+check:
+```
+local me = __test.me()
+local stage = me.leaderstats.Stage
+check(stage.Value == 1, "Everyone should start at stage 1")
+me.Character:PivotTo(CFrame.new(0, 13, -49))
+task.wait(1.2)
+check(stage.Value == 5, `Landing on the second checkpoint (platform 5) should make the stage 5. It's {stage.Value}.`)
+me:LoadCharacter()
+task.wait(0.5)
+check(math.abs(me.Character:GetPivot().Z + 49) < 6, "After respawning, the player should be at their checkpoint")
+me.Character:PivotTo(CFrame.new(0, 7, 0))
+task.wait(1.2)
+check(stage.Value == 5, "Touching the first checkpoint again lost the progress")
+```
+hint: character:PivotTo(part.CFrame + Vector3.new(0, 4, 0)), and math.max(stage.Value, part:GetAttribute("Number")).
+
+=== lesson ob-3 | intermediate | 3. Things that kill
+Lava needs a script of about ten lines, and it works for every part tagged `Lava`, today and next year.
+
+Falling should cost you something too. Turn the baseplate into lava, and there's no safe way around.
+
+```luau
+local function isAlive(humanoid)
+	return humanoid ~= nil and humanoid.Health > 0
+end
+print(isAlive(nil), isAlive({ Health = 50 }))
+```
+
+--- exercise
+Write `Lava`: everything tagged `Lava` kills any character that touches it. Tag the `Baseplate` as lava as well.
+builds on: last
+starter:
+```luau
+--== Script in ServerScriptService called Lava
+local CollectionService = game:GetService("CollectionService")
+workspace.Baseplate:AddTag("Lava")
+
+```
+solution:
+```luau
+--== Script in ServerScriptService called Lava
+local CollectionService = game:GetService("CollectionService")
+workspace.Baseplate:AddTag("Lava")
+
+for _, part in CollectionService:GetTagged("Lava") do
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(230, 80, 30)
+	part.Touched:Connect(function(hit)
+		local humanoid = hit.Parent:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.Health = 0
+		end
+	end)
+end
+```
+run: play
+check:
+```
+local me = __test.me()
+check(me.Character.Humanoid.Health > 0, "The player died at the start")
+me.Character:PivotTo(CFrame.new(0, 9, -26))
+task.wait(1)
+check(me.Character.Humanoid.Health == 0, "The lava platform didn't kill the player")
+task.wait(3.5)
+me.Character:PivotTo(CFrame.new(40, 6, 0))
+task.wait(1)
+check(me.Character.Humanoid.Health == 0, "Falling on the baseplate didn't kill the player")
+```
+hint: Loop through GetTagged("Lava"), connect Touched, look for the Humanoid in hit.Parent.
+
+=== lesson ob-4 | intermediate | 4. Moving and vanishing
+Two more kinds, two more small scripts.
+
+**Moving**: a tween that goes there and back for ever.
+
+**Vanishing**: when you step on it, it fades out, then lets you fall, and comes back after a while. It needs a debounce, or every footstep starts it again.
+
+```luau 3d
+local part = Instance.new("Part")
+part.Anchored = true
+part.Size = Vector3.new(8, 1, 8)
+part.Position = Vector3.new(0, 5, 0)
+part.Parent = workspace
+for i = 1, 3 do
+	for t = 0, 1, 0.1 do
+		part.Transparency = t
+		task.wait(0.05)
+	end
+	part.CanCollide = false
+	task.wait(1)
+	part.Transparency = 0
+	part.CanCollide = true
+	task.wait(1)
+end
+```
+
+--- exercise
+Finish `vanish`: wait 0.6 seconds, make the part see-through (`Transparency` 1) and not solid, wait 2 seconds, and bring it back. The `Moving` script is done: have a look at it.
+builds on: last
+starter:
+```luau
+--== Script in ServerScriptService called Moving
+local CollectionService = game:GetService("CollectionService")
+local TweenService = game:GetService("TweenService")
+
+for _, part in CollectionService:GetTagged("Moving") do
+	local info = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+	part.Position -= Vector3.new(10, 0, 0)
+	TweenService:Create(part, info, { Position = part.Position + Vector3.new(20, 0, 0) }):Play()
+end
+--== Script in ServerScriptService called Vanishing
+local CollectionService = game:GetService("CollectionService")
+local busy = {}
+
+local function vanish(part)
+	if busy[part] then
+		return
+	end
+	busy[part] = true
+
+	busy[part] = nil
+end
+
+for _, part in CollectionService:GetTagged("Vanishing") do
+	part.Touched:Connect(function(hit)
+		if hit.Parent:FindFirstChildOfClass("Humanoid") then
+			vanish(part)
+		end
+	end)
+end
+```
+solution:
+```luau
+--== Script in ServerScriptService called Moving
+local CollectionService = game:GetService("CollectionService")
+local TweenService = game:GetService("TweenService")
+
+for _, part in CollectionService:GetTagged("Moving") do
+	local info = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+	part.Position -= Vector3.new(10, 0, 0)
+	TweenService:Create(part, info, { Position = part.Position + Vector3.new(20, 0, 0) }):Play()
+end
+--== Script in ServerScriptService called Vanishing
+local CollectionService = game:GetService("CollectionService")
+local busy = {}
+
+local function vanish(part)
+	if busy[part] then
+		return
+	end
+	busy[part] = true
+	task.wait(0.6)
+	part.Transparency = 1
+	part.CanCollide = false
+	task.wait(2)
+	part.Transparency = 0
+	part.CanCollide = true
+	busy[part] = nil
+end
+
+for _, part in CollectionService:GetTagged("Vanishing") do
+	part.Touched:Connect(function(hit)
+		if hit.Parent:FindFirstChildOfClass("Humanoid") then
+			vanish(part)
+		end
+	end)
+end
+```
+run: play
+check:
+```
+local me = __test.me()
+local part
+for _, p in game:GetService("CollectionService"):GetTagged("Vanishing") do if p.Position.X < 1 then part = p end end
+me.Character:PivotTo(part.CFrame + Vector3.new(0, 4, 0))
+local gone, t = false, os.clock()
+while os.clock() - t < 3 and not gone do gone = not part.CanCollide task.wait() end
+check(gone, "The platform never let go of the player")
+check(part.Transparency > 0.9, "It isn't solid any more, but you can still see it")
+task.wait(2.6)
+check(part.CanCollide and part.Transparency < 0.1, "The platform should be back after 2 seconds")
+```
+hint: task.wait(0.6), then Transparency and CanCollide, task.wait(2), and both back.
+
+=== lesson ob-5 | intermediate | 5. A timer and a finish
+Speedrunning turns a five-minute obby into one that people play for weeks.
+
+The time starts when you leave the first platform and stops at the finish. The **server** measures it. If the player's device did, everyone would finish in 0.01 seconds.
+
+The screen can show a running clock by itself, as long as it knows when the time started. An attribute on the player is enough: attributes set by the server reach the client.
+
+```luau
+local function clock(seconds)
+	return string.format("%d:%04.1f", seconds // 60, seconds % 60)
+end
+print(clock(75.33), clock(9))
+```
+
+(`workspace:GetServerTimeNow()` gives the same time on the server and on every device. `os.clock()` doesn't.)
+
+--- exercise
+Finish the `Finish` script: when a player who's running (`Started` isn't nil) touches the finish, work out their time in seconds, put it in the attribute `LastTime`, and clear `Started`.
+builds on: last
+starter:
+```luau
+--== Script in ServerScriptService called Finish
+local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
+
+-- the time starts on the way to platform 2
+for _, part in CollectionService:GetTagged("Plain") do
+	if part:GetAttribute("Number") == 2 then
+		part.Touched:Connect(function(hit)
+			local player = Players:GetPlayerFromCharacter(hit.Parent)
+			if player and not player:GetAttribute("Started") then
+				player:SetAttribute("Started", workspace:GetServerTimeNow())
+			end
+		end)
+	end
+end
+
+for _, part in CollectionService:GetTagged("Finish") do
+	part.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+
+	end)
+end
+--== LocalScript in StarterPlayerScripts called Clock
+local player = game:GetService("Players").LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "Clock"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.fromOffset(120, 34)
+label.TextSize = 22
+label.BackgroundColor3 = Color3.fromRGB(25, 30, 40)
+label.TextColor3 = Color3.new(1, 1, 1)
+label.Parent = gui
+
+local function clock(seconds)
+	return string.format("%d:%04.1f", seconds // 60, seconds % 60)
+end
+while true do
+	local started = player:GetAttribute("Started")
+	local last = player:GetAttribute("LastTime")
+	label.Text = if started then clock(workspace:GetServerTimeNow() - started) elseif last then clock(last) else "Go!"
+	task.wait(0.1)
+end
+```
+solution:
+```luau
+--== Script in ServerScriptService called Finish
+local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
+
+-- the time starts on the way to platform 2
+for _, part in CollectionService:GetTagged("Plain") do
+	if part:GetAttribute("Number") == 2 then
+		part.Touched:Connect(function(hit)
+			local player = Players:GetPlayerFromCharacter(hit.Parent)
+			if player and not player:GetAttribute("Started") then
+				player:SetAttribute("Started", workspace:GetServerTimeNow())
+			end
+		end)
+	end
+end
+
+for _, part in CollectionService:GetTagged("Finish") do
+	part.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		local started = player and player:GetAttribute("Started")
+		if started then
+			player:SetAttribute("LastTime", workspace:GetServerTimeNow() - started)
+			player:SetAttribute("Started", nil)
+		end
+	end)
+end
+--== LocalScript in StarterPlayerScripts called Clock
+local player = game:GetService("Players").LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "Clock"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.fromOffset(120, 34)
+label.TextSize = 22
+label.BackgroundColor3 = Color3.fromRGB(25, 30, 40)
+label.TextColor3 = Color3.new(1, 1, 1)
+label.Parent = gui
+
+local function clock(seconds)
+	return string.format("%d:%04.1f", seconds // 60, seconds % 60)
+end
+while true do
+	local started = player:GetAttribute("Started")
+	local last = player:GetAttribute("LastTime")
+	label.Text = if started then clock(workspace:GetServerTimeNow() - started) elseif last then clock(last) else "Go!"
+	task.wait(0.1)
+end
+```
+run: play
+check:
+```
+local me = __test.me()
+me.Character:PivotTo(CFrame.new(0, 21, -114))
+task.wait(1)
+check(me:GetAttribute("LastTime") == nil, "Someone who never started can't have a time")
+me.Character:PivotTo(CFrame.new(0, 9, -13))
+task.wait(1)
+check(me:GetAttribute("Started"), "The time didn't start on platform 2")
+me.Character:PivotTo(CFrame.new(0, 21, -114))
+task.wait(1.2)
+local last = me:GetAttribute("LastTime")
+check(last, "Touching the finish should set the attribute LastTime")
+check(last > 0.5 and last < 3, `The time should be about 1.5 seconds. It's {last}.`)
+check(me:GetAttribute("Started") == nil, "Clear Started, so they can run again")
+```
+hint: workspace:GetServerTimeNow() - started. Setting an attribute to nil clears it.
+
+=== lesson ob-6 | advanced | 6. Remember everybody
+The last piece: come back tomorrow and still be on your stage, with your best time.
+
+You've seen the three rules of saving: `pcall`, never save what didn't load, and save when the server closes. Here they are at work.
+
+The best time is the **lowest**. The first time around there's none yet, so watch out for `nil`:
+
+```luau
+local function best(old, new)
+	return if old then math.min(old, new) else new
+end
+print(best(nil, 40), best(40, 35), best(35, 50))
+```
+
+--- exercise
+Finish `Saving`. `load` puts the saved stage and best time back. `collect` gives a table with the stage and the best time. `BestTime` should follow every new `LastTime` (that part's done).
+builds on: last
+starter:
+```luau
+--== Script in ServerScriptService called Saving
+local Players = game:GetService("Players")
+local store = game:GetService("DataStoreService"):GetDataStore("Obby")
+local loaded = {}
+
+local function collect(player)
+	return {
+
+	}
+end
+
+local function save(player)
+	if loaded[player] then
+		local ok, message = pcall(store.SetAsync, store, "Player_" .. player.UserId, collect(player))
+		if not ok then
+			warn("Not saved:", message)
+		end
+	end
+end
+
+local function load(player)
+	local stage = player:WaitForChild("leaderstats"):WaitForChild("Stage")
+	local ok, data = pcall(store.GetAsync, store, "Player_" .. player.UserId)
+	if not ok then
+		warn("Not loaded:", data)
+		return
+	end
+	if data then
+		-- put data.stage and data.best back
+
+	end
+	loaded[player] = true
+	player:GetAttributeChangedSignal("LastTime"):Connect(function()
+		local old, new = player:GetAttribute("BestTime"), player:GetAttribute("LastTime")
+		player:SetAttribute("BestTime", if old then math.min(old, new) else new)
+	end)
+	stage.Changed:Connect(function()
+		save(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(load)
+Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	loaded[player] = nil
+end)
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		save(player)
+	end
+end)
+```
+solution:
+```luau
+--== Script in ServerScriptService called Saving
+local Players = game:GetService("Players")
+local store = game:GetService("DataStoreService"):GetDataStore("Obby")
+local loaded = {}
+
+local function collect(player)
+	return {
+		stage = player.leaderstats.Stage.Value,
+		best = player:GetAttribute("BestTime"),
+	}
+end
+
+local function save(player)
+	if loaded[player] then
+		local ok, message = pcall(store.SetAsync, store, "Player_" .. player.UserId, collect(player))
+		if not ok then
+			warn("Not saved:", message)
+		end
+	end
+end
+
+local function load(player)
+	local stage = player:WaitForChild("leaderstats"):WaitForChild("Stage")
+	local ok, data = pcall(store.GetAsync, store, "Player_" .. player.UserId)
+	if not ok then
+		warn("Not loaded:", data)
+		return
+	end
+	if data then
+		stage.Value = data.stage
+		player:SetAttribute("BestTime", data.best)
+	end
+	loaded[player] = true
+	player:GetAttributeChangedSignal("LastTime"):Connect(function()
+		local old, new = player:GetAttribute("BestTime"), player:GetAttribute("LastTime")
+		player:SetAttribute("BestTime", if old then math.min(old, new) else new)
+	end)
+	stage.Changed:Connect(function()
+		save(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(load)
+Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	loaded[player] = nil
+end)
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		save(player)
+	end
+end)
+```
+run: play
+check:
+```
+local store = game:GetService("DataStoreService"):GetDataStore("Obby")
+local a = __test.join("Ana")
+task.wait(0.3)
+a.leaderstats.Stage.Value = 5
+a:SetAttribute("LastTime", 40)
+a:SetAttribute("LastTime", 32.5)
+a:SetAttribute("LastTime", 60)
+local key = "Player_" .. a.UserId
+__test.leave(a)
+task.wait(0.2)
+local d = store:GetAsync(key)
+check(type(d) == "table" and d.stage == 5, "collect should have the stage under the name stage")
+check(d.best == 32.5, `collect should have the best time under the name best: 32.5. It's {d.best}.`)
+store:SetAsync("Player_3", { stage = 9, best = 20 })
+local b = __test.join("Ben")
+task.wait(0.4)
+check(b.UserId == 3 and b.leaderstats.Stage.Value == 9, "Someone who comes back should get their saved stage")
+check(b:GetAttribute("BestTime") == 20, "Someone who comes back should get their best time")
+```
+hint: collect: stage = player.leaderstats.Stage.Value and best = player:GetAttribute("BestTime"). Loading is the same, the other way round.
+
+--- quiz
+? You'd like to make the obby twice as long. What do you change?
+* Only the list in Course
+- Every script
+- The Checkpoints script
+! That's the reward for keeping the data apart from the code.

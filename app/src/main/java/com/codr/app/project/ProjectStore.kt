@@ -85,7 +85,8 @@ class Project(
                     props["Locked"] = PropValue.Bool(true)
                     props["Color"] = PropValue.Color(91 / 255.0, 93 / 255.0, 105 / 255.0)
                 }
-                children += Node("SpawnLocation").apply {
+                // a game made of several scripts decides for itself where players start
+                if (!LessonScripts.several(mainScript)) children += Node("SpawnLocation").apply {
                     props["Size"] = v3(12.0, 1.0, 12.0)
                     props["CFrame"] = at(0.0, 0.5, 60.0)
                     props["Anchored"] = PropValue.Bool(true)

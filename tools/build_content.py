@@ -45,10 +45,13 @@ Course file format (one file per language, or a folder of files read in name ord
     ```luau
     print("hi")
     ```
+    code:              (instead of starter and solution: the solution, where the lines from `--< note` to
+                        `-->` are missing from the starter; the note stays behind as a comment)
     output:            (exact output, or use "contains:" for partial)
     ```
     hi
     ```
+    builds on: last    (starter and solution only hold the scripts that are new or changed since the lesson before)
     run: play          (or 3d; Luau exercises that need a world or a player)
     check:             (Luau run after the learner's code, sees its locals; use check(condition, "message"))
     ```
@@ -71,6 +74,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "content")
@@ -197,7 +201,7 @@ def parse_exercise(lines):
         if after:
             ex["after"] = float(after.group(1))
             s = "check:"
-        key = s.rstrip(":") if s.endswith(":") and s[:-1] in ("starter", "solution", "output", "contains", "check") else None
+        key = s.rstrip(":") if s.endswith(":") and s[:-1] in ("starter", "solution", "output", "contains", "check", "code") else None
         if key:
             i += 1
             while i < len(lines) and not lines[i].strip():
@@ -209,7 +213,14 @@ def parse_exercise(lines):
                 if "--" in code:
                     raise ParseError("no comments in check: it's joined into one line")
                 code = " ".join(l.strip() for l in code.split("\n"))
-            ex[key] = code
+            if key == "code":
+                gap = re.compile(r"^([ \t]*)--<[ ]?([^\n]*)\n(.*?)^[ \t]*-->\n?", re.M | re.S)
+                if not gap.search(code + "\n"):
+                    raise ParseError("code: needs a gap, from --< to -->")
+                ex["starter"] = gap.sub(lambda m: (f"{m[1]}-- {m[2]}\n" if m[2] else "") + "\n", code + "\n").rstrip("\n")
+                ex["solution"] = gap.sub(lambda m: m[3], code + "\n").rstrip("\n")
+            else:
+                ex[key] = code
             continue
         if s.startswith("require:"):
             body = s[len("require:"):].strip()
@@ -218,6 +229,8 @@ def parse_exercise(lines):
             rx, msg = body.split("::", 1)
             re.compile(rx.strip())
             ex["require"].append({"re": rx.strip(), "msg": msg.strip()})
+        elif s == "builds on: last":
+            ex["builds"] = True
         elif s.startswith("run:"):
             ex["run"] = s[4:].strip()
             if ex["run"] not in ("3d", "play"):
@@ -238,6 +251,19 @@ def parse_exercise(lines):
     if not {"output", "contains", "require", "check"} & set(ex):
         raise ParseError("exercise needs output:, contains:, check: or require:")
     return ex
+
+
+def merge_scripts(base, new):
+    """Both hold several scripts under --== lines; the ones in `new` replace or join those in `base`."""
+    def split(code):
+        out = {}
+        for part in re.split(r"^(?=--== )", code, flags=re.M):
+            if part.strip():
+                out[part.split("\n", 1)[0].strip()] = part.rstrip("\n")
+        return out
+    if not new.startswith("--== "):
+        raise ParseError("builds on: needs scripts under --== lines")
+    return "\n".join({**split(base), **split(new)}.values())
 
 
 def parse_course(path):
@@ -283,7 +309,10 @@ def parse_course(path):
                     parts[key].append(line)
             lesson = {"id": lid, "level": level, "title": title.strip(), "body": parse_body(parts["body"])}
             if "exercise" in parts:
-                lesson["exercise"] = parse_exercise(parts["exercise"])
+                ex = lesson["exercise"] = parse_exercise(parts["exercise"])
+                if ex.pop("builds", False):
+                    base = course["lessons"][-1]["exercise"]["solution"]
+                    ex["starter"], ex["solution"] = merge_scripts(base, ex["starter"]), merge_scripts(base, ex["solution"])
             if "quiz" in parts:
                 lesson["quiz"] = parse_questions(parts["quiz"], False)
             if "exercise" not in lesson and "quiz" not in lesson:
@@ -312,6 +341,8 @@ CHECK = 'local function check(c, m) if not c then print("\\1" .. (m or "")) coro
 
 
 def with_check(code, ex):
+    if "check" not in ex and "run" in ex:  # nothing says when it's done, so: after two seconds
+        ex = ex | {"check": "", "after": 2}
     if "check" in ex and re.search(r"^--== ", code, re.M):  # several scripts: the check is one more
         return f"{code}\n--== Check\ntask.wait({ex.get('after', 1)}) {CHECK}{ex['check']} print('\\1ok')"
     if "check" not in ex:
@@ -325,8 +356,10 @@ def run_luau(code, mode, limit):
     """Runs until it ends, prints the check's mark, or the time is up. Returns (printed, everything, mark)."""
     with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:
         f.write(code)
-    p = subprocess.Popen(["timeout", str(limit), HOST, SHIM, f.name] + ([f"--{mode}"] if mode else []), stdin=subprocess.DEVNULL,
+    p = subprocess.Popen([HOST, SHIM, f.name] + ([f"--{mode}"] if mode else []), stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    stop = threading.Timer(limit, p.kill)
+    stop.start()
     printed, everything, mark = [], [], None
     for line in p.stdout:
         if "\1" in line:
@@ -337,6 +370,7 @@ def run_luau(code, mode, limit):
         if not re.match(r"\[(error|warn|info|system|gui)", line):
             printed.append(line)
     p.wait()
+    stop.cancel()
     os.unlink(f.name)
     return "".join(printed), "".join(everything), mark
 
@@ -378,9 +412,9 @@ def attempt(lang, ex, code):
     """What the app's Check button would say about this code."""
     if lang != "luau" or ("check" not in ex and "run" not in ex):
         return check(ex, code, run_solution(lang, code))
-    printed, everything, mark = run_luau(with_check(code, ex), ex.get("run"), 14 if "check" in ex else 3)
+    printed, everything, mark = run_luau(with_check(code, ex), ex.get("run"), 14)
     probs = check(ex, code, printed)
-    if "check" in ex and mark != "ok":
+    if mark != "ok":
         probs.append(mark or "the check never finished:\n" + everything[-600:])
     return probs
 
@@ -430,7 +464,7 @@ def main():
         print(f"{lang:12} {len(course['lessons']):3} lessons {counts} placement={len(course['placement'])}")
         if verify and course["runnable"]:
             todo = [l for l in course["lessons"] if not only or any(l["id"].startswith(o) for o in only)]
-            with concurrent.futures.ThreadPoolExecutor(6) as pool:
+            with concurrent.futures.ThreadPoolExecutor(3 * os.cpu_count()) as pool:
                 for lid, probs in pool.map(lambda l: verify_lesson(lang, l), todo):
                     if probs:
                         failures += 1

@@ -1,0 +1,546 @@
+=== unit Build a simulator | Click, sell, upgrade, rebirth
+
+=== lesson si-1 | intermediate | 1. The click
+A simulator is the simplest loop there is: click to fill your bag, sell the bag, buy a better tool, click faster.
+
+The player's stats go in two places. `Coins` go in leaderstats, for everyone to see. `Strength`, `Bag` and `BagSize` are attributes on the player: the server sets them, and the player's own screen can read them.
+
+The click is a remote with **nothing in it**. The server knows how much a click is worth.
+
+```luau
+local bag, bagSize, strength = 8, 10, 5
+bag = math.min(bag + strength, bagSize) -- never fuller than full
+print(bag)
+```
+
+--- exercise
+Finish the server's side: a click adds `Strength` to `Bag`, never more than `BagSize`, and at most once every 0.2 seconds for each player.
+code:
+```luau
+--== Script in ServerScriptService called Clicks
+local Players = game:GetService("Players")
+local click = Instance.new("RemoteEvent")
+click.Name = "Click"
+click.Parent = game:GetService("ReplicatedStorage")
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+	player:SetAttribute("Strength", 1)
+	player:SetAttribute("Bag", 0)
+	player:SetAttribute("BagSize", 20)
+end)
+
+local last = {}
+click.OnServerEvent:Connect(function(player)
+	--< too soon after the last one? Stop. Otherwise fill the bag
+	local now = os.clock()
+	if last[player] and now - last[player] < 0.2 then
+		return
+	end
+	last[player] = now
+	local bag = player:GetAttribute("Bag") + player:GetAttribute("Strength")
+	player:SetAttribute("Bag", math.min(bag, player:GetAttribute("BagSize")))
+	-->
+end)
+Players.PlayerRemoving:Connect(function(player)
+	last[player] = nil
+end)
+--== LocalScript in StarterPlayerScripts called ClickButton
+local player = game:GetService("Players").LocalPlayer
+local click = game:GetService("ReplicatedStorage"):WaitForChild("Click")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local button = Instance.new("TextButton")
+button.Name = "ClickButton"
+button.AnchorPoint = Vector2.new(0.5, 0)
+button.Position = UDim2.new(0.5, 0, 0, 60)
+button.Size = UDim2.fromOffset(190, 60)
+button.BackgroundColor3 = Color3.fromRGB(230, 120, 60)
+button.TextColor3 = Color3.new(1, 1, 1)
+button.TextSize = 22
+button.Parent = gui
+Instance.new("UICorner", button)
+
+local function show()
+	button.Text = `Dig! {player:GetAttribute("Bag") or 0}/{player:GetAttribute("BagSize") or 0}`
+end
+player.AttributeChanged:Connect(show)
+show()
+button.Activated:Connect(function()
+	click:FireServer()
+end)
+```
+run: play
+check:
+```
+local a, click = __test.join("Ana"), game.ReplicatedStorage.Click
+task.wait(0.2)
+__test.fire(a, click)
+task.wait(0.05)
+check(a:GetAttribute("Bag") == 1, `One click with Strength 1 should put 1 in the bag. There's {a:GetAttribute("Bag")}.`)
+for i = 1, 30 do __test.fire(a, click) end
+task.wait(0.05)
+check(a:GetAttribute("Bag") <= 2, "30 clicks at the same moment all counted")
+a:SetAttribute("Strength", 15)
+for i = 1, 3 do task.wait(0.25) __test.fire(a, click) end
+task.wait(0.05)
+check(a:GetAttribute("Bag") == 20, `The bag holds 20, and has {a:GetAttribute("Bag")} in it`)
+__test.press(__test.gui("ClickButton"))
+check(__test.me():GetAttribute("Bag") == 1, "The button on screen doesn't work")
+```
+hint: os.clock() in last[player], and math.min(bag + strength, bagSize).
+
+=== lesson si-2 | intermediate | 2. Sell it
+A glowing ring on the ground: walk in with a bag, walk out with coins.
+
+A rebirth will multiply coins later, so leave room for that now: `Multiplier` is an attribute that starts at 1.
+
+```luau
+local bag, multiplier = 20, 1.5
+print(math.floor(bag * multiplier))
+```
+
+--- exercise
+Finish `sell`: the player gets `Bag` times `Multiplier` in coins (rounded down), and the bag is empty after that. With an empty bag, nothing happens.
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Selling
+local Players = game:GetService("Players")
+local ring = Instance.new("Part")
+ring.Name = "SellRing"
+ring.Shape = Enum.PartType.Cylinder
+ring.Size = Vector3.new(1, 14, 14)
+ring.CFrame = CFrame.new(30, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+ring.Color = Color3.fromRGB(250, 210, 80)
+ring.Material = Enum.Material.Neon
+ring.Anchored = true
+ring.Parent = workspace
+
+Players.PlayerAdded:Connect(function(player)
+	player:SetAttribute("Multiplier", 1)
+end)
+
+local function sell(player)
+	--< the bag turns into coins
+	local bag = player:GetAttribute("Bag") or 0
+	if bag <= 0 then
+		return
+	end
+	player:SetAttribute("Bag", 0)
+	player.leaderstats.Coins.Value += math.floor(bag * player:GetAttribute("Multiplier"))
+	-->
+end
+
+ring.Touched:Connect(function(hit)
+	local player = Players:GetPlayerFromCharacter(hit.Parent)
+	if player then
+		sell(player)
+	end
+end)
+```
+run: play
+check:
+```
+local me = __test.me()
+me:SetAttribute("Bag", 15)
+me:SetAttribute("Multiplier", 1.5)
+me.Character:PivotTo(CFrame.new(30, 5, 0))
+task.wait(1)
+check(me.leaderstats.Coins.Value == 22, `15 in the bag times 1.5 is 22 coins, rounded down. There are {me.leaderstats.Coins.Value}.`)
+check(me:GetAttribute("Bag") == 0, "The bag should be empty now")
+```
+hint: Read the bag, set it to 0, then add math.floor(bag * multiplier) to Coins.
+
+=== lesson si-3 | intermediate | 3. Better tools
+The list of tools goes in **ReplicatedStorage**, because the shop screen needs it too. That's fine: players may read the prices. They just can't change what the server uses.
+
+```luau
+local Tools = {
+	{ name = "Spoon", price = 0, strength = 1, bag = 20 },
+	{ name = "Shovel", price = 60, strength = 4, bag = 60 },
+}
+local owned = 1
+local next_ = Tools[owned + 1]
+print(next_.name, next_.price)
+```
+
+Tools are bought in order. So the server only has to remember **one number**: which one you have. And the message can be empty again: "buy the next one".
+
+--- exercise
+Finish `OnServerInvoke`: if there's a next tool and the player can pay for it, take the coins, call `give(player, number)` and return `true`. Otherwise return `false`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Tools
+return {
+	{ name = "Spoon", price = 0, strength = 1, bag = 20 },
+	{ name = "Shovel", price = 60, strength = 4, bag = 60 },
+	{ name = "Pickaxe", price = 400, strength = 15, bag = 250 },
+	{ name = "Drill", price = 2500, strength = 60, bag = 1200 },
+	{ name = "Digger", price = 15000, strength = 300, bag = 7000 },
+}
+--== Script in ServerScriptService called ToolShop
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Tools = require(ReplicatedStorage.Tools)
+local buyTool = Instance.new("RemoteFunction")
+buyTool.Name = "BuyTool"
+buyTool.Parent = ReplicatedStorage
+
+local function give(player, number)
+	local tool = Tools[number]
+	player:SetAttribute("Tool", number)
+	player:SetAttribute("Strength", tool.strength)
+	player:SetAttribute("BagSize", tool.bag)
+end
+Players.PlayerAdded:Connect(function(player)
+	give(player, 1)
+end)
+
+buyTool.OnServerInvoke = function(player)
+	--< look up the next tool, check the coins, take them, give the tool
+	local number = player:GetAttribute("Tool") + 1
+	local tool = Tools[number]
+	local coins = player.leaderstats.Coins
+	if not tool or coins.Value < tool.price then
+		return false
+	end
+	coins.Value -= tool.price
+	give(player, number)
+	return true
+	-->
+end
+```
+run: play
+check:
+```
+local a, buy = __test.join("Ana"), game.ReplicatedStorage.BuyTool
+task.wait(0.2)
+check(__test.fire(a, buy) == false, "Without coins it should return false")
+check(a:GetAttribute("Tool") == 1, "A tool was given away for free")
+a.leaderstats.Coins.Value = 500
+check(__test.fire(a, buy) == true, "With 500 coins, buying the Shovel (60) should return true")
+check(a.leaderstats.Coins.Value == 440, `500 minus 60 is 440. There are {a.leaderstats.Coins.Value} coins.`)
+check(a:GetAttribute("Strength") == 4 and a:GetAttribute("BagSize") == 60, "Use give(player, number), so the strength and the bag change")
+a.leaderstats.Coins.Value = 1000000
+for i = 1, 3 do __test.fire(a, buy) end
+local ok, r = pcall(__test.fire, a, buy)
+check(ok and r == false, "After the last tool there's nothing left to buy, so return false")
+```
+hint: Tools[player:GetAttribute("Tool") + 1] is the next one, or nil after the last.
+
+=== lesson si-4 | intermediate | 4. The shop window
+The screen reads the same `Tools` module as the server. Change a price in one place, and both know.
+
+The button shows the next tool, and its price. If the server says no, it shakes for a moment. If yes, the attributes change by themselves, and the button follows.
+
+```luau
+local Tools = { { name = "Spoon" }, { name = "Shovel", price = 60 } }
+local function label(owned)
+	local tool = Tools[owned + 1]
+	return if tool then `{tool.name}: {tool.price} coins` else "Best tool!"
+end
+print(label(1))
+print(label(2))
+```
+
+--- exercise
+Finish `show`: the button's text is the next tool and its price, like `Shovel: 60 coins`, or `Best tool!` when there's nothing left.
+builds on: last
+code:
+```luau
+--== LocalScript in StarterPlayerScripts called ShopWindow
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = game:GetService("Players").LocalPlayer
+local Tools = require(ReplicatedStorage:WaitForChild("Tools"))
+local buyTool = ReplicatedStorage:WaitForChild("BuyTool")
+
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local button = Instance.new("TextButton")
+button.Name = "UpgradeButton"
+button.AnchorPoint = Vector2.new(0.5, 0)
+button.Position = UDim2.new(0.5, 0, 0, 128)
+button.Size = UDim2.fromOffset(190, 44)
+button.BackgroundColor3 = Color3.fromRGB(60, 120, 180)
+button.TextColor3 = Color3.new(1, 1, 1)
+button.TextSize = 18
+button.Parent = gui
+Instance.new("UICorner", button)
+
+local function show()
+	local owned = player:GetAttribute("Tool") or 1
+	--< the next tool and its price, or "Best tool!"
+	local tool = Tools[owned + 1]
+	button.Text = if tool then `{tool.name}: {tool.price} coins` else "Best tool!"
+	-->
+end
+player:GetAttributeChangedSignal("Tool"):Connect(show)
+show()
+
+button.Activated:Connect(function()
+	if not buyTool:InvokeServer() then
+		for _, x in { -6, 6, -3, 0 } do
+			button.Position = UDim2.new(0.5, x, 0, 128)
+			task.wait(0.04)
+		end
+	end
+end)
+```
+run: play
+check:
+```
+local me, b = __test.me(), __test.gui("UpgradeButton")
+check(b.Text == "Shovel: 60 coins", `At the start it should say "Shovel: 60 coins". It says "{b.Text}".`)
+me.leaderstats.Coins.Value = 100
+__test.press(b)
+task.wait(0.1)
+check(me:GetAttribute("Tool") == 2, "Pressing the button didn't buy the shovel")
+check(b.Text == "Pickaxe: 400 coins", `After that it should say "Pickaxe: 400 coins". It says "{b.Text}".`)
+me:SetAttribute("Tool", 5)
+task.wait(0.1)
+check(b.Text == "Best tool!", `With the last tool it should say "Best tool!". It says "{b.Text}".`)
+```
+hint: Tools[owned + 1] can be nil. Use an if expression.
+
+=== lesson si-5 | intermediate | 5. Locked areas
+New areas give people something to look forward to: they can **see** the snow behind the gate long before they can go there.
+
+The gate has a price. Pay once, and it lets you through. But a part on the server is solid for everybody or nobody. So the server remembers who paid, and each player's own device opens its own gate. That's one of the few times when "only on my screen" is just what you want.
+
+And a cheater who opens the gate anyway? The digging spot behind it checks on the server too. (That's what the area's bonus uses.)
+
+```luau
+local areas = { Snow = 500, Lava = 5000 }
+local unlocked = { Snow = true }
+for name, price in areas do
+	print(name, if unlocked[name] then "open" else price)
+end
+```
+
+--- exercise
+Finish `unlock`: if the player hasn't opened this area yet and has enough coins, take the price and set the attribute `Area_` plus the name to true.
+builds on: last
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Areas
+return {
+	{ name = "Snow", price = 500, at = Vector3.new(0, 0, -80), color = Color3.fromRGB(230, 240, 255) },
+	{ name = "Lava", price = 5000, at = Vector3.new(0, 0, -150), color = Color3.fromRGB(240, 110, 50) },
+}
+--== Script in ServerScriptService called Gates
+local Players = game:GetService("Players")
+local Areas = require(game:GetService("ReplicatedStorage").Areas)
+
+local function unlock(player, area)
+	local key = "Area_" .. area.name
+	--< not open yet, and enough coins? Pay and open
+	local coins = player.leaderstats.Coins
+	if player:GetAttribute(key) or coins.Value < area.price then
+		return
+	end
+	coins.Value -= area.price
+	player:SetAttribute(key, true)
+	-->
+end
+
+for _, area in Areas do
+	local ground = Instance.new("Part")
+	ground.Name = area.name
+	ground.Anchored = true
+	ground.Size = Vector3.new(60, 1, 50)
+	ground.Position = area.at + Vector3.new(0, 0.2, 0)
+	ground.Color = area.color
+	ground.Parent = workspace
+	local gate = Instance.new("Part")
+	gate.Name = "Gate" .. area.name
+	gate.Anchored = true
+	gate.Size = Vector3.new(60, 14, 1)
+	gate.Position = area.at + Vector3.new(0, 7, 26)
+	gate.Color = area.color
+	gate.Transparency = 0.4
+	gate.Parent = workspace
+	gate.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if player then
+			unlock(player, area)
+		end
+	end)
+end
+--== LocalScript in StarterPlayerScripts called OpenGates
+local player = game:GetService("Players").LocalPlayer
+local Areas = require(game:GetService("ReplicatedStorage"):WaitForChild("Areas"))
+for _, area in Areas do
+	local gate = workspace:WaitForChild("Gate" .. area.name)
+	local function show()
+		local open = player:GetAttribute("Area_" .. area.name) == true
+		gate.CanCollide = not open
+		gate.Transparency = if open then 0.9 else 0.4
+	end
+	player:GetAttributeChangedSignal("Area_" .. area.name):Connect(show)
+	show()
+end
+```
+run: play
+check:
+```
+local me, gate = __test.me(), workspace.GateSnow
+local coins = me.leaderstats.Coins
+local function bump() me.Character:PivotTo(CFrame.new(0, 5, gate.Position.Z + 0.5)) task.wait(0.6) me.Character:PivotTo(CFrame.new(0, 5, 10)) task.wait(0.3) end
+coins.Value = 100
+bump()
+check(not me:GetAttribute("Area_Snow"), "The gate opened for 100 coins. It costs 500.")
+coins.Value = 1200
+bump()
+check(me:GetAttribute("Area_Snow") == true, "With enough coins, the attribute Area_Snow should become true")
+check(coins.Value == 700, `The price is 500, once. 1200 coins became {coins.Value}.`)
+bump()
+check(coins.Value == 700, "They had to pay again for a gate that's already open")
+check(not gate.CanCollide, "The gate is still solid")
+```
+hint: Stop if player:GetAttribute(key) is already true or there aren't enough coins.
+
+=== lesson si-6 | advanced | 6. Rebirth
+Sooner or later the numbers are huge and nothing is exciting. Rebirth fixes that: give up **everything** and get a permanent bonus. Every simulator has it, because it works.
+
+Each one costs more than the last, or the tenth would take a minute:
+
+```luau
+local function cost(rebirths)
+	return 1000 * 3 ^ rebirths
+end
+print(cost(0), cost(1), cost(2))
+```
+
+Saving belongs with it. This is the shape you know by now: load, save on leaving, never save what didn't load.
+
+--- exercise
+Finish `rebirth`: with fewer coins than `cost(rebirths)`, return `false`. Otherwise add 1 to `Rebirths`, set coins to 0, the bag to 0 and the tool to 1 (with `give`), set `Multiplier` to 1 plus half of the rebirths, and return `true`.
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Rebirths
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Tools = require(ReplicatedStorage:WaitForChild("Tools"))
+local store = game:GetService("DataStoreService"):GetDataStore("Digging")
+local remote = Instance.new("RemoteFunction")
+remote.Name = "Rebirth"
+remote.Parent = ReplicatedStorage
+local loaded = {}
+
+local function cost(rebirths)
+	return 1000 * 3 ^ rebirths
+end
+local function give(player, number)
+	local tool = Tools[number]
+	player:SetAttribute("Tool", number)
+	player:SetAttribute("Strength", tool.strength)
+	player:SetAttribute("BagSize", tool.bag)
+end
+
+local function rebirth(player)
+	local coins = player.leaderstats.Coins
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	--< enough coins? Start again, with a bigger multiplier
+	if coins.Value < cost(rebirths) then
+		return false
+	end
+	rebirths += 1
+	player:SetAttribute("Rebirths", rebirths)
+	coins.Value = 0
+	player:SetAttribute("Bag", 0)
+	give(player, 1)
+	player:SetAttribute("Multiplier", 1 + rebirths * 0.5)
+	return true
+	-->
+end
+remote.OnServerInvoke = rebirth
+
+local function save(player)
+	if loaded[player] then
+		pcall(store.SetAsync, store, "Player_" .. player.UserId, {
+			coins = player.leaderstats.Coins.Value,
+			tool = player:GetAttribute("Tool"),
+			rebirths = player:GetAttribute("Rebirths") or 0,
+		})
+	end
+end
+Players.PlayerAdded:Connect(function(player)
+	local coins = player:WaitForChild("leaderstats"):WaitForChild("Coins")
+	local ok, data = pcall(store.GetAsync, store, "Player_" .. player.UserId)
+	if ok and data then
+		coins.Value = data.coins
+		give(player, data.tool)
+		player:SetAttribute("Rebirths", data.rebirths)
+		player:SetAttribute("Multiplier", 1 + data.rebirths * 0.5)
+	end
+	loaded[player] = ok
+end)
+Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	loaded[player] = nil
+end)
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		save(player)
+	end
+end)
+--== LocalScript in StarterPlayerScripts called RebirthButton
+local player = game:GetService("Players").LocalPlayer
+local rebirth = game:GetService("ReplicatedStorage"):WaitForChild("Rebirth")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local button = Instance.new("TextButton")
+button.Name = "RebirthButton"
+button.AnchorPoint = Vector2.new(0.5, 0)
+button.Position = UDim2.new(0.5, 0, 0, 180)
+button.Size = UDim2.fromOffset(190, 36)
+button.BackgroundColor3 = Color3.fromRGB(140, 80, 170)
+button.TextColor3 = Color3.new(1, 1, 1)
+button.TextSize = 16
+button.Parent = gui
+Instance.new("UICorner", button)
+local function show()
+	button.Text = `Rebirth: {1000 * 3 ^ (player:GetAttribute("Rebirths") or 0)} coins`
+end
+player:GetAttributeChangedSignal("Rebirths"):Connect(show)
+show()
+button.Activated:Connect(function()
+	rebirth:InvokeServer()
+end)
+```
+run: play
+check:
+```
+local a, r = __test.join("Ana"), game.ReplicatedStorage.Rebirth
+task.wait(0.3)
+local coins = a.leaderstats.Coins
+coins.Value = 900
+check(__test.fire(a, r) == false and coins.Value == 900, "900 coins aren't enough for the first rebirth")
+coins.Value = 1500
+a:SetAttribute("Tool", 3)
+a:SetAttribute("Strength", 15)
+a:SetAttribute("Bag", 40)
+check(__test.fire(a, r) == true, "1500 coins are enough, so it should return true")
+check(coins.Value == 0 and a:GetAttribute("Bag") == 0, "Coins and bag should start again at 0")
+check(a:GetAttribute("Tool") == 1 and a:GetAttribute("Strength") == 1, "They should have the first tool again")
+check(a:GetAttribute("Multiplier") == 1.5, `After one rebirth the multiplier is 1.5. It's {a:GetAttribute("Multiplier")}.`)
+coins.Value = 2000
+check(__test.fire(a, r) == false, "The second rebirth costs 3000")
+```
+hint: rebirths += 1 first, and then 1 + rebirths * 0.5.
+
+--- quiz
+? Why does every rebirth cost more?
+* Because the bonus makes coins come in faster each time
+- To make players pay Robux
+- Roblox requires it
+! Otherwise the game would get shorter instead of longer.

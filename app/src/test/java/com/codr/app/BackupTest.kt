@@ -23,7 +23,7 @@ class BackupTest {
     @Test fun roundTrip() {
         val progress = Progress(ctx)
         val store = ProjectStore(ctx)
-        progress.complete("luau-output", "luau")
+        progress.complete("lu-print", "luau")
         progress.addXp(40)
         progress.saveDraft("play_luau", "print(\"hé\")")
         val p = Project.blank("Obby", "print(1)")
@@ -38,7 +38,7 @@ class BackupTest {
 
         assertEquals(1, Backup.restore(text, progress, store))
         assertEquals(40, progress.xp)
-        assertTrue(progress.isDone("luau-output"))
+        assertTrue(progress.isDone("lu-print"))
         assertEquals(listOf("luau"), progress.recent)
         assertEquals("print(\"hé\")", progress.draft("play_luau"))
         assertEquals("Obby", store.load(p.id)!!.name)

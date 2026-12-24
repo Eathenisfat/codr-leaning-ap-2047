@@ -7,7 +7,7 @@ Not published anywhere; build it yourself and sideload the APK.
 
 | Language | Lessons | Runs on the phone? |
 |---|---|---|
-| Luau (Roblox) | 17 | Yes: real Luau 0.751 plus a small Roblox-style API (Instance, Vector3, CFrame, task, events, TweenService) |
+| Luau (Roblox) | 184 | Yes: real Luau 0.751 plus a Roblox API that knows every class and enum |
 | Python | 14 | Yes: Python 3.13 through Chaquopy |
 | JavaScript | 12 | Yes: the phone's built-in JavaScript engine (Android System WebView), in a worker that can be stopped |
 | HTML & CSS | 10 | Yes: live preview |
@@ -16,10 +16,15 @@ Not published anywhere; build it yourself and sideload the APK.
 | C# | 8 | No, reading and quizzes |
 
 - Beginner, intermediate and advanced lessons per language, each with an exercise that gets checked and/or a short quiz
-- A 9-question placement quiz per language that suggests where to start
+- The Luau course covers the whole language, every library function and Roblox from the first lesson, and ends with
+  six games built step by step: an obby, a tycoon, a simulator, a round-based game, a pet game and a shop that saves
+- Lessons can hold several scripts (server, client, modules), with the server and the client kept apart as in Roblox
+- A reference of the whole Roblox API: every class, property, method, event and enum, offline
+- A placement quiz per language that suggests where to start
 - Daily streak (any finished lesson, passed exercise or placement quiz counts)
 - Playground for every runnable language, with a symbol bar for phone keyboards
-- 3D Workspace: run Luau scripts that build parts in a 3D view with simple physics and `Touched` events,
+- 3D Workspace: run Luau scripts that build parts in a 3D view with physics (Jolt), constraints and `Touched` events,
+  particles, sound, terrain and meshes,
   then export to a Roblox place file (`.rbxlx`) or publish straight to one of your Roblox games through Open Cloud
 - Play mode in the 3D Workspace: walk around your build as a blocky character (thumbstick + jump). Scripts see a
   `Player`, a character `Model` with a `Humanoid` (Health, WalkSpeed, JumpPower, Died) and body parts, so kill bricks,
@@ -27,7 +32,7 @@ Not published anywhere; build it yourself and sideload the APK.
   after `Players.RespawnTime`
 - Projects in the 3D Workspace: an Explorer like Roblox Studio's, many scripts per game (Script, LocalScript,
   ModuleScript with `require`), everything saved automatically. Open `.rbxl`/`.rbxlx` files saved from Roblox Studio
-  (parts, scripts, GUIs and values load; meshes show as blocks, terrain isn't shown) and export whole projects back
+  (what couldn't be loaded is listed afterwards) and export whole projects back
 - Roblox features for making real games: ScreenGuis (Frame, TextLabel, TextButton), leaderstats, ClickDetector,
   ProximityPrompt, RemoteEvent/RemoteFunction, Bindables, DataStoreService (saved on the phone per project),
   CollectionService tags, `workspace:Raycast`, TweenService, Players and characters
@@ -37,10 +42,11 @@ Not published anywhere; build it yourself and sideload the APK.
 - Ask Bit in the 3D Workspace: Claude reads and edits your project and runs it, using your API key
 - An MCP server (Settings → Connect Claude) so Claude Desktop or Claude Code on the same Wi-Fi can build in the
   workspace, plus an experimental public tunnel for claude.ai connectors
+- A backup file with all progress and projects (Settings → Progress)
 - Light and dark theme follow the phone setting
 
-All languages ship inside the APK; "Install" in the app sets a language up on the phone and tests it.
-Nothing needs the internet except publishing to Roblox.
+All languages ship inside the APK. The internet is only needed for publishing to Roblox, Claude, and pictures,
+sounds and meshes that a project loads from Roblox by id.
 
 ## Building
 
@@ -51,12 +57,13 @@ and Python 3.13 on the build machine (Chaquopy uses it to compile the Python fil
 ./gradlew assembleRelease
 ```
 
-The APK lands in `app/build/outputs/apk/release/`. Release builds are signed with the debug key,
-which is fine for installing on your own phone.
+The APK lands in `app/build/outputs/apk/release/`. Builds are signed with the key in
+`signing/`, so a new APK installs over the last one, wherever it was built. That key is public: anyone could sign an
+app that installs over yours, so only install APKs from someone you trust.
 
 ## Course content
 
-Lessons are written in `content/*.txt` (format described at the top of `tools/build_content.py`).
+Lessons are written in `content/*.txt`, or a folder of files such as `content/luau/` (format described at the top of `tools/build_content.py`).
 After editing, regenerate the JSON and check every exercise solution still passes:
 
 ```
@@ -64,13 +71,28 @@ cmake -S tools/luau_host -B /tmp/luauhost -G Ninja && ninja -C /tmp/luauhost
 CODR_LUAU_HOST=/tmp/luauhost/codr_luau_host python3 tools/build_content.py --verify
 ```
 
-## Screenshots of the UI without a phone
+Lesson ids (or how they start) after `--verify` check only those.
+
+The runtime's own tests, and every example in the API reference:
 
 ```
-./gradlew :app:testDebugUnitTest
+CODR_LUAU_HOST=/tmp/luauhost/codr_luau_host tools/check.sh
 ```
 
-Renders the main screens with Robolectric into `app/build/screens/`.
+The API data in the app comes from Roblox's API dump, rbx-dom and creator-docs through
+`tools/build_api.py api.json rbxdom.json path/to/creator-docs`.
+
+## Tests, and screenshots of the UI without a phone
+
+```
+CODR_NATIVE=/tmp/luauhost CODR_GLES=/lib/x86_64-linux-gnu ./gradlew :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest --tests '*ProjectRunTest*'
+```
+
+Renders the main screens with Robolectric into `app/build/screens/`. `CODR_NATIVE` is the folder with `libcodrluau.so`,
+and `CODR_GLES` the one with OpenGL ES (Mesa: `libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri`); without them the
+tests that run Luau or draw in 3D are skipped. Give the second command the same variables: `ProjectRunTest` needs to
+run by itself, because the library can only be loaded once.
 
 ## Publishing to Roblox
 
@@ -82,4 +104,6 @@ The steps are in the app under Settings → Publish to Roblox. Publishing replac
 
 Luau: MIT (`app/src/main/cpp/luau/LICENSE.txt`). zstd: BSD (`app/src/main/cpp/zstd/LICENSE`).
 JetBrains Mono and Nunito: SIL OFL (`licenses/`). Test place files from rbx-test-files: MIT.
+Jolt Physics: MIT. rbx-dom (property data): MIT. Roblox creator-docs: text CC BY 4.0, code MIT; descriptions in the API
+reference come from there, shortened. rbx_mesh (mesh format): MIT/Apache.
 Chaquopy: MIT. Codr is not affiliated with Roblox.

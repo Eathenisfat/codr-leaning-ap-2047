@@ -37,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.codr.app.run.OutKind
@@ -85,10 +83,10 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
     val runnable = state.courses.index.filter { it.runnable }
     var language by rememberSaveable { mutableStateOf(initialLanguage ?: state.progress.recent.firstOrNull { r -> runnable.any { it.language == r } } ?: "luau") }
     val draftKey = "play_$language"
-    var code by remember(language) {
+    val code = remember(language) {
         val text = if (language == initialLanguage && initialCode != null) initialCode
         else state.progress.draft(draftKey) ?: starterCode[language] ?: ""
-        mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+        EditedCode(text)
     }
     var input by rememberSaveable { mutableStateOf("") }
     var showInput by rememberSaveable { mutableStateOf(false) }
@@ -116,17 +114,7 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CodeEditor(
-                value = code,
-                onValueChange = {
-                    code = it
-                    state.progress.saveDraft(draftKey, it.text)
-                },
-                language = language,
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 14,
-            )
-            SymbolBar(onInsert = { code = code.insert(it) }, modifier = Modifier.clip(RoundedCornerShape(6.dp)))
+            EditedCodeView(code, language, minLines = 14) { state.progress.saveDraft(draftKey, it) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val runner = state.runners.forLanguage(language)
                 Button(onClick = {
@@ -159,7 +147,7 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = {
                     val s = starterCode[language] ?: ""
-                    code = TextFieldValue(s, TextRange(s.length))
+                    code.set(s)
                     state.progress.saveDraft(draftKey, s)
                     output.clear()
                 }) { Text("Reset") }

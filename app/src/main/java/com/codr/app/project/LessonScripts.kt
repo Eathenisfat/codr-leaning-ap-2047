@@ -36,6 +36,28 @@ object LessonScripts {
         return out
     }
 
+    /** Each script's `--==` line (null when there's only one, without a line) and its code. Joining them gives [code] back. */
+    fun pieces(code: String): List<Pair<String?, String>> {
+        if (!code.startsWith("--== ")) return listOf(null to code)
+        val starts = Regex("^--== .*$", RegexOption.MULTILINE).findAll(code).map { it.range.first }.toList()
+        return starts.mapIndexed { i, from ->
+            val piece = if (i + 1 < starts.size) code.substring(from, starts[i + 1] - 1) else code.substring(from)
+            piece.substringBefore('\n') to piece.substringAfter('\n', "")
+        }
+    }
+
+    /** The scripts in [solution] that aren't the same in [starter]: the ones with something to do. */
+    fun changed(starter: String, solution: String): List<Int> {
+        val old = pieces(starter).toMap()
+        return pieces(solution).mapIndexedNotNull { i, (head, body) -> i.takeIf { old[head]?.trimEnd() != body.trimEnd() } }
+    }
+
+    fun title(headLine: String) = split("$headLine\n").firstOrNull()?.name ?: "Script"
+
+    fun describe(headLine: String) = split("$headLine\n").firstOrNull()?.let {
+        if (it.kind == "Exploiter") "A cheating player's script" else "${it.kind} in ${it.place}"
+    } ?: ""
+
     /** Puts the scripts in a project's tree. */
     fun place(code: String, roots: MutableList<Node>) {
         for (s in split(code)) {

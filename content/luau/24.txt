@@ -1,0 +1,654 @@
+=== unit Build a pet game | Eggs, luck, and something cute that follows you
+
+=== lesson pe-1 | intermediate | 1. Eggs and luck
+An egg is a list of pets with **weights**. A pet with weight 60 is twice as likely as one with 30. The weights don't have to add up to 100, so you can add a pet later without changing the rest.
+
+Drawing one works like a raffle: add up all the weights, pick a random number below the total, and walk through the list until you've passed it.
+
+```luau
+local pets = { { name = "Dog", weight = 60 }, { name = "Cat", weight = 30 }, { name = "Dragon", weight = 10 } }
+local roll = 75 -- out of 100
+for _, pet in pets do
+	roll -= pet.weight
+	if roll < 0 then
+		print(pet.name)
+		break
+	end
+end
+```
+
+--- exercise
+Finish `Eggs.pick(egg, roll)`. `roll` goes from 0 up to (not including) the total weight. Walk through the list and return the **name** of the pet it lands on.
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Pets
+return {
+	Dog = { color = Color3.fromRGB(180, 130, 80), power = 1 },
+	Cat = { color = Color3.fromRGB(230, 160, 90), power = 2 },
+	Fox = { color = Color3.fromRGB(230, 100, 40), power = 5 },
+	Dragon = { color = Color3.fromRGB(190, 40, 60), power = 25 },
+}
+--== ModuleScript in ReplicatedStorage called Eggs
+local Eggs = {}
+Eggs.list = {
+	Forest = { price = 50, pets = {
+		{ name = "Dog", weight = 60 },
+		{ name = "Cat", weight = 30 },
+		{ name = "Fox", weight = 9 },
+		{ name = "Dragon", weight = 1 },
+	} },
+}
+
+function Eggs.total(egg)
+	local total = 0
+	for _, pet in egg.pets do
+		total += pet.weight
+	end
+	return total
+end
+
+function Eggs.pick(egg, roll)
+	--< take each weight off the roll, until it drops below 0
+	for _, pet in egg.pets do
+		roll -= pet.weight
+		if roll < 0 then
+			return pet.name
+		end
+	end
+	return egg.pets[#egg.pets].name
+	-->
+end
+
+return Eggs
+--== Script in ServerScriptService called Try
+local Eggs = require(game:GetService("ReplicatedStorage").Eggs)
+local forest = Eggs.list.Forest
+local count = {}
+for i = 1, 1000 do
+	local name = Eggs.pick(forest, math.random() * Eggs.total(forest)) or "nothing"
+	count[name] = (count[name] or 0) + 1
+end
+for name, n in count do
+	print(name, n)
+end
+```
+run: play
+check after 0.2:
+```
+local Eggs = require(game.ReplicatedStorage.Eggs)
+local f = Eggs.list.Forest
+for _, t in { { 0, "Dog" }, { 59.9, "Dog" }, { 60, "Cat" }, { 89.9, "Cat" }, { 90, "Fox" }, { 98.5, "Fox" }, { 99, "Dragon" }, { 99.99, "Dragon" } } do
+check(Eggs.pick(f, t[1]) == t[2], `A roll of {t[1]} should be {t[2]}. It gave {Eggs.pick(f, t[1])}.`)
+end
+check(Eggs.pick({ pets = { { name = "A", weight = 1 }, { name = "B", weight = 3 } } }, 2) == "B", "It should work for any egg, also when the weights don't add up to 100")
+```
+hint: roll -= pet.weight, and if roll < 0 then return pet.name.
+
+=== lesson pe-2 | intermediate | 2. Hatching on the server
+Who decides what comes out of the egg? The server, always. The screen only asks "I'd like to open the Forest egg".
+
+Every pet a player owns gets its **own id**. Without that, you can't tell two dogs apart, and "equip my dog" could mean either. `HttpService:GenerateGUID` makes ids that never repeat.
+
+```luau
+local HttpService = game:GetService("HttpService")
+local inventory = {}
+inventory[HttpService:GenerateGUID(false)] = { name = "Dog" }
+inventory[HttpService:GenerateGUID(false)] = { name = "Dog" }
+local n = 0
+for id, pet in inventory do
+	n += 1
+end
+print(n)
+```
+
+--- exercise
+Finish the server's answer to `Hatch`. Check that the egg exists and there are enough coins (else return `nil`). Take the price, pick a pet, add it with `Inventory.add(player, name)`, and return the pet's name.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Inventory
+local HttpService = game:GetService("HttpService")
+local Inventory = {}
+local pets = {} -- player -> { id = { name = ... } }
+
+function Inventory.of(player)
+	pets[player] = pets[player] or {}
+	return pets[player]
+end
+
+function Inventory.add(player, name)
+	local id = HttpService:GenerateGUID(false)
+	Inventory.of(player)[id] = { name = name }
+	return id
+end
+
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	task.wait(5) -- after everything has been saved
+	pets[player] = nil
+end)
+
+return Inventory
+--== Script in ServerScriptService called Hatching
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Eggs = require(ReplicatedStorage.Eggs)
+local Inventory = require(script.Parent.Inventory)
+local hatch = Instance.new("RemoteFunction")
+hatch.Name = "Hatch"
+hatch.Parent = ReplicatedStorage
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Value = 200
+	coins.Parent = leaderstats
+	leaderstats.Parent = player
+end)
+
+hatch.OnServerInvoke = function(player, eggName)
+	local egg = type(eggName) == "string" and Eggs.list[eggName]
+	--< check, pay, pick, add, and return the name
+	local coins = player.leaderstats.Coins
+	if not egg or coins.Value < egg.price then
+		return nil
+	end
+	coins.Value -= egg.price
+	local name = Eggs.pick(egg, math.random() * Eggs.total(egg))
+	Inventory.add(player, name)
+	return name
+	-->
+end
+```
+run: play
+check:
+```
+local Inventory, hatch, a = require(game.ServerScriptService.Inventory), game.ReplicatedStorage.Hatch, __test.join("Ana")
+local Pets = require(game.ReplicatedStorage.Pets)
+task.wait(0.2)
+local function count() local n = 0 for _ in Inventory.of(a) do n += 1 end return n end
+local name = __test.fire(a, hatch, "Forest")
+check(name and Pets[name], `It should return the name of a pet. It returned {name}.`)
+check(a.leaderstats.Coins.Value == 150, `The egg costs 50. 200 coins became {a.leaderstats.Coins.Value}.`)
+check(count() == 1, "The pet isn't in the inventory")
+for i = 1, 5 do __test.fire(a, hatch, "Forest") end
+check(count() == 4 and a.leaderstats.Coins.Value == 0, "200 coins are good for four eggs, no more")
+a.leaderstats.Coins.Value = 500
+for _, bad in { "Golden", 5, true } do
+local ok, r = pcall(__test.fire, a, hatch, bad)
+check(ok and r == nil, `Asking for the egg {bad} should return nil`)
+end
+check(a.leaderstats.Coins.Value == 500, "They paid for an egg that doesn't exist")
+```
+hint: Eggs.pick(egg, math.random() * Eggs.total(egg)) gives the name.
+
+=== lesson pe-3 | intermediate | 3. It follows you
+A pet floats behind its owner's shoulder. Two ways to do that:
+
+- Setting its CFrame every frame. That looks stiff, like it's glued on.
+- `AlignPosition` and `AlignOrientation`: they **pull** it to its place. It lags behind a little when you run, and that's what makes it look alive.
+
+The spot to go to is an attachment on the character. It turns with you, so the pet stays behind you.
+
+```luau 3d
+local target = Instance.new("Part")
+target.Anchored = true
+target.Position = Vector3.new(0, 5, 0)
+target.Parent = workspace
+local pet = Instance.new("Part")
+pet.Size = Vector3.new(2, 2, 2)
+pet.Position = Vector3.new(10, 5, 0)
+pet.CanCollide = false
+pet.Parent = workspace
+
+local align = Instance.new("AlignPosition")
+align.Attachment0 = Instance.new("Attachment", pet)
+align.Attachment1 = Instance.new("Attachment", target)
+align.Responsiveness = 15
+align.MaxForce = 1e6
+align.Parent = pet
+for i = 1, 6 do
+	target.Position = Vector3.new(math.random(-15, 15), 5, math.random(-15, 15))
+	task.wait(1)
+end
+```
+
+--- exercise
+Finish `Follow.start(character, name)`: connect the pet to the character with an `AlignPosition` from `petSpot` to `ownerSpot`, with a `Responsiveness` of 15 and a `MaxForce` of 1e6, inside the pet. (Turning along is done.)
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Follow
+local Pets = require(game:GetService("ReplicatedStorage").Pets)
+local Follow = {}
+
+function Follow.start(character, name)
+	local root = character:WaitForChild("HumanoidRootPart")
+	local pet = Instance.new("Part")
+	pet.Name = "Pet"
+	pet.Size = Vector3.new(2, 2, 2)
+	pet.Color = Pets[name].color
+	pet.CanCollide = false
+	pet.Massless = true
+	pet.CFrame = root.CFrame * CFrame.new(3, 1, 4)
+	local petSpot = Instance.new("Attachment", pet)
+	local ownerSpot = Instance.new("Attachment")
+	ownerSpot.Name = "PetSpot"
+	ownerSpot.Position = Vector3.new(3, 1, 4) -- right, up, behind
+	ownerSpot.Parent = root
+
+	--< pull the pet to its spot
+	local align = Instance.new("AlignPosition")
+	align.Attachment0 = petSpot
+	align.Attachment1 = ownerSpot
+	align.Responsiveness = 15
+	align.MaxForce = 1e6
+	align.Parent = pet
+	-->
+	local turn = Instance.new("AlignOrientation")
+	turn.Attachment0 = petSpot
+	turn.Attachment1 = ownerSpot
+	turn.Responsiveness = 15
+	turn.MaxTorque = 1e6
+	turn.Parent = pet
+
+	for _, x in { -0.5, 0.5 } do -- two eyes
+		local eye = Instance.new("Part")
+		eye.Shape = Enum.PartType.Ball
+		eye.Size = Vector3.new(0.4, 0.4, 0.4)
+		eye.Color = Color3.new(0, 0, 0)
+		eye.CanCollide = false
+		eye.Massless = true
+		eye.CFrame = pet.CFrame * CFrame.new(x, 0.4, -1)
+		eye.Parent = pet
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = pet, eye
+		weld.Parent = eye
+	end
+	pet.Parent = character
+	return pet
+end
+
+function Follow.stop(character)
+	local pet = character:FindFirstChild("Pet")
+	if pet then
+		pet:Destroy()
+	end
+	local spot = character.PrimaryPart and character.PrimaryPart:FindFirstChild("PetSpot")
+	if spot then
+		spot:Destroy()
+	end
+end
+
+return Follow
+```
+run: play
+check after 0.5:
+```
+local Follow, me = require(game.ServerScriptService.Follow), __test.me()
+local pet = Follow.start(me.Character, "Cat")
+local align = pet:FindFirstChildOfClass("AlignPosition")
+check(align, "There's no AlignPosition in the pet")
+check(align.Attachment0 and align.Attachment0.Parent == pet, "Attachment0 is the end that gets pulled: petSpot")
+check(align.Attachment1 and align.Attachment1.Name == "PetSpot", "Attachment1 is where it goes: ownerSpot")
+me.Character:PivotTo(CFrame.new(25, 4, 0))
+task.wait(2.5)
+local d = (pet.Position - me.Character:GetPivot().Position).Magnitude
+check(d < 8, `The owner moved, and the pet stayed {math.round(d)} studs behind`)
+Follow.stop(me.Character)
+check(not me.Character:FindFirstChild("Pet"), "Follow.stop should still work")
+```
+hint: Instance.new("AlignPosition"), with Attachment0 = petSpot and Attachment1 = ownerSpot. Don't forget Parent = pet.
+
+=== lesson pe-4 | intermediate | 4. Choosing a pet
+Owning a pet and wearing it are two things. The player sends the **id** of the pet they want out, and the server looks it up in **that player's** inventory. An id that belongs to somebody else simply isn't there. No extra check needed.
+
+The equipped pet makes coins worth more. That's what players collect them for. Its `power` comes out of `Pets`, not out of the message.
+
+```luau
+local inventory = { a1 = { name = "Dog" }, b2 = { name = "Fox" } }
+print(inventory["b2"] and inventory["b2"].name)
+print(inventory["not-mine"])
+```
+
+--- exercise
+Finish the server's side of `Equip`: if the player owns a pet with that id, set the attribute `Equipped` to the id and `Power` to the pet's power, and show it with `showPet(player)`.
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Equipping
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Pets = require(ReplicatedStorage.Pets)
+local Inventory = require(script.Parent.Inventory)
+local Follow = require(script.Parent.Follow)
+local equip = Instance.new("RemoteEvent")
+equip.Name = "Equip"
+equip.Parent = ReplicatedStorage
+local getPets = Instance.new("RemoteFunction")
+getPets.Name = "GetPets"
+getPets.Parent = ReplicatedStorage
+getPets.OnServerInvoke = function(player)
+	return Inventory.of(player)
+end
+
+local function showPet(player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	Follow.stop(character)
+	local pet = Inventory.of(player)[player:GetAttribute("Equipped") or ""]
+	if pet then
+		Follow.start(character, pet.name)
+	end
+end
+
+equip.OnServerEvent:Connect(function(player, id)
+	--< is it one of theirs? Then take it out
+	local pet = type(id) == "string" and Inventory.of(player)[id]
+	if not pet then
+		return
+	end
+	player:SetAttribute("Equipped", id)
+	player:SetAttribute("Power", Pets[pet.name].power)
+	showPet(player)
+	-->
+end)
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function()
+		task.wait(0.1)
+		showPet(player)
+	end)
+end)
+```
+run: play
+check:
+```
+local Inventory, equip = require(game.ServerScriptService.Inventory), game.ReplicatedStorage.Equip
+local a, b = __test.join("Ana"), __test.join("Ben")
+task.wait(0.3)
+local fox, dog = Inventory.add(a, "Fox"), Inventory.add(b, "Dog")
+__test.fire(a, equip, fox)
+task.wait(0.2)
+check(a:GetAttribute("Equipped") == fox, "Equipped should be the id of the pet")
+check(a:GetAttribute("Power") == 5, `A Fox has a power of 5. The attribute Power is {a:GetAttribute("Power")}.`)
+check(a.Character:FindFirstChild("Pet"), "The pet isn't following. Call showPet(player).")
+__test.fire(b, equip, fox)
+task.wait(0.1)
+check(b:GetAttribute("Equipped") == nil, "Ben took out Ana's fox!")
+for _, bad in { 5, true, "nonsense" } do __test.fire(b, equip, bad) end
+__test.fire(a, equip, "nonsense")
+task.wait(0.1)
+check(a:GetAttribute("Equipped") == fox, "A wrong id shouldn't change anything")
+```
+hint: local pet = Inventory.of(player)[id]. Check that id is a string first, because nil as a key is an error.
+
+=== lesson pe-5 | intermediate | 5. The screens
+Two buttons: open an egg, and look at your pets. Opening an egg is **the** moment of the game, so it can't just appear. Shake, grow, reveal.
+
+A nice detail: the server has already decided before the animation even starts. The show is only a show. So a slow phone or a cheater can't change the outcome.
+
+```luau 3d
+local TweenService = game:GetService("TweenService")
+local egg = Instance.new("Part")
+egg.Anchored = true
+egg.Shape = Enum.PartType.Ball
+egg.Size = Vector3.new(5, 5, 5)
+egg.Position = Vector3.new(0, 5, 0)
+egg.Parent = workspace
+for i = 1, 6 do
+	TweenService:Create(egg, TweenInfo.new(0.1), { CFrame = CFrame.new(0, 5, 0) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 15 else -15)) }):Play()
+	task.wait(0.12)
+end
+TweenService:Create(egg, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Size = Vector3.new(0.1, 0.1, 0.1) }):Play()
+```
+
+--- exercise
+Finish `fillList`: for every pet the server sends, a TextButton in `list` with the pet's name as its Text. Pressing it fires `equip` with the pet's **id**.
+builds on: last
+code:
+```luau
+--== LocalScript in StarterPlayerScripts called PetScreen
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local player = game:GetService("Players").LocalPlayer
+local hatch = ReplicatedStorage:WaitForChild("Hatch")
+local equip = ReplicatedStorage:WaitForChild("Equip")
+local getPets = ReplicatedStorage:WaitForChild("GetPets")
+
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local function button(name, text, x, color)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Text = text
+	b.TextSize = 18
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.BackgroundColor3 = color
+	b.AnchorPoint = Vector2.new(0.5, 0)
+	b.Position = UDim2.new(0.5, x, 0, 60)
+	b.Size = UDim2.fromOffset(140, 46)
+	b.Parent = gui
+	Instance.new("UICorner", b)
+	return b
+end
+local eggButton = button("EggButton", "Open egg: 50", -76, Color3.fromRGB(90, 150, 80))
+local petsButton = button("PetsButton", "My pets", 76, Color3.fromRGB(80, 110, 170))
+
+local list = Instance.new("ScrollingFrame")
+list.Name = "PetList"
+list.AnchorPoint = Vector2.new(0.5, 0)
+list.Position = UDim2.new(0.5, 0, 0, 116)
+list.Size = UDim2.new(0.8, 0, 0, 180)
+list.CanvasSize = UDim2.new()
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.BackgroundColor3 = Color3.fromRGB(28, 34, 46)
+list.Visible = false
+list.Parent = gui
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0.33, -8, 0, 44)
+grid.CellPadding = UDim2.fromOffset(6, 6)
+grid.Parent = list
+
+local function fillList()
+	for _, old in list:GetChildren() do
+		if old:IsA("TextButton") then
+			old:Destroy()
+		end
+	end
+	for id, pet in getPets:InvokeServer() do
+		--< a button with the pet's name, that takes it out
+		local b = Instance.new("TextButton")
+		b.Text = pet.name
+		b.TextSize = 16
+		b.Parent = list
+		b.Activated:Connect(function()
+			equip:FireServer(id)
+		end)
+		-->
+	end
+end
+petsButton.Activated:Connect(function()
+	list.Visible = not list.Visible
+	if list.Visible then
+		fillList()
+	end
+end)
+
+local result = Instance.new("TextLabel")
+result.Name = "Result"
+result.AnchorPoint = Vector2.new(0.5, 0.5)
+result.Position = UDim2.fromScale(0.5, 0.45)
+result.TextScaled = true
+result.BackgroundColor3 = Color3.fromRGB(250, 220, 120)
+result.Visible = false
+result.Parent = gui
+Instance.new("UICorner", result)
+
+local opening = false
+eggButton.Activated:Connect(function()
+	if opening then
+		return
+	end
+	opening = true
+	local name = hatch:InvokeServer("Forest")
+	result.Text = name or "Not enough coins"
+	result.Size = UDim2.fromOffset(0, 0)
+	result.Visible = true
+	TweenService:Create(result, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(220, 70) }):Play()
+	task.wait(1.4)
+	result.Visible = false
+	if list.Visible then
+		fillList()
+	end
+	opening = false
+end)
+```
+run: play
+check:
+```
+local Inventory, me = require(game.ServerScriptService.Inventory), __test.me()
+local fox, dog = Inventory.add(me, "Fox"), Inventory.add(me, "Dog")
+__test.press(__test.gui("PetsButton"))
+task.wait(0.2)
+local buttons = {}
+for _, b in __test.gui("PetList"):GetChildren() do if b:IsA("TextButton") then buttons[b.Text] = b end end
+check(buttons.Fox and buttons.Dog, "The player has a Fox and a Dog, so there should be a button for each")
+__test.press(buttons.Fox)
+task.wait(0.3)
+check(me:GetAttribute("Equipped") == fox, "Pressing the Fox should take the fox out. Fire its id, not its name.")
+__test.press(buttons.Dog)
+task.wait(0.3)
+check(me:GetAttribute("Equipped") == dog, "Pressing the Dog should take the dog out")
+```
+hint: Instance.new("TextButton"), Text = pet.name, Parent = list, and Activated with equip:FireServer(id).
+
+=== lesson pe-6 | advanced | 6. Save the zoo, and make room
+Pets are only names and ids, so they save easily. What needs care is **deleting** them. Everyone wants to get rid of forty dogs, and no one wants to lose the dragon by accident.
+
+So deleting many at once checks everything **first**, and only then deletes. Either the whole list goes or nothing does:
+
+```luau
+local inventory = { a = "Dog", b = "Dog", c = "Dragon" }
+local function deleteAll(ids)
+	for _, id in ids do
+		if not inventory[id] then
+			return false -- nothing has been deleted yet
+		end
+	end
+	for _, id in ids do
+		inventory[id] = nil
+	end
+	return true
+end
+print(deleteAll({ "a", "x" }), inventory.a)
+print(deleteAll({ "a", "b" }), inventory.a)
+```
+
+--- exercise
+Finish `deletePets(player, ids)`. Return `false`, and delete nothing, if `ids` isn't a table, if one isn't theirs, or if one is the equipped pet. Otherwise delete them all and return `true`.
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Saving
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local store = game:GetService("DataStoreService"):GetDataStore("PetGame")
+local Pets = require(ReplicatedStorage.Pets)
+local Inventory = require(script.Parent.Inventory)
+local loaded = {}
+
+local function deletePets(player, ids)
+	local mine = Inventory.of(player)
+	--< check all of them first, then delete
+	if type(ids) ~= "table" then
+		return false
+	end
+	for _, id in ids do
+		if not mine[id] or id == player:GetAttribute("Equipped") then
+			return false
+		end
+	end
+	for _, id in ids do
+		mine[id] = nil
+	end
+	return true
+	-->
+end
+local remote = Instance.new("RemoteFunction")
+remote.Name = "DeletePets"
+remote.OnServerInvoke = deletePets
+remote.Parent = ReplicatedStorage
+
+local function save(player)
+	if loaded[player] then
+		local ok, message = pcall(store.SetAsync, store, "Player_" .. player.UserId, {
+			coins = player.leaderstats.Coins.Value,
+			pets = Inventory.of(player),
+			equipped = player:GetAttribute("Equipped"),
+		})
+		if not ok then
+			warn("Not saved:", message)
+		end
+	end
+end
+Players.PlayerAdded:Connect(function(player)
+	local coins = player:WaitForChild("leaderstats"):WaitForChild("Coins")
+	local ok, data = pcall(store.GetAsync, store, "Player_" .. player.UserId)
+	if ok and data then
+		coins.Value = data.coins
+		local mine = Inventory.of(player)
+		for id, pet in data.pets do
+			if Pets[pet.name] then -- a pet you removed from the game can't break it
+				mine[id] = pet
+			end
+		end
+		if data.equipped and mine[data.equipped] then
+			player:SetAttribute("Equipped", data.equipped)
+			player:SetAttribute("Power", Pets[mine[data.equipped].name].power)
+		end
+	end
+	loaded[player] = ok
+end)
+Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	loaded[player] = nil
+end)
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		save(player)
+	end
+end)
+```
+run: play
+check:
+```
+local Inventory, del = require(game.ServerScriptService.Inventory), game.ReplicatedStorage.DeletePets
+local a, b = __test.join("Ana"), __test.join("Ben")
+task.wait(0.3)
+local d1, d2, dragon = Inventory.add(a, "Dog"), Inventory.add(a, "Dog"), Inventory.add(a, "Dragon")
+local cat = Inventory.add(b, "Cat")
+a:SetAttribute("Equipped", dragon)
+local mine = Inventory.of(a)
+check(__test.fire(a, del, { d1, dragon }) == false and mine[d1] and mine[dragon], "The dragon is equipped, so nothing in that list may be deleted")
+check(__test.fire(a, del, { d1, cat }) == false and mine[d1] and Inventory.of(b)[cat], "The cat is Ben's, so nothing in that list may be deleted")
+local ok, r = pcall(__test.fire, a, del, "all")
+check(ok and r == false, 'Sending the text "all" should return false')
+check(__test.fire(a, del, { d1, d2 }) == true, "Two dogs of her own should be fine: return true")
+check(not mine[d1] and not mine[d2] and mine[dragon], "The two dogs should be gone, and the dragon still there")
+__test.leave(a)
+task.wait(0.2)
+local d = game:GetService("DataStoreService"):GetDataStore("PetGame"):GetAsync("Player_2")
+check(d and d.pets[dragon] and d.pets[dragon].name == "Dragon", "The dragon wasn't saved")
+```
+hint: Two loops. The first only looks and returns false when something's wrong. The second deletes.
+
+--- quiz
+? Why check the whole list before deleting anything?
+* So a mistake halfway doesn't leave half of them deleted
+- It's faster
+- To count them
+! All or nothing. The same goes for trades.

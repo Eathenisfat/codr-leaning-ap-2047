@@ -1,0 +1,759 @@
+=== unit Build a round-based game | Lobby, arena, last one standing
+
+=== lesson ro-1 | intermediate | 1. The clock that runs the game
+Minigames all have the same heart: wait in the lobby, play a round, show who won, again. One loop on the server runs it, and everyone's screen shows the same line of text.
+
+That line lives in a `StringValue` in ReplicatedStorage. The server writes, all screens read. No remotes needed, and someone who joins late sees it too.
+
+```luau
+local status = Instance.new("StringValue")
+status.Changed:Connect(print)
+for left = 3, 1, -1 do
+	status.Value = `Next round in {left}`
+	task.wait(0.2)
+end
+```
+
+--- exercise
+Finish `countdown(text, seconds)`: once a second it sets the status to the text and the seconds left, like `Next round in 5`, from `seconds` down to 1.
+code:
+```luau
+--== Script in ServerScriptService called Rounds
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local status = Instance.new("StringValue")
+status.Name = "Status"
+status.Parent = ReplicatedStorage
+
+local BREAK = 3
+
+local function countdown(text, seconds)
+	--< show the text and the seconds left, once a second
+	for left = seconds, 1, -1 do
+		status.Value = `{text} {left}`
+		task.wait(1)
+	end
+	-->
+end
+
+while true do
+	countdown("Next round in", BREAK)
+	status.Value = "Go!"
+	task.wait(2)
+end
+--== LocalScript in StarterPlayerScripts called StatusBar
+local status = game:GetService("ReplicatedStorage"):WaitForChild("Status")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "StatusLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.7, 0, 0, 40)
+label.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
+label.BackgroundTransparency = 0.2
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 20
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	label.Text = status.Value
+end
+status.Changed:Connect(show)
+show()
+```
+run: play
+check after 0.1:
+```
+local status, seen = game.ReplicatedStorage.Status, {}
+table.insert(seen, status.Value)
+status.Changed:Connect(function(v) table.insert(seen, v) end)
+task.wait(3.5)
+local all = table.concat(seen, ", ")
+check(all:find("Next round in 3, Next round in 2, Next round in 1", 1, true), `It should count 3, 2, 1. It showed: {all}`)
+check(all:find("Go!", 1, true), "It never got to Go!")
+check(__test.gui("StatusLabel").Text == status.Value, "The label on screen shows something else")
+```
+hint: for left = seconds, 1, -1 do, set status.Value, task.wait(1)
+
+=== lesson ro-2 | intermediate | 2. Into the arena
+When a round starts, everyone who's alive goes to the arena. The list of who's **playing** is the most important variable in the game: the round is over when it's nearly empty.
+
+Spread people out in a circle, or they land on each other's heads:
+
+```luau
+local n = 4
+for i = 1, n do
+	local angle = math.rad(360 / n * i)
+	print(math.round(math.cos(angle) * 10), math.round(math.sin(angle) * 10))
+end
+```
+
+--- exercise
+Finish `sendIn`. For every player whose character is alive: move them to their spot in a circle with a radius of 15 around `ARENA`, 5 studs up, and add them to the list `playing`. Return the list.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Arena
+local Players = game:GetService("Players")
+local Arena = {}
+local ARENA = Vector3.new(0, 40, -150)
+local LOBBY = Vector3.new(0, 4, 0)
+
+local floor = Instance.new("Part")
+floor.Name = "ArenaFloor"
+floor.Anchored = true
+floor.Size = Vector3.new(60, 1, 60)
+floor.Position = ARENA
+floor.Color = Color3.fromRGB(90, 110, 140)
+floor.Parent = workspace
+
+function Arena.isAlive(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0
+end
+
+function Arena.sendIn()
+	local playing = {}
+	local everyone = Players:GetPlayers()
+	for i, player in everyone do
+		--< alive? Put them on their spot in the circle, and on the list
+		if Arena.isAlive(player) then
+			local angle = math.rad(360 / #everyone * i)
+			local spot = ARENA + Vector3.new(math.cos(angle) * 15, 5, math.sin(angle) * 15)
+			player.Character:PivotTo(CFrame.new(spot))
+			table.insert(playing, player)
+		end
+		-->
+	end
+	return playing
+end
+
+function Arena.sendBack(list)
+	for _, player in list do
+		if player.Parent and Arena.isAlive(player) then
+			player.Character:PivotTo(CFrame.new(LOBBY + Vector3.new(math.random(-8, 8), 0, math.random(-8, 8))))
+		end
+	end
+end
+
+return Arena
+--== Script in ServerScriptService called Rounds
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Arena = require(script.Parent.Arena)
+local status = Instance.new("StringValue")
+status.Name = "Status"
+status.Parent = ReplicatedStorage
+
+local BREAK = 3
+local ROUND = 4
+
+local function countdown(text, seconds)
+	for left = seconds, 1, -1 do
+		status.Value = `{text} {left}`
+		task.wait(1)
+	end
+end
+
+while true do
+	countdown("Next round in", BREAK)
+	local playing = Arena.sendIn()
+	countdown("Time left:", ROUND)
+	Arena.sendBack(playing)
+end
+```
+run: play
+check after 0.2:
+```
+local me, a, b = __test.me(), __test.join("Ana"), __test.join("Ben")
+task.wait(0.2)
+b.Character.Humanoid.Health = 0
+local Arena = require(game.ServerScriptService.Arena)
+local list = Arena.sendIn()
+check(type(list) == "table" and #list == 2, `Two players are alive, so two should be on the list. There are {list and #list or 0}.`)
+check(not table.find(list, b), "Ben is dead, and still got a place")
+for _, p in list do
+local at = p.Character:GetPivot().Position - Vector3.new(0, 40, -150)
+check(math.abs(Vector3.new(at.X, 0, at.Z).Magnitude - 15) < 1, `{p.Name} should be 15 studs from the middle of the arena`)
+check(at.Y > 2, "Put them a few studs above the floor")
+end
+check((me.Character:GetPivot().Position - a.Character:GetPivot().Position).Magnitude > 10, "They're standing on top of each other")
+```
+hint: The angle is math.rad(360 / #everyone * i). X is cos times 15, and Z is sin times 15.
+
+=== lesson ro-3 | intermediate | 3. The floor disappears
+Time for some danger. The arena's floor becomes a grid of tiles, and random ones drop away, faster and faster.
+
+Every round needs a **fresh** floor. So build it in a folder at the start and destroy the folder at the end. That's cleaning up in one line.
+
+```luau
+local delay_ = 0.5
+for i = 1, 10 do
+	delay_ = math.max(delay_ * 0.9, 0.1) -- faster, but never faster than this
+end
+print(math.round(delay_ * 100) / 100)
+```
+
+Take tiles from a **list**, and remove them from it. If you just picked a random tile every time, you'd keep hitting ones that are gone already.
+
+--- exercise
+Finish `Floor.crumble`: as long as `folder` is in the workspace and there are tiles left, take a random one out of `tiles`, turn it red, wait 0.4 seconds, and let it fall (`Anchored` false). Then wait `pause`, which gets 10% shorter every time but never less than 0.1.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Floor
+local Floor = {}
+
+function Floor.build(middle)
+	local folder = Instance.new("Folder")
+	folder.Name = "Floor"
+	local tiles = {}
+	for x = -3, 3 do
+		for z = -3, 3 do
+			local tile = Instance.new("Part")
+			tile.Name = "Tile"
+			tile.Anchored = true
+			tile.Size = Vector3.new(7.8, 1, 7.8)
+			tile.Position = middle + Vector3.new(x * 8, 0, z * 8)
+			tile.Color = if (x + z) % 2 == 0 then Color3.fromRGB(90, 130, 170) else Color3.fromRGB(120, 160, 200)
+			tile.Parent = folder
+			table.insert(tiles, tile)
+		end
+	end
+	folder.Parent = workspace
+	return folder, tiles
+end
+
+function Floor.crumble(folder, tiles, pause)
+	--< take out random tiles until none are left
+	while folder.Parent and #tiles > 0 do
+		local tile = table.remove(tiles, math.random(#tiles))
+		tile.Color = Color3.fromRGB(230, 70, 50)
+		task.wait(0.4)
+		tile.Anchored = false
+		task.wait(pause)
+		pause = math.max(pause * 0.9, 0.1)
+	end
+	-->
+end
+
+return Floor
+--== ModuleScript in ServerScriptService called Arena
+local Players = game:GetService("Players")
+local Arena = {}
+Arena.MIDDLE = Vector3.new(0, 40, -150)
+local LOBBY = Vector3.new(0, 4, 0)
+
+function Arena.isAlive(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0
+end
+
+function Arena.sendIn()
+	local playing = {}
+	local everyone = Players:GetPlayers()
+	for i, player in everyone do
+		if Arena.isAlive(player) then
+			local angle = math.rad(360 / #everyone * i)
+			local spot = Arena.MIDDLE + Vector3.new(math.cos(angle) * 15, 5, math.sin(angle) * 15)
+			player.Character:PivotTo(CFrame.new(spot))
+			table.insert(playing, player)
+		end
+	end
+	return playing
+end
+
+function Arena.sendBack(list)
+	for _, player in list do
+		if player.Parent and Arena.isAlive(player) then
+			player.Character:PivotTo(CFrame.new(LOBBY + Vector3.new(math.random(-8, 8), 0, math.random(-8, 8))))
+		end
+	end
+end
+
+return Arena
+--== Script in ServerScriptService called Rounds
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Arena = require(script.Parent.Arena)
+local Floor = require(script.Parent.Floor)
+local status = Instance.new("StringValue")
+status.Name = "Status"
+status.Parent = ReplicatedStorage
+
+local BREAK = 3
+local ROUND = 20
+
+local function countdown(text, seconds)
+	for left = seconds, 1, -1 do
+		status.Value = `{text} {left}`
+		task.wait(1)
+	end
+end
+
+while true do
+	countdown("Next round in", BREAK)
+	local folder, tiles = Floor.build(Arena.MIDDLE)
+	local playing = Arena.sendIn()
+	task.spawn(Floor.crumble, folder, tiles, 0.5)
+	countdown("Time left:", ROUND)
+	Arena.sendBack(playing)
+	folder:Destroy()
+end
+```
+run: play
+check after 0.1:
+```
+local Floor = require(game.ServerScriptService.Floor)
+local folder, tiles = Floor.build(Vector3.new(300, 60, 0))
+local all = table.clone(tiles)
+task.spawn(Floor.crumble, folder, tiles, 0.1)
+task.wait(0.15)
+local red = 0
+for _, t in all do if t.Color.R > 0.7 and t.Color.G < 0.5 then red += 1 end end
+check(red == 1, `One tile should be red as a warning. {red} are.`)
+task.wait(2.5)
+local loose = 0
+for _, t in all do if not t.Anchored then loose += 1 end end
+check(loose >= 3 and loose <= 7, `After 2.6 seconds, about 5 tiles should have dropped. {loose} have.`)
+check(#tiles <= 49 - loose, "Take the tiles out of the list with table.remove")
+folder:Destroy()
+task.wait(0.7)
+local left = #tiles
+task.wait(1.1)
+check(#tiles == left, "It carries on after the round is over. Check folder.Parent.")
+```
+hint: table.remove(tiles, math.random(#tiles)) takes a random one out and gives it to you.
+
+=== lesson ro-4 | advanced | 4. Out, and who's left
+A round ends when one player is left, or when time runs out. Somebody is out when they die, fall, **or leave the game**. That last one gets forgotten all the time, and then the round never ends.
+
+Rather than waiting for events, the loop looks around twice a second and removes everyone who's out. That can't miss anything.
+
+```luau
+local playing = { "Ana", "Ben", "Cho" }
+local out = { Ben = true }
+for i = #playing, 1, -1 do -- backwards, because we're removing
+	if out[playing[i]] then
+		table.remove(playing, i)
+	end
+end
+print(table.concat(playing, " "))
+```
+
+With one player on the server, the round would be over before it began. While you're testing alone, let `MIN_LEFT` be 0.
+
+--- exercise
+Finish `removeLosers(playing, bottom)`: take out everyone who left (`player.Parent` is nil), isn't alive, or whose character is lower than `bottom`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Judge
+local Arena = require(script.Parent.Arena)
+local Judge = {}
+
+function Judge.removeLosers(playing, bottom)
+	--< go through the list backwards
+	for i = #playing, 1, -1 do
+		local player = playing[i]
+		if not player.Parent or not Arena.isAlive(player) or player.Character:GetPivot().Y < bottom then
+			table.remove(playing, i)
+		end
+	end
+	-->
+end
+
+return Judge
+--== Script in ServerScriptService called Rounds
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local Arena = require(script.Parent.Arena)
+local Floor = require(script.Parent.Floor)
+local Judge = require(script.Parent.Judge)
+local status = Instance.new("StringValue")
+status.Name = "Status"
+status.Parent = ReplicatedStorage
+
+local BREAK = 3
+local ROUND = 40
+
+local function countdown(text, seconds)
+	for left = seconds, 1, -1 do
+		status.Value = `{text} {left}`
+		task.wait(1)
+	end
+end
+
+local function playRound()
+	local folder, tiles = Floor.build(Arena.MIDDLE)
+	local playing = Arena.sendIn()
+	local minLeft = if #playing > 1 then 1 else 0 -- alone? Then play until you fall
+	task.spawn(Floor.crumble, folder, tiles, 0.5)
+
+	local ends = os.clock() + ROUND
+	while #playing > minLeft and os.clock() < ends do
+		status.Value = `{#playing} left, {math.ceil(ends - os.clock())} seconds`
+		task.wait(0.5)
+		Judge.removeLosers(playing, Arena.MIDDLE.Y - 10)
+	end
+	Arena.sendBack(playing)
+	folder:Destroy()
+	return playing
+end
+
+while true do
+	countdown("Next round in", BREAK)
+	local winners = playRound()
+	if #winners == 1 then
+		status.Value = `{winners[1].Name} wins!`
+	else
+		status.Value = if #winners == 0 then "Nobody made it" else "It's a draw"
+	end
+	task.wait(3)
+end
+```
+run: play
+check after 0.1:
+```
+local Judge = require(game.ServerScriptService.Judge)
+local list = {}
+for _, n in { "Ana", "Ben", "Cho", "Dee" } do table.insert(list, __test.join(n)) end
+task.wait(0.2)
+local a, b, c, d = table.unpack(list)
+for i, p in list do p.Character:PivotTo(CFrame.new(400 + i * 10, 80, 0)) end
+__test.leave(a)
+b.Character.Humanoid.Health = 0
+c.Character:PivotTo(CFrame.new(400, 5, 0))
+local ok, e = pcall(Judge.removeLosers, list, 30)
+check(ok, `It stopped with an error: {e}`)
+check(not table.find(list, a), "Ana left the game, but she's still on the list")
+check(not table.find(list, b), "Ben is dead, but still on the list")
+check(not table.find(list, c), "Cho fell below the bottom, but is still on the list")
+check(#list == 1 and list[1] == d, "Dee is alive and high up, and should still be playing")
+```
+hint: for i = #playing, 1, -1 do. Check player.Parent first: someone who left has no character.
+
+=== lesson ro-5 | intermediate | 5. Wins that count
+A winner deserves more than a line of text: wins on the leaderboard, coins, and confetti.
+
+Several scripts could want to know who won. Rather than writing it all into the round loop, that fires a `BindableEvent`, and others listen. The loop stays short, and next month you add "winner gets a crown" without touching it.
+
+```luau
+local roundOver = Instance.new("BindableEvent")
+roundOver.Event:Connect(function(winner)
+	print("Confetti for", winner)
+end)
+roundOver.Event:Connect(function(winner)
+	print("Coins for", winner)
+end)
+roundOver:Fire("Ana")
+```
+
+--- exercise
+Finish `Rewards`: when `RoundOver` fires with a list of winners, each of them gets 1 `Wins` if they won alone, and 50 `Coins` divided by the number of winners (rounded down).
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Rewards
+local Players = game:GetService("Players")
+local ServerStorage = game:GetService("ServerStorage")
+local roundOver = Instance.new("BindableEvent")
+roundOver.Name = "RoundOver"
+roundOver.Parent = ServerStorage
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Wins"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+end)
+
+local function confetti(player)
+	local root = player.Character and player.Character.PrimaryPart
+	if root then
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Enabled = false
+		emitter.Speed = NumberRange.new(15, 25)
+		emitter.SpreadAngle = Vector2.new(60, 60)
+		emitter.Acceleration = Vector3.new(0, -30, 0)
+		emitter.Parent = root
+		emitter:Emit(60)
+		game:GetService("Debris"):AddItem(emitter, 4)
+	end
+end
+
+roundOver.Event:Connect(function(winners)
+	--< wins, coins and confetti for each winner
+	for _, player in winners do
+		if #winners == 1 then
+			player.leaderstats.Wins.Value += 1
+		end
+		player.leaderstats.Coins.Value += math.floor(50 / #winners)
+		confetti(player)
+	end
+	-->
+end)
+--== Script in ServerScriptService called Rounds
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Arena = require(script.Parent.Arena)
+local Floor = require(script.Parent.Floor)
+local Judge = require(script.Parent.Judge)
+local roundOver = game:GetService("ServerStorage"):WaitForChild("RoundOver")
+local status = Instance.new("StringValue")
+status.Name = "Status"
+status.Parent = ReplicatedStorage
+
+local BREAK = 3
+local ROUND = 40
+
+local function countdown(text, seconds)
+	for left = seconds, 1, -1 do
+		status.Value = `{text} {left}`
+		task.wait(1)
+	end
+end
+
+local function playRound()
+	local folder, tiles = Floor.build(Arena.MIDDLE)
+	local playing = Arena.sendIn()
+	local minLeft = if #playing > 1 then 1 else 0 -- alone? Then play until you fall
+	task.spawn(Floor.crumble, folder, tiles, 0.5)
+
+	local ends = os.clock() + ROUND
+	while #playing > minLeft and os.clock() < ends do
+		status.Value = `{#playing} left, {math.ceil(ends - os.clock())} seconds`
+		task.wait(0.5)
+		Judge.removeLosers(playing, Arena.MIDDLE.Y - 10)
+	end
+	Arena.sendBack(playing)
+	folder:Destroy()
+	return playing
+end
+
+while true do
+	countdown("Next round in", BREAK)
+	local winners = playRound()
+	roundOver:Fire(winners)
+	if #winners == 1 then
+		status.Value = `{winners[1].Name} wins!`
+	else
+		status.Value = if #winners == 0 then "Nobody made it" else "It's a draw"
+	end
+	task.wait(3)
+end
+```
+run: play
+check after 0.2:
+```
+local over, a, b, c = game.ServerStorage.RoundOver, __test.join("Ana"), __test.join("Ben"), __test.join("Cho")
+task.wait(0.2)
+over:Fire({ a })
+task.wait(0.1)
+check(a.leaderstats.Wins.Value == 1, "Ana won alone, so she should get 1 win")
+check(a.leaderstats.Coins.Value == 50, `Ana won alone, so she should get 50 coins. She has {a.leaderstats.Coins.Value}.`)
+over:Fire({ a, b, c })
+task.wait(0.1)
+check(c.leaderstats.Coins.Value == 16, `Three winners share 50 coins: 16 each. Cho has {c.leaderstats.Coins.Value}.`)
+check(a.leaderstats.Wins.Value == 1 and b.leaderstats.Wins.Value == 0, "A draw isn't a win")
+over:Fire({})
+```
+hint: for _, player in winners do. #winners tells you how many share.
+
+=== lesson ro-6 | advanced | 6. Vote for a map
+More maps, more reasons to stay. During the break, everyone votes. Then the map with the most votes is played.
+
+With votes from players, everything from the exploits lesson applies: is it text, is there such a map, and one vote each. A table with the player as the key gives you that last one for free, because a second vote replaces the first:
+
+```luau
+local votes = {}
+votes.Ana = "Ice"
+votes.Ben = "Lava"
+votes.Ana = "Lava" -- changed her mind
+local count = {}
+for _, map in votes do
+	count[map] = (count[map] or 0) + 1
+end
+print(count.Lava, count.Ice)
+```
+
+--- exercise
+Finish both halves. In the remote: only accept a vote that's the name of a map in `Maps`. In `winner`: return the name of the map with the most votes, or a random one if nobody voted.
+builds on: last
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Maps
+return {
+	Ice = { color = Color3.fromRGB(180, 220, 250), material = Enum.Material.Ice },
+	Lava = { color = Color3.fromRGB(120, 60, 50), material = Enum.Material.Basalt },
+	Grass = { color = Color3.fromRGB(110, 170, 90), material = Enum.Material.Grass },
+}
+--== ModuleScript in ServerScriptService called Votes
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Maps = require(ReplicatedStorage.Maps)
+local Votes = {}
+local votes = {}
+
+local remote = Instance.new("RemoteEvent")
+remote.Name = "Vote"
+remote.Parent = ReplicatedStorage
+remote.OnServerEvent:Connect(function(player, map)
+	--< is it really the name of a map? Then it's their vote
+	if type(map) == "string" and Maps[map] then
+		votes[player] = map
+	end
+	-->
+end)
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	votes[player] = nil
+end)
+
+function Votes.clear()
+	table.clear(votes)
+end
+
+function Votes.winner()
+	local names = {}
+	for name in Maps do
+		table.insert(names, name)
+	end
+	--< count the votes, and return the map with the most
+	local count = {}
+	local best = nil
+	for _, map in votes do
+		count[map] = (count[map] or 0) + 1
+		if not best or count[map] > count[best] then
+			best = map
+		end
+	end
+	return best or names[math.random(#names)]
+	-->
+end
+
+return Votes
+--== Script in ServerScriptService called Rounds
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Arena = require(script.Parent.Arena)
+local Floor = require(script.Parent.Floor)
+local Judge = require(script.Parent.Judge)
+local Votes = require(script.Parent.Votes)
+local Maps = require(ReplicatedStorage.Maps)
+local roundOver = game:GetService("ServerStorage"):WaitForChild("RoundOver")
+local status = Instance.new("StringValue")
+status.Name = "Status"
+status.Parent = ReplicatedStorage
+
+local BREAK = 6
+local ROUND = 40
+
+local function countdown(text, seconds)
+	for left = seconds, 1, -1 do
+		status.Value = `{text} {left}`
+		task.wait(1)
+	end
+end
+
+local function playRound(map)
+	local folder, tiles = Floor.build(Arena.MIDDLE)
+	for _, tile in tiles do
+		tile.Color = Maps[map].color
+		tile.Material = Maps[map].material
+	end
+	local playing = Arena.sendIn()
+	local minLeft = if #playing > 1 then 1 else 0 -- alone? Then play until you fall
+	task.spawn(Floor.crumble, folder, tiles, 0.5)
+
+	local ends = os.clock() + ROUND
+	while #playing > minLeft and os.clock() < ends do
+		status.Value = `{#playing} left, {math.ceil(ends - os.clock())} seconds`
+		task.wait(0.5)
+		Judge.removeLosers(playing, Arena.MIDDLE.Y - 10)
+	end
+	Arena.sendBack(playing)
+	folder:Destroy()
+	return playing
+end
+
+while true do
+	Votes.clear()
+	ReplicatedStorage:SetAttribute("Voting", true)
+	countdown("Vote! Next round in", BREAK)
+	ReplicatedStorage:SetAttribute("Voting", false)
+	local winners = playRound(Votes.winner())
+	roundOver:Fire(winners)
+	if #winners == 1 then
+		status.Value = `{winners[1].Name} wins!`
+	else
+		status.Value = if #winners == 0 then "Nobody made it" else "It's a draw"
+	end
+	task.wait(3)
+end
+--== LocalScript in StarterPlayerScripts called VoteScreen
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Maps = require(ReplicatedStorage:WaitForChild("Maps"))
+local vote = ReplicatedStorage:WaitForChild("Vote")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local row = Instance.new("Frame")
+row.Name = "VoteRow"
+row.AnchorPoint = Vector2.new(0.5, 0)
+row.Position = UDim2.new(0.5, 0, 0, 104)
+row.Size = UDim2.new(0.9, 0, 0, 48)
+row.BackgroundTransparency = 1
+row.Parent = gui
+local list = Instance.new("UIListLayout")
+list.FillDirection = Enum.FillDirection.Horizontal
+list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+list.Padding = UDim.new(0, 8)
+list.Parent = row
+for name, map in Maps do
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Text = name
+	button.TextSize = 18
+	button.Size = UDim2.new(0.3, 0, 1, 0)
+	button.BackgroundColor3 = map.color
+	button.Parent = row
+	button.Activated:Connect(function()
+		vote:FireServer(name)
+	end)
+end
+local function show()
+	row.Visible = ReplicatedStorage:GetAttribute("Voting") == true
+end
+ReplicatedStorage:GetAttributeChangedSignal("Voting"):Connect(show)
+show()
+```
+run: play
+check after 0.2:
+```
+local Votes, vote = require(game.ServerScriptService.Votes), game.ReplicatedStorage.Vote
+local a, b, c = __test.join("Ana"), __test.join("Ben"), __test.join("Cho")
+local Maps = require(game.ReplicatedStorage.Maps)
+Votes.clear()
+check(Maps[Votes.winner()], "With no votes, it should return the name of any map")
+__test.fire(a, vote, "Ice")
+__test.fire(b, vote, "Grass")
+__test.fire(c, vote, "Grass")
+check(Votes.winner() == "Grass", `Grass has 2 votes and Ice 1. It returned {Votes.winner()}.`)
+for i = 1, 5 do __test.fire(a, vote, "Ice") end
+check(Votes.winner() == "Grass", "Ana voted five times and all of them counted")
+Votes.clear()
+for _, bad in { "Moon", 5 } do __test.fire(a, vote, bad) __test.fire(b, vote, bad) end
+__test.fire(a, vote, { "x" })
+__test.fire(c, vote, "Ice")
+check(Votes.winner() == "Ice", "Votes for things that aren't maps should be ignored")
+Votes.clear()
+__test.press(__test.gui("VoteRow").Lava)
+check(Votes.winner() == "Lava", "The buttons don't work")
+```
+hint: Maps[map] is nil for a map that doesn't exist. Count with count[map] = (count[map] or 0) + 1.
+
+--- quiz
+? A player leaves in the middle of a round. What removes them from `playing`?
+* removeLosers, because player.Parent is nil
+- Roblox does it
+- Nothing
+! Forget that, and the round waits for someone who isn't there.

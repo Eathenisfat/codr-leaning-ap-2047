@@ -1,0 +1,569 @@
+=== unit Build a shop that saves | Items, a wallet, equipping, and Robux
+
+=== lesson sh-1 | intermediate | 1. One place for the data
+Every bigger game ends up with a module like this: **Data**. It loads a player's data once, keeps it in memory, and saves it later. All other scripts ask this module, and nothing else touches the data store.
+
+Why keep it in memory? Data stores are slow and have limits. Reading a table is instant.
+
+New players get a **copy** of a template. Old players may miss things you've added since they last played, so fill those in.
+
+```luau
+local TEMPLATE = { coins = 100, owned = {} }
+local old = { coins = 7 } -- from before there were items
+for key, value in TEMPLATE do
+	if old[key] == nil then
+		old[key] = if type(value) == "table" then table.clone(value) else value
+	end
+end
+print(old.coins, old.owned ~= nil)
+```
+
+--- exercise
+Finish `fillIn(data)`: start with `data` (or a new table if it's nil), and give it everything from `TEMPLATE` that's missing. Tables have to be copied, or all players share one.
+code:
+```luau
+--== ModuleScript in ServerScriptService called Data
+local Players = game:GetService("Players")
+local store = game:GetService("DataStoreService"):GetDataStore("ShopGame")
+local Data = {}
+local TEMPLATE = { coins = 100, owned = {}, equipped = "" }
+local cache = {}
+
+function Data.fillIn(data)
+	--< everything from TEMPLATE that's missing
+	data = data or {}
+	for key, value in TEMPLATE do
+		if data[key] == nil then
+			data[key] = if type(value) == "table" then table.clone(value) else value
+		end
+	end
+	return data
+	-->
+end
+
+function Data.get(player) -- nil while it's loading, or if it failed
+	return cache[player]
+end
+
+function Data.save(player)
+	local data = cache[player]
+	if data then
+		local ok, message = pcall(store.SetAsync, store, "Player_" .. player.UserId, data)
+		if not ok then
+			warn("Not saved:", message)
+		end
+		return ok
+	end
+	return false
+end
+
+Players.PlayerAdded:Connect(function(player)
+	local ok, data = pcall(store.GetAsync, store, "Player_" .. player.UserId)
+	if ok and player.Parent then
+		cache[player] = Data.fillIn(data)
+		player:SetAttribute("Loaded", true)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	Data.save(player)
+	cache[player] = nil
+end)
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		Data.save(player)
+	end
+end)
+
+return Data
+--== Script in ServerScriptService called Start
+require(script.Parent.Data)
+```
+run: play
+check after 0.3:
+```
+local Data = require(game.ServerScriptService.Data)
+local new = Data.fillIn(nil)
+check(type(new) == "table" and new.coins == 100, "A new player (nil) should get 100 coins")
+local old = Data.fillIn({ coins = 7 })
+check(old.coins == 7, "Somebody's 7 coins were overwritten")
+check(type(old.owned) == "table" and old.equipped == "", "Things that are missing should be filled in")
+check(Data.fillIn(nil).owned ~= Data.fillIn(nil).owned, "Two players got the same `owned` table. Copy it with table.clone.")
+check(Data.fillIn({ coins = 0 }).coins == 0, "0 coins isn't the same as missing")
+local a = __test.join("Ana")
+task.wait(0.2)
+Data.get(a).coins = 33
+__test.leave(a)
+task.wait(0.2)
+check(game:GetService("DataStoreService"):GetDataStore("ShopGame"):GetAsync("Player_2").coins == 33, "Saving broke")
+```
+hint: Only fill in when data[key] == nil. For tables, use table.clone(value).
+
+=== lesson sh-2 | intermediate | 2. The wallet
+The server's data is a table that players can't see. What the screens need goes into attributes and leaderstats: a **copy for showing**.
+
+If you change one and forget the other, the screen lies. So there's one function that changes coins, and it always does both. Everybody uses it.
+
+```luau
+local data, shown = { coins = 10 }, { value = 10 }
+local function change(amount)
+	data.coins += amount
+	shown.value = data.coins
+end
+change(5)
+print(data.coins, shown.value)
+```
+
+--- exercise
+Finish `Wallet.change(player, amount)`: `amount` can be negative. Return `false` and change nothing when the data isn't loaded or the coins would drop below 0. Otherwise change `data.coins`, show the new number in `leaderstats.Coins`, and return `true`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Wallet
+local Players = game:GetService("Players")
+local Data = require(script.Parent.Data)
+local Wallet = {}
+
+function Wallet.change(player, amount)
+	local data = Data.get(player)
+	--< check, change, show
+	if not data or data.coins + amount < 0 then
+		return false
+	end
+	data.coins += amount
+	player.leaderstats.Coins.Value = data.coins
+	return true
+	-->
+end
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+	while player.Parent and not Data.get(player) do
+		task.wait()
+	end
+	if player.Parent then
+		leaderstats.Coins.Value = Data.get(player).coins
+	end
+end)
+
+return Wallet
+--== Script in ServerScriptService called Start
+local Players = game:GetService("Players")
+require(script.Parent.Data)
+local Wallet = require(script.Parent.Wallet)
+
+-- a coin every second, just for playing
+while true do
+	task.wait(1)
+	for _, player in Players:GetPlayers() do
+		Wallet.change(player, 1)
+	end
+end
+```
+run: play
+check after 0.2:
+```
+local Data, Wallet, a = require(game.ServerScriptService.Data), require(game.ServerScriptService.Wallet), __test.join("Ana")
+task.wait(0.2)
+Data.get(a).coins = 100
+check(Wallet.change(a, -30) == true, "Taking 30 from 100 should work, and return true")
+check(Data.get(a).coins == 70, `100 minus 30 is 70. data.coins is {Data.get(a).coins}.`)
+check(a.leaderstats.Coins.Value == 70, "The leaderboard shows something else than the data")
+check(Wallet.change(a, -71) == false and Data.get(a).coins == 70, "71 is more than they have: return false and change nothing")
+check(Wallet.change(a, -70) == true and Data.get(a).coins == 0, "Spending everything is allowed")
+__test.leave(a)
+local ok, r = pcall(Wallet.change, a, 5)
+check(ok and r == false, "For a player without data it should return false")
+```
+hint: if not data or data.coins + amount < 0 then return false end
+
+=== lesson sh-3 | intermediate | 3. Buying
+Now a purchase is short, because the hard parts have a home already. The order matters, though:
+
+1. Is it an item? 2. Do they own it already? 3. Pay. 4. Only when that worked: give.
+
+Give before you pay, and a mistake in between hands out free stuff.
+
+`owned` is a dictionary, `{ Boots = true }`. Then "do they own it?" is one look instead of a search.
+
+```luau
+local owned = { Boots = true }
+print(owned.Boots == true, owned.Cape == true)
+```
+
+--- exercise
+Finish `buy`. It returns `"unknown"` for something that isn't an item, `"owned"` if they have it, `"poor"` if `Wallet.change` refuses, and `"bought"` when it worked.
+builds on: last
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Items
+return {
+	Boots = { price = 80, order = 1, about = "Walk faster", speed = 26 },
+	Spring = { price = 150, order = 2, about = "Jump higher", jump = 85 },
+	Wings = { price = 600, order = 3, about = "Both, and more", speed = 34, jump = 110 },
+}
+--== Script in ServerScriptService called Shop
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Items = require(ReplicatedStorage.Items)
+local Data = require(script.Parent.Data)
+local Wallet = require(script.Parent.Wallet)
+local remote = Instance.new("RemoteFunction")
+remote.Name = "Buy"
+remote.Parent = ReplicatedStorage
+
+local function buy(player, name)
+	local item = type(name) == "string" and Items[name]
+	local data = Data.get(player)
+	--< unknown, owned, poor or bought
+	if not item or not data then
+		return "unknown"
+	end
+	if data.owned[name] then
+		return "owned"
+	end
+	if not Wallet.change(player, -item.price) then
+		return "poor"
+	end
+	data.owned[name] = true
+	player:SetAttribute("Owns" .. name, true)
+	return "bought"
+	-->
+end
+remote.OnServerInvoke = buy
+
+game:GetService("Players").PlayerAdded:Connect(function(player)
+	while player.Parent and not Data.get(player) do
+		task.wait()
+	end
+	for name in player.Parent and Data.get(player).owned or {} do
+		player:SetAttribute("Owns" .. name, true) -- for the screen
+	end
+end)
+```
+run: play
+check:
+```
+local Data, buy, a = require(game.ServerScriptService.Data), game.ReplicatedStorage.Buy, __test.join("Ana")
+task.wait(0.3)
+Data.get(a).coins = 100
+for _, bad in { "Tank", 5, true } do
+local ok, r = pcall(__test.fire, a, buy, bad)
+check(ok and r == "unknown", `Asking for {bad} should return "unknown"`)
+end
+check(__test.fire(a, buy, "Wings") == "poor", 'Wings cost 600: return "poor"')
+check(not Data.get(a).owned.Wings, "They got the Wings without paying")
+check(__test.fire(a, buy, "Boots") == "bought", 'With 100 coins, Boots (80) should return "bought"')
+check(Data.get(a).owned.Boots == true, "Set data.owned[name] to true")
+check(Data.get(a).coins < 30, "The price wasn't taken off")
+Data.get(a).coins = 500
+check(__test.fire(a, buy, "Boots") == "owned" and Data.get(a).coins >= 500, 'The second time it should return "owned" and cost nothing')
+```
+hint: Four ifs in that order, each with a return. Pay with Wallet.change(player, -item.price).
+why: The attribute tells the player's own screen that it's theirs now. The next lesson uses it.
+
+=== lesson sh-4 | intermediate | 4. The window
+The shop window builds itself from `Items`. Three states for each button: the price, `Wear`, and `Wearing`. One function works out which, and it runs again after every change.
+
+```luau
+local function label(owns, wears, price)
+	if wears then
+		return "Wearing"
+	end
+	return if owns then "Wear" else `{price} coins`
+end
+print(label(false, false, 80), label(true, false, 80), label(true, true, 80))
+```
+
+--- exercise
+Finish `labelFor(name, item)`: `Wearing` if the player's attribute `Equipped` is this item, `Wear` if they own it (the attribute `Owns` plus the name), and otherwise the price, like `80 coins`.
+builds on: last
+code:
+```luau
+--== LocalScript in StarterPlayerScripts called ShopWindow
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = game:GetService("Players").LocalPlayer
+local Items = require(ReplicatedStorage:WaitForChild("Items"))
+local buy = ReplicatedStorage:WaitForChild("Buy")
+
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local open = Instance.new("TextButton")
+open.Name = "OpenShop"
+open.Text = "Shop"
+open.TextSize = 20
+open.Size = UDim2.fromOffset(100, 44)
+open.Position = UDim2.fromOffset(16, 110)
+open.BackgroundColor3 = Color3.fromRGB(230, 170, 60)
+open.Parent = gui
+Instance.new("UICorner", open)
+local window = Instance.new("Frame")
+window.Name = "ShopWindow"
+window.AnchorPoint = Vector2.new(0.5, 0)
+window.Position = UDim2.new(0.5, 0, 0, 160)
+window.Size = UDim2.new(0.86, 0, 0, 210)
+window.BackgroundColor3 = Color3.fromRGB(30, 36, 50)
+window.Visible = false
+window.Parent = gui
+Instance.new("UICorner", window)
+local padding = Instance.new("UIPadding", window)
+padding.PaddingTop, padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 10), UDim.new(0, 10), UDim.new(0, 10)
+local list = Instance.new("UIListLayout", window)
+list.Padding = UDim.new(0, 8)
+list.SortOrder = Enum.SortOrder.LayoutOrder
+
+local function labelFor(name, item)
+	--< Wearing, Wear, or the price
+	if player:GetAttribute("Equipped") == name then
+		return "Wearing"
+	elseif player:GetAttribute("Owns" .. name) then
+		return "Wear"
+	end
+	return `{item.price} coins`
+	-->
+end
+
+local buttons = {}
+for name, item in Items do
+	local row = Instance.new("TextLabel")
+	row.LayoutOrder = item.order
+	row.Size = UDim2.new(1, 0, 0, 56)
+	row.BackgroundTransparency = 1
+	row.TextColor3 = Color3.new(1, 1, 1)
+	row.TextSize = 17
+	row.TextXAlignment = Enum.TextXAlignment.Left
+	row.Text = `{name}: {item.about}`
+	row.Parent = window
+	local button = Instance.new("TextButton")
+	button.Name = "Buy" .. name
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Position = UDim2.fromScale(1, 0.5)
+	button.Size = UDim2.fromOffset(104, 40)
+	button.TextSize = 16
+	button.BackgroundColor3 = Color3.fromRGB(110, 190, 120)
+	button.Parent = row
+	Instance.new("UICorner", button)
+	buttons[name] = button
+	button.Activated:Connect(function()
+		if player:GetAttribute("Owns" .. name) then
+			local wear = ReplicatedStorage:FindFirstChild("Wear") -- comes in the next step
+			if wear then
+				wear:FireServer(name)
+			end
+		elseif buy:InvokeServer(name) == "poor" then
+			button.Text = "Too expensive"
+			task.wait(0.8)
+			button.Text = labelFor(name, item)
+		end
+	end)
+end
+local function show()
+	for name, button in buttons do
+		button.Text = labelFor(name, Items[name])
+	end
+end
+player.AttributeChanged:Connect(show)
+show()
+open.Activated:Connect(function()
+	window.Visible = not window.Visible
+end)
+```
+run: play
+check:
+```
+local me, Data = __test.me(), require(game.ServerScriptService.Data)
+local b = __test.gui("BuyBoots")
+check(b.Text == "80 coins", `At first the Boots should say "80 coins". They say "{b.Text}".`)
+Data.get(me).coins = 100
+__test.press(b)
+task.wait(0.2)
+check(Data.get(me).owned.Boots, "Pressing the button should buy the boots")
+check(b.Text == "Wear", `After buying them it should say "Wear". It says "{b.Text}".`)
+me:SetAttribute("Equipped", "Boots")
+task.wait(0.1)
+check(b.Text == "Wearing", `With Equipped set to Boots it should say "Wearing". It says "{b.Text}".`)
+check(__test.gui("BuyWings").Text == "600 coins", "The Wings still cost 600 coins")
+```
+hint: player:GetAttribute("Equipped") == name, and player:GetAttribute("Owns" .. name)
+
+=== lesson sh-5 | intermediate | 5. Wearing it
+Items should **do** something. The numbers are in `Items` already: `speed` and `jump`.
+
+A character is new after every death, so the effect has to come back every time. Write one function, `apply`, that sets everything right for a character: start from the normal values, then add the item. Call it after a change and after every spawn.
+
+```luau
+local NORMAL = { speed = 16, jump = 50 }
+local item = { speed = 26 }
+print(item.speed or NORMAL.speed, item.jump or NORMAL.jump)
+```
+
+--- exercise
+Finish `apply(player)`: set `WalkSpeed` and `JumpPower` from the equipped item, or the normal 16 and 50 for anything it doesn't have (or if nothing's equipped).
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Wearing
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Items = require(ReplicatedStorage.Items)
+local Data = require(script.Parent.Data)
+local wear = Instance.new("RemoteEvent")
+wear.Name = "Wear"
+wear.Parent = ReplicatedStorage
+
+local function apply(player)
+	local data = Data.get(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not data or not humanoid then
+		return
+	end
+	--< the item's speed and jump, or the normal ones
+	local item = Items[data.equipped] or {}
+	humanoid.WalkSpeed = item.speed or 16
+	humanoid.JumpPower = item.jump or 50
+	-->
+end
+
+wear.OnServerEvent:Connect(function(player, name)
+	local data = Data.get(player)
+	if data and type(name) == "string" and data.owned[name] then
+		data.equipped = if data.equipped == name then "" else name -- a second press takes it off
+		player:SetAttribute("Equipped", data.equipped)
+		apply(player)
+	end
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function()
+		task.wait()
+		apply(player)
+	end)
+	while player.Parent and not Data.get(player) do
+		task.wait()
+	end
+	if player.Parent then
+		player:SetAttribute("Equipped", Data.get(player).equipped)
+		apply(player)
+	end
+end)
+```
+run: play
+check:
+```
+local Data, wear, a = require(game.ServerScriptService.Data), game.ReplicatedStorage.Wear, __test.join("Ana")
+task.wait(0.3)
+local function h() return a.Character:FindFirstChildOfClass("Humanoid") end
+__test.fire(a, wear, "Boots")
+task.wait(0.1)
+check(h().WalkSpeed == 16, "They don't own the Boots, and are wearing them")
+Data.get(a).owned = { Boots = true, Spring = true }
+__test.fire(a, wear, "Boots")
+task.wait(0.1)
+check(h().WalkSpeed == 26, `Boots make you walk at 26. It's {h().WalkSpeed}.`)
+check(h().JumpPower == 50, "Boots don't change the jump: it should be the normal 50")
+__test.fire(a, wear, "Spring")
+task.wait(0.1)
+check(h().WalkSpeed == 16 and h().JumpPower == 85, "After changing to Spring, the speed should be normal again and the jump 85")
+a:LoadCharacter()
+task.wait(0.4)
+check(h().JumpPower == 85, "After respawning, the effect is gone")
+__test.fire(a, wear, "Spring")
+task.wait(0.1)
+check(h().JumpPower == 50, "Pressing it again takes it off, so the jump should be normal")
+```
+hint: local item = Items[data.equipped] or {}, then item.speed or 16.
+
+=== lesson sh-6 | advanced | 6. Coins for Robux
+The last step uses real money, so it gets the most care. You know the rules: one `ProcessReceipt`, never pay out twice, and say `PurchaseGranted` only once it's **saved**.
+
+Where do you remember which receipts are done? In the player's own data, right next to the coins. Both are saved in one go, so they can't disagree.
+
+```luau
+local data = { coins = 0, receipts = {} }
+local function handle(id, amount)
+	if not data.receipts[id] then
+		data.coins += amount
+		data.receipts[id] = true
+	end
+end
+handle("abc", 500)
+handle("abc", 500) -- Roblox asks again, just to be sure
+print(data.coins)
+```
+
+--- exercise
+Finish `ProcessReceipt`. Player or product unknown, or no data yet: `NotProcessedYet`. If this `PurchaseId` isn't in `data.receipts`: pay out with `Wallet.change` and note it. Then return `PurchaseGranted` if `Data.save(player)` works, else `NotProcessedYet`.
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Robux
+local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Data = require(script.Parent.Data)
+local Wallet = require(script.Parent.Wallet)
+local PRODUCTS = { [111] = 500, [222] = 3000 } -- your product ids, and the coins they give
+local Decision = Enum.ProductPurchaseDecision
+
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local coins = PRODUCTS[receipt.ProductId]
+	local data = player and Data.get(player)
+	if not data or not coins then
+		return Decision.NotProcessedYet
+	end
+	data.receipts = data.receipts or {}
+	--< pay out once, note it, save, and answer
+	if not data.receipts[receipt.PurchaseId] then
+		Wallet.change(player, coins)
+		data.receipts[receipt.PurchaseId] = true
+	end
+	return if Data.save(player) then Decision.PurchaseGranted else Decision.NotProcessedYet
+	-->
+end
+--== LocalScript in StarterPlayerScripts called CoinButton
+local MarketplaceService = game:GetService("MarketplaceService")
+local player = game:GetService("Players").LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local button = Instance.new("TextButton")
+button.Name = "MoreCoins"
+button.Text = "+500 coins"
+button.TextSize = 18
+button.Size = UDim2.fromOffset(120, 44)
+button.Position = UDim2.fromOffset(124, 110)
+button.BackgroundColor3 = Color3.fromRGB(100, 190, 230)
+button.Parent = gui
+Instance.new("UICorner", button)
+button.Activated:Connect(function()
+	MarketplaceService:PromptProductPurchase(player, 111)
+end)
+```
+run: play
+check:
+```
+local MPS, Data, D, a = game:GetService("MarketplaceService"), require(game.ServerScriptService.Data), Enum.ProductPurchaseDecision, __test.join("Ana")
+task.wait(0.3)
+local data = Data.get(a)
+data.coins = 0
+local function r(id, product, who) return MPS.ProcessReceipt({ PurchaseId = id, ProductId = product, PlayerId = who or a.UserId }) end
+check(r("one", 111) == D.PurchaseGranted, "A normal purchase should return PurchaseGranted")
+check(data.coins >= 500 and data.coins < 510, `Product 111 gives 500 coins. They have {data.coins}.`)
+check(r("one", 111) == D.PurchaseGranted, "The same receipt again should also return PurchaseGranted, because they have the coins")
+check(data.coins < 510, "The same receipt paid out twice")
+check(r("two", 222) == D.PurchaseGranted and data.coins >= 3500, "A new receipt for 3000 coins didn't pay out")
+check(r("three", 999) == D.NotProcessedYet, "An unknown product should return NotProcessedYet")
+local save = Data.save
+Data.save = function() return false end
+check(r("four", 111) == D.NotProcessedYet, "Saving failed, so it should return NotProcessedYet")
+Data.save = save
+```
+hint: if not data.receipts[receipt.PurchaseId] then ... end. After that, look at what Data.save(player) returns.
+
+--- quiz
+? You've finished all six games. What now?
+* Build the game you've had in your head all along
+- Start again
+! Take a finished game as your starting point, open it in the 3D Workspace, and make it yours.

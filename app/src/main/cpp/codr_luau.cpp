@@ -6,6 +6,7 @@
 #include "luacode.h"
 
 #include <chrono>
+#include <ctime>
 #include <cstdlib>
 #include <cstring>
 #include <thread>
@@ -15,12 +16,18 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
+double cpuSeconds() {
+    timespec t;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
 struct Context {
     Host* host = nullptr;
     std::atomic<bool>* cancel = nullptr;
     RunOptions options;
     Clock::time_point start;
-    Clock::time_point deadline;
+    double deadline; // in this thread's processor time, so a phone that pauses the app doesn't count
     bool killed = false;          // set once a timeout fired, stays set
     const char* killReason = nullptr;
     size_t allocated = 0;
@@ -32,7 +39,7 @@ Context* ctxOf(lua_State* L) {
 }
 
 void resetBudget(Context* ctx) {
-    ctx->deadline = Clock::now() + std::chrono::milliseconds((long long)(ctx->options.budgetSeconds * 1000));
+    ctx->deadline = cpuSeconds() + ctx->options.budgetSeconds;
 }
 
 void* limitedAlloc(void* ud, void* ptr, size_t osize, size_t nsize) {
@@ -58,7 +65,7 @@ void onInterrupt(lua_State* L, int gc) {
         if (ctx->cancel->load()) {
             ctx->killed = true;
             ctx->killReason = "Script stopped";
-        } else if (Clock::now() > ctx->deadline) {
+        } else if (cpuSeconds() > ctx->deadline) {
             ctx->killed = true;
             ctx->killReason = "Script timeout: exhausted allowed execution time (did you forget a task.wait() in a loop?)";
         }
@@ -245,12 +252,12 @@ bool loadChunk(lua_State* L, const std::string& src, const char* chunkname, int 
 
 // A lesson can hold several scripts, each under a line such as
 //   --== LocalScript in StarterGui called Shop
-// They're handed over as __scripts. "--== Check" becomes the main script. Lines keep their numbers.
+// They're handed over as __scripts. "--== Check" becomes the main script. Line numbers start again in each script.
 bool splitScripts(lua_State* L, const std::string& source, std::string& main) {
     if (source.compare(0, 5, "--== ") != 0 && source.find("\n--== ") == std::string::npos) return false;
     main.clear();
     lua_newtable(L);
-    int count = 0, line = 0;
+    int count = 0;
     std::string head, body;
     auto finish = [&] {
         if (head.empty()) return;
@@ -277,11 +284,10 @@ bool splitScripts(lua_State* L, const std::string& source, std::string& main) {
     std::istringstream in(source);
     std::string text;
     while (std::getline(in, text)) {
-        line++;
         if (text.compare(0, 5, "--== ") == 0) {
             finish();
             head = text.substr(5);
-            body = std::string(line, '\n');
+            body.clear();
         } else {
             body += text;
             body += '\n';

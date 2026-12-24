@@ -35,11 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.codr.app.data.Exercise
 import com.codr.app.data.Question
+import com.codr.app.project.LessonScripts
 import com.codr.app.ui.theme.CodeStyle
 import com.codr.app.ui.theme.extra
 import kotlinx.coroutines.launch
@@ -67,12 +66,17 @@ fun checkExercise(ex: Exercise, code: String, printed: String, ranOk: Boolean): 
 
 private const val CHECK = "local function check(c, m) if not c then print('\\1' .. (m or '')) coroutine.yield() end end "
 
-/** The learner's code with the exercise's check attached, on lines that don't move theirs. Same as tools/build_content.py. */
-fun checkedCode(ex: Exercise, code: String): String = when {
-    ex.check == null -> code
-    com.codr.app.project.LessonScripts.several(code) -> "$code\n--== Check\ntask.wait(${ex.after ?: 1}) $CHECK${ex.check} print('\\1ok')"
-    ex.after != null -> "task.delay(${ex.after}, function() $CHECK${ex.check} print('\\1ok') end) $code"
-    else -> "$code\ndo $CHECK${ex.check} print('\\1ok') end"
+/** The learner's code with the exercise's check attached. Same as tools/build_content.py. */
+fun checkedCode(ex: Exercise, code: String): String {
+    if (ex.check == null && ex.run == null) return code
+    val check = CHECK + (ex.check ?: "") + " print('\\1ok')"
+    // without a check nothing says when a game is done, so: after two seconds
+    val after = ex.after ?: if (ex.check == null) 2 else null
+    return when {
+        LessonScripts.several(code) -> "$code\n--== Check\ntask.wait(${after ?: 1}) $check"
+        after != null -> "task.delay($after, function() $check end) $code"
+        else -> "$code\ndo $check end"
+    }
 }
 
 @Composable
@@ -183,10 +187,8 @@ fun SectionHeader(text: String) {
 @Composable
 private fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exercise, onFail: () -> Unit, onPass: () -> Unit) {
     val draftKey = "ex_$lessonId"
-    var code by remember(lessonId) {
-        val start = state.progress.draft(draftKey) ?: ex.starter
-        mutableStateOf(TextFieldValue(start, TextRange(start.length)))
-    }
+    val todo = remember(lessonId) { LessonScripts.changed(ex.starter, ex.solution) }
+    val code = remember(lessonId) { EditedCode(state.progress.draft(draftKey) ?: ex.starter, todo.firstOrNull() ?: 0) }
     val output = remember(lessonId) { OutputBuffer() }
     var running by remember { mutableStateOf(false) }
     var result by remember(lessonId) { mutableStateOf<CheckResult?>(null) }
@@ -199,17 +201,7 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
 
     for (block in ex.prompt) BlockView(block, language)
 
-    CodeEditor(
-        value = code,
-        onValueChange = {
-            code = it
-            state.progress.saveDraft(draftKey, it.text)
-        },
-        language = language,
-        modifier = Modifier.fillMaxWidth(),
-        minLines = 6,
-    )
-    SymbolBar(onInsert = { code = code.insert(it) }, modifier = Modifier.clip(RoundedCornerShape(6.dp)))
+    EditedCodeView(code, language, minLines = 6) { state.progress.saveDraft(draftKey, it) }
 
     fun run(check: Boolean) {
         if (language == "html") {
@@ -247,7 +239,7 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
             running = false
             if (check) {
                 var r = checkExercise(ex, code.text, output.printed(), ok)
-                if (ex.check != null && ok && mark != "ok") {
+                if ((ex.check != null || ex.run != null) && ok && mark != "ok") {
                     r = CheckResult(false, r.problems + (mark ?: "Your code didn't get to the end, so it couldn't be checked. Is something waiting for ever?"))
                 }
                 result = r
@@ -269,12 +261,13 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
             height = 46.dp,
         )
         ChunkyButton(text = "Check", onClick = { run(true) }, enabled = !running, modifier = Modifier.width(120.dp), height = 46.dp, color = extra.success)
-        Spacer(Modifier.weight(1f))
+    }
+    Row {
         if (ex.run != null) TextButton(onClick = {
             state.go(Screen.Workspace(code = code.text, start = if (ex.run == "play") "play" else "run", title = "Exercise"))
         }) { Text("See it") }
         TextButton(onClick = {
-            code = TextFieldValue(ex.starter, TextRange(ex.starter.length))
+            code.set(ex.starter)
             state.progress.saveDraft(draftKey, ex.starter)
         }) { Text("Reset") }
     }
@@ -311,9 +304,15 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
     }
     if (showHint && ex.hint != null) TipBox(ex.hint)
     if (showSolution) {
-        CodeBlock(ex.solution, language)
+        // of several scripts, only the ones that had something missing
+        val parts = remember(lessonId) { LessonScripts.pieces(ex.solution) }
+        for (i in todo.ifEmpty { parts.indices.toList() }) {
+            val (head, body) = parts[i]
+            if (head != null) Text(LessonScripts.title(head), style = MaterialTheme.typography.labelLarge)
+            CodeBlock(body, language)
+        }
         TextButton(onClick = {
-            code = TextFieldValue(ex.solution, TextRange(ex.solution.length))
+            code.set(ex.solution)
             state.progress.saveDraft(draftKey, ex.solution)
         }) { Text("Copy into editor") }
     }

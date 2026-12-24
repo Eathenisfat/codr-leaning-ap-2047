@@ -56,7 +56,8 @@ fun SettingsScreen(state: AppState) {
             Text("About", style = MaterialTheme.typography.titleLarge)
             Text(
                 "Codr runs Luau 0.751, Python 3.13 (through Chaquopy) and JavaScript (on the phone's built-in web engine) offline on your phone. " +
-                    "Code font: JetBrains Mono (SIL Open Font License). Luau is MIT licensed by Roblox. " +
+                    "Fonts: JetBrains Mono and Nunito (SIL Open Font License). Luau is MIT licensed by Roblox, and Jolt Physics by Jorrit Rouwe. " +
+                    "The Roblox reference is based on Roblox's creator documentation (CC BY 4.0), shortened, and on rbx-dom (MIT). " +
                     "Codr is not made by or affiliated with Roblox.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = extra.muted,
