@@ -1,0 +1,818 @@
+@language html
+@name HTML & CSS
+@order 4
+@runnable yes
+@blurb Build web pages: HTML for the content, CSS for how it looks.
+
+=== placement
+? [beginner] What does HTML stand for?
+* HyperText Markup Language
+- High Tech Modern Language
+- Home Tool Markup Language
+! HTML describes the structure of a page.
+
+? [beginner] Which tag makes the largest heading?
+* <h1>
+- <h6>
+- <head>
+- <big>
+! h1 to h6 go from largest to smallest.
+
+? [beginner] Which tag makes a link?
+- <link>
+* <a>
+- <href>
+- <url>
+! <a href="..."> is an anchor (link). <link> loads things like stylesheets.
+
+? [intermediate] In CSS, how do you select every element with class="card"?
+- #card
+* .card
+- card
+- *card
+! A dot selects a class; # selects an id.
+
+? [intermediate] What is the order of the box model, from inside out?
+* content, padding, border, margin
+- margin, border, padding, content
+- content, margin, border, padding
+! Padding is inside the border, margin is outside.
+
+? [intermediate] Which property makes a flex container?
+- flex: true
+* display: flex
+- position: flex
+- layout: flex
+! display: flex turns the children into flex items.
+
+? [advanced] What does `grid-template-columns: 1fr 2fr` do?
+* Makes two columns, the second twice as wide as the first
+- Makes 1 row and 2 columns of equal width
+- Sets a 1px and 2px border
+! fr means a fraction of the free space.
+
+? [advanced] Which wins if both target the same element: `#main p` or `p`?
+* #main p, because it's more specific
+- p, because it's shorter
+- Whichever comes first
+! Specificity: ids beat classes beat tags.
+
+? [advanced] What does a media query like `@media (max-width: 600px)` do?
+* Applies styles only when the screen is 600px wide or less
+- Limits the page to 600px
+- Loads a video
+! Media queries make pages responsive.
+
+=== unit Your first page | Text, lists, links and pictures
+
+=== lesson html-first | beginner | A web page
+Web pages are written in HTML. It's made of tags. Most come in pairs: one that opens, and one with a `/` that closes.
+
+```html
+<h1>My page</h1>
+<p>This is a paragraph.</p>
+<p>And another one.</p>
+```
+
+`h1` is the main heading, `p` a paragraph. A tag with everything in it is called an element.
+
+New lines and extra spaces in your code don't show on the page. For a new line there's `<br>`, which has no closing tag.
+
+```html
+<p>Roses    are
+red,<br>violets are blue.</p>
+<!-- This is a comment. Nobody sees it on the page. -->
+```
+
+--- exercise
+Make a page with an `h1` that says `About me`, and a paragraph under it with something about you.
+starter:
+```html
+
+```
+solution:
+```html
+<h1>About me</h1>
+<p>I like building things.</p>
+```
+check:
+```javascript
+check($("h1"), "There's no h1 yet");
+check($("h1").textContent.trim() === "About me", "The heading says: " + $("h1").textContent);
+check($("p") && $("p").textContent.trim(), "There's no paragraph with text yet");
+check($("h1").compareDocumentPosition($("p")) & 4 && !$("h1").contains($("p")), "The paragraph should come after the heading. Is the h1 closed with </h1>?");
+```
+hint: <h1>About me</h1> and then <p>...</p>
+
+--- quiz
+? What makes a closing tag different from an opening one?
+* It has a / after the <
+- It's in capitals
+- It comes first
+
+=== lesson html-page | beginner | What goes around it
+A complete page has a bit more around it:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rex the dog</title>
+</head>
+<body>
+  <h1>Rex the dog</h1>
+</body>
+</html>
+```
+
+- `<!DOCTYPE html>` tells the browser it's a modern page
+- `head` is information about the page: the `title` is what the tab says
+- `charset` makes sure that é and emoji look right
+- `viewport` makes the page fit on a phone, instead of being tiny
+- `body` is everything you can see
+
+In Codr you can leave this out: it's added for you. On a real website you need it.
+
+The first page of a website is nearly always a file called `index.html`.
+
+--- exercise
+Fill in this page: the title and the `h1` should both say `Pancakes`.
+starter:
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+</head>
+<body>
+
+</body>
+</html>
+```
+solution:
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pancakes</title>
+</head>
+<body>
+  <h1>Pancakes</h1>
+</body>
+</html>
+```
+check:
+```javascript
+check(document.title === "Pancakes", document.title ? "The title is: " + document.title : "There's no title yet");
+check($("head title"), "The title belongs in the head");
+check($("h1")?.textContent.trim() === "Pancakes", "The h1 should say Pancakes");
+```
+hint: <title> goes in the head, <h1> in the body.
+
+=== lesson html-text | beginner | Headings and text
+There are six headings, from `h1` down to `h6`. They're like chapters in a book: use them in order, not because of their size. One `h1` for each page is enough.
+
+```html
+<h1>Recipes</h1>
+<h2>Soup</h2>
+<p>This is <strong>important</strong>, and this is said with <em>stress</em>.</p>
+<p>Water is H<sub>2</sub>O, and 3<sup>2</sup> is 9.</p>
+<h2>Cake</h2>
+<p><mark>Marked</mark>, <del>gone</del>, <small>small print</small> and <code>code</code>.</p>
+```
+
+More for longer texts:
+
+```html
+<blockquote>To be, or not to be.</blockquote>
+<hr>
+<pre>  pre keeps
+    your spaces</pre>
+<p><abbr title="HyperText Markup Language">HTML</abbr>, and <time datetime="2026-12-24">Christmas Eve</time></p>
+```
+
+Some characters mean something in HTML. Write them like this: `&lt;` for <, `&gt;` for >, `&amp;` for &. `&nbsp;` is a space where the line can't break, and `&copy;` is ©.
+
+```html
+<p>5 &lt; 7 &amp; 7 &gt; 5 &copy; Kim</p>
+```
+
+--- exercise
+Show exactly this text in a paragraph, with only the word `<b>` in `code`: Use <b> & be happy
+starter:
+```html
+<p>Use <b> & be happy</p>
+```
+solution:
+```html
+<p>Use <code>&lt;b&gt;</code> &amp; be happy</p>
+```
+check:
+```javascript
+check($("p").textContent.trim() === "Use <b> & be happy", "The page says: " + $("p").textContent);
+check($("p code")?.textContent === "<b>", "Only <b> should be in a code element");
+```
+hint: &lt;b&gt;
+
+--- quiz
+? Why pick `h2` for a heading?
+- Because it looks nice and big
+* Because it's one level below the h1
+- Because h1 is old
+
+=== lesson html-lists | beginner | Lists
+`ul` is a list with dots, `ol` one with numbers. Each thing in it is an `li`.
+
+```html
+<ul>
+  <li>Milk</li>
+  <li>Eggs</li>
+</ul>
+<ol start="3">
+  <li>Third</li>
+  <li>Fourth</li>
+</ol>
+```
+
+A list can go in an `li` of another list:
+
+```html
+<ul>
+  <li>Fruit
+    <ul>
+      <li>Apple</li>
+      <li>Pear</li>
+    </ul>
+  </li>
+  <li>Bread</li>
+</ul>
+```
+
+For words with an explanation there's `dl`:
+
+```html
+<dl>
+  <dt>HTML</dt><dd>What's on the page</dd>
+  <dt>CSS</dt><dd>How it looks</dd>
+</dl>
+```
+
+--- exercise
+Make a numbered list of three steps: `Boil water`, `Add tea`, `Wait`.
+starter:
+```html
+
+```
+solution:
+```html
+<ol>
+  <li>Boil water</li>
+  <li>Add tea</li>
+  <li>Wait</li>
+</ol>
+```
+check:
+```javascript
+check($("ol"), "A numbered list is an ol");
+const items = [...document.querySelectorAll("ol > li")].map((li) => li.textContent.trim());
+check(items.join() === "Boil water,Add tea,Wait", "The list has: " + (items.join(", ") || "nothing"));
+```
+hint: <ol> around three <li>...</li>
+
+=== lesson html-links | beginner | Links
+An `a` element is a link. Where it goes is in the attribute `href`. Attributes go in the opening tag, as `name="value"`.
+
+```html
+<p>Look at <a href="https://example.com">this website</a>.</p>
+<p><a href="mailto:kim@example.com">Write to Kim</a></p>
+```
+
+> In Codr a link only tells you where it would go.
+
+- `href="about.html"` goes to another page of your own site
+- `href="photos/cat.html"` is in the folder photos, `../index.html` is one folder up
+- `href="#end"` jumps to the element with `id="end"`
+- `target="_blank"` opens a new tab
+
+```html
+<a href="#end">To the end</a>
+<p style="height: 400px">A lot of text...</p>
+<h2 id="end">The end</h2>
+```
+
+Write links that make sense on their own: "our prices", not "click here".
+
+--- exercise
+Make the word `Search` a link to `https://duckduckgo.com` that opens in a new tab.
+starter:
+```html
+<p>Search the web</p>
+```
+solution:
+```html
+<p><a href="https://duckduckgo.com" target="_blank">Search</a> the web</p>
+```
+check:
+```javascript
+check($("a"), "There's no link yet");
+check($("a").textContent.trim() === "Search", "Only the word Search should be the link");
+check($("a").href === "https://duckduckgo.com/", "The link goes to: " + $("a").getAttribute("href"));
+check($("a").target === "_blank", "It should open in a new tab");
+check($("p").textContent.trim() === "Search the web", "The rest of the sentence should stay");
+```
+hint: <a href="..." target="_blank">
+
+=== lesson html-images | beginner | Pictures
+`img` shows a picture. It has no closing tag. `src` is the file, and `alt` says what's in it.
+
+```html
+<img src="cat.svg" alt="A sleepy cat" width="120" height="120">
+<figure>
+  <img src="tree.svg" alt="A green tree" width="120" height="120">
+  <figcaption>The tree in our street</figcaption>
+</figure>
+```
+
+> Codr has three pictures you can use: `cat.svg`, `tree.svg` and `ball.svg`.
+
+People who can't see the picture hear the `alt` text, and it's shown when the file isn't there:
+
+```html error
+<img src="nothing.png" alt="This file doesn't exist">
+```
+
+If a picture is only decoration, use `alt=""`.
+
+Give the width and height, so the page doesn't jump when the picture arrives. Which kind of file? JPEG or WebP for photos, PNG for see-through parts, SVG for logos and drawings, because it's sharp at every size.
+
+--- exercise
+Put the picture `ball.svg` on the page, 80 wide and 80 high, and make it a link to `https://example.com`.
+starter:
+```html
+
+```
+solution:
+```html
+<a href="https://example.com">
+  <img src="ball.svg" alt="A ball" width="80" height="80">
+</a>
+```
+check:
+```javascript
+check($("img"), "There's no picture yet");
+check($("img").getAttribute("src") === "ball.svg", "The src should be ball.svg");
+check($("img").alt.trim(), "Add an alt text for people who can't see it");
+check($("img").width === 80 && $("img").height === 80, `It's ${$("img").width} by ${$("img").height}`);
+check($("a img"), "Put the img inside a link");
+check($("a").href === "https://example.com/", "The link should go to https://example.com");
+```
+hint: <a href="..."><img ...></a>
+
+--- quiz
+? Who needs the `alt` text?
+- Only programmers
+* People who can't see the picture, and search engines
+- Nobody, it's old
+
+=== unit More HTML | Structure, tables and forms
+
+=== lesson html-structure | beginner | The parts of a page
+`div` is a box that means nothing. For the big parts of a page there are elements that say what they are:
+
+```html
+<header>
+  <h1>Kim's pets</h1>
+  <nav><a href="/">Home</a> <a href="/shop">Shop</a></nav>
+</header>
+<main>
+  <article>
+    <h2>Rex is back</h2>
+    <p>He was at the neighbours.</p>
+  </article>
+  <aside>Also read: how to call a dog</aside>
+</main>
+<footer>&copy; 2026 Kim</footer>
+```
+
+It looks the same as with divs. But screen readers can jump to the `main`, and search engines understand the page better.
+
+- `header`, `footer`: the top and bottom
+- `nav`: the menu
+- `main`: what the page is about, only one
+- `section`: a part with its own heading
+- `article`: something that makes sense on its own, like a post
+
+`span` is like `div`, but for a piece of text within a line.
+
+--- exercise
+Replace the divs with elements that say what they are: the top, the menu in it, the main part and the bottom.
+starter:
+```html
+<div>
+  <h1>Bakery</h1>
+  <div><a href="/bread">Bread</a></div>
+</div>
+<div>
+  <p>Fresh every day!</p>
+</div>
+<div>Open from 7 to 5</div>
+```
+solution:
+```html
+<header>
+  <h1>Bakery</h1>
+  <nav><a href="/bread">Bread</a></nav>
+</header>
+<main>
+  <p>Fresh every day!</p>
+</main>
+<footer>Open from 7 to 5</footer>
+```
+check:
+```javascript
+check($("header h1"), "The h1 should be in a header");
+check($("header nav a"), "The link should be in a nav, inside the header");
+check($("main p"), "The paragraph should be in main");
+check($("footer")?.textContent.includes("Open"), "The opening hours belong in a footer");
+check(!$("div"), "There's still a div");
+```
+hint: header, nav, main, footer
+
+=== lesson html-tables | beginner | Tables
+A table is made of rows, `tr`, with cells: `th` for headings, `td` for the rest.
+
+```html
+<style>
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #999; padding: 6px 10px; }
+</style>
+<table>
+  <caption>Opening hours</caption>
+  <thead>
+    <tr><th>Day</th><th>Open</th><th>Close</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Monday</td><td>9:00</td><td>17:00</td></tr>
+    <tr><td>Sunday</td><td colspan="2">closed</td></tr>
+  </tbody>
+</table>
+```
+
+`colspan` makes a cell as wide as several columns, `rowspan` as high as several rows. The `style` part is CSS, which we'll get to soon.
+
+Use tables only for data, not to put things next to each other.
+
+--- exercise
+Make a table with the headings `Name` and `Age`, and two rows: Rex 4 and Mia 11.
+starter:
+```html
+<table>
+
+</table>
+```
+solution:
+```html
+<table>
+  <tr><th>Name</th><th>Age</th></tr>
+  <tr><td>Rex</td><td>4</td></tr>
+  <tr><td>Mia</td><td>11</td></tr>
+</table>
+```
+check:
+```javascript
+const rows = [...document.querySelectorAll("table tr")].map((r) => [...r.cells].map((c) => c.textContent.trim()).join(" "));
+check(rows.length === 3, "There should be 3 rows, with the headings. There are " + rows.length);
+check(rows[0] === "Name Age" && document.querySelectorAll("th").length === 2, "The first row should have two th: Name and Age");
+check(rows[1] === "Rex 4" && rows[2] === "Mia 11", "The rows are: " + rows.slice(1).join(", "));
+```
+hint: <tr><td>Rex</td><td>4</td></tr>
+
+=== lesson html-forms | beginner | Forms
+A form lets people type things. Every field gets a `label`, connected by `for` and `id`.
+
+```html
+<form action="/join" method="post">
+  <p><label for="nick">Nickname</label><br>
+  <input id="nick" name="nick" placeholder="like Bit"></p>
+
+  <p><label for="about">About you</label><br>
+  <textarea id="about" name="about" rows="3"></textarea></p>
+
+  <button>Join</button>
+</form>
+```
+
+Tap the text of the label, and the cursor goes to the field. A label can also go around the field, then you don't need `for`.
+
+`name` is how the server knows the field. `action` is where it's sent. With `method="get"` it goes in the address, with `post` it doesn't.
+
+--- exercise
+Make a form with a labelled text field with the `name` `city`, and a button `Send`.
+starter:
+```html
+<form action="/weather">
+
+</form>
+```
+solution:
+```html
+<form action="/weather">
+  <label for="city">City</label>
+  <input id="city" name="city">
+  <button>Send</button>
+</form>
+```
+check:
+```javascript
+const input = $("form [name=city]");
+check(input, "There's no field with the name city in the form");
+check(input.labels.length && input.labels[0].textContent.trim(), "The field has no label. Is for the same as the id?");
+check($("form button")?.textContent.trim() === "Send", "There should be a button that says Send");
+```
+hint: <label for="city"> and <input id="city" name="city">
+
+=== lesson html-inputs | beginner | All kinds of fields
+The `type` of an input decides what you get. On a phone, the keyboard changes too.
+
+```html
+<p><input type="email" placeholder="email"></p>
+<p><input type="password" value="secret"></p>
+<p><input type="number" min="1" max="10" value="5"></p>
+<p><input type="date"> <input type="time"></p>
+<p><input type="range" min="0" max="100"> <input type="color" value="#ff6347"></p>
+<p><input type="search" placeholder="search"> <input type="file"></p>
+```
+
+Choosing: checkboxes for any number of things, radio buttons with the same `name` for just one.
+
+```html
+<p><label><input type="checkbox" name="news" checked> Send me news</label></p>
+<p>
+  <label><input type="radio" name="size" value="s"> Small</label>
+  <label><input type="radio" name="size" value="l" checked> Large</label>
+</p>
+<label>Country
+  <select name="country">
+    <option value="no">Norway</option>
+    <option value="jp" selected>Japan</option>
+  </select>
+</label>
+<p><input list="fruits" placeholder="fruit">
+<datalist id="fruits"><option value="Apple"><option value="Pear"></datalist></p>
+```
+
+--- exercise
+Let people choose **one** colour, `red` or `blue`, with radio buttons with labels. Blue is chosen already.
+starter:
+```html
+<form>
+
+</form>
+```
+solution:
+```html
+<form>
+  <label><input type="radio" name="colour" value="red"> Red</label>
+  <label><input type="radio" name="colour" value="blue" checked> Blue</label>
+</form>
+```
+check:
+```javascript
+const r = [...document.querySelectorAll("input[type=radio]")];
+check(r.length === 2, "There should be 2 radio buttons, not " + r.length);
+check(r[0].name && r[0].name === r[1].name, "Both need the same name, or you could choose them both");
+check(r.map((x) => x.value).sort().join() === "blue,red", "The values should be red and blue");
+check(r.every((x) => x.labels.length), "Each one needs a label");
+check(r.find((x) => x.value === "blue").checked, "Blue should be chosen already");
+```
+hint: type="radio", the same name, and checked on blue
+
+=== lesson html-validation | intermediate | Checking what's typed
+The browser can check a form before it's sent. Try to send this one empty:
+
+```html
+<form>
+  <p><input name="nick" required minlength="3" placeholder="3 letters or more"></p>
+  <p><input type="email" required placeholder="email"></p>
+  <p><input name="code" pattern="[0-9]{4}" title="Four digits" placeholder="4 digits"></p>
+  <button>Send</button>
+</form>
+```
+
+- `required`: can't stay empty
+- `minlength`, `maxlength` for text, `min`, `max`, `step` for numbers and dates
+- `pattern`: a regular expression that has to fit
+- `disabled` can't be used, `readonly` can't be changed
+- `autocomplete="email"` lets the phone fill it in
+
+It's for being helpful, not for safety: anybody can get around it. The server has to check everything again.
+
+`fieldset` puts fields together, `legend` is the heading:
+
+```html
+<fieldset>
+  <legend>Address</legend>
+  <p><label>Street <input name="street" autocomplete="street-address"></label></p>
+  <p><label>City <input name="city"></label></p>
+</fieldset>
+```
+
+--- exercise
+Make the age field a number that must be filled in, from 13 to 120.
+starter:
+```html
+<form>
+  <label>Age <input name="age"></label>
+  <button>Send</button>
+</form>
+```
+solution:
+```html
+<form>
+  <label>Age <input name="age" type="number" required min="13" max="120"></label>
+  <button>Send</button>
+</form>
+```
+check:
+```javascript
+const a = $("[name=age]"), ok = (v) => { a.value = v; return a.checkValidity(); };
+check(a.type === "number", "The type should be number");
+check(!ok(""), "It shouldn't be allowed to stay empty");
+check(!ok("12") && ok("13"), "13 should be the lowest age that's allowed");
+check(!ok("121") && ok("120"), "120 should be the highest age that's allowed");
+```
+hint: type="number" required min="13" max="120"
+
+=== lesson html-media | intermediate | Sound, video and other pages
+```html error
+<audio controls src="song.mp3"></audio>
+<video controls width="280" poster="cat.svg">
+  <source src="film.webm" type="video/webm">
+  <source src="film.mp4" type="video/mp4">
+  Your browser can't play this.
+</video>
+```
+
+> There are no real files here, so nothing plays. It's to show you how they look.
+
+`controls` shows the buttons, `loop` starts again at the end, `muted` is without sound. Browsers only let a video start by itself if it's muted.
+
+`iframe` shows another page inside yours, like a map or a YouTube film:
+
+```html
+<iframe srcdoc="<h2>A page in a page</h2>" title="Example" width="260" height="90"></iframe>
+```
+
+`picture` lets the browser choose a file, for example a small one for a phone:
+
+```html
+<picture>
+  <source media="(min-width: 600px)" srcset="tree.svg">
+  <img src="cat.svg" alt="A cat, or a tree on a wide screen" width="100">
+</picture>
+```
+
+`loading="lazy"` on an image waits until you scroll near it.
+
+--- quiz
+? When does a browser start a video by itself?
+- Always, with autoplay
+* With autoplay, if it's also muted
+- Never
+
+=== lesson html-interactive | intermediate | Things that open, without JavaScript
+`details` can be opened and closed:
+
+```html
+<details>
+  <summary>What's the answer?</summary>
+  <p>42, of course.</p>
+</details>
+<details open>
+  <summary>This one starts open</summary>
+  <p>Hi!</p>
+</details>
+```
+
+`dialog` is a window on top of the page. It needs one line of JavaScript to open, and a form with `method="dialog"` closes it.
+
+```html
+<button onclick="ask.showModal()">Delete everything</button>
+<dialog id="ask">
+  <p>Are you sure?</p>
+  <form method="dialog"><button>No</button> <button>Yes</button></form>
+</dialog>
+```
+
+`progress` and `meter` show how far something is:
+
+```html
+<p><progress value="70" max="100"></progress> loading</p>
+<p><meter value="2" min="0" max="10" low="3" high="8" optimum="10"></meter> battery</p>
+```
+
+--- exercise
+Make a question that opens: the summary is `Where's Rex?`, and the hidden answer `Under the bed.` It starts closed.
+starter:
+```html
+
+```
+solution:
+```html
+<details>
+  <summary>Where's Rex?</summary>
+  <p>Under the bed.</p>
+</details>
+```
+check:
+```javascript
+check($("details > summary"), "Use details with a summary in it");
+check($("summary").textContent.trim() === "Where's Rex?", "The summary says: " + $("summary").textContent);
+check($("details").textContent.includes("Under the bed.") && !$("summary").textContent.includes("bed"), "The answer should be in details, but not in summary");
+check(!$("details").open, "It should start closed");
+```
+hint: <details><summary>...</summary>...</details>
+
+=== lesson html-a11y | intermediate | Pages for everybody
+Some people use a page with a keyboard, or have it read to them. If you use HTML the way it's meant, most of that works by itself.
+
+- A `button` for something that happens, an `a` for going somewhere. Not a `div` with a click.
+- A `label` for every field, an `alt` for every picture.
+- Headings in order, and `lang` on the `html` element.
+- Text you can read: dark on light, not light grey on white.
+- Never only colour: "the red fields are wrong" doesn't help everybody.
+
+If a button has just a symbol, say what it does with `aria-label`:
+
+```html
+<button aria-label="Close">✕</button>
+<button aria-label="Play music">▶</button>
+<nav aria-label="Main menu"><a href="/" aria-current="page">Home</a></nav>
+```
+
+`role` and `aria-…` attributes describe what HTML has no element for. Look for the right element first.
+
+A quick test: put your phone away and use only the Tab, Enter and arrow keys of a computer. Can you do everything?
+
+--- exercise
+Fix four things: the picture has no description, the field has no label, the div should be a real button, and the ✕ button says nothing.
+starter:
+```html
+<img src="cat.svg" width="80">
+<input id="name" name="name">
+<div onclick="console.log('saved')">Save</div>
+<button>✕</button>
+```
+solution:
+```html
+<img src="cat.svg" width="80" alt="A sleepy cat">
+<label for="name">Name</label>
+<input id="name" name="name">
+<button onclick="console.log('saved')">Save</button>
+<button aria-label="Close">✕</button>
+```
+check:
+```javascript
+check($("img").alt.trim(), "The picture still has no alt");
+check($("#name").labels.length && $("#name").labels[0].textContent.trim(), "The field has no label yet");
+const buttons = [...document.querySelectorAll("button")];
+check(buttons.some((b) => b.textContent.trim() === "Save"), "Save should be a button");
+const x = buttons.find((b) => b.textContent.trim() === "✕");
+check(x?.getAttribute("aria-label")?.trim(), "Tell what the ✕ button does with aria-label");
+```
+hint: alt, label for, button, aria-label
+
+=== lesson html-head | intermediate | What's in the head
+Things about the page that you don't see on it:
+
+```html part
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pancakes in 10 minutes | Kim cooks</title>
+  <meta name="description" content="Easy pancakes with four ingredients.">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+
+  <meta property="og:title" content="Pancakes in 10 minutes">
+  <meta property="og:image" content="https://kim.example/pancakes.jpg">
+</head>
+```
+
+- `description` is what a search engine often shows under the title
+- `icon` is the little picture in the tab
+- `stylesheet` loads your CSS from a file, so all pages can share it
+- `defer` runs the script when the page is ready
+- the `og:` ones are for the preview when somebody shares your link
+
+To put a site online you need a place for the files: GitHub Pages, Netlify and Cloudflare Pages are free for small sites. Your own name, like `kim.com`, costs a bit every year.
+
+--- quiz
+? What does `<title>` change?
+- The big heading on the page
+* The text in the browser's tab and in search results
+- Nothing

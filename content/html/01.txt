@@ -1,0 +1,1755 @@
+=== unit CSS: how it looks | Colours, text and boxes
+
+=== lesson css-basics | beginner | Your first CSS
+HTML says what's on the page, CSS how it looks. In a `<style>` you write rules: what it's about, and then what should change.
+
+```html
+<style>
+  h1 {
+    color: tomato;
+    text-align: center;
+  }
+  p { font-size: 20px; }
+</style>
+<h1>Hello</h1>
+<p>This text is bigger.</p>
+```
+
+`h1` here is the selector, `color` a property and `tomato` its value. Don't forget the `:` and the `;`.
+
+Notes go between `/*` and `*/`. If CSS doesn't understand a line, it just skips it. There's no error, so check your spelling when nothing happens.
+
+You can also write CSS in the element itself, with `style="color: red"`. For more than a quick test, rules are better: one rule works for the whole page.
+
+--- exercise
+Make the heading `teal`, and the paragraph `bold` with `font-weight`.
+starter:
+```html
+<style>
+
+</style>
+<h1>Fish</h1>
+<p>They live in water.</p>
+```
+solution:
+```html
+<style>
+  h1 { color: teal; }
+  p { font-weight: bold; }
+</style>
+<h1>Fish</h1>
+<p>They live in water.</p>
+```
+check:
+```javascript
+check(css("h1", "color") === "rgb(0, 128, 128)", "The heading isn't teal yet");
+check(css("p", "font-weight") === "700", "The paragraph isn't bold yet");
+```
+hint: h1 { color: teal; }
+
+--- quiz
+? What happens if you write `colour: red`?
+- You get an error
+* Nothing: CSS skips what it doesn't know
+- It works, that's British CSS
+
+=== lesson css-selectors | beginner | Classes and ids
+A class is a name you give to elements yourself. In CSS it starts with a dot. Many elements can share one, and one element can have several.
+
+```html
+<style>
+  .note { background: #fff3c4; padding: 8px; }
+  .big { font-size: 24px; }
+  #top { color: navy; }
+</style>
+<h2 id="top">Shopping</h2>
+<p class="note">Milk is empty</p>
+<p class="note big">Cake!</p>
+<p>Just a paragraph</p>
+```
+
+An `id` is for one element only, and starts with `#`. For looks, nearly always use classes.
+
+More ways to choose:
+
+```html
+<style>
+  h2, h3 { font-family: Georgia, serif; }   /* both */
+  .menu a { color: crimson; }               /* links anywhere in .menu */
+  p.warning { color: orangered; }           /* only a p with this class */
+</style>
+<h2>Food</h2>
+<div class="menu"><a href="/soup">Soup</a></div>
+<p class="warning">Hot!</p>
+<a href="/other">Another link</a>
+```
+
+--- exercise
+Make a class `done` that draws a line through the text (`text-decoration: line-through`) and makes it `gray`. Give it to Milk and Bread.
+starter:
+```html
+<style>
+
+</style>
+<ul>
+  <li>Milk</li>
+  <li>Eggs</li>
+  <li>Bread</li>
+</ul>
+```
+solution:
+```html
+<style>
+  .done {
+    text-decoration: line-through;
+    color: gray;
+  }
+</style>
+<ul>
+  <li class="done">Milk</li>
+  <li>Eggs</li>
+  <li class="done">Bread</li>
+</ul>
+```
+check:
+```javascript
+const li = document.querySelectorAll("li");
+for (const i of [0, 2]) {
+  check(li[i].classList.contains("done"), li[i].textContent + " doesn't have the class done");
+  check(css(li[i], "text-decoration-line") === "line-through", li[i].textContent + " has no line through it");
+  check(css(li[i], "color") === "rgb(128, 128, 128)", li[i].textContent + " isn't gray");
+}
+check(css(li[1], "text-decoration-line") === "none", "Eggs should stay as it was");
+```
+hint: .done { ... } and <li class="done">
+
+=== lesson css-colors | beginner | Colours
+There are about 140 colours with a name. For all the others there are numbers:
+
+```html
+<style>
+  p { padding: 10px; color: white; }
+  .a { background: rebeccapurple; }
+  .b { background: #ff6347; }
+  .c { background: rgb(30 120 180); }
+  .d { background: hsl(140 60% 35%); }
+  .e { background: rgb(0 0 0 / 40%); }
+</style>
+<p class="a">a name</p>
+<p class="b">#rrggbb</p>
+<p class="c">red, green, blue: 0 to 255</p>
+<p class="d">hue, saturation, lightness</p>
+<p class="e">40% see-through</p>
+```
+
+`#ff6347` is red ff, green 63, blue 47, from 00 to ff. `#f00` is short for `#ff0000`.
+
+`hsl` is the easiest one to think in: the hue goes around a circle (0 red, 120 green, 240 blue), and you make it lighter or darker with the last number.
+
+Backgrounds can run from one colour into another:
+
+```html
+<style>
+  div { height: 70px; margin: 8px 0; }
+  .line { background: linear-gradient(to right, gold, tomato); }
+  .round { background: radial-gradient(circle, white, steelblue); }
+  .photo { background: url("tree.svg") center / 50px; opacity: 0.6; }
+</style>
+<div class="line"></div>
+<div class="round"></div>
+<div class="photo"></div>
+```
+
+`opacity` makes the whole element see-through, with its text.
+
+--- exercise
+Give the box a black background and yellow text (`#ffff00`).
+starter:
+```html
+<style>
+  .taxi {
+    padding: 20px;
+  }
+</style>
+<div class="taxi">TAXI</div>
+```
+solution:
+```html
+<style>
+  .taxi {
+    padding: 20px;
+    background: black;
+    color: #ffff00;
+  }
+</style>
+<div class="taxi">TAXI</div>
+```
+check:
+```javascript
+check(css(".taxi", "background-color") === "rgb(0, 0, 0)", "The background isn't black");
+check(css(".taxi", "color") === "rgb(255, 255, 0)", "The text isn't #ffff00");
+```
+hint: background and color
+
+--- quiz
+? What colour is `#00ff00`?
+- Red
+* Green
+- Blue
+
+=== lesson css-text | beginner | Text and fonts
+```html
+<style>
+  body { font-family: system-ui, sans-serif; line-height: 1.5; }
+  h2 { font-size: 28px; letter-spacing: 1px; text-transform: uppercase; }
+  .old { font-family: Georgia, serif; font-style: italic; }
+  .code { font-family: monospace; }
+  .right { text-align: right; }
+</style>
+<h2>The news</h2>
+<p>A normal text. With a line height of 1.5 it reads much better.</p>
+<p class="old">Once upon a time</p>
+<p class="code">x = 5</p>
+<p class="right">Kim</p>
+```
+
+`font-family` is a list: the browser takes the first one it has. End with `serif`, `sans-serif` or `monospace`. Your own fonts come from a file:
+
+```css part
+@font-face {
+  font-family: "Comic Kim";
+  src: url("comic-kim.woff2");
+}
+```
+
+Sizes in `rem` grow along when somebody sets bigger text: `1rem` is normally 16px. `em` is measured from the text of the element itself.
+
+```html
+<style>
+  h3 { font-size: 1.5rem; margin: 0.5em 0; }
+  a { color: teal; text-decoration: none; }
+  .shadow { font-size: 2rem; font-weight: 800; text-shadow: 2px 2px 0 gold; }
+  .short { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 150px; }
+</style>
+<h3>One and a half</h3>
+<a href="/">no line under it</a>
+<p class="shadow">Wow</p>
+<p class="short">This text is much too long for its box</p>
+```
+
+--- exercise
+Make the paragraph `20px`, in the middle, with a line height of 2.
+starter:
+```html
+<style>
+  p {
+
+  }
+</style>
+<p>Roses are red,<br>violets are blue.</p>
+```
+solution:
+```html
+<style>
+  p {
+    font-size: 20px;
+    text-align: center;
+    line-height: 2;
+  }
+</style>
+<p>Roses are red,<br>violets are blue.</p>
+```
+check:
+```javascript
+check(css("p", "font-size") === "20px", "The text is " + css("p", "font-size"));
+check(css("p", "text-align") === "center", "It's not in the middle");
+check(css("p", "line-height") === "40px", "The line height isn't 2");
+```
+hint: font-size, text-align, line-height
+
+=== lesson css-box | beginner | Every element is a box
+From the inside out: the content, `padding`, `border` and `margin`.
+
+```html
+<style>
+  .card {
+    width: 180px;
+    padding: 16px;              /* inside, around the text */
+    border: 3px solid teal;
+    margin: 24px;               /* outside, up to the others */
+    background: #e6f5f3;
+  }
+</style>
+<div class="card">I'm a box</div>
+<div class="card">Me too</div>
+```
+
+One value is for all sides. Two: top and bottom, then left and right. Four: top, right, bottom, left, like a clock. Or use `margin-top`, `padding-left` and so on.
+
+The `width` is only the content, so this card is really 180 + 32 + 6 = 218 wide. Most people put this at the top, and then the width is the whole box:
+
+```html
+<style>
+  * { box-sizing: border-box; }
+  .a, .b { width: 200px; background: gold; margin-bottom: 8px; }
+  .b { padding: 30px; border: 5px solid; }
+</style>
+<div class="a">200 wide</div>
+<div class="b">also 200 wide</div>
+```
+
+When two paragraphs meet, their margins don't add up: the bigger one wins.
+
+--- exercise
+Give the card 20px of space inside, a `2px solid black` border, and 10px outside. The whole card must be 200 wide.
+starter:
+```html
+<style>
+  .card {
+    background: lavender;
+  }
+</style>
+<div class="card">Hello</div>
+```
+solution:
+```html
+<style>
+  .card {
+    background: lavender;
+    box-sizing: border-box;
+    width: 200px;
+    padding: 20px;
+    border: 2px solid black;
+    margin: 10px;
+  }
+</style>
+<div class="card">Hello</div>
+```
+check:
+```javascript
+for (const s of ["top", "right", "bottom", "left"]) {
+  check(css(".card", "padding-" + s) === "20px", "The padding isn't 20px everywhere");
+  check(css(".card", "margin-" + s) === "10px", "The margin isn't 10px everywhere");
+  check(css(".card", `border-${s}-width`) === "2px" && css(".card", `border-${s}-style`) === "solid", "The border isn't 2px solid");
+}
+check($(".card").offsetWidth === 200, `The card is ${$(".card").offsetWidth} wide`);
+```
+hint: box-sizing: border-box makes the width the whole box.
+
+--- quiz
+? Where's the background colour?
+- Only behind the text
+* Behind the content and the padding
+- Also in the margin
+
+=== lesson css-corners | beginner | Corners and shadows
+```html
+<style>
+  div { width: 90px; height: 90px; margin: 12px; background: tomato; display: inline-block; }
+  .soft { border-radius: 16px; }
+  .circle { border-radius: 50%; }
+  .leaf { border-radius: 60px 0; background: seagreen; }
+  .up { background: white; box-shadow: 0 4px 12px rgb(0 0 0 / 30%); }
+</style>
+<div class="soft"></div>
+<div class="circle"></div>
+<div class="leaf"></div>
+<div class="up"></div>
+```
+
+A `box-shadow` is: how far to the right, how far down, how blurry, and a colour. With `inset` the shadow falls inwards.
+
+Borders can be different on each side:
+
+```html
+<style>
+  .quote { border-left: 5px solid teal; padding-left: 12px; }
+  .dash { border: 2px dashed gray; padding: 8px; }
+  button { outline: 3px solid gold; outline-offset: 3px; margin: 8px; }
+</style>
+<p class="quote">Less is more.</p>
+<p class="dash">Cut here</p>
+<button>Outline</button>
+```
+
+An `outline` takes no space. Browsers use it to show where you are with the keyboard, so don't remove it.
+
+--- exercise
+Turn the picture into a circle, with a `4px solid gold` border.
+starter:
+```html
+<style>
+  img {
+    background: lightblue;
+  }
+</style>
+<img src="cat.svg" alt="A cat" width="120" height="120">
+```
+solution:
+```html
+<style>
+  img {
+    background: lightblue;
+    border-radius: 50%;
+    border: 4px solid gold;
+  }
+</style>
+<img src="cat.svg" alt="A cat" width="120" height="120">
+```
+check:
+```javascript
+const r = css("img", "border-top-left-radius");
+check(r === "50%" || parseFloat(r) >= 60, "It isn't round yet");
+check(css("img", "border-top-width") === "4px" && css("img", "border-top-color") === "rgb(255, 215, 0)", "There should be a 4px solid gold border");
+```
+hint: border-radius: 50%
+
+=== lesson css-display | beginner | Block, inline and sizes
+Some elements take a whole line, like `p`, `h1` and `div`: they're block. Others go along with the text, like `a`, `span` and `strong`: they're inline. A width does nothing on those.
+
+```html
+<style>
+  span, b { background: gold; padding: 4px; }
+  .box { display: inline-block; width: 80px; background: skyblue; }
+  .gone { display: none; }
+</style>
+<p>One <span>inline</span> and <b class="box">box</b> <b class="box">box</b></p>
+<p class="gone">You can't see me</p>
+<p>The end</p>
+```
+
+- `display: inline-block` goes along with the text, but has a size
+- `display: none` is gone completely
+- `visibility: hidden` can't be seen, but keeps its place
+
+Sizes:
+
+```html
+<style>
+  div { background: teal; color: white; margin: 6px 0; padding: 4px; }
+  .half { width: 50%; }
+  .most { width: 90%; max-width: 240px; }
+  .middle { width: 160px; margin: 6px auto; }
+  .screen { height: 20vh; }
+</style>
+<div class="half">half of what's around it</div>
+<div class="most">never more than 240px</div>
+<div class="middle">in the middle</div>
+<div class="screen">a fifth of the screen's height</div>
+```
+
+`margin: 0 auto` on a block with a width puts it in the middle. That and a `max-width` is how most websites start.
+
+--- exercise
+Make `main` at most 200 wide, and put it in the middle.
+starter:
+```html
+<style>
+  main {
+    background: mistyrose;
+  }
+</style>
+<main>Read all about it</main>
+```
+solution:
+```html
+<style>
+  main {
+    background: mistyrose;
+    max-width: 200px;
+    margin: 0 auto;
+  }
+</style>
+<main>Read all about it</main>
+```
+check:
+```javascript
+const r = $("main").getBoundingClientRect(), all = document.documentElement.clientWidth;
+check(css("main", "max-width") === "200px", "The max-width should be 200px");
+check(Math.abs(r.left - (all - r.right)) < 3, `There's ${Math.round(r.left)} on the left and ${Math.round(all - r.right)} on the right`);
+```
+hint: margin: 0 auto
+
+=== unit Layout | Putting things where you want them
+
+=== lesson css-flex | beginner | Flexbox: things in a row
+`display: flex` puts everything in an element next to each other.
+
+```html
+<style>
+  .bar { display: flex; gap: 10px; background: #dde7f0; padding: 10px; }
+  .bar div { background: steelblue; color: white; padding: 10px; }
+</style>
+<div class="bar"><div>One</div><div>Two</div><div>Three</div></div>
+```
+
+`justify-content` divides the space along the row, `align-items` places things across it:
+
+```html
+<style>
+  .row { display: flex; background: #eee; margin-bottom: 10px; }
+  .row div { background: tomato; padding: 10px; }
+  .a { justify-content: space-between; }
+  .b { justify-content: center; }
+  .c { justify-content: center; align-items: center; height: 100px; }
+</style>
+<div class="row a"><div>1</div><div>2</div><div>3</div></div>
+<div class="row b"><div>1</div><div>2</div></div>
+<div class="row c"><div>right in the middle</div></div>
+```
+
+- `flex-start`, `center`, `flex-end`, `space-between`, `space-around`
+- `align-items: stretch` is what you get if you don't choose
+
+The last one of these is the easiest way to put something right in the middle.
+
+--- exercise
+Put the logo at the left end and the menu at the right, with both halfway up the bar.
+starter:
+```html
+<style>
+  header {
+    height: 80px;
+    background: gold;
+  }
+</style>
+<header>
+  <b>Logo</b>
+  <nav>Menu</nav>
+</header>
+```
+solution:
+```html
+<style>
+  header {
+    height: 80px;
+    background: gold;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+</style>
+<header>
+  <b>Logo</b>
+  <nav>Menu</nav>
+</header>
+```
+check:
+```javascript
+const h = $("header").getBoundingClientRect(), b = $("header b").getBoundingClientRect(), n = $("nav").getBoundingClientRect();
+check(Math.abs(b.left - h.left) < 40 && Math.abs(h.right - n.right) < 40 && n.width < 150, "The logo should be at the left, and the menu at the right end");
+for (const [name, r] of [["logo", b], ["menu", n]]) check(Math.abs((r.top + r.bottom) / 2 - (h.top + h.bottom) / 2) < 3 && r.height < 60, `The ${name} isn't halfway up`);
+```
+hint: display: flex; justify-content: space-between; align-items: center;
+
+--- quiz
+? What does `gap: 10px` do in a flex box?
+- Space around the outside
+* Space between the things in it
+- Space inside every thing
+
+=== lesson css-flex-more | intermediate | Flexbox: growing and wrapping
+`flex: 1` lets something grow into the space that's left. With several, the numbers are their shares.
+
+```html
+<style>
+  .row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .row > * { background: steelblue; color: white; padding: 8px; }
+  .grow { flex: 1; }
+  .two { flex: 2; }
+</style>
+<div class="row"><div>Fixed</div><div class="grow">I take the rest</div></div>
+<div class="row"><div class="grow">1</div><div class="two">2</div></div>
+```
+
+`flex-wrap: wrap` goes on in the next row when it's full. `flex: 1 1 100px` means: start at 100px, and grow or shrink when needed.
+
+```html
+<style>
+  .cards { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cards div { flex: 1 1 100px; background: seagreen; color: white; padding: 16px; }
+</style>
+<div class="cards"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div></div>
+```
+
+`flex-direction: column` puts them below each other. Then `justify-content` works up and down.
+
+```html
+<style>
+  .chat { display: flex; flex-direction: column; gap: 6px; }
+  .chat p { margin: 0; padding: 8px 12px; border-radius: 12px; background: #ddd; align-self: flex-start; }
+  .chat .me { align-self: flex-end; background: dodgerblue; color: white; }
+</style>
+<div class="chat"><p>Hey!</p><p class="me">Hi, how are you?</p><p>Fine</p></div>
+```
+
+`align-self` is for one of them alone, `order` changes the place, and `margin-left: auto` pushes something all the way to the right.
+
+--- exercise
+A search bar: the field takes all the space that's left, and the button stays as small as it is.
+starter:
+```html
+<style>
+  form {
+    display: flex;
+  }
+</style>
+<form>
+  <input placeholder="Search">
+  <button>Go</button>
+</form>
+```
+solution:
+```html
+<style>
+  form {
+    display: flex;
+  }
+  input {
+    flex: 1;
+  }
+</style>
+<form>
+  <input placeholder="Search">
+  <button>Go</button>
+</form>
+```
+check:
+```javascript
+const f = $("form").clientWidth, i = $("input").offsetWidth, b = $("button").offsetWidth;
+check(b < 70, "The button got bigger too");
+check(f - i - b < 30, `There's still ${f - i - b} pixels free`);
+```
+hint: input { flex: 1; }
+
+=== lesson css-grid | intermediate | Grid: rows and columns
+Grid is for layouts with rows **and** columns. `fr` is a share of the space.
+
+```html
+<style>
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .grid div { background: slateblue; color: white; padding: 16px; }
+  .wide { grid-column: span 2; }
+</style>
+<div class="grid">
+  <div>1</div><div>2</div><div>3</div>
+  <div class="wide">4</div><div>5</div>
+</div>
+```
+
+`80px 1fr` is a fixed column and the rest. `repeat(3, 1fr)` saves you typing.
+
+This line makes as many columns as fit, on every screen:
+
+```html
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+  .grid div { background: slateblue; color: white; padding: 16px; }
+</style>
+<div class="grid"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div>
+```
+
+--- exercise
+Make a keypad: three columns of the same width with `8px` in between, and the 0 as wide as all three.
+starter:
+```html
+<style>
+  .pad {
+  }
+</style>
+<div class="pad">
+  <button>1</button><button>2</button><button>3</button>
+  <button>4</button><button>5</button><button>6</button>
+  <button class="zero">0</button>
+</div>
+```
+solution:
+```html
+<style>
+  .pad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .zero {
+    grid-column: span 3;
+  }
+</style>
+<div class="pad">
+  <button>1</button><button>2</button><button>3</button>
+  <button>4</button><button>5</button><button>6</button>
+  <button class="zero">0</button>
+</div>
+```
+check:
+```javascript
+check(css(".pad", "display") === "grid", "The pad isn't a grid yet");
+const b = [...document.querySelectorAll(".pad button")].map((x) => x.getBoundingClientRect());
+check(b[0].top === b[2].top && b[3].top > b[0].top, "There should be 3 in a row");
+check(Math.abs(b[0].width - b[1].width) < 2 && Math.abs(b[1].left - b[0].right - 8) < 1, "The columns should be the same width, with 8px in between");
+check(Math.abs(b[6].width - (b[2].right - b[0].left)) < 2, "The 0 should be as wide as all three");
+```
+hint: grid-column: span 3
+
+--- quiz
+? How wide are the columns with `100px 1fr 3fr` in 500 pixels, without a gap?
+- 100, 200, 200
+* 100, 100, 300
+- 100, 133, 267
+
+=== lesson css-grid-areas | intermediate | Grid: draw your layout
+You can draw the page with words, and then say who goes where:
+
+```html
+<style>
+  body { margin: 0; display: grid; min-height: 100vh;
+    grid-template: "top  top" auto
+                   "side main" 1fr
+                   "foot foot" auto / 90px 1fr; }
+  header { grid-area: top; background: gold; }
+  nav { grid-area: side; background: khaki; }
+  main { grid-area: main; }
+  footer { grid-area: foot; background: silver; }
+  header, nav, main, footer { padding: 10px; }
+</style>
+<header>Top</header><nav>Menu</nav><main>The page</main><footer>Bottom</footer>
+```
+
+Or use the numbers of the lines, which start at 1. The last one is -1. Things may lie on top of each other:
+
+```html
+<style>
+  .g { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 40px); }
+  .a { grid-column: 1 / 4; grid-row: 1 / 3; background: tomato; }
+  .b { grid-column: 3 / -1; grid-row: 2 / 4; background: rgb(70 130 180 / 80%); }
+</style>
+<div class="g"><div class="a">a</div><div class="b">b</div></div>
+```
+
+`place-items: center` puts everything in the middle of its cell, and `subgrid` lets a grid in a grid use the same columns.
+
+Flex or grid? One row or column: flex. A real layout: grid. And you can mix them.
+
+--- exercise
+Lay it out with areas: `head` over both columns, below it `pic` (100px) and `text` (the rest).
+starter:
+```html
+<style>
+  .card {
+    display: grid;
+  }
+  h3 { grid-area: head; }
+  img { grid-area: pic; }
+  p { grid-area: text; }
+</style>
+<div class="card">
+  <p>A cat with a lot to say.</p>
+  <img src="cat.svg" alt="Mia" width="100">
+  <h3>Mia</h3>
+</div>
+```
+solution:
+```html
+<style>
+  .card {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    grid-template-areas: "head head" "pic text";
+  }
+  h3 { grid-area: head; }
+  img { grid-area: pic; }
+  p { grid-area: text; }
+</style>
+<div class="card">
+  <p>A cat with a lot to say.</p>
+  <img src="cat.svg" alt="Mia" width="100">
+  <h3>Mia</h3>
+</div>
+```
+check:
+```javascript
+const c = $(".card").getBoundingClientRect(), [h, i, p] = ["h3", "img", "p"].map((s) => $(s).getBoundingClientRect());
+check(Math.abs(h.width - c.width) < 2, "The heading should go over both columns");
+check(i.top >= h.bottom - 1 && p.top >= h.bottom - 1, "The picture and the text go below the heading");
+check(Math.abs(p.left - c.left - 100) < 2, "The text should start right after 100px");
+```
+hint: grid-template-areas: "head head" "pic text";
+
+=== lesson css-position | intermediate | Position
+`position: relative` moves something a bit from its place. `absolute` takes it out completely, and puts it in the nearest element around it that has a position too.
+
+```html
+<style>
+  .box { position: relative; width: 200px; height: 120px; background: #dfe8ef; }
+  .badge { position: absolute; top: -8px; right: -8px; background: crimson; color: white;
+           border-radius: 50%; width: 24px; height: 24px; text-align: center; }
+  .low { position: absolute; left: 0; right: 0; bottom: 0; background: rgb(0 0 0 / 50%); color: white; }
+</style>
+<br>
+<div class="box"><span class="badge">3</span><div class="low">Along the bottom</div></div>
+```
+
+`fixed` stays at the same place on the screen, `sticky` scrolls along until it reaches the edge, and stays there:
+
+```html
+<style>
+  h3 { position: sticky; top: 0; background: gold; margin: 0; }
+  p { height: 260px; }
+  .up { position: fixed; right: 12px; bottom: 12px; }
+</style>
+<h3>A</h3><p>Ant, ape</p>
+<h3>B</h3><p>Bat, bee</p>
+<h3>C</h3><p>Cat, cow</p>
+<button class="up">↑</button>
+```
+
+If things lie on top of each other, the highest `z-index` is in front. It only works on elements with a position (and in flex and grid).
+
+--- exercise
+Put `NEW` in the top left corner of the picture's box, 5px from both edges.
+starter:
+```html
+<style>
+  .shot { width: 150px; height: 150px; background: lightblue; margin: 30px; }
+  .new { background: red; color: white; }
+</style>
+<div class="shot">
+  <img src="cat.svg" alt="A cat" width="150" height="150">
+  <span class="new">NEW</span>
+</div>
+```
+solution:
+```html
+<style>
+  .shot { width: 150px; height: 150px; background: lightblue; margin: 30px; position: relative; }
+  .new { background: red; color: white; position: absolute; top: 5px; left: 5px; }
+</style>
+<div class="shot">
+  <img src="cat.svg" alt="A cat" width="150" height="150">
+  <span class="new">NEW</span>
+</div>
+```
+check:
+```javascript
+const s = $(".shot").getBoundingClientRect(), n = $(".new").getBoundingClientRect();
+check(css(".new", "position") === "absolute", "NEW needs position: absolute");
+check(Math.abs(n.left - s.left - 5) < 1 && Math.abs(n.top - s.top - 5) < 1, `NEW is ${Math.round(n.left - s.left)} from the left and ${Math.round(n.top - s.top)} from the top of the box`);
+```
+hint: The box needs position: relative.
+
+--- quiz
+? `position: absolute` measures from...
+- always the page
+* the nearest element around it with a position
+- where it was
+
+=== lesson css-overflow | intermediate | When it doesn't fit
+```html
+<style>
+  div { width: 150px; height: 40px; border: 2px solid; margin-bottom: 44px; }
+  .hide { overflow: hidden; }
+  .scroll { overflow: auto; }
+</style>
+<div>This text is too long for its box, so it just runs out of it at the bottom</div>
+<div class="hide">This text is too long for its box, so the rest of it is cut off here</div>
+<div class="scroll">This text is too long for its box, so you can scroll in it to read it all</div>
+```
+
+A row you can swipe, where each card stops neatly:
+
+```html
+<style>
+  .row { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; }
+  .row div { flex: 0 0 80%; height: 90px; background: teal; color: white; scroll-snap-align: start; padding: 10px; box-sizing: border-box; }
+</style>
+<div class="row"><div>1</div><div>2</div><div>3</div></div>
+```
+
+For pictures, `object-fit` decides what happens if the shape is different: `cover` cuts pieces off, `contain` shows all of it. Without it a photo gets stretched. `aspect-ratio` gives any element a shape:
+
+```html
+<style>
+  img { width: 140px; height: 60px; background: #cde; }
+  .cover { object-fit: cover; }
+  .contain { object-fit: contain; }
+  .film { aspect-ratio: 16 / 9; width: 60%; background: black; color: white; }
+</style>
+<img class="cover" src="cat.svg" alt="cut off"> <img class="contain" src="cat.svg" alt="all of it">
+<div class="film">16 : 9</div>
+```
+
+--- exercise
+Make the list at most 100px high, so that you can scroll in it.
+starter:
+```html
+<style>
+  ul {
+    background: #eee;
+  }
+</style>
+<ul>
+  <li>1</li><li>2</li><li>3</li><li>4</li><li>5</li>
+  <li>6</li><li>7</li><li>8</li><li>9</li><li>10</li>
+</ul>
+```
+solution:
+```html
+<style>
+  ul {
+    background: #eee;
+    max-height: 100px;
+    overflow: auto;
+  }
+</style>
+<ul>
+  <li>1</li><li>2</li><li>3</li><li>4</li><li>5</li>
+  <li>6</li><li>7</li><li>8</li><li>9</li><li>10</li>
+</ul>
+```
+check:
+```javascript
+check($("ul").offsetHeight <= 101, `The list is ${$("ul").offsetHeight} high`);
+check(["auto", "scroll"].includes(css("ul", "overflow-y")), "You can't scroll in it yet");
+```
+hint: max-height and overflow: auto
+
+=== lesson css-responsive | intermediate | From phone to computer
+Make it work on a phone first, and add more for wide screens with a media query.
+
+```html
+<style>
+  .cards { display: grid; gap: 8px; }
+  .cards div { background: teal; color: white; padding: 20px; }
+  @media (min-width: 600px) {
+    .cards { grid-template-columns: 1fr 1fr 1fr; }
+  }
+</style>
+<div class="cards"><div>1</div><div>2</div><div>3</div></div>
+<p>Turn your phone sideways!</p>
+```
+
+There's more you can ask for:
+
+```html
+<style>
+  body { background: white; color: black; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1b1b1b; color: white; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+  }
+  @media print { nav { display: none; } }
+</style>
+<p>I'm dark if your phone is dark.</p>
+```
+
+`clamp(smallest, wanted, biggest)` lets something grow along, without media queries:
+
+```html
+<style>
+  h1 { font-size: clamp(24px, 8vw, 60px); }
+  img { max-width: 100%; height: auto; }
+</style>
+<h1>I grow with the screen</h1>
+<img src="tree.svg" alt="A tree" width="2000">
+```
+
+`max-width: 100%` for pictures is the most useful line there is: they never stick out any more.
+
+--- exercise
+The menu should be below each other (`column`) on a phone, and in a `row` from 600px wide. Your phone will only show the first, but both are checked.
+starter:
+```html
+<style>
+  nav {
+    display: flex;
+    flex-direction: row;
+  }
+</style>
+<nav><a href="/">Home</a><a href="/shop">Shop</a><a href="/help">Help</a></nav>
+```
+solution:
+```html
+<style>
+  nav {
+    display: flex;
+    flex-direction: column;
+  }
+  @media (min-width: 600px) {
+    nav {
+      flex-direction: row;
+    }
+  }
+</style>
+<nav><a href="/">Home</a><a href="/shop">Shop</a><a href="/help">Help</a></nav>
+```
+check:
+```javascript
+const look = (width) => new Promise((done) => {
+  const f = document.createElement("iframe");
+  f.style.cssText = `position:absolute;left:-3000px;width:${width}px;height:200px;border:0`;
+  f.onload = () => { const d = f.contentWindow.getComputedStyle(f.contentDocument.querySelector("nav")).flexDirection; f.remove(); done(d); };
+  f.srcdoc = "<!DOCTYPE html>" + [...document.querySelectorAll("style")].map((s) => s.outerHTML).join("") + $("nav").outerHTML;
+  document.body.append(f);
+});
+check(await look(400) === "column", "At 400px wide it should be a column");
+check(await look(800) === "row", "At 800px wide it should be a row");
+check(await look(600) === "row", "At exactly 600px it should be a row already");
+```
+hint: @media (min-width: 600px) { nav { ... } }
+
+=== unit CSS, deeper | Choosing exactly, and which rule wins
+
+=== lesson css-combine | intermediate | Choosing more exactly
+```html
+<style>
+  .menu > li { font-weight: bold; }      /* directly in it */
+  h3 + p { font-style: italic; }         /* right after it */
+  h3 ~ p { color: gray; }                /* anywhere after it */
+  input[type="number"] { width: 60px; border: 2px solid teal; }
+  a[href^="https"]::after { content: " ↗"; }
+</style>
+<ul class="menu"><li>Bold<ul><li>Also bold, it's passed on</li></ul></li></ul>
+<h3>Title</h3><p>First</p><p>Second</p>
+<input type="number" value="5"> <a href="https://example.com">out</a>
+```
+
+`[href^=…]` begins with, `[href$=…]` ends with, `[href*=…]` has it somewhere.
+
+With a colon you choose by place or state:
+
+```html
+<style>
+  li:first-child { color: crimson; }
+  li:nth-child(even) { background: #e8eef4; }
+  li:last-child { font-weight: bold; }
+  li:not(.keep):nth-child(3) { text-decoration: line-through; }
+  input:checked + span { color: seagreen; }
+  input:invalid { border: 2px solid crimson; }
+</style>
+<ul><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li></ul>
+<label><input type="checkbox"><span> tick me</span></label>
+<p><input required placeholder="must be filled in"></p>
+```
+
+`nth-child(3n)` is every third one, `nth-child(odd)` the odd ones. `:is(h1, h2)` is one of these, and `:has()` looks inside: `div:has(img)` is a div with a picture in it.
+
+--- exercise
+Give the odd rows of the **body** of the table the background `lightyellow`, and leave the last cell of every row in the body right-aligned.
+starter:
+```html
+<style>
+
+</style>
+<table>
+  <thead><tr><th>Name</th><th>Points</th></tr></thead>
+  <tbody>
+    <tr><td>Kim</td><td>70</td></tr>
+    <tr><td>Leo</td><td>120</td></tr>
+    <tr><td>Ana</td><td>9</td></tr>
+  </tbody>
+</table>
+```
+solution:
+```html
+<style>
+  tbody tr:nth-child(odd) { background: lightyellow; }
+  tbody td:last-child { text-align: right; }
+</style>
+<table>
+  <thead><tr><th>Name</th><th>Points</th></tr></thead>
+  <tbody>
+    <tr><td>Kim</td><td>70</td></tr>
+    <tr><td>Leo</td><td>120</td></tr>
+    <tr><td>Ana</td><td>9</td></tr>
+  </tbody>
+</table>
+```
+check:
+```javascript
+const rows = document.querySelectorAll("tbody tr"), yellow = (r) => css(r, "background-color") === "rgb(255, 255, 224)";
+check(yellow(rows[0]) && yellow(rows[2]), "Kim's and Ana's rows should be lightyellow");
+check(!yellow(rows[1]), "Leo's row should stay white");
+check(!yellow($("thead tr")), "The heading shouldn't change");
+for (const r of rows) check(css(r.cells[1], "text-align") === "right" && css(r.cells[0], "text-align") !== "right", "The points should be on the right, the names on the left");
+```
+hint: tbody tr:nth-child(odd) and tbody td:last-child
+
+=== lesson css-states | intermediate | Hover, focus and extra pieces
+```html
+<style>
+  button { padding: 12px 20px; border: 0; border-radius: 8px; background: teal; color: white; }
+  button:hover { background: darkcyan; }           /* mouse over it */
+  button:active { background: black; }             /* pressed */
+  button:focus-visible { outline: 3px solid gold; } /* chosen with the keyboard */
+  button:disabled { background: gray; }
+</style>
+<button>Hold me</button> <button disabled>Not now</button>
+```
+
+A phone has no mouse, so never hide something important behind `:hover`.
+
+With two colons you get pieces that aren't in the HTML:
+
+```html
+<style>
+  .price::before { content: "$"; color: seagreen; }
+  p::first-letter { font-size: 2em; }
+  li::marker { color: tomato; content: "→ "; }
+  input::placeholder { color: hotpink; }
+  .tip { position: relative; }
+  .tip::after { content: ""; position: absolute; left: 0; bottom: -4px; width: 100%; height: 3px; background: gold; }
+</style>
+<p>Once it cost <b class="price">20</b></p>
+<ul><li>one</li><li>two</li></ul>
+<input placeholder="pink">
+<h3><span class="tip">Underlined</span></h3>
+```
+
+`::before` and `::after` always need `content`, even if it's empty.
+
+--- exercise
+Put a `✓ ` in front of every list item with the class `done`, without changing the HTML. Make it with `::before`.
+starter:
+```html
+<style>
+
+</style>
+<ul>
+  <li class="done">Wake up</li>
+  <li>Learn CSS</li>
+</ul>
+```
+solution:
+```html
+<style>
+  .done::before {
+    content: "✓ ";
+  }
+</style>
+<ul>
+  <li class="done">Wake up</li>
+  <li>Learn CSS</li>
+</ul>
+```
+check:
+```javascript
+const li = document.querySelectorAll("li"), c = (e) => getComputedStyle(e, "::before").content;
+check(c(li[0]).includes("✓"), "There's no ✓ in front of Wake up");
+check(!c(li[1]).includes("✓"), "Learn CSS isn't done yet");
+check(li[0].textContent === "Wake up", "Leave the HTML as it was");
+```
+hint: .done::before { content: "✓ "; }
+
+=== lesson css-specificity | intermediate | Which rule wins?
+Often several rules want something different for the same element. The most exact selector wins: an id beats classes, and a class beats tags. If they're equal, the last one wins.
+
+```html
+<style>
+  #title { color: green; }
+  .red { color: red; }
+  h2 { color: blue; }
+</style>
+<h2 id="title" class="red">Green, because of the id</h2>
+<h2 class="red">Red, because of the class</h2>
+<h2>Blue</h2>
+```
+
+You can count it: ids, classes, tags. `.menu a` is 0-1-1, `#top` is 1-0-0. Compare from left to right, so ten classes don't beat one id.
+
+A `style="…"` in the element beats all of them, and `!important` beats that. Try to do without it: the next one needs `!important` too.
+
+Things about text, like `color` and `font-size`, are passed on to everything inside. Boxes and borders aren't.
+
+```html
+<style>
+  div { color: purple; border: 1px solid; padding: 6px; }
+  button { font: inherit; color: inherit; }
+</style>
+<div>Purple, and <b>this too</b>. <button>A button must be told to inherit</button></div>
+```
+
+`inherit` takes it over from around it, `initial` is the value from the CSS standard, and `revert` is how the browser does it.
+
+--- exercise
+Make the warning red without `!important`, without touching the HTML or the first rule.
+starter:
+```html
+<style>
+  #box p { color: gray; }
+  .warning { color: red; }
+</style>
+<div id="box">
+  <p>All good.</p>
+  <p class="warning">Too hot!</p>
+</div>
+```
+solution:
+```html
+<style>
+  #box p { color: gray; }
+  #box .warning { color: red; }
+</style>
+<div id="box">
+  <p>All good.</p>
+  <p class="warning">Too hot!</p>
+</div>
+```
+check:
+```javascript
+check(css(".warning", "color") === "rgb(255, 0, 0)", "The warning isn't red");
+check(css("#box p", "color") === "rgb(128, 128, 128)", "The other text should stay gray");
+check(!$("style").textContent.includes("important"), "Do it without !important");
+check($("style").textContent.includes("#box p { color: gray; }"), "Leave the first rule as it was");
+```
+hint: The first rule has an id and a tag. Yours needs an id and a class.
+
+--- quiz
+? Which one wins?
+- p.intro.big
+* #main
+- body main p
+
+=== lesson css-variables | intermediate | Variables and sums
+A name that starts with `--` is a variable. `var()` uses it. Change it in one place, and the whole page follows.
+
+```html
+<style>
+  :root { --main: teal; --space: 12px; }
+  h3 { color: var(--main); }
+  .box { padding: var(--space); border: 2px solid var(--main); }
+  .danger { --main: crimson; }
+</style>
+<h3>Teal</h3>
+<div class="box">Teal border</div><br>
+<div class="box danger">Here --main is something else</div>
+```
+
+`:root` is the whole page. A variable can be changed for one part, as in `.danger`. That's how a dark mode is made:
+
+```html
+<style>
+  body { --back: white; --text: #222; background: var(--back); color: var(--text); }
+  body:has(#dark:checked) { --back: #1c2126; --text: #eee; }
+</style>
+<label><input type="checkbox" id="dark"> Dark</label>
+<p>Everything changes with two variables.</p>
+```
+
+`calc` does sums, also with different units. `min` and `max` choose:
+
+```html
+<style>
+  div { background: gold; margin: 6px 0; }
+  .a { width: calc(100% - 60px); }
+  .b { width: min(100%, 200px); }
+  .c { height: calc(2 * 20px); }
+</style>
+<div class="a">everything but 60px</div><div class="b">200px at most</div><div class="c">40px high</div>
+```
+
+--- exercise
+Use one variable `--team` on `:root` for the heading's text colour and the button's background. Make it `rebeccapurple`.
+starter:
+```html
+<style>
+  h2 { color: navy; }
+  button { background: navy; color: white; }
+</style>
+<h2>Team page</h2>
+<button>Join</button>
+```
+solution:
+```html
+<style>
+  :root { --team: rebeccapurple; }
+  h2 { color: var(--team); }
+  button { background: var(--team); color: white; }
+</style>
+<h2>Team page</h2>
+<button>Join</button>
+```
+check:
+```javascript
+check(css("h2", "color") === "rgb(102, 51, 153)", "The heading isn't rebeccapurple");
+document.documentElement.style.setProperty("--team", "rgb(1, 2, 3)");
+check(css("h2", "color") === "rgb(1, 2, 3)", "The heading doesn't use var(--team)");
+check(css("button", "background-color") === "rgb(1, 2, 3)", "The button doesn't use var(--team)");
+document.documentElement.style.removeProperty("--team");
+```
+hint: :root { --team: rebeccapurple; }
+
+=== lesson css-modern | advanced | Nesting, layers and containers
+Rules can go inside each other. `&` is the selector around it:
+
+```html
+<style>
+  .card {
+    padding: 12px; border: 1px solid #aaa;
+    & h3 { margin: 0; color: teal; }
+    &:hover { border-color: teal; }
+    &.big { font-size: 1.3em; }
+  }
+</style>
+<div class="card big"><h3>Nested</h3>Short and tidy</div>
+```
+
+A container query looks at the size of the box around something, not at the screen. So a card can look different in a narrow column.
+
+```html
+<style>
+  .slot { container-type: inline-size; border: 1px dashed gray; margin-bottom: 8px; }
+  .slot p { background: gold; margin: 0; }
+  @container (max-width: 160px) { .slot p { background: tomato; } }
+</style>
+<div class="slot"><p>wide: gold</p></div>
+<div class="slot" style="width: 140px"><p>narrow: tomato</p></div>
+```
+
+Layers decide beforehand who wins, whatever the selectors are. `@supports` asks if the browser knows something.
+
+```html
+<style>
+  @layer base, mine;
+  @layer mine { p { color: seagreen; } }
+  @layer base { #x { color: red; } }
+  @supports (display: grid) { body { border-left: 4px solid gold; padding-left: 8px; } }
+</style>
+<p id="x">Green: the layer mine comes after base</p>
+```
+
+These are from the last few years. The site caniuse.com tells you which browsers know them.
+
+--- quiz
+? What's the difference between `@media` and `@container`?
+- None, @container is newer
+* @media looks at the screen, @container at the box around it
+- @container is only for pictures
+
+=== unit Movement | Transitions and animations
+
+=== lesson css-transform | intermediate | Turn, scale and move
+`transform` changes how something is drawn, without pushing the rest aside.
+
+```html
+<style>
+  div { width: 70px; height: 70px; background: tomato; display: inline-block; margin: 16px; }
+  .a { transform: rotate(20deg); }
+  .b { transform: scale(1.3); }
+  .c { transform: translate(10px, 20px); }
+  .d { transform: skew(15deg); }
+  .e { transform: rotate(45deg) scale(0.7); border-radius: 12px; }
+</style>
+<div class="a"></div><div class="b"></div><div class="c"></div><div class="d"></div><div class="e"></div>
+```
+
+In 3D it needs `perspective`: how far away your eyes are.
+
+```html
+<style>
+  .room { perspective: 300px; padding: 20px; }
+  .card { width: 140px; padding: 30px; background: slateblue; color: white; transform: rotateY(40deg); }
+</style>
+<div class="room"><div class="card">Turned</div></div>
+```
+
+`filter` changes the picture, `clip-path` cuts a shape out:
+
+```html
+<style>
+  img { background: lightblue; }
+  .old { filter: sepia(1); }
+  .fog { filter: blur(3px); }
+  .cut { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+</style>
+<img class="old" src="cat.svg" alt="" width="90"> <img class="fog" src="cat.svg" alt="" width="90"> <img class="cut" src="cat.svg" alt="" width="90">
+```
+
+--- exercise
+Turn the square into a diamond: rotate it by 45 degrees.
+starter:
+```html
+<style>
+  .diamond {
+    width: 80px;
+    height: 80px;
+    margin: 40px;
+    background: deepskyblue;
+  }
+</style>
+<div class="diamond"></div>
+```
+solution:
+```html
+<style>
+  .diamond {
+    width: 80px;
+    height: 80px;
+    margin: 40px;
+    background: deepskyblue;
+    transform: rotate(45deg);
+  }
+</style>
+<div class="diamond"></div>
+```
+check:
+```javascript
+const w = $(".diamond").getBoundingClientRect().width;
+check(css(".diamond", "width") === "80px", "Leave the width at 80px");
+check(Math.abs(w - 80 * Math.SQRT2) < 0.5, "It isn't turned by 45 degrees yet");
+```
+hint: transform: rotate(45deg)
+
+=== lesson css-transition | intermediate | Smooth changes
+Normally a change happens at once. With `transition` it takes a moment.
+
+```html
+<style>
+  button { padding: 14px 24px; border: 0; background: teal; color: white;
+           transition: transform 0.2s ease, background-color 0.4s; }
+  button:active { transform: scale(0.9); background: tomato; }
+</style>
+<button>Hold me</button>
+```
+
+Write what may move, how long it takes, how (`ease`, `linear`, `ease-in-out`) and maybe a delay.
+
+This switch has no JavaScript at all:
+
+```html
+<style>
+  input { display: none; }
+  .switch { display: inline-block; width: 60px; height: 32px; border-radius: 16px; background: #bbb; position: relative; transition: 0.3s; }
+  .switch::after { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: white; transition: 0.3s; }
+  input:checked + .switch { background: seagreen; }
+  input:checked + .switch::after { transform: translateX(28px); }
+</style>
+<label><input type="checkbox"><span class="switch"></span></label>
+```
+
+`transform` and `opacity` run smoothly even on a slow phone. Things like `width` and `top` make the browser work out the whole page again. `display: none` can't change slowly.
+
+--- exercise
+The box should get see-through (`opacity: 0.2`) while the checkbox is ticked, and take 0.3 seconds to do it.
+starter:
+```html
+<style>
+  .box { width: 100px; height: 100px; background: orchid; }
+</style>
+<input type="checkbox" id="c">
+<div class="box"></div>
+```
+solution:
+```html
+<style>
+  .box { width: 100px; height: 100px; background: orchid; transition: opacity 0.3s; }
+  #c:checked + .box { opacity: 0.2; }
+</style>
+<input type="checkbox" id="c">
+<div class="box"></div>
+```
+check:
+```javascript
+const o = () => Number(css(".box", "opacity"));
+check(o() === 1, "At first you should see it completely");
+$("#c").click();
+await wait(100);
+const middle = o();
+await wait(600);
+check(Math.abs(o() - 0.2) < 0.01, "Ticked, the opacity should be 0.2. It's " + o());
+check(middle > 0.2 && middle < 1, "It changes at once. Where's the transition?");
+```
+hint: #c:checked + .box { opacity: 0.2; }
+
+=== lesson css-animation | intermediate | Animations
+With `@keyframes` you say how something looks at the start, the end and in between. `animation` plays it.
+
+```html
+<style>
+  .ball { width: 50px; height: 50px; border-radius: 50%; background: tomato; margin-top: 90px;
+          animation: bounce 0.6s ease-out infinite alternate; }
+  @keyframes bounce {
+    from { transform: translateY(0); }
+    to { transform: translateY(-80px); }
+  }
+</style>
+<div class="ball"></div>
+```
+
+```html
+<style>
+  .loader { width: 40px; height: 40px; border: 5px solid #ddd; border-top-color: teal; border-radius: 50%;
+            animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hi span { display: inline-block; animation: wave 1.5s infinite; }
+  .hi span:nth-child(2) { animation-delay: 0.15s; }
+  .hi span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes wave { 0%, 40%, 100% { transform: none; } 20% { transform: translateY(-14px); } }
+</style>
+<div class="loader"></div>
+<h2 class="hi"><span>H</span><span>e</span><span>y</span></h2>
+```
+
+- `infinite` or a number: how often
+- `alternate`: there and back again
+- `forwards`: stay as it was at the end
+- `animation-play-state: paused` stops it for a while
+
+Some people get sick from movement. Leave it out for them with `@media (prefers-reduced-motion: reduce)`.
+
+--- exercise
+Make the text blink: an animation called `blink` that takes 1 second, goes on for ever, and has `opacity: 0` halfway.
+starter:
+```html
+<style>
+  .press {
+
+  }
+</style>
+<h2 class="press">PRESS START</h2>
+```
+solution:
+```html
+<style>
+  .press {
+    animation: blink 1s infinite;
+  }
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+</style>
+<h2 class="press">PRESS START</h2>
+```
+check:
+```javascript
+check(css(".press", "animation-name") === "blink", "The animation should be called blink");
+check(css(".press", "animation-duration") === "1s", "It should take 1 second");
+check(css(".press", "animation-iteration-count") === "infinite", "It should go on for ever");
+const a = $(".press").getAnimations()[0];
+check(a, "There are no @keyframes called blink");
+a.pause();
+a.currentTime = 500; check(Number(css(".press", "opacity")) < 0.01, "Halfway the opacity should be 0");
+a.currentTime = 0; check(Number(css(".press", "opacity")) > 0.99, "At the start you should see it completely");
+a.play();
+```
+hint: @keyframes blink { 50% { opacity: 0; } }
+
+=== lesson css-svg | intermediate | Drawing with SVG
+SVG is a drawing in tags. It stays sharp at every size, and CSS works on it.
+
+```html
+<style>
+  .sun { fill: gold; transition: 0.3s; }
+  .sun:active { fill: orange; }
+</style>
+<svg viewBox="0 0 200 120" width="100%">
+  <rect width="200" height="120" fill="skyblue" />
+  <circle class="sun" cx="160" cy="30" r="18" />
+  <path d="M0 120 L60 50 L120 120 Z" fill="slategray" />
+  <line x1="0" y1="118" x2="200" y2="118" stroke="green" stroke-width="4" />
+  <text x="10" y="20" font-size="12">Mountain</text>
+</svg>
+```
+
+`viewBox` is the size of the drawing's own paper: here everything is measured in 200 by 120, however big it is on the screen.
+
+A `path` is a pen: `M` goes somewhere, `L` draws a line, `C` and `Q` a curve, `A` a piece of a circle, `Z` goes back to the start. Small letters are measured from where the pen is.
+
+```html
+<style>
+  path { fill: none; stroke: crimson; stroke-width: 6; stroke-linecap: round;
+         stroke-dasharray: 300; animation: draw 2s forwards; }
+  @keyframes draw { from { stroke-dashoffset: 300; } to { stroke-dashoffset: 0; } }
+</style>
+<svg viewBox="0 0 100 60" width="240"><path d="M10 40 Q 30 0 50 30 T 90 20" /></svg>
+```
+
+--- exercise
+Draw a traffic light: in the black `rect`, three circles in the middle, from top to bottom red, yellow and green.
+starter:
+```html
+<svg viewBox="0 0 60 160" width="90">
+  <rect width="60" height="160" rx="10" />
+
+</svg>
+```
+solution:
+```html
+<svg viewBox="0 0 60 160" width="90">
+  <rect width="60" height="160" rx="10" />
+  <circle cx="30" cy="30" r="20" fill="red" />
+  <circle cx="30" cy="80" r="20" fill="yellow" />
+  <circle cx="30" cy="130" r="20" fill="green" />
+</svg>
+```
+check:
+```javascript
+const c = [...document.querySelectorAll("svg circle")];
+check(c.length === 3, "There should be 3 circles, not " + c.length);
+c.sort((a, b) => a.cy.baseVal.value - b.cy.baseVal.value);
+["rgb(255, 0, 0)", "rgb(255, 255, 0)", "rgb(0, 128, 0)"].forEach((colour, i) => {
+  check(css(c[i], "fill") === colour, `Circle ${i + 1} from the top has the wrong colour`);
+  check(Math.abs(c[i].cx.baseVal.value - 30) < 1, "The circles should be in the middle: cx is 30");
+  check(c[i].r.baseVal.value > 0, "A circle needs an r");
+});
+check(c[1].cy.baseVal.value - c[0].cy.baseVal.value >= 20, "They're on top of each other. Give them a different cy.");
+```
+hint: <circle cx="30" cy="30" r="20" fill="red" />
+
+=== unit Build it | Real pages, piece by piece
+
+=== lesson css-project-card | intermediate | A profile card
+```html
+<style>
+  body { font-family: system-ui, sans-serif; background: #e9edf0; padding: 16px; }
+  .card { max-width: 280px; margin: auto; background: white; border-radius: 14px; overflow: hidden; }
+  .cover { height: 80px; background: linear-gradient(120deg, #2f6f6b, #d9a441); }
+  .card img { width: 84px; height: 84px; border-radius: 50%; border: 4px solid white; background: #cfe3ee;
+              display: block; margin: -46px auto 0; position: relative; }
+  .info { padding: 8px 20px 20px; text-align: center; }
+  .info h2 { margin: 4px 0; }
+  .info p { color: #667; margin: 0 0 14px; }
+  .numbers { display: flex; justify-content: space-around; border-top: 1px solid #eee; padding-top: 12px; }
+  .numbers b { display: block; }
+</style>
+<div class="card">
+  <div class="cover"></div>
+  <img src="cat.svg" alt="Mia, a grey cat">
+  <div class="info">
+    <h2>Mia</h2>
+    <p>Sleeps a lot. Likes boxes.</p>
+    <div class="numbers"><span><b>12</b> naps</span><span><b>3</b> boxes</span><span><b>0</b> dogs</span></div>
+  </div>
+</div>
+```
+
+The negative margin pulls the picture up over the cover, and `overflow: hidden` cuts the corners of everything inside.
+
+--- exercise
+Build a small price card: `.card` with a white background, rounded corners (12px or more), at least 16px padding and some shadow. The `.price` is at least 28px big and bold.
+starter:
+```html
+<style>
+  body { background: #dde3e8; }
+
+</style>
+<div class="card">
+  <h3>Bike</h3>
+  <p class="price">$80</p>
+  <button>Buy</button>
+</div>
+```
+solution:
+```html
+<style>
+  body { background: #dde3e8; }
+  .card {
+    background: white;
+    border-radius: 14px;
+    padding: 20px;
+    max-width: 220px;
+    box-shadow: 0 3px 10px rgb(0 0 0 / 15%);
+  }
+  .price {
+    font-size: 32px;
+    font-weight: bold;
+    margin: 8px 0;
+  }
+</style>
+<div class="card">
+  <h3>Bike</h3>
+  <p class="price">$80</p>
+  <button>Buy</button>
+</div>
+```
+check:
+```javascript
+check(css(".card", "background-color") === "rgb(255, 255, 255)", "The card isn't white");
+check(parseFloat(css(".card", "border-top-left-radius")) >= 12, "The corners should be at least 12px round");
+check(parseFloat(css(".card", "padding-left")) >= 16, "Give it at least 16px padding");
+check(css(".card", "box-shadow") !== "none", "There's no shadow yet");
+check(parseFloat(css(".price", "font-size")) >= 28, "The price should be at least 28px");
+check(Number(css(".price", "font-weight")) >= 700, "The price should be bold");
+```
+hint: box-shadow: 0 3px 10px rgb(0 0 0 / 15%)
+
+=== lesson css-project-page | advanced | A whole page
+A header that stays at the top, a big opening, cards that fit any screen, and a dark version. All of it with things you know.
+
+```html
+<style>
+  :root { --ink: #21302e; --paper: #faf7f0; --accent: #c2502e; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #eee7da; --paper: #1d2322; --accent: #ef8354; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 Georgia, serif; color: var(--ink); background: var(--paper); }
+  header { position: sticky; top: 0; display: flex; gap: 14px; padding: 10px 16px; background: var(--paper); border-bottom: 1px solid var(--accent); }
+  header b { margin-right: auto; }
+  a { color: var(--accent); }
+  .hero { padding: 36px 16px; text-align: center; }
+  .hero h1 { font-size: clamp(28px, 9vw, 64px); line-height: 1.1; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; padding: 16px; }
+  .grid article { border: 1px solid var(--accent); padding: 12px; }
+  .grid img { width: 100%; height: 80px; object-fit: contain; }
+  footer { padding: 20px 16px; font-size: 14px; }
+</style>
+<header><b>Corner Bakery</b><a href="#bread">Bread</a><a href="#visit">Visit</a></header>
+<main>
+  <section class="hero"><h1>Bread since 1968</h1><p>Baked at four, sold out by noon.</p></section>
+  <section class="grid" id="bread">
+    <article><img src="tree.svg" alt=""><h3>Walnut</h3>Dark and heavy</article>
+    <article><img src="ball.svg" alt=""><h3>Roll</h3>Small and round</article>
+    <article><img src="cat.svg" alt=""><h3>Cat bun</h3>Only on Friday</article>
+  </section>
+</main>
+<footer id="visit">12 Mill Street, open from 7</footer>
+```
+
+Now make one of your own in the playground: about your pet, your team, or a game you like.
+
+Before you call it done: look at it on a narrow and on a wide screen, in light and in dark, and check that every picture has an `alt`.
+
+--- exercise
+Give this page its layout: the header sticks to the top when you scroll, and `.grid` has as many columns of at least 120px as fit, with a gap.
+starter:
+```html
+<style>
+  body { margin: 0; }
+  header { background: gold; padding: 10px; }
+  .grid div { background: teal; color: white; padding: 40px 10px; }
+</style>
+<header>My games</header>
+<div class="grid">
+  <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div>
+  <div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div>
+</div>
+```
+solution:
+```html
+<style>
+  body { margin: 0; }
+  header { background: gold; padding: 10px; position: sticky; top: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .grid div { background: teal; color: white; padding: 40px 10px; }
+</style>
+<header>My games</header>
+<div class="grid">
+  <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div>
+  <div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div>
+</div>
+```
+check:
+```javascript
+check(["sticky", "fixed"].includes(css("header", "position")), "The header doesn't stick yet");
+check(css("header", "top") === "0px", "A sticky header needs top: 0");
+check(css(".grid", "display") === "grid", ".grid isn't a grid yet");
+const count = () => css(".grid", "grid-template-columns").split(" ").filter((w) => parseFloat(w) > 0).length;
+check(parseFloat(css(".grid", "column-gap")) > 0, "There's no gap yet");
+$(".grid").style.width = "270px"; const small = count();
+$(".grid").style.width = "700px"; const large = count();
+$(".grid").style.width = "";
+check(small === 2, `In 270px there should be 2 columns, not ${small}`);
+check(large >= 4, `In 700px there should be more columns, not ${large}`);
+```
+hint: repeat(auto-fit, minmax(120px, 1fr))

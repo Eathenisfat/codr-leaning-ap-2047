@@ -8,9 +8,9 @@ Not published anywhere; build it yourself and sideload the APK.
 | Language | Lessons | Runs on the phone? |
 |---|---|---|
 | Luau (Roblox) | 184 | Yes: real Luau 0.751 plus a Roblox API that knows every class and enum |
-| Python | 14 | Yes: Python 3.13 through Chaquopy |
-| JavaScript | 12 | Yes: the phone's built-in JavaScript engine (Android System WebView), in a worker that can be stopped |
-| HTML & CSS | 10 | Yes: live preview |
+| Python | 81 | Yes: Python 3.13 through Chaquopy |
+| JavaScript | 64 | Yes: the phone's built-in JavaScript engine (Android System WebView), in a worker that can be stopped, and in web pages |
+| HTML & CSS | 40 | Yes: live preview, with a console; exercises are checked on the page itself |
 | Java | 58 | Yes: Java 25, compiled on the phone |
 | C++ | 99 | Yes: C++23 with Clang 22, compiled on the phone |
 | C# | 56 | Yes: C# 15 on .NET 11, compiled on the phone |
@@ -20,6 +20,10 @@ Not published anywhere; build it yourself and sideload the APK.
   six games built step by step: an obby, a tycoon, a simulator, a round-based game, a pet game and a shop that saves
 - Lessons can hold several scripts (server, client, modules), with the server and the client kept apart as in Roblox
 - A reference of the whole Roblox API: every class, property, method, event and enum, offline
+- Bug hunts: 8 broken programs per language to repair
+- Step through a program line by line and see the variables change (Luau, Python and JavaScript)
+- Review: questions from finished lessons come back after 1, 3, 7, 16, 35 and 90 days, and a map shows how well each unit has stuck
+- Other players in Play mode: add bots that walk around, chat and leave, to try out multiplayer scripts
 - A placement quiz per language that suggests where to start
 - Daily streak (any finished lesson, passed exercise or placement quiz counts)
 - Playground for every runnable language, with a symbol bar for phone keyboards
@@ -73,6 +77,10 @@ CODR_LUAU_HOST=/tmp/luauhost/codr_luau_host python3 tools/build_content.py --ver
 
 Parts a lesson needs go in a hidden ```` ```luau world ```` block, not in the script: they become real parts in the
 project's Workspace. The examples in `assets/luau/examples` do the same with `--== World`.
+
+Bug hunts are in `content/hunts/`. Python runs with the app's own runner (`tools/python_host.py`, which needs Python 3.13),
+JavaScript and web pages in Chromium (`tools/web_host.js`, which needs Node.js with Playwright); every example runs, not only the solutions.
+`--shots=folder` also saves pictures of all web pages. `@python` checks only that language.
 
 Lesson ids (or how they start) after `--verify` check only those.
 
@@ -142,5 +150,6 @@ Jolt Physics: MIT. rbx-dom (property data): MIT. Roblox creator-docs: text CC BY
 reference come from there, shortened. rbx_mesh (mesh format): MIT/Apache.
 Clang, LLD, libc++ and compiler-rt: Apache 2.0 with LLVM exceptions; built for WebAssembly by YoWASP (ISC). wasi-libc: MIT/Apache.
 browser_wasi_shim: MIT/Apache.
+Acorn: MIT (`licenses/`).
 Eclipse compiler for Java: EPL 2.0. D8/R8: BSD. .NET runtime and Roslyn: MIT.
 Chaquopy: MIT. Codr is not affiliated with Roblox.
