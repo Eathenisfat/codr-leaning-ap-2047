@@ -80,7 +80,7 @@ android {
 
     androidResources {
         // Course JSON and the Luau runtime must be readable as plain assets.
-        noCompress += listOf("json", "luau")
+        noCompress += listOf("json", "luau", "bin")
     }
 }
 

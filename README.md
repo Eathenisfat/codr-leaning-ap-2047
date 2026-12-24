@@ -98,6 +98,16 @@ tests that run Luau or draw in 3D are skipped. `LessonsInAppTest` runs every Lua
 app does. With `CODR_SHOTS=1`, `LessonShots` draws them all into `lessons_*.png` to look through (the start of a
 lesson's id instead of 1 draws only those; `CODR_FILE` draws a script of your own).
 
+## C++
+
+`assets/cpp` holds Clang 22 and LLD as WebAssembly, the C++ library, and two workers: one compiles, one runs the result
+(so it can be stopped). `host.html` ties them together in an invisible WebView; `CompilerRunner` talks to it.
+`tools/cpp/build.sh <folder>` makes those files again, and `node tools/cpp/run.mjs file.cpp` uses them on a computer.
+The whole standard library is in a header compiled ahead of time, which makes a compile about ten times faster;
+`includes.js` still asks for the right `#include` lines. Whole numbers that overflow, bad indexes, null pointers and
+missing returns stop the program with a message. Not like a computer: a thread runs to its end as soon as it's made
+(there's only one real one), so threads that wait for each other can't work, and there's no network.
+
 ## Publishing to Roblox
 
 Roblox doesn't let apps create games or log in with your password. You need an existing experience,
@@ -110,4 +120,6 @@ Luau: MIT (`app/src/main/cpp/luau/LICENSE.txt`). zstd: BSD (`app/src/main/cpp/zs
 JetBrains Mono and Nunito: SIL OFL (`licenses/`). Test place files from rbx-test-files: MIT.
 Jolt Physics: MIT. rbx-dom (property data): MIT. Roblox creator-docs: text CC BY 4.0, code MIT; descriptions in the API
 reference come from there, shortened. rbx_mesh (mesh format): MIT/Apache.
+Clang, LLD, libc++ and compiler-rt: Apache 2.0 with LLVM exceptions; built for WebAssembly by YoWASP (ISC). wasi-libc: MIT/Apache.
+browser_wasi_shim: MIT/Apache.
 Chaquopy: MIT. Codr is not affiliated with Roblox.

@@ -45,10 +45,13 @@ import com.codr.app.ui.theme.extra
 import com.codr.app.ui.theme.languageColor
 import kotlinx.coroutines.launch
 
+private val readsInput = setOf("python", "cpp", "java", "csharp")
+
 private val starterCode = mapOf(
     "luau" to "-- Luau playground\nlocal part = Instance.new(\"Part\")\npart.Name = \"MyPart\"\npart.Parent = workspace\nprint(part:GetFullName())\n",
     "python" to "# Python playground\nnames = [\"Ada\", \"Linus\", \"Grace\"]\nfor name in names:\n    print(f\"Hello, {name}!\")\n",
     "javascript" to "// JavaScript playground\nconst nums = [3, 1, 2];\nconsole.log(nums.sort());\n",
+    "cpp" to "// C++ playground\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> scores = {3, 9, 4};\n    int total = 0;\n    for (int s : scores) total += s;\n    std::cout << \"Total: \" << total << \"\\n\";\n}\n",
     "html" to "<style>\n  body { font-family: sans-serif; padding: 16px; }\n  h1 { color: #e0501f; }\n</style>\n<h1>Hello!</h1>\n<p>Edit me and press Preview.</p>\n",
 )
 
@@ -138,7 +141,7 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                         running = false
                     }
                 }) { Text(if (language == "html") "Preview" else if (running) "Stop" else "Run") }
-                if (language == "python") {
+                if (language in readsInput) {
                     OutlinedButton(onClick = { showInput = !showInput }) { Text(if (showInput) "Hide input" else "Input") }
                 }
                 if (language == "luau") {
@@ -152,11 +155,11 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                     output.clear()
                 }) { Text("Reset") }
             }
-            if (showInput && language == "python") {
+            if (showInput && language in readsInput) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    label = { Text("Input, one line per input() call") },
+                    label = { Text(if (language == "python") "Input, one line per input() call" else "Input the program reads") },
                     textStyle = CodeStyle,
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,

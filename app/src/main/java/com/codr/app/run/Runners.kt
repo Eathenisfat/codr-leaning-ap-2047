@@ -5,7 +5,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
@@ -14,6 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.util.zip.GZIPInputStream
 
 enum class OutKind { OUT, WARN, ERROR, INFO }
 
@@ -211,6 +217,128 @@ class JsRunner(private val context: Context) : CodeRunner {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Compilers that are WebAssembly programs. assets/<folder>/host.html looks after them in an invisible
+// WebView; files whose name ends in .bin are gzipped and are asked for without it.
+// ---------------------------------------------------------------------------------------------
+
+class CompilerRunner(private val context: Context, private val folder: String, private val name: String) : CodeRunner {
+    private val main = Handler(Looper.getMainLooper())
+    private var webView: WebView? = null
+    /** Completes with null once the compiler can be used, or with what went wrong. */
+    @Volatile private var ready: CompletableDeferred<String?>? = null
+    @Volatile private var current: Job? = null
+
+    private class Job(val sink: (OutKind, String) -> Unit) {
+        val done = CompletableDeferred<Boolean>()
+    }
+
+    inner class Bridge {
+        @JavascriptInterface
+        fun ready() {
+            ready?.complete(null)
+        }
+
+        @JavascriptInterface
+        fun broken(why: String) {
+            ready?.complete(why)
+        }
+
+        @JavascriptInterface
+        fun out(kind: Int, text: String) {
+            current?.sink?.invoke(OutKind.entries[kind], text)
+        }
+
+        @JavascriptInterface
+        fun done(ok: Boolean) {
+            current?.done?.complete(ok)
+        }
+    }
+
+    private inner class Page : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+            val path = request.url.path.orEmpty().trimStart('/')
+            val type = when (path.substringAfterLast('.')) {
+                "html" -> "text/html"
+                "js", "mjs" -> "text/javascript"
+                "json" -> "application/json"
+                "wasm" -> "application/wasm"
+                else -> "application/octet-stream"
+            }
+            val file = runCatching { context.assets.open(path) }
+                .recoverCatching { GZIPInputStream(context.assets.open("$path.bin"), 1 shl 16) }
+                .getOrNull() ?: return WebResourceResponse(type, null, 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            return WebResourceResponse(type, if (type.startsWith("text")) "utf-8" else null, file)
+        }
+
+        // Android can end the page to get memory back. Without this the whole app would go with it.
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            view.destroy()
+            webView = null
+            val starting = ready
+            ready = null
+            starting?.complete("The $name compiler was closed by Android, probably because memory ran out. Try again.")
+            current?.let {
+                it.sink(OutKind.ERROR, "The $name compiler was closed by Android, probably because memory ran out. Press Run to start it again.\n")
+                it.done.complete(false)
+            }
+            return true
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private suspend fun start(): String? {
+        val r = withContext(Dispatchers.Main) {
+            ready ?: CompletableDeferred<String?>().also { deferred ->
+                ready = deferred
+                val wv = WebView(context.applicationContext)
+                wv.settings.javaScriptEnabled = true
+                wv.addJavascriptInterface(Bridge(), "CodrHost")
+                wv.webViewClient = Page()
+                wv.loadUrl("https://codr.invalid/$folder/host.html")
+                webView = wv
+            }
+        }
+        val problem = withTimeoutOrNull(120_000) { r.await() ?: "" } ?: "The $name compiler didn't start in two minutes."
+        if (problem.isEmpty()) return null
+        withContext(Dispatchers.Main) {
+            // so that the next Run tries again
+            if (ready === r) { webView?.destroy(); webView = null; ready = null }
+        }
+        return problem
+    }
+
+    override suspend fun warmUp() {
+        start()
+    }
+
+    override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean {
+        val job = Job(onOutput)
+        current = job
+        try {
+            if (ready?.isCompleted != true) onOutput(OutKind.INFO, "Starting the $name compiler. The first time takes a little while.\n")
+            start()?.let {
+                onOutput(OutKind.ERROR, it + "\n")
+                return false
+            }
+            if (job.done.isCompleted) return false
+            withContext(Dispatchers.Main) {
+                webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, ${JSONObject.quote(input)}, 10000)", null)
+                    ?: job.done.complete(false)
+            }
+            // the page has limits of its own; this is a safety net
+            return withTimeoutOrNull(90_000) { job.done.await() } ?: false
+        } finally {
+            if (current === job) current = null
+        }
+    }
+
+    override fun stop() {
+        if (ready?.isCompleted != true) current?.done?.complete(false)
+        main.post { webView?.evaluateJavascript("stopCode()", null) }
+    }
+}
+
 /** One runner per language, created on first use. */
 class Runners(private val context: Context) {
     private val map = HashMap<String, CodeRunner>()
@@ -221,6 +349,7 @@ class Runners(private val context: Context) {
             "luau" -> LuauRunner(context)
             "python" -> PythonRunner(context)
             "javascript" -> JsRunner(context)
+            "cpp" -> CompilerRunner(context, "cpp", "C++")
             else -> return null
         }
     }

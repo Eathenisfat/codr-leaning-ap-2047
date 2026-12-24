@@ -92,7 +92,7 @@ fun BlockView(block: Block, language: String, onTryCode: ((String) -> Unit)? = n
             WorldNote(block.world)
             CodeBlock(
             block.code, block.lang.ifBlank { language },
-            if (block.open != null && onOpen != null) ({ onOpen(com.codr.app.project.LessonScripts.inWorld(block.world, it), block.open) }) else onTryCode, onExplainCode,
+            if (block.open != null && onOpen != null) ({ onOpen(com.codr.app.project.LessonScripts.inWorld(block.world, it), block.open) }) else onTryCode?.takeIf { block.canTry }?.let { go -> { _: String -> go(block.full ?: block.code) } }, onExplainCode,
             tryLabel = if (block.open == null || onOpen == null) "Try it" else if (block.open == "play") "Play it" else "Run in 3D",
             )
         }

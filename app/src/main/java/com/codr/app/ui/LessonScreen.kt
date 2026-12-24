@@ -67,8 +67,11 @@ fun checkExercise(ex: Exercise, code: String, printed: String, ranOk: Boolean): 
 private const val CHECK = "local function check(c, m) if not c then print('\\1' .. (m or '')) coroutine.yield() end end "
 
 /** The learner's code with the exercise's check attached. Same as tools/build_content.py. */
-fun checkedCode(ex: Exercise, code: String): String {
+fun checkedCode(ex: Exercise, code: String, language: String = "luau"): String {
     if (ex.check == null && ex.run == null) return code
+    if (language == "cpp") return code + "\n#line 1 \"check\"\n" +
+        "static void check(bool ok, const char* why) { if (!ok) { std::printf(\"\\1%s\\n\", why); std::fflush(stdout); std::_Exit(0); } }\n" +
+        "extern \"C\" void codr_check() {\n${ex.check}\nstd::printf(\"\\1ok\\n\"); }\n"
     val check = CHECK + (ex.check ?: "") + " print('\\1ok')"
     // without a check nothing says when a game is done, so: after two seconds
     val after = ex.after ?: if (ex.check == null) 2 else null
@@ -201,6 +204,10 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
 
     for (block in ex.prompt) BlockView(block, language)
     WorldNote(ex.world)
+    if (ex.input != null) {
+        Text("When it runs, this gets typed in:", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+        CodeBlock(ex.input, "text")
+    }
 
     EditedCodeView(code, language, minLines = 6) { state.progress.saveDraft(draftKey, it) }
 
@@ -225,13 +232,15 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
                 val sink = { kind: com.codr.app.run.OutKind, text: String ->
                     // the check says it's done with a line starting \u0001; nothing after that matters
                     if (mark == null) {
-                        if (text.startsWith('\u0001')) { mark = text.drop(1).trim(); runner.stop() } else output.add(kind, text)
+                        val at = text.indexOf('\u0001')
+                        if (at != 0) output.add(kind, if (at < 0) text else text.take(at))
+                        if (at >= 0) { mark = text.drop(at + 1).trim(); runner.stop() }
                     }
                 }
-                val whole = LessonScripts.inWorld(ex.world, if (check) checkedCode(ex, code.text) else code.text)
+                val whole = LessonScripts.inWorld(ex.world, if (check) checkedCode(ex, code.text, language) else code.text)
                 if (runner is com.codr.app.run.LuauRunner && (ex.run != null || check && ex.check != null)) {
                     com.codr.app.workspace.runExercise(runner, state, whole, ex.run, sink) || mark != null
-                } else runner.run(whole, "", sink)
+                } else runner.run(whole, ex.input.orEmpty(), sink) || mark != null
             } catch (e: Throwable) {
                 output.add(com.codr.app.run.OutKind.ERROR, (e.message ?: e.toString()) + "\n")
                 false

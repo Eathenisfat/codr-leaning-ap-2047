@@ -1,7 +1,7 @@
 @language cpp
 @name C++
 @order 6
-@runnable no
+@runnable yes
 @blurb Fast and powerful. Used for game engines, Unreal Engine and performance-heavy apps.
 
 === placement
@@ -80,7 +80,7 @@ int main() {
 
 C++ is **compiled** straight to machine code for your processor, for example with `g++ main.cpp -o main` and then `./main`.
 
-> Codr can't compile C++ on your phone, so these lessons are reading and quizzes. On a computer you can install g++ or Visual Studio, or use an online compiler.
+> Codr has a real C++ compiler in it (Clang), so everything here runs on your phone.
 
 --- quiz
 ? What does this print?
@@ -105,7 +105,7 @@ std::cout << "a" << 1 << "b";
 ! std is the namespace for the standard library.
 
 === lesson cpp-variables | beginner | Variables and input
-Like Java, C++ variables have fixed types:
+C++ variables have fixed types:
 
 ```cpp
 int coins = 10;
@@ -152,7 +152,7 @@ std::cout << a % b;
 ! 9 = 4*2 + 1.
 
 === lesson cpp-control | beginner | Conditions, loops, functions
-These work just like Java and JavaScript:
+These decide what runs, and how often:
 
 ```cpp
 for (int i = 0; i < 3; i++) {
@@ -342,6 +342,16 @@ A `struct` is the same as a class except members are public by default. People u
 
 === lesson cpp-memory | advanced | Memory and smart pointers
 Variables usually live on the **stack** and disappear when their scope ends. `new` puts an object on the **heap**, where it stays until you `delete` it:
+
+```cpp before
+struct Enemy {
+    std::string name;
+    int hp;
+    Enemy(std::string name, int hp) : name(name), hp(hp) {}
+    ~Enemy() { std::cout << name << " deleted\n"; }
+    void hit(int damage) { hp -= damage; std::cout << name << " has " << hp << " hp\n"; }
+};
+```
 
 ```cpp
 Enemy* e = new Enemy("Orc", 50);

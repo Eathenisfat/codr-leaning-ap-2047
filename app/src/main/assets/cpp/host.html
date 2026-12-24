@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script>
+// Compiles C++ in one worker and runs the result in another, which can be stopped.
+// Talks to the app through window.CodrHost (ready, broken, out, done). Sources: tools/cpp.
+const Host = window.CodrHost;
+let modules, usr, compiler, runner, timer, job = 0;
+
+const need = async (name) => {
+  const r = await fetch(name);
+  if (!r.ok) throw new Error(name + " is missing from the app");
+  return r.arrayBuffer();
+};
+
+function startCompiler() {
+  compiler = new Worker("compiler.js");
+  compiler.onmessage = (e) => compiled(e.data);
+  compiler.onerror = (e) => { e.preventDefault(); compiled({ id: job, broken: e.message }); };
+  // the first compile hands over the files and gets everything warm
+  const files = usr.slice(0);
+  compiler.postMessage({ id: 0, files: { modules, usr: files }, code: "int main() {}" }, [files]);
+}
+
+async function start() {
+  try {
+    if (!WebAssembly.Exception) throw new Error("C++ needs a newer Android System WebView. Update it in the Play Store.");
+    const names = ["llvm.core.wasm", "llvm.core2.wasm", "llvm.core3.wasm", "llvm.core4.wasm"];
+    const [tar, ...made] = await Promise.all([need("usr.tar"), ...names.map(async (n) => WebAssembly.compile(await need(n)))]);
+    usr = tar;
+    modules = Object.fromEntries(names.map((n, i) => [n, made[i]]));
+    startCompiler();
+  } catch (e) {
+    Host.broken(String(e.message || e));
+  }
+}
+
+let input = "", limit = 10000, waiting = false;
+
+function runCode(code, stdin, limitMs) {
+  stopRunner();
+  input = stdin; limit = limitMs; waiting = true;
+  compiler.postMessage({ id: ++job, code });
+  timer = setTimeout(() => { Host.out(2, "This takes too long to compile.\n"); restart(); finish(false); }, 60000);
+}
+
+function compiled(m) {
+  if (m.id === 0) return m.broken || !m.wasm ? Host.broken(m.broken || m.errors) : Host.ready();
+  if (m.id !== job || !waiting) return;
+  waiting = false;
+  clearTimeout(timer);
+  if (m.broken) { Host.out(2, "The compiler stopped: " + m.broken + "\n"); restart(); return finish(false); }
+  if (!m.wasm) { Host.out(2, m.errors); return finish(false); }
+  if (m.warnings) Host.out(1, m.warnings);
+  WebAssembly.compile(m.wasm).then((module) => {
+    if (m.id !== job) return;
+    runner = new Worker("runner.js");
+    runner.onmessage = (e) => e.data.done ? finish(e.data.ok) : Host.out(e.data.k, e.data.s);
+    runner.onerror = (e) => { e.preventDefault(); Host.out(2, e.message + "\n"); finish(false); };
+    runner.postMessage({ module, input });
+    timer = setTimeout(() => {
+      Host.out(2, "\nTime limit reached (" + limit / 1000 + "s). Is there a loop that never ends?\n");
+      finish(false);
+    }, limit);
+  });
+}
+
+function restart() { compiler.terminate(); startCompiler(); }
+function stopRunner() { clearTimeout(timer); if (runner) { runner.terminate(); runner = null; } }
+function finish(ok) { stopRunner(); waiting = false; Host.done(ok); }
+function stopCode() {
+  if (!waiting && !runner) return;
+  job++;
+  Host.out(3, "Stopped\n");
+  finish(false);
+}
+start();
+</script>
+</body>
+</html>

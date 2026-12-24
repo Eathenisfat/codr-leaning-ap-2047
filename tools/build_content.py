@@ -41,6 +41,10 @@ Course file format (one file per language, or a folder of files read in name ord
 
     > A tip box.
 
+    C++, Java and C# examples can leave out main and the includes: whole_program() adds them for the "Try it" button.
+    "```cpp part" has no button (it can't run alone), "```cpp error" is meant to fail and "```cpp warn" to be warned about.
+    A "```cpp before" block isn't shown: it's put in front of the examples after it, until the next one.
+
     --- exercise
     The task description.
     starter:
@@ -62,6 +66,10 @@ Course file format (one file per language, or a folder of files read in name ord
     check:             (Luau run after the learner's code, sees its locals; use check(condition, "message"))
     ```
     check(coins == 5, "coins should be 5")
+    ```
+    input:             (what the program reads, typed in for the learner)
+    ```
+    Kim
     ```
     check after 2:     (the same, but started two seconds in: for code that never ends. Can't see locals.)
     require: regex :: message shown when the code does not match
@@ -85,6 +93,7 @@ import threading
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "content")
 OUT = os.path.join(ROOT, "app", "src", "main", "assets", "courses")
+COMPILED = ("cpp", "java", "csharp")
 LEVELS = ("beginner", "intermediate", "advanced")
 
 
@@ -207,23 +216,27 @@ def parse_exercise(lines):
         if after:
             ex["after"] = float(after.group(1))
             s = "check:"
-        key = s.rstrip(":") if s.endswith(":") and s[:-1] in ("starter", "solution", "output", "contains", "check", "code") else None
+        key = s.rstrip(":") if s.endswith(":") and s[:-1] in ("starter", "solution", "output", "contains", "check", "code", "input") else None
         if key:
             i += 1
             while i < len(lines) and not lines[i].strip():
                 i += 1
             if i >= len(lines) or not lines[i].strip().startswith("```"):
                 raise ParseError(f"{key}: must be followed by a code block")
-            _, code, i = take_code(lines, i)
+            lang, code, i = take_code(lines, i)
+            if key == "check" and lang in COMPILED:
+                ex["check"] = code
+                continue
             if key == "check":
                 if "--" in code:
                     raise ParseError("no comments in check: it's joined into one line")
                 code = " ".join(l.strip() for l in code.split("\n"))
             if key == "code":
-                gap = re.compile(r"^([ \t]*)--<[ ]?([^\n]*)\n(.*?)^[ \t]*-->\n?", re.M | re.S)
+                mark = "//" if lang in COMPILED or lang == "javascript" else "--"
+                gap = re.compile(r"^([ \t]*)(?:--|//)<[ ]?([^\n]*)\n(.*?)^[ \t]*(?:--|//)>\n?", re.M | re.S)
                 if not gap.search(code + "\n"):
                     raise ParseError("code: needs a gap, from --< to -->")
-                ex["starter"] = gap.sub(lambda m: (f"{m[1]}-- {m[2]}\n" if m[2] else "") + "\n", code + "\n").rstrip("\n")
+                ex["starter"] = gap.sub(lambda m: (f"{m[1]}{mark} {m[2]}\n" if m[2] else "") + "\n", code + "\n").rstrip("\n")
                 ex["solution"] = gap.sub(lambda m: m[3], code + "\n").rstrip("\n")
             else:
                 ex[key] = code
@@ -441,6 +454,116 @@ def check(ex, code, output):
     return problems
 
 
+CPP_CHECK = """
+#line 1 "check"
+static void check(bool ok, const char* why) { if (!ok) { std::printf("\\1%s\\n", why); std::fflush(stdout); std::_Exit(0); } }
+extern "C" void codr_check() {
+%s
+std::printf("\\1ok\\n"); }
+"""
+
+
+def compiled_check(lang, code, ex):
+    """The learner's code with the check attached. The same as checkedCode in LessonScreen.kt."""
+    return code if "check" not in ex else code + CPP_CHECK % ex["check"]
+
+
+CPP_USES = re.findall(r'\["([\w.]+)", "([^"]+)"(?:, \[([^\]]*)\])?\]', open(os.path.join(ROOT, "tools/cpp/includes.js")).read())
+
+
+def whole_program(lang, code, before=""):
+    """Puts the statements of a short example into main, and adds what it needs at the top."""
+    if lang != "cpp" or re.search(r"\bmain\s*\(", code):
+        return code
+    code = before + "\n" + code if before else code
+    top, body, depth, into = [], [], 0, None
+    declares = re.compile(r"#|(template|struct|class|enum|using|namespace|concept|union|static_assert|inline|constexpr|consteval|constinit)\b"
+                          r"|[\w:<>,&*\[\] ]+[ &*](operator.{1,3}|[\w:~]+)\([^;]*\)[^;=]*(\{.*|=.*)?$|[\w:]+::~?\w+\(.*\{")
+    for line in code.split("\n"):
+        if depth == 0 and not (into is top and line[:1] in " \t"):
+            if line.strip().startswith("//") or not line.strip():
+                pass  # stays with what came before
+            elif into is top and top and line.startswith((":", "{", "requires")):
+                pass
+            elif top and top[-1].startswith("template") and into is top:
+                pass
+            else:
+                into = top if declares.match(line) and not re.match(r"(return|else|if|for|while|switch|do|std::cout)\b", line) else body
+        (body if into is None else into).append(line)
+        bare = re.sub(r'"(\\.|[^"\\])*"|\'(\\.|[^\'\\])\'|//.*', "", line)
+        depth += bare.count("{") + bare.count("(") - bare.count("}") - bare.count(")")
+    text = "\n".join(top + body)
+    text = re.sub(r"//.*", "", text)
+    has = set(re.findall(r"#include <([^>]+)>", text))
+    names = set(re.findall(r"std::(?:ranges::)?(\w+)", text))
+    need = [h for h, words, other in CPP_USES if h not in has and names & set(words.split()) and not has & set(re.findall(r"[\w.]+", other))]
+    includes = [l for l in top if l.startswith("#include")] + [f"#include <{h}>" for h in need]
+    top = "\n".join(l for l in top if not l.startswith("#include")).strip("\n")
+    body = "\n".join("    " + l if l.strip() else "" for l in body).strip("\n")
+    return "\n".join(sorted(set(includes)) + [""] * 2 * bool(includes)) + (top + "\n\n" if top else "") + "int main() {\n" + body + "\n}"
+
+
+def run_compiled(lang, jobs):
+    """Runs [{id, code, input}] with the app's own compiler, on several cores. Gives {id: result}."""
+    results = {}
+    def part(some):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump(some, f)
+        p = subprocess.run(["node", os.path.join(ROOT, "tools", lang, "run.mjs"), "--jobs", f.name], capture_output=True, text=True)
+        os.unlink(f.name)
+        if p.returncode:
+            raise RuntimeError(p.stderr)
+        return [json.loads(l) for l in p.stdout.splitlines()]
+    n = max(1, min(os.cpu_count() - 1, len(jobs) // 8 + 1))
+    with concurrent.futures.ThreadPoolExecutor(n) as pool:
+        for rs in pool.map(part, [jobs[i::n] for i in range(n)]):
+            results.update({r["id"]: r for r in rs})
+    return results
+
+
+def verify_compiled(lang, lessons):
+    """verify_lesson for the compiled languages, all lessons in one go."""
+    jobs, modes = [], {}
+    for l in lessons:
+        ex = l.get("exercise")
+        for i, b in enumerate(l["body"] + (ex["prompt"] if ex else [])):
+            if b["t"] == "code" and b["lang"].split(" ")[0] == lang and b["lang"] != lang + " part":
+                key = f"{l['id']}#{i}"
+                modes[key] = b["lang"]
+                jobs.append({"id": key, "code": b.get("full", b["text"]), "input": "5\n7\nKim\n"})
+        if ex:
+            for which in ("solution", "starter"):
+                if which == "solution" or (ex["starter"] and ("output" in ex or "check" in ex)):
+                    jobs.append({"id": f"{l['id']}#{which}", "code": compiled_check(lang, ex[which], ex), "input": ex.get("input", "")})
+    results = run_compiled(lang, jobs)
+    codes = {j["id"]: j["code"] for j in jobs}
+    for l in lessons:
+        probs, ex = [], l.get("exercise")
+        for key, mode in modes.items():
+            if key.split("#")[0] != l["id"]:
+                continue
+            r = results[key]
+            warned = "warning:" in r["all"]
+            if r["ok"] == (mode == lang + " error") or (warned != (mode == lang + " warn") and mode != lang + " error"):
+                probs.append(f"example: {r['all'][:900]}\n{codes[key]}")
+        if ex:
+            def judge(which, code):
+                r = results[f"{l['id']}#{which}"]
+                printed, _, mark = r["out"].partition("\1")
+                bad = check(ex, code, printed)
+                if not r["ok"]:
+                    bad.append(r["all"][:900])
+                elif "check" in ex and mark.strip() != "ok":
+                    bad.append(mark.strip() or "the check never finished")
+                if which == "solution" and "warning:" in r["all"]:
+                    bad.append(r["all"][:900])
+                return bad
+            probs += judge("solution", ex["solution"])
+            if f"{l['id']}#starter" in results and not judge("starter", ex["starter"]):
+                probs.append("starter code already passes")
+        yield l["id"], probs
+
+
 def attempt(lang, ex, code):
     """What the app's Check button would say about this code."""
     if lang != "luau" or ("check" not in ex and "run" not in ex):
@@ -483,6 +606,17 @@ def main():
             continue
         course = parse_course(os.path.join(SRC, name))
         lang = course["language"]
+        if lang in COMPILED and course["runnable"]:
+            for l in course["lessons"]:
+                before = ""
+                for b in l["body"] + l.get("exercise", {}).get("prompt", []):
+                    if b["t"] == "code" and b["lang"] == lang + " before":
+                        before = b["text"]
+                    if b["t"] == "code" and b["lang"] in (lang, lang + " error", lang + " warn"):
+                        whole = whole_program(lang, b["text"], before)
+                        if whole != b["text"]:
+                            b["full"] = whole
+                l["body"] = [b for b in l["body"] if b.get("lang") != lang + " before"]
         with open(os.path.join(OUT, lang + ".json"), "w", encoding="utf-8") as f:
             json.dump(course, f, ensure_ascii=False, indent=None, separators=(",", ":"))
         index.append({
@@ -497,6 +631,12 @@ def main():
         print(f"{lang:12} {len(course['lessons']):3} lessons {counts} placement={len(course['placement'])}")
         if verify and course["runnable"]:
             todo = [l for l in course["lessons"] if not only or any(l["id"].startswith(o) for o in only)]
+            if lang in COMPILED:
+                for lid, probs in verify_compiled(lang, todo):
+                    if probs:
+                        failures += 1
+                        print(f"  FAIL {lid}: " + "\n    ".join(probs))
+                continue
             with concurrent.futures.ThreadPoolExecutor(3 * os.cpu_count()) as pool:
                 for lid, probs in pool.map(lambda l: verify_lesson(lang, l), todo):
                     if probs:

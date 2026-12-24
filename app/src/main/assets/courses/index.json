@@ -43,7 +43,7 @@
   "language": "cpp",
   "name": "C++",
   "blurb": "Fast and powerful. Used for game engines, Unreal Engine and performance-heavy apps.",
-  "runnable": false,
+  "runnable": true,
   "order": 6,
   "lessons": 9
  },
