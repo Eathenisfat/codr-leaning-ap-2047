@@ -7,6 +7,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,7 +98,8 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             EditedCodeView(code, language, minLines = 14) { state.progress.saveDraft(draftKey, it) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val runner = state.runners.forLanguage(language)
                 Button(onClick = {
                     if (language == "html") {
@@ -129,7 +132,6 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                 if (language == "luau") {
                     OutlinedButton(onClick = { state.go(Screen.Workspace(code = code.text)) }) { Text("Open in 3D") }
                 }
-                Spacer(Modifier.weight(1f))
                 TextButton(onClick = {
                     val s = starterCode[language] ?: ""
                     code.set(s)
