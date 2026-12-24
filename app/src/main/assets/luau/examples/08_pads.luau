@@ -1,20 +1,16 @@
--- Speed pad, jump pad and a healing pad. Press Play and walk onto them.
-local function pad(name, x, color)
-    local p = Instance.new("Part")
-    p.Name = name
-    p.Size = Vector3.new(8, 1, 8)
-    p.Position = Vector3.new(x, 0.5, -12)
-    p.Color = color
-    p.Anchored = true
-    p.Parent = workspace
-    return p
-end
-
+--== World
+part("SpeedPad", Vector3.new(8, 1, 8), Vector3.new(-12, 0.5, -12), Color3.fromRGB(60, 200, 255))
+part("JumpPad", Vector3.new(8, 1, 8), Vector3.new(0, 0.5, -12), Color3.fromRGB(120, 230, 90))
+part("Spikes", Vector3.new(8, 1, 8), Vector3.new(12, 0.5, -12), Color3.fromRGB(230, 70, 60))
+-- high up, to try the jump pad on
+part("Ledge", Vector3.new(10, 1, 10), Vector3.new(0, 22, -30))
+--== Main
+-- Speed pad, jump pad and a pad that hurts. Press Play and walk onto them.
 local function humanoidFrom(hit)
     return hit.Parent:FindFirstChild("Humanoid")
 end
 
-pad("SpeedPad", -12, Color3.fromRGB(60, 200, 255)).Touched:Connect(function(hit)
+workspace.SpeedPad.Touched:Connect(function(hit)
     local h = humanoidFrom(hit)
     if h and h.WalkSpeed < 40 then
         h.WalkSpeed = 40
@@ -25,7 +21,7 @@ pad("SpeedPad", -12, Color3.fromRGB(60, 200, 255)).Touched:Connect(function(hit)
     end
 end)
 
-pad("JumpPad", 0, Color3.fromRGB(120, 230, 90)).Touched:Connect(function(hit)
+workspace.JumpPad.Touched:Connect(function(hit)
     local h = humanoidFrom(hit)
     if h then
         h.JumpPower = 110
@@ -33,21 +29,13 @@ pad("JumpPad", 0, Color3.fromRGB(120, 230, 90)).Touched:Connect(function(hit)
     end
 end)
 
-local hurt = pad("Spikes", 12, Color3.fromRGB(230, 70, 60))
-hurt.Touched:Connect(function(hit)
+workspace.Spikes.Touched:Connect(function(hit)
     local h = humanoidFrom(hit)
     if h then
         h:TakeDamage(25)
         print("Ouch! Health:", h.Health)
     end
 end)
-
--- a high platform to test the jump pad on
-local ledge = Instance.new("Part")
-ledge.Size = Vector3.new(10, 1, 10)
-ledge.Position = Vector3.new(0, 22, -30)
-ledge.Anchored = true
-ledge.Parent = workspace
 
 game:GetService("Players").PlayerAdded:Connect(function(player)
     player.CharacterAdded:Connect(function(character)

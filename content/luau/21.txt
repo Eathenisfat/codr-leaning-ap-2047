@@ -3,7 +3,7 @@
 === lesson ty-1 | intermediate | 1. Claim a plot
 A tycoon is a loop: machines make things, things become cash, cash buys machines. It starts with a plot that belongs to somebody.
 
-Walk onto the pad, and it's yours, if it's still free and you don't have one yet.
+There are two plots in the Workspace, in the folder `Plots`. Each is a model with a `Base` and a red `Pad`. Walk onto the pad, and it's yours, if it's still free and you don't have one yet.
 
 The owner goes in an attribute on the plot, as a UserId. Every other script can look there.
 
@@ -16,34 +16,25 @@ print(plot:GetAttribute("Owner"))
 
 --- exercise
 Finish `claim`. It only works when the plot has no owner **and** the player has no plot yet (`plotOf`). Then set `Owner`, and turn the pad green.
+```luau world
+part("Spawn", Vector3.new(12, 1, 12), Vector3.new(0, 0.5, 10), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local plots = Instance.new("Folder")
+plots.Name = "Plots"
+plots.Parent = workspace
+for i = 1, 2 do
+	local plot = Instance.new("Model")
+	plot.Name = "Plot" .. i
+	local middle = Vector3.new(i * 80 - 120, 0.5, -50)
+	plot.PrimaryPart = part("Base", Vector3.new(60, 1, 60), middle, Color3.fromRGB(150, 150, 160), { Parent = plot })
+	part("Pad", Vector3.new(10, 1, 6), middle + Vector3.new(0, 0.6, 26), Color3.fromRGB(220, 80, 80), { Parent = plot })
+	plot.Parent = plots
+end
+```
 starter:
 ```luau
 --== Script in ServerScriptService called Plots
 local Players = game:GetService("Players")
-local plots = Instance.new("Folder")
-plots.Name = "Plots"
-plots.Parent = workspace
-
-for i = 1, 2 do
-	local plot = Instance.new("Model")
-	plot.Name = "Plot" .. i
-	local base = Instance.new("Part")
-	base.Name = "Base"
-	base.Anchored = true
-	base.Size = Vector3.new(60, 1, 60)
-	base.Position = Vector3.new(i * 80 - 120, 0.5, -50)
-	base.Color = Color3.fromRGB(150, 150, 160)
-	base.Parent = plot
-	local pad = Instance.new("Part")
-	pad.Name = "Pad"
-	pad.Anchored = true
-	pad.Size = Vector3.new(10, 1, 6)
-	pad.Position = base.Position + Vector3.new(0, 0.6, 26)
-	pad.Color = Color3.fromRGB(220, 80, 80)
-	pad.Parent = plot
-	plot.PrimaryPart = base
-	plot.Parent = plots
-end
+local plots = workspace.Plots
 
 local function plotOf(player)
 	for _, plot in plots:GetChildren() do
@@ -78,30 +69,7 @@ solution:
 ```luau
 --== Script in ServerScriptService called Plots
 local Players = game:GetService("Players")
-local plots = Instance.new("Folder")
-plots.Name = "Plots"
-plots.Parent = workspace
-
-for i = 1, 2 do
-	local plot = Instance.new("Model")
-	plot.Name = "Plot" .. i
-	local base = Instance.new("Part")
-	base.Name = "Base"
-	base.Anchored = true
-	base.Size = Vector3.new(60, 1, 60)
-	base.Position = Vector3.new(i * 80 - 120, 0.5, -50)
-	base.Color = Color3.fromRGB(150, 150, 160)
-	base.Parent = plot
-	local pad = Instance.new("Part")
-	pad.Name = "Pad"
-	pad.Anchored = true
-	pad.Size = Vector3.new(10, 1, 6)
-	pad.Position = base.Position + Vector3.new(0, 0.6, 26)
-	pad.Color = Color3.fromRGB(220, 80, 80)
-	pad.Parent = plot
-	plot.PrimaryPart = base
-	plot.Parent = plots
-end
+local plots = workspace.Plots
 
 local function plotOf(player)
 	for _, plot in plots:GetChildren() do
@@ -157,14 +125,11 @@ hint: if plot:GetAttribute("Owner") or plotOf(player) then return end
 === lesson ty-2 | intermediate | 2. Droppers and a conveyor
 A dropper makes a block every so often. A conveyor carries it off: an **anchored** part with an `AssemblyLinearVelocity` doesn't move itself, but it does move whatever is lying on it.
 
+```luau world
+part("Belt", Vector3.new(8, 1, 40), Vector3.new(0, 2, 0), Color3.fromRGB(60, 60, 70))
+```
 ```luau 3d
-local belt = Instance.new("Part")
-belt.Anchored = true
-belt.Size = Vector3.new(8, 1, 40)
-belt.Position = Vector3.new(0, 2, 0)
-belt.Color = Color3.fromRGB(60, 60, 70)
-belt.AssemblyLinearVelocity = Vector3.new(0, 0, 10)
-belt.Parent = workspace
+workspace.Belt.AssemblyLinearVelocity = Vector3.new(0, 0, 10)
 for i = 1, 8 do
 	local block = Instance.new("Part")
 	block.Size = Vector3.new(2, 2, 2)
@@ -180,38 +145,40 @@ Always give blocks an end, with `Debris` or by selling them. Otherwise an hour l
 What a block is worth goes in an attribute on the block. The dropper knows, and the seller only has to read it.
 
 --- exercise
-`Machines.belt` is done. Write the inside of `drop`: a 2 x 2 x 2 part named `Ore` at `spot`, with the attribute `Value`, put in the plot, gone after 20 seconds.
+Each plot has a `Belt` now, and an empty folder `Built`. The machines wait in ServerStorage, in `Machines`, and `Machines.place` puts a copy on a plot. Write the inside of `drop`: a 2 x 2 x 2 part named `Ore` at `spot`, with the attribute `Value`, put in `plot.Built`, gone after 20 seconds.
 builds on: last
+```luau world
+local machines = Instance.new("Folder")
+machines.Name = "Machines"
+machines.Parent = game:GetService("ServerStorage")
+part("Dropper1", Vector3.new(4, 3, 4), Vector3.new(-20, 9, -20), Color3.fromRGB(80, 120, 200), { Parent = machines })
+for _, plot in workspace.Plots:GetChildren() do
+	part("Belt", Vector3.new(6, 1, 44), plot.Base.Position + Vector3.new(-20, 1.5, -4), Color3.fromRGB(60, 60, 70), { Parent = plot })
+	local built = Instance.new("Folder")
+	built.Name = "Built"
+	built.Parent = plot
+end
+```
 starter:
 ```luau
 --== ModuleScript in ServerScriptService called Machines
 local Debris = game:GetService("Debris")
 local Machines = {}
 
--- a belt along the left side of the plot, moving towards the front
-function Machines.belt(plot)
-	local belt = Instance.new("Part")
-	belt.Name = "Belt"
-	belt.Anchored = true
-	belt.Size = Vector3.new(6, 1, 44)
-	belt.Position = plot.Base.Position + Vector3.new(-20, 1.5, -4)
-	belt.Color = Color3.fromRGB(60, 60, 70)
-	belt.AssemblyLinearVelocity = Vector3.new(0, 0, 12)
-	belt.Parent = plot
+-- copies something from ServerStorage to the same place on this plot
+function Machines.place(plot, name)
+	local thing = game:GetService("ServerStorage").Machines[name]:Clone()
+	thing:PivotTo(plot.Base.CFrame * thing:GetPivot())
+	thing.Parent = plot.Built
+	return thing
 end
 
 local function drop(plot, spot, value)
 
 end
 
-function Machines.dropper(plot, name, offset, value, every)
-	local machine = Instance.new("Part")
-	machine.Name = name
-	machine.Anchored = true
-	machine.Size = Vector3.new(4, 3, 4)
-	machine.Position = plot.Base.Position + offset
-	machine.Color = Color3.fromRGB(80, 120, 200)
-	machine.Parent = plot
+function Machines.dropper(plot, name, value, every)
+	local machine = Machines.place(plot, name)
 	task.spawn(function()
 		while machine.Parent do
 			drop(plot, machine.Position - Vector3.new(0, 3, 0), value)
@@ -223,18 +190,13 @@ end
 return Machines
 --== Script in ServerScriptService called Game
 local Machines = require(script.Parent.Machines)
-local KEEP = { Base = true, Pad = true, Collector = true, Owned = true }
 for _, plot in workspace:WaitForChild("Plots"):GetChildren() do
+	plot.Belt.AssemblyLinearVelocity = Vector3.new(0, 0, 12) -- towards the front
 	plot:GetAttributeChangedSignal("Owner"):Connect(function()
 		if plot:GetAttribute("Owner") then
-			Machines.belt(plot)
-			Machines.dropper(plot, "Dropper1", Vector3.new(-20, 9, -20), 5, 1.5)
+			Machines.dropper(plot, "Dropper1", 5, 1.5)
 		else
-			for _, thing in plot:GetChildren() do -- the owner left: clear it for the next one
-				if not KEEP[thing.Name] then
-					thing:Destroy()
-				end
-			end
+			plot.Built:ClearAllChildren() -- the owner left: clear it for the next one
 		end
 	end)
 end
@@ -245,16 +207,12 @@ solution:
 local Debris = game:GetService("Debris")
 local Machines = {}
 
--- a belt along the left side of the plot, moving towards the front
-function Machines.belt(plot)
-	local belt = Instance.new("Part")
-	belt.Name = "Belt"
-	belt.Anchored = true
-	belt.Size = Vector3.new(6, 1, 44)
-	belt.Position = plot.Base.Position + Vector3.new(-20, 1.5, -4)
-	belt.Color = Color3.fromRGB(60, 60, 70)
-	belt.AssemblyLinearVelocity = Vector3.new(0, 0, 12)
-	belt.Parent = plot
+-- copies something from ServerStorage to the same place on this plot
+function Machines.place(plot, name)
+	local thing = game:GetService("ServerStorage").Machines[name]:Clone()
+	thing:PivotTo(plot.Base.CFrame * thing:GetPivot())
+	thing.Parent = plot.Built
+	return thing
 end
 
 local function drop(plot, spot, value)
@@ -264,18 +222,12 @@ local function drop(plot, spot, value)
 	ore.Position = spot
 	ore.Color = Color3.fromRGB(240, 190, 60)
 	ore:SetAttribute("Value", value)
-	ore.Parent = plot
+	ore.Parent = plot.Built
 	Debris:AddItem(ore, 20)
 end
 
-function Machines.dropper(plot, name, offset, value, every)
-	local machine = Instance.new("Part")
-	machine.Name = name
-	machine.Anchored = true
-	machine.Size = Vector3.new(4, 3, 4)
-	machine.Position = plot.Base.Position + offset
-	machine.Color = Color3.fromRGB(80, 120, 200)
-	machine.Parent = plot
+function Machines.dropper(plot, name, value, every)
+	local machine = Machines.place(plot, name)
 	task.spawn(function()
 		while machine.Parent do
 			drop(plot, machine.Position - Vector3.new(0, 3, 0), value)
@@ -287,18 +239,13 @@ end
 return Machines
 --== Script in ServerScriptService called Game
 local Machines = require(script.Parent.Machines)
-local KEEP = { Base = true, Pad = true, Collector = true, Owned = true }
 for _, plot in workspace:WaitForChild("Plots"):GetChildren() do
+	plot.Belt.AssemblyLinearVelocity = Vector3.new(0, 0, 12) -- towards the front
 	plot:GetAttributeChangedSignal("Owner"):Connect(function()
 		if plot:GetAttribute("Owner") then
-			Machines.belt(plot)
-			Machines.dropper(plot, "Dropper1", Vector3.new(-20, 9, -20), 5, 1.5)
+			Machines.dropper(plot, "Dropper1", 5, 1.5)
 		else
-			for _, thing in plot:GetChildren() do -- the owner left: clear it for the next one
-				if not KEEP[thing.Name] then
-					thing:Destroy()
-				end
-			end
+			plot.Built:ClearAllChildren() -- the owner left: clear it for the next one
 		end
 	end)
 end
@@ -310,18 +257,18 @@ check:
 local plot = workspace.Plots.Plot1
 plot:SetAttribute("Owner", 1)
 task.wait(0.3)
-local ore = plot:FindFirstChild("Ore")
-check(ore, "No Ore appeared in the plot")
+local ore = plot.Built:FindFirstChild("Ore")
+check(ore, "No Ore appeared in plot.Built")
 check(ore:GetAttribute("Value") == 5, "The Ore needs the attribute Value")
 check(not ore.Anchored, "The Ore has to fall, so don't anchor it")
 local z = ore.Position.Z
 task.wait(2.5)
 check(ore.Position.Z > z + 4, "The Ore isn't moving along the belt")
 ```
-hint: Name, Size, Position = spot, SetAttribute("Value", value), Parent = plot, and Debris:AddItem(ore, 20).
+hint: Name, Size, Position = spot, SetAttribute("Value", value), Parent = plot.Built, and Debris:AddItem(ore, 20).
 
 === lesson ty-3 | intermediate | 3. Turn it into cash
-At the end of the belt stands a collector. Whatever lands in it is worth its `Value`, and goes to the owner of the plot.
+At the end of each belt stands a green `Collector`. Whatever lands in it is worth its `Value`, and goes to the owner of the plot.
 
 Money is touched by many scripts, so it gets a module of its own. Nobody changes `Cash` directly:
 
@@ -345,6 +292,11 @@ print(Cash.spend("Ana", 80), Cash.spend("Ana", 30), amounts.Ana)
 --- exercise
 Finish the collector's `Touched`: if it's `Ore`, add its Value to the owner's cash and destroy it. Make sure it can't count twice.
 builds on: last
+```luau world
+for _, plot in workspace.Plots:GetChildren() do
+	part("Collector", Vector3.new(8, 5, 4), plot.Base.Position + Vector3.new(-20, 3, 20), Color3.fromRGB(90, 200, 110), { Parent = plot })
+end
+```
 starter:
 ```luau
 --== ModuleScript in ServerScriptService called Cash
@@ -378,15 +330,7 @@ local Players = game:GetService("Players")
 local Cash = require(script.Parent.Cash)
 
 for _, plot in workspace:WaitForChild("Plots"):GetChildren() do
-	local collector = Instance.new("Part")
-	collector.Name = "Collector"
-	collector.Anchored = true
-	collector.Size = Vector3.new(8, 5, 4)
-	collector.Position = plot.Base.Position + Vector3.new(-20, 3, 20)
-	collector.Color = Color3.fromRGB(90, 200, 110)
-	collector.Parent = plot
-
-	collector.Touched:Connect(function(hit)
+	plot.Collector.Touched:Connect(function(hit)
 		local owner = Players:GetPlayerByUserId(plot:GetAttribute("Owner") or 0)
 
 	end)
@@ -425,15 +369,7 @@ local Players = game:GetService("Players")
 local Cash = require(script.Parent.Cash)
 
 for _, plot in workspace:WaitForChild("Plots"):GetChildren() do
-	local collector = Instance.new("Part")
-	collector.Name = "Collector"
-	collector.Anchored = true
-	collector.Size = Vector3.new(8, 5, 4)
-	collector.Position = plot.Base.Position + Vector3.new(-20, 3, 20)
-	collector.Color = Color3.fromRGB(90, 200, 110)
-	collector.Parent = plot
-
-	collector.Touched:Connect(function(hit)
+	plot.Collector.Touched:Connect(function(hit)
 		local owner = Players:GetPlayerByUserId(plot:GetAttribute("Owner") or 0)
 		if owner and hit.Name == "Ore" and hit.Parent then
 			local value = hit:GetAttribute("Value")
@@ -461,7 +397,7 @@ check(rock.Parent, "Only Ore should be sold. Something else got destroyed.")
 hint: Check the owner, hit.Name == "Ore" and hit.Parent. Read the Value, destroy it, then Cash.add(owner, value).
 
 === lesson ty-4 | intermediate | 4. Buttons that buy
-Now the fun begins. A list says what's for sale. Each line becomes a button on the floor with the price above it:
+Now the fun begins. A list says what's for sale. For each line there's a yellow button on the plot, called `Buy` plus the name, with a sign for the price above it:
 
 ```luau
 local items = {
@@ -478,27 +414,51 @@ When the owner steps on it: enough cash? Take it, hide the button, and build the
 --- exercise
 Finish `buy(player, plot, item)`: only the owner can buy, only what they don't own yet, and only if `Cash.spend` works. Then record it with `own(plot, item)`.
 builds on: last
+```luau world
+local machines = game:GetService("ServerStorage").Machines
+part("Dropper2", Vector3.new(4, 3, 4), Vector3.new(-20, 9, -12), Color3.fromRGB(80, 160, 170), { Parent = machines })
+part("Dropper3", Vector3.new(4, 3, 4), Vector3.new(-20, 9, -4), Color3.fromRGB(150, 90, 180), { Parent = machines })
+local walls = Instance.new("Model")
+walls.Name = "Walls"
+walls.Parent = machines
+part("Left", Vector3.new(1, 14, 60), Vector3.new(-29.5, 7, 0), Color3.fromRGB(190, 170, 150), { Parent = walls })
+part("Right", Vector3.new(1, 14, 60), Vector3.new(29.5, 7, 0), Color3.fromRGB(190, 170, 150), { Parent = walls })
+for _, plot in workspace.Plots:GetChildren() do
+	local owned = Instance.new("Folder")
+	owned.Name = "Owned"
+	owned.Parent = plot
+	for name, spot in { Dropper2 = Vector3.new(5, 0, 5), Dropper3 = Vector3.new(5, 0, -5), Walls = Vector3.new(15, 0, -5) } do
+		local button = part("Buy" .. name, Vector3.new(5, 0.6, 5), plot.Base.Position + spot + Vector3.new(0, 0.8, 0), Color3.fromRGB(250, 210, 80), { Parent = plot })
+		local sign = Instance.new("BillboardGui")
+		sign.Name = "Sign"
+		sign.Size = UDim2.fromScale(7, 2)
+		sign.StudsOffset = Vector3.new(0, 4, 0)
+		sign.Parent = button
+		local label = Instance.new("TextLabel")
+		label.Name = "Price"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextStrokeTransparency = 0
+		label.TextScaled = true
+		label.Text = name
+		label.Parent = sign
+	end
+end
+```
 starter:
 ```luau
 --== ModuleScript in ServerScriptService called Items
 local Machines = require(script.Parent.Machines)
 return {
-	{ name = "Dropper2", price = 50, spot = Vector3.new(5, 0, 5), build = function(plot)
-		Machines.dropper(plot, "Dropper2", Vector3.new(-20, 9, -12), 10, 1.5)
+	{ name = "Dropper2", price = 50, build = function(plot)
+		Machines.dropper(plot, "Dropper2", 10, 1.5)
 	end },
-	{ name = "Dropper3", price = 200, needs = "Dropper2", spot = Vector3.new(5, 0, -5), build = function(plot)
-		Machines.dropper(plot, "Dropper3", Vector3.new(-20, 9, -4), 30, 2)
+	{ name = "Dropper3", price = 200, needs = "Dropper2", build = function(plot)
+		Machines.dropper(plot, "Dropper3", 30, 2)
 	end },
-	{ name = "Walls", price = 350, needs = "Dropper2", spot = Vector3.new(15, 0, -5), build = function(plot)
-		for _, x in { -29.5, 29.5 } do
-			local wall = Instance.new("Part")
-			wall.Name = "Wall"
-			wall.Anchored = true
-			wall.Size = Vector3.new(1, 14, 60)
-			wall.Position = plot.Base.Position + Vector3.new(x, 7, 0)
-			wall.Color = Color3.fromRGB(190, 170, 150)
-			wall.Parent = plot
-		end
+	{ name = "Walls", price = 350, needs = "Dropper2", build = function(plot)
+		Machines.place(plot, "Walls")
 	end },
 }
 --== Script in ServerScriptService called Shop
@@ -523,54 +483,37 @@ local function buy(player, plot, item)
 
 end
 
-local function makeButton(plot, item)
-	local button = Instance.new("Part")
-	button.Name = "Buy" .. item.name
-	button.Anchored = true
-	button.Size = Vector3.new(5, 0.6, 5)
-	button.Position = plot.Base.Position + item.spot + Vector3.new(0, 0.8, 0)
-	button.Color = Color3.fromRGB(250, 210, 80)
-	button.Parent = plot
-	local sign = Instance.new("BillboardGui")
-	sign.Size = UDim2.fromScale(7, 2)
-	sign.StudsOffset = Vector3.new(0, 4, 0)
-	sign.Parent = button
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0
-	label.TextScaled = true
-	label.Text = `{item.name}: ${item.price}`
-	label.Parent = sign
-	button.Touched:Connect(function(hit)
-		local player = Players:GetPlayerFromCharacter(hit.Parent)
-		if player then
-			buy(player, plot, item)
-		end
-	end)
-end
+local hidden = Instance.new("Folder") -- buttons wait here while they aren't needed
+hidden.Name = "HiddenButtons"
+hidden.Parent = game:GetService("ServerStorage")
+
+local buttons = {} -- plot -> name of the item -> its button
 
 -- buttons for what they can buy now, and nothing else
 showButtons = function(plot)
 	for _, item in Items do
-		local old = plot:FindFirstChild("Buy" .. item.name)
 		local wanted = plot:GetAttribute("Owner") and not owns(plot, item.name) and (not item.needs or owns(plot, item.needs))
-		if old and not wanted then
-			old:Destroy()
-		elseif wanted and not old then
-			makeButton(plot, item)
-		end
+		buttons[plot][item.name].Parent = if wanted then plot else hidden
 	end
 end
 
 for _, plot in workspace:WaitForChild("Plots"):GetChildren() do
-	local owned = Instance.new("Folder")
-	owned.Name = "Owned"
-	owned.Parent = plot
+	buttons[plot] = {}
+	for _, item in Items do
+		local button = plot["Buy" .. item.name]
+		button.Sign.Price.Text = `{item.name}: ${item.price}`
+		button.Touched:Connect(function(hit)
+			local player = Players:GetPlayerFromCharacter(hit.Parent)
+			if player then
+				buy(player, plot, item)
+			end
+		end)
+		buttons[plot][item.name] = button
+	end
+	showButtons(plot)
 	plot:GetAttributeChangedSignal("Owner"):Connect(function()
 		if not plot:GetAttribute("Owner") then
-			owned:ClearAllChildren()
+			plot.Owned:ClearAllChildren()
 		end
 		showButtons(plot)
 	end)
@@ -581,22 +524,14 @@ solution:
 --== ModuleScript in ServerScriptService called Items
 local Machines = require(script.Parent.Machines)
 return {
-	{ name = "Dropper2", price = 50, spot = Vector3.new(5, 0, 5), build = function(plot)
-		Machines.dropper(plot, "Dropper2", Vector3.new(-20, 9, -12), 10, 1.5)
+	{ name = "Dropper2", price = 50, build = function(plot)
+		Machines.dropper(plot, "Dropper2", 10, 1.5)
 	end },
-	{ name = "Dropper3", price = 200, needs = "Dropper2", spot = Vector3.new(5, 0, -5), build = function(plot)
-		Machines.dropper(plot, "Dropper3", Vector3.new(-20, 9, -4), 30, 2)
+	{ name = "Dropper3", price = 200, needs = "Dropper2", build = function(plot)
+		Machines.dropper(plot, "Dropper3", 30, 2)
 	end },
-	{ name = "Walls", price = 350, needs = "Dropper2", spot = Vector3.new(15, 0, -5), build = function(plot)
-		for _, x in { -29.5, 29.5 } do
-			local wall = Instance.new("Part")
-			wall.Name = "Wall"
-			wall.Anchored = true
-			wall.Size = Vector3.new(1, 14, 60)
-			wall.Position = plot.Base.Position + Vector3.new(x, 7, 0)
-			wall.Color = Color3.fromRGB(190, 170, 150)
-			wall.Parent = plot
-		end
+	{ name = "Walls", price = 350, needs = "Dropper2", build = function(plot)
+		Machines.place(plot, "Walls")
 	end },
 }
 --== Script in ServerScriptService called Shop
@@ -626,54 +561,37 @@ local function buy(player, plot, item)
 	end
 end
 
-local function makeButton(plot, item)
-	local button = Instance.new("Part")
-	button.Name = "Buy" .. item.name
-	button.Anchored = true
-	button.Size = Vector3.new(5, 0.6, 5)
-	button.Position = plot.Base.Position + item.spot + Vector3.new(0, 0.8, 0)
-	button.Color = Color3.fromRGB(250, 210, 80)
-	button.Parent = plot
-	local sign = Instance.new("BillboardGui")
-	sign.Size = UDim2.fromScale(7, 2)
-	sign.StudsOffset = Vector3.new(0, 4, 0)
-	sign.Parent = button
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0
-	label.TextScaled = true
-	label.Text = `{item.name}: ${item.price}`
-	label.Parent = sign
-	button.Touched:Connect(function(hit)
-		local player = Players:GetPlayerFromCharacter(hit.Parent)
-		if player then
-			buy(player, plot, item)
-		end
-	end)
-end
+local hidden = Instance.new("Folder") -- buttons wait here while they aren't needed
+hidden.Name = "HiddenButtons"
+hidden.Parent = game:GetService("ServerStorage")
+
+local buttons = {} -- plot -> name of the item -> its button
 
 -- buttons for what they can buy now, and nothing else
 showButtons = function(plot)
 	for _, item in Items do
-		local old = plot:FindFirstChild("Buy" .. item.name)
 		local wanted = plot:GetAttribute("Owner") and not owns(plot, item.name) and (not item.needs or owns(plot, item.needs))
-		if old and not wanted then
-			old:Destroy()
-		elseif wanted and not old then
-			makeButton(plot, item)
-		end
+		buttons[plot][item.name].Parent = if wanted then plot else hidden
 	end
 end
 
 for _, plot in workspace:WaitForChild("Plots"):GetChildren() do
-	local owned = Instance.new("Folder")
-	owned.Name = "Owned"
-	owned.Parent = plot
+	buttons[plot] = {}
+	for _, item in Items do
+		local button = plot["Buy" .. item.name]
+		button.Sign.Price.Text = `{item.name}: ${item.price}`
+		button.Touched:Connect(function(hit)
+			local player = Players:GetPlayerFromCharacter(hit.Parent)
+			if player then
+				buy(player, plot, item)
+			end
+		end)
+		buttons[plot][item.name] = button
+	end
+	showButtons(plot)
 	plot:GetAttributeChangedSignal("Owner"):Connect(function()
 		if not plot:GetAttribute("Owner") then
-			owned:ClearAllChildren()
+			plot.Owned:ClearAllChildren()
 		end
 		showButtons(plot)
 	end)

@@ -33,6 +33,12 @@ Course file format (one file per language, or a folder of files read in name ord
     an example that's meant to stop with an error
     ```
 
+    ```luau world
+    part("Door", Vector3.new(6, 8, 1), Vector3.new(0, 4, 0), Color3.new(1, 0, 0), { Transparency = 0.5 })
+    ```
+    Not shown: parts that are already in the Workspace for the 3D examples and the exercise after it. They're real
+    parts in the Explorer when the lesson is opened there. With "builds on: last" they come on top of the last ones.
+
     > A tip box.
 
     --- exercise
@@ -253,6 +259,26 @@ def parse_exercise(lines):
     return ex
 
 
+def furnish(blocks, world):
+    """Gives each 3D example the parts of the last ```luau world block before it, and drops those blocks."""
+    out = []
+    for b in blocks:
+        if b["t"] == "code" and b["lang"] == "luau world":
+            world = b["text"]
+            continue
+        if world and b["t"] == "code" and b["lang"] in ("luau 3d", "luau play"):
+            b["world"] = world
+        out.append(b)
+    return out, world
+
+
+def in_world(world, code):
+    """The same as LessonScripts.inWorld."""
+    if not world:
+        return code
+    return f"--== World\n{world}\n" + (code if re.search(r"^--== ", code, re.M) else f"--== Main\n{code}")
+
+
 def merge_scripts(base, new):
     """Both hold several scripts under --== lines; the ones in `new` replace or join those in `base`."""
     def split(code):
@@ -308,9 +334,16 @@ def parse_course(path):
                 else:
                     parts[key].append(line)
             lesson = {"id": lid, "level": level, "title": title.strip(), "body": parse_body(parts["body"])}
+            lesson["body"], world = furnish(lesson["body"], "")
             if "exercise" in parts:
                 ex = lesson["exercise"] = parse_exercise(parts["exercise"])
-                if ex.pop("builds", False):
+                ex["prompt"], world = furnish(ex["prompt"], world)
+                builds = ex.pop("builds", False)
+                if builds:
+                    world = "\n".join(filter(None, [course["lessons"][-1]["exercise"].get("world"), world]))
+                if world and "run" in ex:
+                    ex["world"] = world
+                if builds:
                     base = course["lessons"][-1]["exercise"]["solution"]
                     ex["starter"], ex["solution"] = merge_scripts(base, ex["starter"]), merge_scripts(base, ex["solution"])
             if "quiz" in parts:
@@ -412,7 +445,7 @@ def attempt(lang, ex, code):
     """What the app's Check button would say about this code."""
     if lang != "luau" or ("check" not in ex and "run" not in ex):
         return check(ex, code, run_solution(lang, code))
-    printed, everything, mark = run_luau(with_check(code, ex), ex.get("run"), 14)
+    printed, everything, mark = run_luau(in_world(ex.get("world"), with_check(code, ex)), ex.get("run"), 14)
     probs = check(ex, code, printed)
     if mark != "ok":
         probs.append(mark or "the check never finished:\n" + everything[-600:])
@@ -432,7 +465,7 @@ def verify_lesson(lang, l):
             if b["t"] != "code" or b["lang"] not in ("luau", "luau 3d", "luau play", "luau error"):
                 continue
             mode = b["lang"][5:]
-            _, out, _ = run_luau(b["text"], None if mode in ("", "error") else mode, 2.5)
+            _, out, _ = run_luau(in_world(b.get("world"), b["text"]), None if mode in ("", "error") else mode, 2.5)
             bad = [x for x in out.split("\n") if x.startswith("[error")]
             if bool(bad) != (mode == "error"):
                 probs.append(f"example: {bad or 'no error'}\n{b['text'][:200]}")

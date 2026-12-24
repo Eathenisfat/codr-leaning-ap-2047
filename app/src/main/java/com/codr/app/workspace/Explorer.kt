@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -124,6 +125,14 @@ fun ExplorerTree(
 ) {
     @Suppress("UNUSED_VARIABLE") val v = version // recompose when the tree changes
     val expanded = remember { mutableStateMapOf<Int, Boolean>() }
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    // tapping a part in the 3D view picks it here, wherever it is
+    androidx.compose.runtime.LaunchedEffect(selected) {
+        var n = selected?.let { project.findById(it) } ?: return@LaunchedEffect
+        while (true) { n = project.parentOf(n) ?: break; expanded[n.id] = true }
+        kotlinx.coroutines.delay(50)
+        bring.bringIntoView()
+    }
     var renaming by remember { mutableStateOf<Node?>(null) }
     var adding by remember { mutableStateOf<Node?>(null) }
     var editing by remember { mutableStateOf<Node?>(null) }
@@ -134,7 +143,7 @@ fun ExplorerTree(
             // services start open, everything else closed
             val open = expanded[n.id] ?: (depth == 0 && n.className in setOf("Workspace", "ServerScriptService", "StarterGui"))
             Row(
-                Modifier
+                (if (n.id == selected) Modifier.bringIntoViewRequester(bring) else Modifier)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(6.dp))
                     .background(if (n.id == selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
@@ -334,6 +343,10 @@ private fun PropEditor(key: String, value: PropValue, onChange: (PropValue) -> U
                     NumField("Y scale", cur.ys, { cur = cur.copy(ys = it); onChange(cur) }, Modifier.weight(1f))
                     NumField("Y px", cur.yo, { cur = cur.copy(yo = it); onChange(cur) }, Modifier.weight(1f))
                 }
+            }
+            is PropValue.Attributes -> {
+                var cur by remember(key) { mutableStateOf(value) }
+                for ((name, v) in value.v) PropEditor(name, v) { cur = PropValue.Attributes(cur.v + (name to it)); onChange(cur) }
             }
             else -> Text(value.toString().take(60), color = extra.muted, style = MaterialTheme.typography.bodySmall)
         }

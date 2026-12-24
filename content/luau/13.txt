@@ -17,14 +17,10 @@ What lives where:
 - **ServerStorage**, **ServerScriptService**: only the server.
 - **PlayerGui**, **PlayerScripts**: only that player's device cares.
 
+```luau world
+part("Door", Vector3.new(6, 9, 1), Vector3.new(0, 4.5, -12))
+```
 ```luau play
---== Script in ServerScriptService
-local part = Instance.new("Part")
-part.Name = "Door"
-part.Anchored = true
-part.Size = Vector3.new(6, 9, 1)
-part.Position = Vector3.new(0, 4.5, -12)
-part.Parent = workspace
 --== LocalScript in StarterPlayerScripts
 local door = workspace:WaitForChild("Door")
 door.Color = Color3.new(1, 0, 0) -- red on this screen only

@@ -131,8 +131,20 @@ hint: Make the folder, then an IntValue for each, with its Name, Value and Paren
 ! It has to be `leaderstats` exactly.
 
 === lesson lu-coin | beginner | Coins to pick up
-Everything so far, in one: a touch event, a check for a player, the leaderboard, and `Destroy`.
+Everything so far, in one: a touch event, a check for a player, the leaderboard, and `Destroy`. The coins are in the Workspace, in a folder called `Coins`.
 
+```luau world
+local coins = Instance.new("Folder")
+coins.Name = "Coins"
+coins.Parent = workspace
+for i = 1, 8 do
+	part("Coin", Vector3.new(0.4, 3, 3), Vector3.new(0, 3, -i * 6), Color3.fromRGB(255, 200, 0), {
+		Shape = Enum.PartType.Cylinder,
+		CanCollide = false,
+		Parent = coins,
+	})
+end
+```
 ```luau play
 local Players = game:GetService("Players")
 
@@ -145,16 +157,7 @@ Players.PlayerAdded:Connect(function(player)
 	coins.Parent = leaderstats
 end)
 
-for i = 1, 8 do
-	local coin = Instance.new("Part")
-	coin.Shape = Enum.PartType.Cylinder
-	coin.Size = Vector3.new(0.4, 3, 3)
-	coin.Color = Color3.fromRGB(255, 200, 0)
-	coin.Anchored = true
-	coin.CanCollide = false
-	coin.Position = Vector3.new(0, 3, -i * 6)
-	coin.Parent = workspace
-
+for _, coin in workspace.Coins:GetChildren() do
 	coin.Touched:Connect(function(hit)
 		local player = Players:GetPlayerFromCharacter(hit.Parent)
 		if player and coin.Parent then
@@ -169,6 +172,18 @@ end
 
 --- exercise
 The gem is worth 25. When a player touches it, add 25 to their Coins and destroy the gem.
+```luau world
+do
+local gem = Instance.new("Part")
+gem.Name = "Gem"
+gem.Anchored = true
+gem.CanCollide = false
+gem.Size = Vector3.new(20, 8, 20)
+gem.Position = Vector3.new(0, 4, 0)
+gem.Transparency = 0.5
+gem.Parent = workspace
+end
+```
 starter:
 ```luau
 local Players = game:GetService("Players")
@@ -179,14 +194,7 @@ Players.PlayerAdded:Connect(function(player)
 	coins.Name = "Coins"
 end)
 
-local gem = Instance.new("Part")
-gem.Name = "Gem"
-gem.Anchored = true
-gem.CanCollide = false
-gem.Size = Vector3.new(20, 8, 20)
-gem.Position = Vector3.new(0, 4, 0)
-gem.Transparency = 0.5
-gem.Parent = workspace
+local gem = workspace.Gem
 
 ```
 solution:
@@ -199,14 +207,7 @@ Players.PlayerAdded:Connect(function(player)
 	coins.Name = "Coins"
 end)
 
-local gem = Instance.new("Part")
-gem.Name = "Gem"
-gem.Anchored = true
-gem.CanCollide = false
-gem.Size = Vector3.new(20, 8, 20)
-gem.Position = Vector3.new(0, 4, 0)
-gem.Transparency = 0.5
-gem.Parent = workspace
+local gem = workspace.Gem
 
 gem.Touched:Connect(function(hit)
 	local player = Players:GetPlayerFromCharacter(hit.Parent)
@@ -303,14 +304,20 @@ hint: player.CharacterAdded:Connect(function(character) ... end)
 === lesson lu-teleport | intermediate | Move a character
 Characters are models, so `PivotTo` moves them:
 
-```luau play
-local Players = game:GetService("Players")
+```luau world
+do
 local pad = Instance.new("Part")
+pad.Name = "Pad"
 pad.Anchored = true
 pad.Size = Vector3.new(8, 1, 8)
 pad.Position = Vector3.new(0, 0.5, -15)
 pad.Color = Color3.fromRGB(120, 80, 255)
 pad.Parent = workspace
+end
+```
+```luau play
+local Players = game:GetService("Players")
+local pad = workspace.Pad
 
 pad.Touched:Connect(function(hit)
 	local player = Players:GetPlayerFromCharacter(hit.Parent)
@@ -322,6 +329,8 @@ end)
 
 The **HumanoidRootPart** is the invisible part in the middle of every character. Its `Position` is where the player is:
 
+```luau world
+```
 ```luau play
 local player = game.Players.PlayerAdded:Wait()
 local character = player.Character or player.CharacterAdded:Wait()
@@ -538,22 +547,22 @@ end
 In Studio you can also put a ready-made one in with **Avatar → Rig Builder**.
 
 --- exercise
-Walk the NPC to 15, 0, 0, wait until it's there, and then print `Arrived`.
+There's an NPC called `Guard` in the Workspace. Walk it to 15, 0, 0, wait until it's there, and then print `Arrived`.
+```luau world
+local guard = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+guard.Name = "Guard"
+guard:PivotTo(CFrame.new(0, 3, 0))
+guard.Parent = workspace
+```
 starter:
 ```luau
-local Players = game:GetService("Players")
-local npc = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
-npc:PivotTo(CFrame.new(0, 3, 0))
-npc.Parent = workspace
+local npc = workspace.Guard
 local humanoid = npc:FindFirstChildOfClass("Humanoid")
 
 ```
 solution:
 ```luau
-local Players = game:GetService("Players")
-local npc = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
-npc:PivotTo(CFrame.new(0, 3, 0))
-npc.Parent = workspace
+local npc = workspace.Guard
 local humanoid = npc:FindFirstChildOfClass("Humanoid")
 
 humanoid:MoveTo(Vector3.new(15, 0, 0))
@@ -662,19 +671,24 @@ why: This is called a state machine. Nearly every enemy in every game is one.
 === lesson lu-pathfinding | advanced | Find a way around walls
 `MoveTo` walks straight into walls. `PathfindingService` works out a route:
 
-```luau 3d
-local PathfindingService = game:GetService("PathfindingService")
-local Players = game:GetService("Players")
-
+```luau world
+do
 local wall = Instance.new("Part")
+wall.Name = "Wall"
 wall.Anchored = true
 wall.Size = Vector3.new(30, 12, 2)
 wall.Position = Vector3.new(0, 6, 20)
 wall.Parent = workspace
+end
+local guard = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+guard.Name = "Guard"
+guard:PivotTo(CFrame.new(0, 3, 0))
+guard.Parent = workspace
+```
+```luau 3d
+local PathfindingService = game:GetService("PathfindingService")
 
-local npc = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
-npc:PivotTo(CFrame.new(0, 3, 0))
-npc.Parent = workspace
+local npc = workspace.Guard
 local humanoid = npc:FindFirstChildOfClass("Humanoid")
 
 local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentCanJump = true })
@@ -697,6 +711,8 @@ end
 
 --- exercise
 Compute a path from `from` to `to`, and put its waypoints in `points`.
+```luau world
+```
 starter:
 ```luau
 local PathfindingService = game:GetService("PathfindingService")

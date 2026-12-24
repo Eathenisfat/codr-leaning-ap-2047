@@ -12,6 +12,13 @@ object LessonScripts {
 
     fun several(code: String) = code.startsWith("--== ") || "\n--== " in code
 
+    /** [code] with parts already in the Workspace, made by the Luau in [world]. */
+    fun inWorld(world: String?, code: String) =
+        if (world == null) code else "--== World\n$world\n" + if (several(code)) code else "--== Main\n$code"
+
+    /** The Luau that makes the parts, or null. */
+    fun world(code: String) = pieces(code).firstOrNull { it.first == "--== World" }?.second
+
     fun split(code: String): List<Section> {
         if (!several(code)) {
             // a single script goes where Roblox would need it to be
@@ -24,6 +31,8 @@ object LessonScripts {
         fun finish() {
             val m = match ?: return
             val (kind, place, name) = m.destructured
+            if (kind == "World") return
+            if (kind == "Main") { out += split(body.toString()); return }
             out += Section(kind, place.ifEmpty {
                 when (kind) { "Script" -> "ServerScriptService"; "ModuleScript" -> "ReplicatedStorage"; else -> "StarterPlayerScripts" }
             }, name.ifEmpty { if (kind == "Exploiter") "Guest" else kind }, body.toString().trim('\n') + "\n")

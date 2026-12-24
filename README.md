@@ -30,7 +30,7 @@ Not published anywhere; build it yourself and sideload the APK.
   `Player`, a character `Model` with a `Humanoid` (Health, WalkSpeed, JumpPower, Died) and body parts, so kill bricks,
   checkpoints and speed pads work the way they do in Roblox. Falling off the map or reaching 0 health respawns you
   after `Players.RespawnTime`
-- Projects in the 3D Workspace: an Explorer like Roblox Studio's, many scripts per game (Script, LocalScript,
+- Projects in the 3D Workspace: the parts show before you press Run, an Explorer like Roblox Studio's, many scripts per game (Script, LocalScript,
   ModuleScript with `require`), everything saved automatically. Open `.rbxl`/`.rbxlx` files saved from Roblox Studio
   (what couldn't be loaded is listed afterwards) and export whole projects back
 - Roblox features for making real games: ScreenGuis (Frame, TextLabel, TextButton), leaderstats, ClickDetector,
@@ -71,6 +71,9 @@ cmake -S tools/luau_host -B /tmp/luauhost -G Ninja && ninja -C /tmp/luauhost
 CODR_LUAU_HOST=/tmp/luauhost/codr_luau_host python3 tools/build_content.py --verify
 ```
 
+Parts a lesson needs go in a hidden ```` ```luau world ```` block, not in the script: they become real parts in the
+project's Workspace. The examples in `assets/luau/examples` do the same with `--== World`.
+
 Lesson ids (or how they start) after `--verify` check only those.
 
 The runtime's own tests, and every example in the API reference:
@@ -86,13 +89,14 @@ The API data in the app comes from Roblox's API dump, rbx-dom and creator-docs t
 
 ```
 CODR_NATIVE=/tmp/luauhost CODR_GLES=/lib/x86_64-linux-gnu ./gradlew :app:testDebugUnitTest
-./gradlew :app:testDebugUnitTest --tests '*ProjectRunTest*'
+CODR_SHOTS=1 ... ./gradlew :app:testDebugUnitTest --tests '*LessonShots*'
 ```
 
 Renders the main screens with Robolectric into `app/build/screens/`. `CODR_NATIVE` is the folder with `libcodrluau.so`,
 and `CODR_GLES` the one with OpenGL ES (Mesa: `libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri`); without them the
-tests that run Luau or draw in 3D are skipped. Give the second command the same variables: `ProjectRunTest` needs to
-run by itself, because the library can only be loaded once.
+tests that run Luau or draw in 3D are skipped. `LessonsInAppTest` runs every Luau example and solution the way the
+app does. With `CODR_SHOTS=1`, `LessonShots` draws them all into `lessons_*.png` to look through (the start of a
+lesson's id instead of 1 draws only those; `CODR_FILE` draws a script of your own).
 
 ## Publishing to Roblox
 

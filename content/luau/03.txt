@@ -294,22 +294,23 @@ print(mood)
 You'll also see an old trick for this: `coins >= 50 and "Buy" or "Too expensive"`. It works until the middle value is `false` or `nil`, so `if` is better.
 
 --- exercise
-Make the part green when `safe` is true and red when it isn't, with a one-line `if`.
+There's a part called `Light` in the Workspace. Make it green when `safe` is true and red when it isn't, with a one-line `if`.
+```luau world
+part("Light", Vector3.new(4, 4, 4), Vector3.new(0, 4, 0))
+```
 starter:
 ```luau
 local safe = true
-local part = Instance.new("Part")
+local part = workspace.Light
 local green, red = Color3.new(0, 1, 0), Color3.new(1, 0, 0)
 
-part.Parent = workspace
 ```
 solution:
 ```luau
 local safe = true
-local part = Instance.new("Part")
+local part = workspace.Light
 local green, red = Color3.new(0, 1, 0), Color3.new(1, 0, 0)
 part.Color = if safe then green else red
-part.Parent = workspace
 ```
 run: 3d
 check:

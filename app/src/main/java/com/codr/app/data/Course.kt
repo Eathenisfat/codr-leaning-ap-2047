@@ -18,7 +18,7 @@ sealed interface Block {
     data class Paragraph(val text: String) : Block
     data class Heading(val text: String) : Block
     /** open: how its button runs it, "3d" or "play"; null for the playground, "" for no button. */
-    data class Code(val lang: String, val code: String, val open: String? = null) : Block
+    data class Code(val lang: String, val code: String, val open: String? = null, val world: String? = null) : Block
     data class Tip(val text: String) : Block
     data class Bullets(val ordered: Boolean, val items: List<String>) : Block
 }
@@ -49,6 +49,8 @@ data class Exercise(
     /** Luau that inspects the result, on one line; [after] seconds in, for code that never ends. */
     val check: String? = null,
     val after: Double? = null,
+    /** Luau that puts parts in the Workspace first. */
+    val world: String? = null,
 )
 
 data class Lesson(
@@ -144,6 +146,7 @@ class CourseRepository(private val context: Context) {
         run = o.optStringOrNull("run"),
         check = o.optStringOrNull("check"),
         after = if (o.has("after")) o.getDouble("after") else null,
+        world = o.optStringOrNull("world"),
     )
 
     private fun parseQuestion(o: JSONObject): Question {
@@ -163,7 +166,7 @@ class CourseRepository(private val context: Context) {
             when (b.getString("t")) {
                 "p" -> Block.Paragraph(b.getString("text"))
                 "h" -> Block.Heading(b.getString("text"))
-                "code" -> b.optString("lang").split(" ").let { l -> Block.Code(l[0], b.getString("text"), l.getOrNull(1)?.let { if (it == "error") null else it }) }
+                "code" -> b.optString("lang").split(" ").let { l -> Block.Code(l[0], b.getString("text"), l.getOrNull(1)?.let { if (it == "error") null else it }, b.optStringOrNull("world")) }
                 "tip" -> Block.Tip(b.getString("text"))
                 "list" -> {
                     val items = b.getJSONArray("items")

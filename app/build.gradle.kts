@@ -14,8 +14,8 @@ android {
         applicationId = "com.codr.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         ndk {
             // Phones are arm64; x86_64 is for the Android emulator on a computer.
@@ -68,6 +68,8 @@ android {
                 it.systemProperty("roborazzi.test.record", "true")
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.maxHeapSize = "3g"
+                it.setForkEvery(1) // the Luau library can only be loaded once in a process
+                it.maxParallelForks = 2
                 // folders with libcodrluau.so and with libEGL.so.1 and libGLESv2.so.2 for this computer (see README)
                 System.getenv("CODR_NATIVE")?.let { d -> it.systemProperty("java.library.path", d) }
                 System.getenv("CODR_GLES")?.let { d -> it.systemProperty("codr.gles", d) }

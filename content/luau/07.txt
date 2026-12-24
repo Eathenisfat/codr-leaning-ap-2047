@@ -88,21 +88,33 @@ print(workspace:WaitForChild("Unicorn", 0.2)) -- give up after 0.2 seconds
 ```
 
 --- exercise
-Somewhere inside `castle` there's a part called `Key`. Find it, however deep it is, and make it bright yellow (255, 255, 0).
+In the Workspace stands a model called `Castle`. Somewhere inside it there's a part called `Key`. Find it, however deep it is, and make it bright yellow (255, 255, 0).
+```luau world
+local castle = Instance.new("Model")
+castle.Name = "Castle"
+castle.Parent = workspace
+local stone = Color3.fromRGB(150, 150, 155)
+part("Back", Vector3.new(26, 12, 2), Vector3.new(0, 6, -12), stone, { Parent = castle })
+part("Left", Vector3.new(2, 12, 24), Vector3.new(-12, 6, 0), stone, { Parent = castle })
+part("Right", Vector3.new(2, 12, 24), Vector3.new(12, 6, 0), stone, { Parent = castle })
+local tower = Instance.new("Model")
+tower.Name = "Tower"
+tower.Parent = castle
+part("Walls", Vector3.new(8, 20, 8), Vector3.new(-12, 10, -12), stone, { Parent = tower })
+local room = Instance.new("Folder")
+room.Name = "Room"
+room.Parent = tower
+part("Table", Vector3.new(4, 2, 3), Vector3.new(0, 1, 0), Color3.fromRGB(120, 85, 55), { Parent = room })
+part("Key", Vector3.new(1.6, 0.4, 0.6), Vector3.new(0, 2.2, 0), Color3.fromRGB(110, 110, 110), { Parent = room })
+```
 starter:
 ```luau
-local castle = Instance.new("Model", workspace)
-local tower = Instance.new("Model", castle)
-local room = Instance.new("Folder", tower)
-Instance.new("Part", room).Name = "Key"
+local castle = workspace.Castle
 
 ```
 solution:
 ```luau
-local castle = Instance.new("Model", workspace)
-local tower = Instance.new("Model", castle)
-local room = Instance.new("Folder", tower)
-Instance.new("Part", room).Name = "Key"
+local castle = workspace.Castle
 
 local key = castle:FindFirstChild("Key", true)
 key.Color = Color3.fromRGB(255, 255, 0)
@@ -110,7 +122,7 @@ key.Color = Color3.fromRGB(255, 255, 0)
 run: 3d
 check:
 ```
-check(room.Key.Color == Color3.fromRGB(255, 255, 0), "The key isn't yellow yet")
+check(castle:FindFirstChild("Key", true).Color == Color3.fromRGB(255, 255, 0), "The key isn't yellow yet")
 ```
 hint: castle:FindFirstChild("Key", true)
 
@@ -123,16 +135,18 @@ hint: castle:FindFirstChild("Key", true)
 === lesson lu-children | beginner | Do it to all of them
 `GetChildren` gives a list of what's directly inside. `GetDescendants` goes all the way down.
 
-```luau 3d
-local town = Instance.new("Folder", workspace)
-for i = 1, 6 do
-	local house = Instance.new("Part", town)
-	house.Anchored = true
-	house.Size = Vector3.new(4, i, 4)
-	house.Position = Vector3.new(i * 6, i / 2, 0)
-end
+In the Workspace there's a folder called `Town` with six grey houses. This gives each of them a colour:
 
-for _, thing in town:GetChildren() do
+```luau world
+local town = Instance.new("Folder")
+town.Name = "Town"
+town.Parent = workspace
+for i = 1, 6 do
+	part("House" .. i, Vector3.new(5, 3 + i * 1.5, 5), Vector3.new(i * 8 - 28, 1.5 + i * 0.75, 0), nil, { Parent = town })
+end
+```
+```luau 3d
+for _, thing in workspace.Town:GetChildren() do
 	if thing:IsA("BasePart") then
 		thing.Color = Color3.fromHSV(math.random(), 0.6, 1)
 	end
@@ -142,25 +156,31 @@ end
 Check with `IsA` before you touch a property. A folder or a script in there has no `Color`, and one of those would stop the loop with an error.
 
 --- exercise
-Anchor every part inside `building`, including the ones deeper down. Leave everything else alone.
+The model `Building` in the Workspace falls over, because nothing in it is anchored. Anchor every part inside it, including the ones deeper down. Leave everything else alone.
+```luau world
+local building = Instance.new("Model")
+building.Name = "Building"
+building.Parent = workspace
+local brick = Color3.fromRGB(170, 100, 80)
+part("Wall1", Vector3.new(1, 10, 12), Vector3.new(-6, 5, 0), brick, { Parent = building, Anchored = false })
+part("Wall2", Vector3.new(1, 10, 12), Vector3.new(6, 5, 0), brick, { Parent = building, Anchored = false })
+local roof = Instance.new("Folder")
+roof.Name = "Roof"
+roof.Parent = building
+part("Slope1", Vector3.new(13, 5, 7), Vector3.new(0, 12.5, 3.5), brick, { ClassName = "WedgePart", Parent = roof, Anchored = false })
+part("Slope2", Vector3.new(13, 5, 7), CFrame.new(0, 12.5, -3.5) * CFrame.Angles(0, math.pi, 0), brick, { ClassName = "WedgePart", Parent = roof, Anchored = false })
+local sound = Instance.new("Sound")
+sound.Name = "Creak"
+sound.Parent = roof
+```
 starter:
 ```luau
-local building = Instance.new("Model", workspace)
-Instance.new("Part", building)
-local roof = Instance.new("Folder", building)
-Instance.new("WedgePart", roof)
-Instance.new("Sound", roof)
-Instance.new("Part", roof)
+local building = workspace.Building
 
 ```
 solution:
 ```luau
-local building = Instance.new("Model", workspace)
-Instance.new("Part", building)
-local roof = Instance.new("Folder", building)
-Instance.new("WedgePart", roof)
-Instance.new("Sound", roof)
-Instance.new("Part", roof)
+local building = workspace.Building
 
 for _, thing in building:GetDescendants() do
 	if thing:IsA("BasePart") then
@@ -185,13 +205,14 @@ hint: GetDescendants, and IsA("BasePart") so the Sound is skipped.
 === lesson lu-clone | beginner | Copy and destroy
 Build something once, then stamp out copies with `Clone`:
 
+```luau world
+part("Coin", Vector3.new(0.4, 3, 3), Vector3.new(0, 3, 0), Color3.fromRGB(255, 200, 0), {
+	Shape = Enum.PartType.Cylinder,
+	Parent = game:GetService("ReplicatedStorage"),
+})
+```
 ```luau 3d
-local coin = Instance.new("Part")
-coin.Name = "Coin"
-coin.Shape = Enum.PartType.Cylinder
-coin.Size = Vector3.new(0.4, 3, 3)
-coin.Color = Color3.fromRGB(255, 200, 0)
-coin.Anchored = true
+local coin = game:GetService("ReplicatedStorage").Coin
 
 for i = 1, 10 do
 	local copy = coin:Clone()
@@ -200,7 +221,7 @@ for i = 1, 10 do
 end
 ```
 
-A clone has no parent, so nothing shows until you give it one. In a real game the original waits in **ServerStorage** or **ReplicatedStorage**, where nobody sees it.
+A clone has no parent, so nothing shows until you give it one. The original waits in **ReplicatedStorage** (or **ServerStorage**), where nobody sees it. Have a look at it in the Explorer.
 
 `Destroy` removes something for good, along with everything inside it and its events:
 
@@ -213,32 +234,44 @@ print(#workspace:GetChildren())
 
 `Debris` does it later, without making your script wait:
 
-```luau 3d
-local part = Instance.new("Part", workspace)
+```luau world
+do
+local part = Instance.new("Part")
+part.Name = "Part"
 part.Position = Vector3.new(0, 20, 0)
+part.Parent = workspace
+end
+```
+```luau 3d
+local part = workspace.Part
 game:GetService("Debris"):AddItem(part, 3)
 ```
 
 --- exercise
-Make 5 copies of `tree`, at X = 10, 20, 30, 40 and 50, and then destroy the original.
-starter:
-```luau
+Make 5 copies of `tree`, at X = 10, 20, 30, 40 and 50 (keep Y at 4.5, so they stand on the ground), and then destroy the original.
+```luau world
+do
 local tree = Instance.new("Part")
 tree.Name = "Tree"
+tree.Size = Vector3.new(3, 9, 3)
+tree.Position = Vector3.new(0, 4.5, 0)
+tree.Color = Color3.fromRGB(70, 140, 70)
 tree.Anchored = true
 tree.Parent = workspace
+end
+```
+starter:
+```luau
+local tree = workspace.Tree
 
 ```
 solution:
 ```luau
-local tree = Instance.new("Part")
-tree.Name = "Tree"
-tree.Anchored = true
-tree.Parent = workspace
+local tree = workspace.Tree
 
 for i = 1, 5 do
 	local copy = tree:Clone()
-	copy.Position = Vector3.new(i * 10, 0, 0)
+	copy.Position = Vector3.new(i * 10, 4.5, 0)
 	copy.Parent = workspace
 end
 tree:Destroy()
@@ -274,12 +307,18 @@ print(Vector3.zero, Vector3.one, Vector3.yAxis)
 
 So moving a part up by 5 is adding:
 
-```luau 3d
+```luau world
+do
 local lift = Instance.new("Part")
+lift.Name = "Lift"
 lift.Anchored = true
 lift.Size = Vector3.new(8, 1, 8)
 lift.Position = Vector3.new(0, 1, 0)
 lift.Parent = workspace
+end
+```
+```luau 3d
+local lift = workspace.Lift
 for i = 1, 100 do
 	lift.Position += Vector3.new(0, 0.1, 0)
 	task.wait()
@@ -290,20 +329,23 @@ You can't change just one of the numbers. `part.Position.Y = 5` is an error. Mak
 
 --- exercise
 Move `part` 3 studs up and 7 studs along X, starting from wherever it is now.
-starter:
-```luau
+```luau world
+do
 local part = Instance.new("Part")
+part.Name = "Part"
 part.Anchored = true
 part.Position = Vector3.new(2, 5, 9)
 part.Parent = workspace
+end
+```
+starter:
+```luau
+local part = workspace.Part
 
 ```
 solution:
 ```luau
-local part = Instance.new("Part")
-part.Anchored = true
-part.Position = Vector3.new(2, 5, 9)
-part.Parent = workspace
+local part = workspace.Part
 part.Position += Vector3.new(7, 3, 0)
 ```
 run: 3d
@@ -457,11 +499,17 @@ hint: Behind means the Dot is less than 0.
 === lesson lu-cframe | intermediate | CFrame: where and which way
 `Position` says where a part is. A **CFrame** also says which way it's turned.
 
-```luau 3d
+```luau world
+do
 local part = Instance.new("Part")
+part.Name = "Part"
 part.Size = Vector3.new(2, 2, 8)
 part.Anchored = true
 part.Parent = workspace
+end
+```
+```luau 3d
+local part = workspace.Part
 
 part.CFrame = CFrame.new(0, 5, 0) * CFrame.Angles(0, math.rad(45), 0)
 print(part.Position, part.Orientation)
@@ -480,20 +528,23 @@ print((CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, 0, -5)).Position)
 
 --- exercise
 Put `sign` at 0, 8, 0 and turn it 90 degrees around the Y axis.
-starter:
-```luau
+```luau world
+do
 local sign = Instance.new("Part")
+sign.Name = "Sign"
 sign.Size = Vector3.new(8, 4, 1)
 sign.Anchored = true
 sign.Parent = workspace
+end
+```
+starter:
+```luau
+local sign = workspace.Sign
 
 ```
 solution:
 ```luau
-local sign = Instance.new("Part")
-sign.Size = Vector3.new(8, 4, 1)
-sign.Anchored = true
-sign.Parent = workspace
+local sign = workspace.Sign
 sign.CFrame = CFrame.new(0, 8, 0) * CFrame.Angles(0, math.rad(90), 0)
 ```
 run: 3d
@@ -514,28 +565,44 @@ hint: CFrame.new(0, 8, 0) * CFrame.Angles(0, math.rad(90), 0)
 === lesson lu-cframe-relative | intermediate | In front of, on top of
 A CFrame knows its own directions: `LookVector` (forward), `RightVector` and `UpVector`. And multiplying by `CFrame.new(x, y, z)` moves in **those** directions. Forward is **negative Z**.
 
-```luau 3d
+```luau world
+do
 local player = Instance.new("Part")
+player.Name = "Player"
 player.Anchored = true
 player.CFrame = CFrame.new(0, 3, 0) * CFrame.Angles(0, math.rad(30), 0)
 player.Parent = workspace
-
+end
+do
 local shield = Instance.new("Part")
+shield.Name = "Shield"
 shield.Anchored = true
 shield.Size = Vector3.new(6, 6, 0.5)
-shield.CFrame = player.CFrame * CFrame.new(0, 0, -4) -- 4 in front, whichever way it faces
 shield.Parent = workspace
+end
+```
+```luau 3d
+local player = workspace.Player
+
+local shield = workspace.Shield
+shield.CFrame = player.CFrame * CFrame.new(0, 0, -4) -- 4 in front, whichever way it faces
 ```
 
 `CFrame.lookAt` stands in one place and looks at another:
 
-```luau 3d
-local target = Vector3.new(20, 5, 10)
+```luau world
+do
 local turret = Instance.new("Part")
+turret.Name = "Turret"
 turret.Size = Vector3.new(2, 2, 8)
 turret.Anchored = true
-turret.CFrame = CFrame.lookAt(Vector3.new(0, 5, 0), target)
 turret.Parent = workspace
+end
+```
+```luau 3d
+local target = Vector3.new(20, 5, 10)
+local turret = workspace.Turret
+turret.CFrame = CFrame.lookAt(Vector3.new(0, 5, 0), target)
 ```
 
 And to find out where something is **from the point of view** of something else, use `ToObjectSpace`:
@@ -550,26 +617,31 @@ print(car:PointToWorldSpace(Vector3.new(0, 5, 0)))
 
 --- exercise
 Put `hat` exactly 3 studs above `head` in the head's own directions, turned the same way.
-starter:
-```luau
+```luau world
+do
 local head = Instance.new("Part")
+head.Name = "Head"
 head.Anchored = true
 head.CFrame = CFrame.new(5, 10, 5) * CFrame.Angles(math.rad(90), 0, 0)
 head.Parent = workspace
+end
+do
 local hat = Instance.new("Part")
+hat.Name = "Hat"
 hat.Anchored = true
 hat.Parent = workspace
+end
+```
+starter:
+```luau
+local head = workspace.Head
+local hat = workspace.Hat
 
 ```
 solution:
 ```luau
-local head = Instance.new("Part")
-head.Anchored = true
-head.CFrame = CFrame.new(5, 10, 5) * CFrame.Angles(math.rad(90), 0, 0)
-head.Parent = workspace
-local hat = Instance.new("Part")
-hat.Anchored = true
-hat.Parent = workspace
+local head = workspace.Head
+local hat = workspace.Hat
 hat.CFrame = head.CFrame * CFrame.new(0, 3, 0)
 ```
 run: 3d
@@ -591,25 +663,21 @@ hint: head.CFrame * CFrame.new(0, 3, 0)
 === lesson lu-models | intermediate | Move a whole model
 A **Model** is a group of parts. Move it with `PivotTo`, and everything inside keeps its place:
 
+```luau world
+local furniture = Instance.new("Model")
+furniture.Name = "Table"
+local wood = Color3.fromRGB(150, 105, 65)
+local top = part("Top", Vector3.new(8, 1, 5), Vector3.new(0, 4, 0), wood, { Parent = furniture })
+part("Leg1", Vector3.new(1, 3.5, 4), Vector3.new(-3, 1.75, 0), wood, { Parent = furniture })
+part("Leg2", Vector3.new(1, 3.5, 4), Vector3.new(3, 1.75, 0), wood, { Parent = furniture })
+furniture.PrimaryPart = top
+furniture.Parent = workspace
+```
 ```luau 3d
-local table_ = Instance.new("Model")
-table_.Name = "Table"
-local top = Instance.new("Part", table_)
-top.Anchored = true
-top.Size = Vector3.new(8, 1, 5)
-top.Position = Vector3.new(0, 4, 0)
-for _, x in { -3, 3 } do
-	local leg = Instance.new("Part", table_)
-	leg.Anchored = true
-	leg.Size = Vector3.new(1, 3.5, 4)
-	leg.Position = Vector3.new(x, 1.75, 0)
-end
-table_.PrimaryPart = top
-table_.Parent = workspace
-
+local model = workspace.Table
 task.wait(1)
-table_:PivotTo(table_:GetPivot() * CFrame.Angles(0, math.rad(90), 0) + Vector3.new(10, 0, 0))
-print(table_:GetExtentsSize())
+model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(90), 0) + Vector3.new(10, 0, 0))
+print(model:GetExtentsSize())
 ```
 
 `PrimaryPart` is the part the model is measured from. Without one, it's the middle.
@@ -617,32 +685,32 @@ print(table_:GetExtentsSize())
 `ScaleTo(2)` makes a whole model twice as big.
 
 --- exercise
-Move `house` up by 20 studs, whole.
+Move the model `House` up by 20 studs, whole.
+```luau world
+local house = Instance.new("Model")
+house.Name = "House"
+local cream = Color3.fromRGB(225, 210, 180)
+part("Left", Vector3.new(1, 10, 14), Vector3.new(-8, 5, 0), cream, { Parent = house })
+part("Right", Vector3.new(1, 10, 14), Vector3.new(8, 5, 0), cream, { Parent = house })
+part("Back", Vector3.new(16, 10, 1), Vector3.new(0, 5, -7), cream, { Parent = house })
+part("Roof", Vector3.new(19, 1, 17), Vector3.new(0, 10.5, 0), Color3.fromRGB(150, 60, 50), { Parent = house })
+house.Parent = workspace
+```
 starter:
 ```luau
-local house = Instance.new("Model", workspace)
-for i = 1, 3 do
-	local part = Instance.new("Part", house)
-	part.Anchored = true
-	part.Position = Vector3.new(i * 5, i, 0)
-end
+local house = workspace.House
 
 ```
 solution:
 ```luau
-local house = Instance.new("Model", workspace)
-for i = 1, 3 do
-	local part = Instance.new("Part", house)
-	part.Anchored = true
-	part.Position = Vector3.new(i * 5, i, 0)
-end
+local house = workspace.House
 
 house:PivotTo(house:GetPivot() + Vector3.new(0, 20, 0))
 ```
 run: 3d
 check:
 ```
-for i, p in house:GetChildren() do check((p.Position - Vector3.new(i * 5, i + 20, 0)).Magnitude < 0.05, `Part {i} should be at {i * 5}, {i + 20}, 0`) end
+for name, y in { Left = 25, Right = 25, Back = 25, Roof = 30.5 } do check(math.abs(house[name].Position.Y - y) < 0.05, `{name} should be at a height of {y}. It's at {house[name].Position.Y}.`) end
 ```
 hint: house:PivotTo(house:GetPivot() + Vector3.new(0, 20, 0))
 
@@ -722,8 +790,13 @@ hint: coin:SetAttribute("Value", value), and later coin:GetAttribute("Value")
 ! No tables.
 
 === lesson lu-tags | intermediate | Tags: one script for all the lava
-Say you have forty lava parts. Forty copies of a script means forty places to fix a bug. Give them all a **tag** instead, and write one script:
+Say you have forty lava parts. Forty copies of a script means forty places to fix a bug. Give them all a **tag** instead, and write one script. The five pools in this Workspace have the tag `Lava`:
 
+```luau world
+for i = 1, 5 do
+	part("Pool" .. i, Vector3.new(5, 1, 5), Vector3.new(i * 7 - 21, 0.5, 0)):AddTag("Lava")
+end
+```
 ```luau 3d
 local CollectionService = game:GetService("CollectionService")
 
@@ -736,14 +809,6 @@ for _, part in CollectionService:GetTagged("Lava") do
 	setupLava(part)
 end
 CollectionService:GetInstanceAddedSignal("Lava"):Connect(setupLava)
-
-for i = 1, 5 do
-	local part = Instance.new("Part")
-	part.Anchored = true
-	part.Position = Vector3.new(i * 6, 1, 0)
-	part:AddTag("Lava")
-	part.Parent = workspace
-end
 ```
 
 Handle the ones that are there already **and** the ones that come later. That pattern is worth remembering.
@@ -751,29 +816,23 @@ Handle the ones that are there already **and** the ones that come later. That pa
 `HasTag`, `RemoveTag` and `GetTags` do what they say. In Studio you can set tags in the Properties window.
 
 --- exercise
-Make every part tagged `Bouncy` pink (255, 105, 180). The parts are already there.
+Make every part tagged `Bouncy` pink (255, 105, 180). There are four parts in the Workspace, `P1` to `P4`, and only some have the tag.
+```luau world
+for i = 1, 4 do
+	local p = part("P" .. i, Vector3.new(4, 4, 4), Vector3.new(i * 6 - 15, 2, 0))
+	if i % 2 == 0 then
+		p:AddTag("Bouncy")
+	end
+end
+```
 starter:
 ```luau
 local CollectionService = game:GetService("CollectionService")
-for i = 1, 4 do
-	local part = Instance.new("Part", workspace)
-	part.Name = "P" .. i
-	if i % 2 == 0 then
-		part:AddTag("Bouncy")
-	end
-end
 
 ```
 solution:
 ```luau
 local CollectionService = game:GetService("CollectionService")
-for i = 1, 4 do
-	local part = Instance.new("Part", workspace)
-	part.Name = "P" .. i
-	if i % 2 == 0 then
-		part:AddTag("Bouncy")
-	end
-end
 
 for _, part in CollectionService:GetTagged("Bouncy") do
 	part.Color = Color3.fromRGB(255, 105, 180)
@@ -812,13 +871,19 @@ print(Enum.Material:FromValue(512))
 
 `GetEnumItems` is handy for picking something at random:
 
-```luau 3d
-local all = Enum.Material:GetEnumItems()
+```luau world
+do
 local part = Instance.new("Part")
+part.Name = "Part"
 part.Anchored = true
 part.Size = Vector3.new(8, 8, 8)
 part.Position = Vector3.new(0, 4, 0)
 part.Parent = workspace
+end
+```
+```luau 3d
+local all = Enum.Material:GetEnumItems()
+local part = workspace.Part
 for i = 1, 10 do
 	pcall(function() -- a few materials only work for terrain
 		part.Material = all[math.random(#all)]

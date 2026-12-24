@@ -75,6 +75,7 @@ uniform vec3 uFog;
 uniform vec2 uFogRange;
 uniform vec3 uSky;
 uniform sampler2D uShadowMap;
+uniform float uGrain;
 uniform sampler2D uTexture;
 uniform float uTextured;
 uniform float uPass;
@@ -96,20 +97,22 @@ float noise(vec2 p) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float near(vec2 at) {
+float near(vec2 at, float slack) {
     vec4 d = texture2D(uShadowMap, at);
-    return step(vShade.z - 0.0012, dot(d, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)));
+    return step(vShade.z - slack, dot(d, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)));
 }
-float lit() {
+// uGrain is how wide a shadow pixel is. Flat light needs more slack than light from straight above.
+float lit(float sun) {
+    float slack = (0.08 + uGrain * 3.2 * min(sqrt(1.0 - sun * sun) / sun, 8.0)) / 899.0;
     vec2 edge = abs(vShade.xy - 0.5);
     if (edge.x > 0.495 || edge.y > 0.495 || vShade.z > 1.0) return 1.0;
     float s = 0.0;
     float t = 0.9 / 1024.0;
-    s += near(vShade.xy + vec2(-t, -t));
-    s += near(vShade.xy + vec2(t, -t));
-    s += near(vShade.xy + vec2(-t, t));
-    s += near(vShade.xy + vec2(t, t));
-    s += near(vShade.xy);
+    s += near(vShade.xy + vec2(-t, -t), slack);
+    s += near(vShade.xy + vec2(t, -t), slack);
+    s += near(vShade.xy + vec2(-t, t), slack);
+    s += near(vShade.xy + vec2(t, t), slack);
+    s += near(vShade.xy, slack);
     float border = smoothstep(0.42, 0.495, max(edge.x, edge.y));
     return mix(s / 5.0, 1.0, border);
 }
@@ -182,7 +185,7 @@ void main() {
         col = base.rgb * 1.25;                   // neon shines by itself
     } else {
         float sun = max(dot(n, uSun), 0.0);
-        if (sun > 0.0) sun *= lit();
+        if (sun > 0.0) sun *= mix(1.0, lit(min(sun, 1.0)), smoothstep(0.02, 0.25, sun)); // light along a side makes stripes
         vec3 light = uAmbient * (0.72 + 0.28 * n.y) + uSunColor * sun;
         for (int i = 0; i < 8; i++) {
             if (uLightAt[i].w <= 0.0) break;
@@ -196,9 +199,9 @@ void main() {
         col = base.rgb * light;
         vec3 mirror = reflect(-look, n);
         vec3 sky = mix(uFog, uSky, clamp(mirror.y, 0.0, 1.0));
-        float rim = pow(1.0 - max(dot(n, look), 0.0), 4.0);
+        float rim = pow(clamp(1.0 - dot(n, look), 0.001, 1.0), 4.0);
         col = mix(col, sky, clamp(shine + rim * 0.5 * step(0.15, shine), 0.0, 1.0));
-        col += uSunColor * gloss * pow(max(dot(mirror, uSun), 0.0), 28.0) * step(0.001, sun);
+        col += uSunColor * gloss * pow(clamp(dot(mirror, uSun), 0.001, 1.0), 28.0) * step(0.001, sun);
     }
     float fog = clamp((dist - uFogRange.x) / max(uFogRange.y - uFogRange.x, 0.01), 0.0, 1.0);
     gl_FragColor = vec4(grade(mix(col, uFog, fog)), base.a);
@@ -241,12 +244,14 @@ void main() {
     vec3 d = normalize(vRay);
     vec3 col = mix(uFog, uSky, smoothstep(-0.02, 0.55, d.y));
     float s = dot(d, uSun);
-    col += uSunColor * (0.35 * pow(max(s, 0.0), 60.0) + step(0.9993, s));
+    // some phones make pow(0.0, ...) "not a number", which shows as black on the whole side away from the sun
+    float glow = s > 0.5 ? pow(s, 60.0) : 0.0;
+    col += uSunColor * (0.35 * glow + step(0.9993, s));
     col += vec3(0.75, 0.78, 0.85) * smoothstep(0.9990, 0.9993, -s) * uNight;
     vec3 cell = floor(d * 90.0);
     float star = fract(sin(dot(cell, vec3(12.98, 78.23, 37.72))) * 43758.55);
     vec3 mid = (cell + 0.5) / 90.0 - d;
-    col += step(0.992, star) * uNight * smoothstep(0.004, 0.001, length(mid)) * step(0.0, d.y);
+    col += step(0.992, star) * uNight * (1.0 - smoothstep(0.001, 0.004, length(mid))) * step(0.0, d.y);
     gl_FragColor = vec4(grade(mix(col, uFog, uHaze)), 1.0);
 }
 """
@@ -300,6 +305,7 @@ class SceneRenderer(
     private val meshes = HashMap<String, Pair<Buffer, FloatArray>?>()
     private val terrain = HashMap<Int, Buffer>()
     private var terrainVersion = -1
+    private var grain = 0.1f
     private val textures = HashMap<String, Int>()
     private val signs = HashMap<Int, Sign>()
     private val painter = GuiPainter(assets)
@@ -316,6 +322,8 @@ class SceneRenderer(
     private var height = 1
     private var lastNanos = 0L
     @Volatile var paused = false
+    /** Keeps the last picture on screen while the world is being put together again. */
+    @Volatile var hold = false
     /** The signs to show, set from the UI thread. */
     @Volatile var panels: List<GuiPanel> = emptyList()
 
@@ -378,7 +386,7 @@ class SceneRenderer(
         val fx = stage.effects
         val day = stage.daylight
         val light = Light(day)
-        val shown = parts.filter { it.transparency < 0.999f && !(it.isCharacter && camera.firstPerson) }
+        val shown = parts.filter { it.transparency < 0.999f && !(it.isCharacter && camera.inside) }
 
         loadTerrain()
         drawShadows(shown, light.dir, cam)
@@ -422,7 +430,7 @@ class SceneRenderer(
     }
 
     private fun follow(dt: Float, parts: Map<Int, Part>) {
-        if (!camera.follow) return
+        if (!camera.follow) { camera.room = camera.maxDistance; return }
         val other = camera.subject?.let { parts[it] }
         val at = other?.pos ?: scene.character?.takeIf { it.alive }?.pos ?: return
         // ease towards the character so the view doesn't jitter
@@ -430,6 +438,12 @@ class SceneRenderer(
         camera.targetX += (at[0].toFloat() - camera.targetX) * k
         camera.targetY += (at[1].toFloat() + (if (other == null) 1.5f else 0f) - camera.targetY) * k
         camera.targetZ += (at[2].toFloat() - camera.targetZ) * k
+
+        // come closer when a wall or the ground is in the way: from behind it you'd only see its dark back
+        val back = camera.back()
+        val free = scene.clearView(camera.targetX, camera.targetY, camera.targetZ, back, camera.distance + 1f)
+        val room = if (free == null) camera.distance else max(0.5f, free - 0.6f)
+        camera.room = if (room < camera.room) room else camera.room + (room - camera.room) * min(1f, dt * 8)
     }
 
     // Light ---------------------------------------------------------------------------------
@@ -473,6 +487,7 @@ class SceneRenderer(
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, shadowTexture)
         GLES20.glUniform1i(p.u("uShadowMap"), 1)
+        GLES20.glUniform1f(p.u("uGrain"), grain)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glUniform1i(p.u("uTexture"), 0)
         setGrade(p, d)
@@ -524,6 +539,7 @@ class SceneRenderer(
         Matrix.setLookAtM(v, 0, c[0] + sun[0] * 400, c[1] + sun[1] * 400, c[2] + sun[2] * 400, c[0], c[1], c[2], 0f, if (abs(sun[1]) > 0.99f) 0f else 1f, if (abs(sun[1]) > 0.99f) 1f else 0f)
         // whole steps of a shadow pixel, so edges don't crawl when the camera moves
         val step = 2 * reach / SHADOW
+        grain = step
         v[12] = Math.floor((v[12] / step).toDouble()).toFloat() * step + step / 2
         v[13] = Math.floor((v[13] / step).toDouble()).toFloat() * step + step / 2
         Matrix.orthoM(p, 0, -reach, reach, -reach, reach, 1f, 900f)

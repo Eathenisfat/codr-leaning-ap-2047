@@ -19,6 +19,21 @@ end
 
 --- exercise
 Finish `Eggs.pick(egg, roll)`. `roll` goes from 0 up to (not including) the total weight. Walk through the list and return the **name** of the pet it lands on.
+```luau world
+part("Spawn", Vector3.new(12, 1, 12), Vector3.new(0, 0.5, 14), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local stand = Instance.new("Model")
+stand.Name = "EggStand"
+stand.Parent = workspace
+part("Table", Vector3.new(10, 3, 5), Vector3.new(0, 1.5, -12), Color3.fromRGB(140, 100, 65), { Material = Enum.Material.Wood, Parent = stand })
+part("ForestEgg", Vector3.new(4, 4, 4), Vector3.new(0, 5, -12), Color3.fromRGB(120, 190, 110), { Shape = Enum.PartType.Ball, Parent = stand })
+for i, at in { Vector3.new(-24, 0, -20), Vector3.new(26, 0, -14), Vector3.new(-20, 0, 12), Vector3.new(24, 0, 18) } do
+	local tree = Instance.new("Model")
+	tree.Name = "Tree" .. i
+	tree.Parent = workspace
+	part("Trunk", Vector3.new(2, 9, 2), at + Vector3.new(0, 4.5, 0), Color3.fromRGB(105, 75, 50), { Material = Enum.Material.Wood, Parent = tree })
+	part("Leaves", Vector3.new(9, 9, 9), at + Vector3.new(0, 12, 0), Color3.fromRGB(80, 140, 70), { Shape = Enum.PartType.Ball, Material = Enum.Material.Grass, Parent = tree })
+end
+```
 code:
 ```luau
 --== ModuleScript in ReplicatedStorage called Pets
@@ -191,16 +206,12 @@ A pet floats behind its owner's shoulder. Two ways to do that:
 
 The spot to go to is an attachment on the character. It turns with you, so the pet stays behind you.
 
+```luau world
+part("Target", Vector3.new(4, 1, 2), Vector3.new(0, 5, 0))
+part("Pet", Vector3.new(2, 2, 2), Vector3.new(10, 5, 0), Color3.fromRGB(230, 160, 90), { CanCollide = false, Anchored = false })
+```
 ```luau 3d
-local target = Instance.new("Part")
-target.Anchored = true
-target.Position = Vector3.new(0, 5, 0)
-target.Parent = workspace
-local pet = Instance.new("Part")
-pet.Size = Vector3.new(2, 2, 2)
-pet.Position = Vector3.new(10, 5, 0)
-pet.CanCollide = false
-pet.Parent = workspace
+local target, pet = workspace.Target, workspace.Pet
 
 local align = Instance.new("AlignPosition")
 align.Attachment0 = Instance.new("Attachment", pet)
@@ -215,8 +226,31 @@ end
 ```
 
 --- exercise
-Finish `Follow.start(character, name)`: connect the pet to the character with an `AlignPosition` from `petSpot` to `ownerSpot`, with a `Responsiveness` of 15 and a `MaxForce` of 1e6, inside the pet. (Turning along is done.)
+The pet itself is a part called `Pet` in ServerStorage: a block with two eyes. Every player gets a copy. Finish `Follow.start(character, name)`: connect the pet to the character with an `AlignPosition` from `petSpot` to `ownerSpot`, with a `Responsiveness` of 15 and a `MaxForce` of 1e6, inside the pet. (Turning along is done.)
 builds on: last
+```luau world
+local pet = part("Pet", Vector3.new(2, 2, 2), Vector3.new(0, 5, 0), Color3.fromRGB(230, 160, 90), {
+	CanCollide = false,
+	Anchored = false,
+	Massless = true,
+	Parent = game:GetService("ServerStorage"),
+})
+local spot = Instance.new("Attachment")
+spot.Name = "PetEnd"
+spot.Parent = pet
+for i, x in { -0.5, 0.5 } do
+	local eye = part("Eye" .. i, Vector3.new(0.4, 0.4, 0.4), Vector3.new(x, 5.4, -1), Color3.new(0, 0, 0), {
+		Shape = Enum.PartType.Ball,
+		CanCollide = false,
+		Anchored = false,
+		Massless = true,
+		Parent = pet,
+	})
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = pet, eye
+	weld.Parent = eye
+end
+```
 code:
 ```luau
 --== ModuleScript in ServerScriptService called Follow
@@ -225,14 +259,10 @@ local Follow = {}
 
 function Follow.start(character, name)
 	local root = character:WaitForChild("HumanoidRootPart")
-	local pet = Instance.new("Part")
-	pet.Name = "Pet"
-	pet.Size = Vector3.new(2, 2, 2)
+	local pet = game:GetService("ServerStorage").Pet:Clone()
 	pet.Color = Pets[name].color
-	pet.CanCollide = false
-	pet.Massless = true
-	pet.CFrame = root.CFrame * CFrame.new(3, 1, 4)
-	local petSpot = Instance.new("Attachment", pet)
+	pet:PivotTo(root.CFrame * CFrame.new(3, 1, 4))
+	local petSpot = pet.PetEnd
 	local ownerSpot = Instance.new("Attachment")
 	ownerSpot.Name = "PetSpot"
 	ownerSpot.Position = Vector3.new(3, 1, 4) -- right, up, behind
@@ -253,19 +283,6 @@ function Follow.start(character, name)
 	turn.MaxTorque = 1e6
 	turn.Parent = pet
 
-	for _, x in { -0.5, 0.5 } do -- two eyes
-		local eye = Instance.new("Part")
-		eye.Shape = Enum.PartType.Ball
-		eye.Size = Vector3.new(0.4, 0.4, 0.4)
-		eye.Color = Color3.new(0, 0, 0)
-		eye.CanCollide = false
-		eye.Massless = true
-		eye.CFrame = pet.CFrame * CFrame.new(x, 0.4, -1)
-		eye.Parent = pet
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = pet, eye
-		weld.Parent = eye
-	end
 	pet.Parent = character
 	return pet
 end
@@ -390,14 +407,12 @@ Two buttons: open an egg, and look at your pets. Opening an egg is **the** momen
 
 A nice detail: the server has already decided before the animation even starts. The show is only a show. So a slow phone or a cheater can't change the outcome.
 
+```luau world
+part("Egg", Vector3.new(5, 5, 5), Vector3.new(0, 5, 0), Color3.fromRGB(120, 190, 110), { Shape = Enum.PartType.Ball })
+```
 ```luau 3d
 local TweenService = game:GetService("TweenService")
-local egg = Instance.new("Part")
-egg.Anchored = true
-egg.Shape = Enum.PartType.Ball
-egg.Size = Vector3.new(5, 5, 5)
-egg.Position = Vector3.new(0, 5, 0)
-egg.Parent = workspace
+local egg = workspace.Egg
 for i = 1, 6 do
 	TweenService:Create(egg, TweenInfo.new(0.1), { CFrame = CFrame.new(0, 5, 0) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 15 else -15)) }):Play()
 	task.wait(0.12)
@@ -408,6 +423,8 @@ TweenService:Create(egg, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDi
 --- exercise
 Finish `fillList`: for every pet the server sends, a TextButton in `list` with the pet's name as its Text. Pressing it fires `equip` with the pet's **id**.
 builds on: last
+```luau world
+```
 code:
 ```luau
 --== LocalScript in StarterPlayerScripts called PetScreen

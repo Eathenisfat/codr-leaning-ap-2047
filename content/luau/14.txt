@@ -3,13 +3,19 @@
 === lesson lu-tween | intermediate | Smooth moves with TweenService
 A **tween** changes properties smoothly from what they are now to what you want:
 
-```luau 3d
-local TweenService = game:GetService("TweenService")
+```luau world
+do
 local door = Instance.new("Part")
+door.Name = "Door"
 door.Anchored = true
 door.Size = Vector3.new(8, 10, 1)
 door.Position = Vector3.new(0, 5, 0)
 door.Parent = workspace
+end
+```
+```luau 3d
+local TweenService = game:GetService("TweenService")
+local door = workspace.Door
 
 local info = TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local open = TweenService:Create(door, info, { Position = Vector3.new(0, 14, 0), Transparency = 0.5 })
@@ -22,12 +28,18 @@ print("Open")
 
 `-1` repeats for ever, and with `goBack` you get a floating platform in one line:
 
-```luau 3d
+```luau world
+do
 local platform = Instance.new("Part")
+platform.Name = "Platform"
 platform.Anchored = true
 platform.Size = Vector3.new(10, 1, 10)
 platform.Position = Vector3.new(0, 3, 0)
 platform.Parent = workspace
+end
+```
+```luau 3d
+local platform = workspace.Platform
 local info = TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 game:GetService("TweenService"):Create(platform, info, { Position = Vector3.new(20, 3, 0) }):Play()
 ```
@@ -36,22 +48,25 @@ It works on anything with numbers in it: parts, GUIs, lights, sounds, the camera
 
 --- exercise
 Tween `box` to a size of 10, 10, 10 in 0.5 seconds, wait until it's done, and print `Done`.
-starter:
-```luau
-local TweenService = game:GetService("TweenService")
+```luau world
+do
 local box = Instance.new("Part")
+box.Name = "Box"
 box.Anchored = true
 box.Position = Vector3.new(0, 5, 0)
 box.Parent = workspace
+end
+```
+starter:
+```luau
+local TweenService = game:GetService("TweenService")
+local box = workspace.Box
 
 ```
 solution:
 ```luau
 local TweenService = game:GetService("TweenService")
-local box = Instance.new("Part")
-box.Anchored = true
-box.Position = Vector3.new(0, 5, 0)
-box.Parent = workspace
+local box = workspace.Box
 
 local tween = TweenService:Create(box, TweenInfo.new(0.5), { Size = Vector3.new(10, 10, 10) })
 tween:Play()
@@ -158,11 +173,17 @@ hint: Name, SoundId, Volume, Looped = true, Parent, and then :Play()
 === lesson lu-particles | intermediate | Particles, trails and beams
 A `ParticleEmitter` in a part throws out little pictures:
 
-```luau 3d
+```luau world
+do
 local part = Instance.new("Part")
+part.Name = "Part"
 part.Anchored = true
 part.Position = Vector3.new(0, 3, 0)
 part.Parent = workspace
+end
+```
+```luau 3d
+local part = workspace.Part
 
 local sparks = Instance.new("ParticleEmitter")
 sparks.Rate = 40
@@ -185,17 +206,16 @@ For a single burst, switch it off and call `Emit`: that's how you do a coin pick
 
 A `Trail` draws a ribbon between two attachments while they move. A `Beam` stretches between two attachments: lasers, ropes of light.
 
-```luau 3d
-local function post(x)
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.Size = Vector3.new(1, 6, 1)
-	p.Position = Vector3.new(x, 3, 0)
-	p.Parent = workspace
-	return Instance.new("Attachment", p)
+```luau world
+for i, x in { -10, 10 } do
+	local post = part("Post" .. i, Vector3.new(1, 6, 1), Vector3.new(x, 3, 0))
+	Instance.new("Attachment").Parent = post
 end
+```
+```luau 3d
 local laser = Instance.new("Beam")
-laser.Attachment0, laser.Attachment1 = post(-10), post(10)
+laser.Attachment0 = workspace.Post1.Attachment
+laser.Attachment1 = workspace.Post2.Attachment
 laser.Color = ColorSequence.new(Color3.new(1, 0, 0))
 laser.Width0, laser.Width1 = 0.4, 0.4
 laser.LightEmission = 1
@@ -205,12 +225,18 @@ laser.Parent = workspace
 
 --- exercise
 Write `burst(part)`: it puts a ParticleEmitter in the part that doesn't stream (`Rate` 0 or `Enabled` false) and emits 30 particles at once.
-starter:
-```luau
+```luau world
+do
 local part = Instance.new("Part")
+part.Name = "Part"
 part.Anchored = true
 part.Position = Vector3.new(0, 4, 0)
 part.Parent = workspace
+end
+```
+starter:
+```luau
+local part = workspace.Part
 
 local function burst(part)
 
@@ -219,10 +245,7 @@ burst(part)
 ```
 solution:
 ```luau
-local part = Instance.new("Part")
-part.Anchored = true
-part.Position = Vector3.new(0, 4, 0)
-part.Parent = workspace
+local part = workspace.Part
 
 local function burst(part)
 	local emitter = Instance.new("ParticleEmitter")
@@ -252,15 +275,13 @@ hint: Enabled = false, Parent = part, and then emitter:Emit(30)
 === lesson lu-lighting | intermediate | Light and mood
 `Lighting` controls the sun, the sky and the air:
 
+```luau world
+for i = 1, 6 do
+	part("Pillar" .. i, Vector3.new(3, 14, 3), Vector3.new(i * 9 - 31.5, 7, -10))
+end
+```
 ```luau 3d
 local Lighting = game:GetService("Lighting")
-for i = 1, 6 do
-	local pillar = Instance.new("Part")
-	pillar.Anchored = true
-	pillar.Size = Vector3.new(3, 14, 3)
-	pillar.Position = Vector3.new(i * 9 - 30, 7, -10)
-	pillar.Parent = workspace
-end
 -- a whole day in ten seconds
 for t = 6, 30, 0.1 do
 	Lighting.ClockTime = t % 24
@@ -277,14 +298,20 @@ What makes the biggest difference:
 
 Lamps go in parts: `PointLight` shines all around, `SpotLight` is a cone, `SurfaceLight` shines from one side.
 
-```luau 3d
-game:GetService("Lighting").ClockTime = 0
+```luau world
+do
 local lamp = Instance.new("Part")
+lamp.Name = "Lamp"
 lamp.Anchored = true
 lamp.Position = Vector3.new(0, 6, 0)
 lamp.Material = Enum.Material.Neon
 lamp.Color = Color3.fromRGB(255, 200, 120)
 lamp.Parent = workspace
+end
+```
+```luau 3d
+game:GetService("Lighting").ClockTime = 0
+local lamp = workspace.Lamp
 local light = Instance.new("PointLight")
 light.Range = 30
 light.Brightness = 3
@@ -294,22 +321,27 @@ light.Parent = lamp
 
 --- exercise
 Make a spooky night: `ClockTime` at 0, `FogEnd` at 100, and a `PointLight` with a `Range` of 20 in `candle`.
-starter:
-```luau
-local Lighting = game:GetService("Lighting")
+```luau world
+do
 local candle = Instance.new("Part")
+candle.Name = "Candle"
 candle.Anchored = true
 candle.Position = Vector3.new(0, 3, 0)
 candle.Parent = workspace
+end
+```
+starter:
+```luau
+local Lighting = game:GetService("Lighting")
+local candle = workspace.Candle
+Lighting.FogColor = Color3.fromRGB(15, 15, 30) -- dark fog: the usual grey would glow at night
 
 ```
 solution:
 ```luau
 local Lighting = game:GetService("Lighting")
-local candle = Instance.new("Part")
-candle.Anchored = true
-candle.Position = Vector3.new(0, 3, 0)
-candle.Parent = workspace
+local candle = workspace.Candle
+Lighting.FogColor = Color3.fromRGB(15, 15, 30) -- dark fog: the usual grey would glow at night
 
 Lighting.ClockTime = 0
 Lighting.FogEnd = 100
@@ -338,13 +370,18 @@ hint: Lighting.ClockTime, Lighting.FogEnd, and Instance.new("PointLight") in the
 === lesson lu-raycast | intermediate | Raycasts
 A raycast shoots an invisible line and tells you what it hits first. Guns, line of sight, "is there ground below me?": they're all raycasts.
 
-```luau 3d
+```luau world
+do
 local wall = Instance.new("Part")
 wall.Name = "Wall"
 wall.Anchored = true
 wall.Size = Vector3.new(20, 10, 1)
 wall.Position = Vector3.new(0, 5, -20)
 wall.Parent = workspace
+end
+```
+```luau 3d
+local wall = workspace.Wall
 task.wait()
 
 local origin = Vector3.new(0, 5, 0)
@@ -361,6 +398,8 @@ The second value is a **direction with a length**, not a target. To shoot from A
 
 Usually you want to ignore something, like the player who's shooting:
 
+```luau world
+```
 ```luau 3d
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
@@ -372,28 +411,30 @@ There are thick ones as well, `workspace:Spherecast` and `workspace:Blockcast`. 
 
 --- exercise
 Write `groundBelow(position)`: it gives the height (Y) of the first thing below `position`, up to 500 studs down, or `nil` if there's nothing.
-starter:
-```luau
+```luau world
+do
 local box = Instance.new("Part")
+box.Name = "Box"
 box.Anchored = true
 box.Size = Vector3.new(10, 4, 10)
-box.Position = Vector3.new(50, 2, 0)
+box.Position = Vector3.new(15, 2, 0)
 box.Parent = workspace
+end
+```
+starter:
+```luau
+local box = workspace.Box
 task.wait()
 
 local function groundBelow(position)
 
 end
 
-print(groundBelow(Vector3.new(50, 100, 0)), groundBelow(Vector3.new(0, 100, 0)))
+print(groundBelow(Vector3.new(15, 100, 0)), groundBelow(Vector3.new(0, 100, 0)))
 ```
 solution:
 ```luau
-local box = Instance.new("Part")
-box.Anchored = true
-box.Size = Vector3.new(10, 4, 10)
-box.Position = Vector3.new(50, 2, 0)
-box.Parent = workspace
+local box = workspace.Box
 task.wait()
 
 local function groundBelow(position)
@@ -401,12 +442,12 @@ local function groundBelow(position)
 	return if result then result.Position.Y else nil
 end
 
-print(groundBelow(Vector3.new(50, 100, 0)), groundBelow(Vector3.new(0, 100, 0)))
+print(groundBelow(Vector3.new(15, 100, 0)), groundBelow(Vector3.new(0, 100, 0)))
 ```
 run: 3d
 check:
 ```
-local a, b = groundBelow(Vector3.new(50, 100, 0)), groundBelow(Vector3.new(0, 100, 0))
+local a, b = groundBelow(Vector3.new(15, 100, 0)), groundBelow(Vector3.new(0, 100, 0))
 check(a and math.abs(a - 4) < 0.05, `Above the box it should give 4, the top of the box. It gave {a}.`)
 check(b and math.abs(b) < 0.05, `Above the baseplate it should give 0. It gave {b}.`)
 check(groundBelow(Vector3.new(5000, 100, 0)) == nil, "Outside the map there's nothing, so it should give nil")
@@ -423,12 +464,18 @@ hint: workspace:Raycast(position, Vector3.new(0, -500, 0)). The result can be ni
 === lesson lu-physics | intermediate | Push, fly, explode
 Unanchored parts obey physics. You steer them with speed and force:
 
-```luau 3d
+```luau world
+do
 local ball = Instance.new("Part")
+ball.Name = "Ball"
 ball.Shape = Enum.PartType.Ball
 ball.Size = Vector3.new(4, 4, 4)
 ball.Position = Vector3.new(0, 3, 0)
 ball.Parent = workspace
+end
+```
+```luau 3d
+local ball = workspace.Ball
 task.wait(1)
 
 ball.AssemblyLinearVelocity = Vector3.new(0, 60, 0) -- set the speed: a launch
@@ -442,15 +489,15 @@ An **impulse** counts the mass: the same shove moves a crate less than a ball. M
 
 `CustomPhysicalProperties` changes how heavy, slippery and bouncy something is:
 
+```luau world
+for i = 1, 3 do
+	part("Ball" .. i, Vector3.new(3, 3, 3), Vector3.new(i * 6 - 12, 20, 0), nil, { Shape = Enum.PartType.Ball, Anchored = false })
+end
+```
 ```luau 3d
-for i, bounce in { 0, 0.5, 1 } do
-	local ball = Instance.new("Part")
-	ball.Shape = Enum.PartType.Ball
-	ball.Size = Vector3.new(3, 3, 3)
-	ball.Position = Vector3.new(i * 6, 20, 0)
+for name, bounce in { Ball1 = 0, Ball2 = 0.5, Ball3 = 1 } do
 	-- density, friction, elasticity, and how much the last two count
-	ball.CustomPhysicalProperties = PhysicalProperties.new(1, 0.3, bounce, 1, 100)
-	ball.Parent = workspace
+	workspace[name].CustomPhysicalProperties = PhysicalProperties.new(1, 0.3, bounce, 1, 100)
 end
 ```
 
@@ -458,11 +505,17 @@ end
 
 --- exercise
 Make a jump pad: whatever `launch(part)` gets should fly straight up at 100 studs a second.
-starter:
-```luau
+```luau world
+do
 local crate = Instance.new("Part")
+crate.Name = "Crate"
 crate.Position = Vector3.new(0, 2, 0)
 crate.Parent = workspace
+end
+```
+starter:
+```luau
+local crate = workspace.Crate
 
 local function launch(part)
 
@@ -473,9 +526,7 @@ launch(crate)
 ```
 solution:
 ```luau
-local crate = Instance.new("Part")
-crate.Position = Vector3.new(0, 2, 0)
-crate.Parent = workspace
+local crate = workspace.Crate
 
 local function launch(part)
 	part.AssemblyLinearVelocity = Vector3.new(0, 100, 0)
@@ -503,16 +554,26 @@ hint: part.AssemblyLinearVelocity = Vector3.new(0, 100, 0)
 === lesson lu-constraints | intermediate | Join things together
 Constraints connect parts, usually through **attachments**, which are little marked spots on a part.
 
-```luau 3d
+```luau world
+do
 local post = Instance.new("Part")
+post.Name = "Post"
 post.Anchored = true
 post.Size = Vector3.new(1, 10, 1)
 post.Position = Vector3.new(0, 5, 0)
 post.Parent = workspace
+end
+do
 local arm = Instance.new("Part")
+arm.Name = "Arm"
 arm.Size = Vector3.new(14, 1, 1)
 arm.Position = Vector3.new(0, 9, 1.5)
 arm.Parent = workspace
+end
+```
+```luau 3d
+local post = workspace.Post
+local arm = workspace.Arm
 
 local a0 = Instance.new("Attachment", post)
 a0.Position = Vector3.new(0, 4, 0.5)
@@ -539,28 +600,32 @@ The ones you'll use most:
 
 --- exercise
 Glue `hat` to `head` with a WeldConstraint, so they fall together.
-starter:
-```luau
+```luau world
+do
 local head = Instance.new("Part")
+head.Name = "Head"
 head.Size = Vector3.new(2, 2, 2)
 head.Position = Vector3.new(0, 10, 0)
 head.Parent = workspace
+end
+do
 local hat = Instance.new("Part")
+hat.Name = "Hat"
 hat.Size = Vector3.new(3, 1, 3)
 hat.Position = Vector3.new(4, 12, 0)
 hat.Parent = workspace
+end
+```
+starter:
+```luau
+local head = workspace.Head
+local hat = workspace.Hat
 
 ```
 solution:
 ```luau
-local head = Instance.new("Part")
-head.Size = Vector3.new(2, 2, 2)
-head.Position = Vector3.new(0, 10, 0)
-head.Parent = workspace
-local hat = Instance.new("Part")
-hat.Size = Vector3.new(3, 1, 3)
-hat.Position = Vector3.new(4, 12, 0)
-hat.Parent = workspace
+local head = workspace.Head
+local hat = workspace.Hat
 
 local weld = Instance.new("WeldConstraint")
 weld.Part0 = head
@@ -587,27 +652,26 @@ hint: Part0 = head, Part1 = hat, and give the weld a Parent.
 === lesson lu-collision-groups | advanced | Who bumps into whom
 Sometimes players should walk through each other, or through a VIP door that stops everyone else. Collision groups decide which kinds of parts collide:
 
+```luau world
+do
+local wall = Instance.new("Part")
+wall.Name = "Shelf"
+wall.Anchored = true
+wall.Size = Vector3.new(12, 1, 12)
+wall.Position = Vector3.new(0, 8, 0)
+wall.Parent = workspace
+end
+part("Ghost", Vector3.new(2, 2, 2), Vector3.new(-2.5, 15, 0), Color3.new(1, 1, 1), { Shape = Enum.PartType.Ball, Anchored = false })
+part("Ball", Vector3.new(2, 2, 2), Vector3.new(2.5, 15, 0), Color3.new(0, 0, 1), { Shape = Enum.PartType.Ball, Anchored = false })
+```
 ```luau 3d
 local PhysicsService = game:GetService("PhysicsService")
 PhysicsService:RegisterCollisionGroup("Ghosts")
 PhysicsService:RegisterCollisionGroup("Walls")
 PhysicsService:CollisionGroupSetCollidable("Ghosts", "Walls", false)
 
-local wall = Instance.new("Part")
-wall.Anchored = true
-wall.Size = Vector3.new(12, 1, 12)
-wall.Position = Vector3.new(0, 8, 0)
-wall.CollisionGroup = "Walls"
-wall.Parent = workspace
-
-for i, group in { "Ghosts", "Default" } do
-	local ball = Instance.new("Part")
-	ball.Shape = Enum.PartType.Ball
-	ball.Position = Vector3.new(i * 5 - 7.5, 15, 0)
-	ball.CollisionGroup = group
-	ball.Color = if group == "Ghosts" then Color3.new(1, 1, 1) else Color3.new(0, 0, 1)
-	ball.Parent = workspace
-end
+workspace.Shelf.CollisionGroup = "Walls"
+workspace.Ghost.CollisionGroup = "Ghosts"
 ```
 
 The white ball falls through the shelf. The blue one doesn't.
@@ -616,6 +680,8 @@ To let players walk through each other, put every part of every character in a g
 
 --- exercise
 Set things up so that parts in the group `Pets` don't collide with each other. They should still collide with everything else.
+```luau world
+```
 starter:
 ```luau
 local PhysicsService = game:GetService("PhysicsService")
@@ -647,6 +713,7 @@ hint: RegisterCollisionGroup first, then CollisionGroupSetCollidable("Pets", "Pe
 Terrain is made of small cubes of 4 studs, blended smooth. You can fill it with shapes:
 
 ```luau 3d
+workspace.Baseplate:Destroy() -- it would cover the pond
 local terrain = workspace.Terrain
 terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(120, 8, 120), Enum.Material.Grass)
 terrain:FillBall(Vector3.new(30, 0, -30), 22, Enum.Material.Rock)
@@ -660,14 +727,16 @@ terrain:FillBlock(CFrame.new(0, -3, 0), Vector3.new(22, 5, 22), Enum.Material.Wa
 ```luau 3d
 workspace.Baseplate:Destroy()
 local terrain = workspace.Terrain
-for x = -60, 60, 4 do
-	for z = -60, 60, 4 do
+for x = -62, 62, 4 do -- 62, not 60, so every block lines up with the grid
+	for z = -62, 62, 4 do
 		local height = 10 + math.noise(x / 40, z / 40, 1) * 16
 		local material = if height > 14 then Enum.Material.Rock else Enum.Material.Grass
 		terrain:FillBlock(CFrame.new(x, height / 2, z), Vector3.new(4, height, 4), material)
 	end
 end
 ```
+
+The cubes sit on a grid: their edges are at 0, 4, 8 and so on, so their middles are at 2, 6, 10. Fill a 4-stud block around 0 and it only covers half of two cubes, which is too little to see in Codr. Big shapes don't have that problem.
 
 For most games, Studio's **Terrain Editor** is quicker: you paint hills with a brush. Code is for worlds that are different every time.
 

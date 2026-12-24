@@ -5,7 +5,7 @@ A simulator is the simplest loop there is: click to fill your bag, sell the bag,
 
 The player's stats go in two places. `Coins` go in leaderstats, for everyone to see. `Strength`, `Bag` and `BagSize` are attributes on the player: the server sets them, and the player's own screen can read them.
 
-The click is a remote with **nothing in it**. The server knows how much a click is worth.
+The sandpit you dig in is standing in the Workspace. The click is a remote with **nothing in it**. The server knows how much a click is worth.
 
 ```luau
 local bag, bagSize, strength = 8, 10, 5
@@ -15,6 +15,18 @@ print(bag)
 
 --- exercise
 Finish the server's side: a click adds `Strength` to `Bag`, never more than `BagSize`, and at most once every 0.2 seconds for each player.
+```luau world
+part("Spawn", Vector3.new(12, 1, 12), Vector3.new(0, 0.5, 14), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local pit = Instance.new("Model")
+pit.Name = "Sandpit"
+pit.Parent = workspace
+local sand, wood = Color3.fromRGB(225, 200, 140), Color3.fromRGB(130, 90, 55)
+part("Sand", Vector3.new(24, 0.6, 24), Vector3.new(-26, 0.3, 0), sand, { Material = Enum.Material.Sand, Parent = pit })
+part("Edge1", Vector3.new(26, 1.4, 1), Vector3.new(-26, 0.7, 12.5), wood, { Material = Enum.Material.Wood, Parent = pit })
+part("Edge2", Vector3.new(26, 1.4, 1), Vector3.new(-26, 0.7, -12.5), wood, { Material = Enum.Material.Wood, Parent = pit })
+part("Edge3", Vector3.new(1, 1.4, 24), Vector3.new(-38.5, 0.7, 0), wood, { Material = Enum.Material.Wood, Parent = pit })
+part("Heap", Vector3.new(8, 8, 8), Vector3.new(-31, -1, -5), sand, { Shape = Enum.PartType.Ball, Material = Enum.Material.Sand, Parent = pit })
+```
 code:
 ```luau
 --== Script in ServerScriptService called Clicks
@@ -95,7 +107,7 @@ check(__test.me():GetAttribute("Bag") == 1, "The button on screen doesn't work")
 hint: os.clock() in last[player], and math.min(bag + strength, bagSize).
 
 === lesson si-2 | intermediate | 2. Sell it
-A glowing ring on the ground: walk in with a bag, walk out with coins.
+There's a glowing ring on the ground, `SellRing`: walk in with a bag, walk out with coins.
 
 A rebirth will multiply coins later, so leave room for that now: `Multiplier` is an attribute that starts at 1.
 
@@ -107,19 +119,30 @@ print(math.floor(bag * multiplier))
 --- exercise
 Finish `sell`: the player gets `Bag` times `Multiplier` in coins (rounded down), and the bag is empty after that. With an empty bag, nothing happens.
 builds on: last
+```luau world
+local ring = part("SellRing", Vector3.new(1, 14, 14), CFrame.new(30, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(250, 210, 80), {
+	Shape = Enum.PartType.Cylinder,
+	Material = Enum.Material.Neon,
+})
+local sign = Instance.new("BillboardGui")
+sign.Name = "Sign"
+sign.Size = UDim2.fromScale(8, 3)
+sign.StudsOffset = Vector3.new(0, 8, 0)
+sign.Parent = ring
+local label = Instance.new("TextLabel")
+label.Size = UDim2.fromScale(1, 1)
+label.BackgroundTransparency = 1
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextStrokeTransparency = 0
+label.TextScaled = true
+label.Text = "SELL"
+label.Parent = sign
+```
 code:
 ```luau
 --== Script in ServerScriptService called Selling
 local Players = game:GetService("Players")
-local ring = Instance.new("Part")
-ring.Name = "SellRing"
-ring.Shape = Enum.PartType.Cylinder
-ring.Size = Vector3.new(1, 14, 14)
-ring.CFrame = CFrame.new(30, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90))
-ring.Color = Color3.fromRGB(250, 210, 80)
-ring.Material = Enum.Material.Neon
-ring.Anchored = true
-ring.Parent = workspace
+local ring = workspace.SellRing
 
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Multiplier", 1)
@@ -312,7 +335,7 @@ hint: Tools[owned + 1] can be nil. Use an if expression.
 === lesson si-5 | intermediate | 5. Locked areas
 New areas give people something to look forward to: they can **see** the snow behind the gate long before they can go there.
 
-The gate has a price. Pay once, and it lets you through. But a part on the server is solid for everybody or nobody. So the server remembers who paid, and each player's own device opens its own gate. That's one of the few times when "only on my screen" is just what you want.
+The areas `Snow` and `Lava` are in the Workspace, with `GateSnow` and `GateLava` in front of them. A gate has a price. Pay once, and it lets you through. But a part on the server is solid for everybody or nobody. So the server remembers who paid, and each player's own device opens its own gate. That's one of the few times when "only on my screen" is just what you want.
 
 And a cheater who opens the gate anyway? The digging spot behind it checks on the server too. (That's what the area's bonus uses.)
 
@@ -327,12 +350,22 @@ end
 --- exercise
 Finish `unlock`: if the player hasn't opened this area yet and has enough coins, take the price and set the attribute `Area_` plus the name to true.
 builds on: last
+```luau world
+for name, info in {
+	Snow = { Vector3.new(0, 0, -80), Color3.fromRGB(230, 240, 255) },
+	Lava = { Vector3.new(0, 0, -150), Color3.fromRGB(240, 110, 50) },
+} do
+	local at, color = info[1], info[2]
+	part(name, Vector3.new(60, 1, 50), at + Vector3.new(0, 0.2, 0), color)
+	part("Gate" .. name, Vector3.new(60, 14, 1), at + Vector3.new(0, 7, 26), color, { Transparency = 0.4 })
+end
+```
 code:
 ```luau
 --== ModuleScript in ReplicatedStorage called Areas
 return {
-	{ name = "Snow", price = 500, at = Vector3.new(0, 0, -80), color = Color3.fromRGB(230, 240, 255) },
-	{ name = "Lava", price = 5000, at = Vector3.new(0, 0, -150), color = Color3.fromRGB(240, 110, 50) },
+	{ name = "Snow", price = 500 },
+	{ name = "Lava", price = 5000 },
 }
 --== Script in ServerScriptService called Gates
 local Players = game:GetService("Players")
@@ -351,21 +384,7 @@ local function unlock(player, area)
 end
 
 for _, area in Areas do
-	local ground = Instance.new("Part")
-	ground.Name = area.name
-	ground.Anchored = true
-	ground.Size = Vector3.new(60, 1, 50)
-	ground.Position = area.at + Vector3.new(0, 0.2, 0)
-	ground.Color = area.color
-	ground.Parent = workspace
-	local gate = Instance.new("Part")
-	gate.Name = "Gate" .. area.name
-	gate.Anchored = true
-	gate.Size = Vector3.new(60, 14, 1)
-	gate.Position = area.at + Vector3.new(0, 7, 26)
-	gate.Color = area.color
-	gate.Transparency = 0.4
-	gate.Parent = workspace
+	local gate = workspace["Gate" .. area.name]
 	gate.Touched:Connect(function(hit)
 		local player = Players:GetPlayerFromCharacter(hit.Parent)
 		if player then

@@ -16,6 +16,13 @@ end
 
 --- exercise
 Finish `countdown(text, seconds)`: once a second it sets the status to the text and the seconds left, like `Next round in 5`, from `seconds` down to 1.
+```luau world
+part("LobbyFloor", Vector3.new(50, 1, 50), Vector3.new(0, 0.5, 0), Color3.fromRGB(70, 85, 105))
+part("Spawn", Vector3.new(12, 1, 12), Vector3.new(0, 1.2, 14), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+for i, x in { -18, 18 } do
+	part("Bench" .. i, Vector3.new(3, 1.5, 16), Vector3.new(x, 1.75, 0), Color3.fromRGB(140, 100, 65), { Material = Enum.Material.Wood })
+end
+```
 code:
 ```luau
 --== Script in ServerScriptService called Rounds
@@ -77,7 +84,7 @@ check(__test.gui("StatusLabel").Text == status.Value, "The label on screen shows
 hint: for left = seconds, 1, -1 do, set status.Value, task.wait(1)
 
 === lesson ro-2 | intermediate | 2. Into the arena
-When a round starts, everyone who's alive goes to the arena. The list of who's **playing** is the most important variable in the game: the round is over when it's nearly empty.
+When a round starts, everyone who's alive goes to the arena. For now that's one big floor in the air, `ArenaFloor` in the Workspace. The list of who's **playing** is the most important variable in the game: the round is over when it's nearly empty.
 
 Spread people out in a circle, or they land on each other's heads:
 
@@ -92,6 +99,9 @@ end
 --- exercise
 Finish `sendIn`. For every player whose character is alive: move them to their spot in a circle with a radius of 15 around `ARENA`, 5 studs up, and add them to the list `playing`. Return the list.
 builds on: last
+```luau world
+part("ArenaFloor", Vector3.new(60, 1, 60), Vector3.new(0, 40, -150), Color3.fromRGB(90, 110, 140))
+```
 code:
 ```luau
 --== ModuleScript in ServerScriptService called Arena
@@ -99,14 +109,6 @@ local Players = game:GetService("Players")
 local Arena = {}
 local ARENA = Vector3.new(0, 40, -150)
 local LOBBY = Vector3.new(0, 4, 0)
-
-local floor = Instance.new("Part")
-floor.Name = "ArenaFloor"
-floor.Anchored = true
-floor.Size = Vector3.new(60, 1, 60)
-floor.Position = ARENA
-floor.Color = Color3.fromRGB(90, 110, 140)
-floor.Parent = workspace
 
 function Arena.isAlive(player)
 	local character = player.Character
@@ -185,7 +187,7 @@ hint: The angle is math.rad(360 / #everyone * i). X is cos times 15, and Z is si
 === lesson ro-3 | intermediate | 3. The floor disappears
 Time for some danger. The arena's floor becomes a grid of tiles, and random ones drop away, faster and faster.
 
-Every round needs a **fresh** floor. So build it in a folder at the start and destroy the folder at the end. That's cleaning up in one line.
+Every round needs a **fresh** floor. So the model `Floor`, with its 49 tiles, waits in ServerStorage. Copy it at the start of the round and destroy the copy at the end. That's cleaning up in one line.
 
 ```luau
 local delay_ = 0.5
@@ -198,36 +200,35 @@ print(math.round(delay_ * 100) / 100)
 Take tiles from a **list**, and remove them from it. If you just picked a random tile every time, you'd keep hitting ones that are gone already.
 
 --- exercise
-Finish `Floor.crumble`: as long as `folder` is in the workspace and there are tiles left, take a random one out of `tiles`, turn it red, wait 0.4 seconds, and let it fall (`Anchored` false). Then wait `pause`, which gets 10% shorter every time but never less than 0.1.
+Finish `Floor.crumble`: as long as `floor` is in the workspace and there are tiles left, take a random one out of `tiles`, turn it red, wait 0.4 seconds, and let it fall (`Anchored` false). Then wait `pause`, which gets 10% shorter every time but never less than 0.1.
 builds on: last
+```luau world
+workspace.ArenaFloor:Destroy()
+local floor = Instance.new("Model")
+floor.Name = "Floor"
+floor.Parent = game:GetService("ServerStorage")
+for x = -3, 3 do
+	for z = -3, 3 do
+		local color = if (x + z) % 2 == 0 then Color3.fromRGB(90, 130, 170) else Color3.fromRGB(120, 160, 200)
+		part("Tile", Vector3.new(7.8, 1, 7.8), Vector3.new(x * 8, 40, z * 8 - 150), color, { Parent = floor })
+	end
+end
+```
 code:
 ```luau
 --== ModuleScript in ServerScriptService called Floor
 local Floor = {}
 
 function Floor.build(middle)
-	local folder = Instance.new("Folder")
-	folder.Name = "Floor"
-	local tiles = {}
-	for x = -3, 3 do
-		for z = -3, 3 do
-			local tile = Instance.new("Part")
-			tile.Name = "Tile"
-			tile.Anchored = true
-			tile.Size = Vector3.new(7.8, 1, 7.8)
-			tile.Position = middle + Vector3.new(x * 8, 0, z * 8)
-			tile.Color = if (x + z) % 2 == 0 then Color3.fromRGB(90, 130, 170) else Color3.fromRGB(120, 160, 200)
-			tile.Parent = folder
-			table.insert(tiles, tile)
-		end
-	end
-	folder.Parent = workspace
-	return folder, tiles
+	local floor = game:GetService("ServerStorage").Floor:Clone()
+	floor:PivotTo(CFrame.new(middle))
+	floor.Parent = workspace
+	return floor, floor:GetChildren() -- the tiles, as a list
 end
 
-function Floor.crumble(folder, tiles, pause)
+function Floor.crumble(floor, tiles, pause)
 	--< take out random tiles until none are left
-	while folder.Parent and #tiles > 0 do
+	while floor.Parent and #tiles > 0 do
 		local tile = table.remove(tiles, math.random(#tiles))
 		tile.Color = Color3.fromRGB(230, 70, 50)
 		task.wait(0.4)
@@ -294,21 +295,21 @@ end
 
 while true do
 	countdown("Next round in", BREAK)
-	local folder, tiles = Floor.build(Arena.MIDDLE)
+	local floor, tiles = Floor.build(Arena.MIDDLE)
 	local playing = Arena.sendIn()
-	task.spawn(Floor.crumble, folder, tiles, 0.5)
+	task.spawn(Floor.crumble, floor, tiles, 0.5)
 	countdown("Time left:", ROUND)
 	Arena.sendBack(playing)
-	folder:Destroy()
+	floor:Destroy()
 end
 ```
 run: play
 check after 0.1:
 ```
 local Floor = require(game.ServerScriptService.Floor)
-local folder, tiles = Floor.build(Vector3.new(300, 60, 0))
+local floor, tiles = Floor.build(Vector3.new(300, 60, 0))
 local all = table.clone(tiles)
-task.spawn(Floor.crumble, folder, tiles, 0.1)
+task.spawn(Floor.crumble, floor, tiles, 0.1)
 task.wait(0.15)
 local red = 0
 for _, t in all do if t.Color.R > 0.7 and t.Color.G < 0.5 then red += 1 end end
@@ -318,11 +319,11 @@ local loose = 0
 for _, t in all do if not t.Anchored then loose += 1 end end
 check(loose >= 3 and loose <= 7, `After 2.6 seconds, about 5 tiles should have dropped. {loose} have.`)
 check(#tiles <= 49 - loose, "Take the tiles out of the list with table.remove")
-folder:Destroy()
+floor:Destroy()
 task.wait(0.7)
 local left = #tiles
 task.wait(1.1)
-check(#tiles == left, "It carries on after the round is over. Check folder.Parent.")
+check(#tiles == left, "It carries on after the round is over. Check floor.Parent.")
 ```
 hint: table.remove(tiles, math.random(#tiles)) takes a random one out and gives it to you.
 

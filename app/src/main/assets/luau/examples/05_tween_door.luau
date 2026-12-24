@@ -1,28 +1,18 @@
+--== World
+local stone = Color3.fromRGB(120, 110, 100)
+part("WallLeft", Vector3.new(6, 12, 2), Vector3.new(-7, 6, 0), stone)
+part("WallRight", Vector3.new(6, 12, 2), Vector3.new(7, 6, 0), stone)
+part("Door", Vector3.new(8, 12, 1), Vector3.new(0, 6, 0), Color3.fromRGB(70, 130, 220))
+--== Main
 -- A door that slides open and closed with TweenService
 local TweenService = game:GetService("TweenService")
-
-local function wall(x)
-    local p = Instance.new("Part")
-    p.Size = Vector3.new(6, 12, 2)
-    p.Position = Vector3.new(x, 6, 0)
-    p.Color = Color3.fromRGB(120, 110, 100)
-    p.Anchored = true
-    p.Parent = workspace
-end
-wall(-7)
-wall(7)
-
-local door = Instance.new("Part")
-door.Name = "Door"
-door.Size = Vector3.new(8, 12, 1)
-door.Position = Vector3.new(0, 6, 0)
-door.Color = Color3.fromRGB(70, 130, 220)
-door.Anchored = true
-door.Parent = workspace
+local door = workspace.Door
+local closed = door.Position
+local open = closed + Vector3.new(0, 11, 0)
 
 local info = TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-local openTween = TweenService:Create(door, info, { Position = Vector3.new(0, 17, 0), Transparency = 0.6 })
-local closeTween = TweenService:Create(door, info, { Position = Vector3.new(0, 6, 0), Transparency = 0 })
+local openTween = TweenService:Create(door, info, { Position = open, Transparency = 0.6 })
+local closeTween = TweenService:Create(door, info, { Position = closed, Transparency = 0 })
 
 for i = 1, 4 do
     print("Opening")

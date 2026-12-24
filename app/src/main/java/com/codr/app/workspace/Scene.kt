@@ -37,6 +37,9 @@ class Part(val id: Int) {
     }
 }
 
+/** What world.cpp calls the terrain where a part's id would go. */
+private const val TERRAIN = -2
+
 /**
  * The parts a 3D script has made. How they look is kept here; how they move is worked out by
  * [Physics]. The script thread changes things, the renderer's thread steps and draws them.
@@ -52,6 +55,8 @@ class Scene(private val physics: Physics? = Physics.open()) {
     /** True while scripts run. Like in Roblox, nothing moves until they wait. */
     private var busy = false
     private var owed = 0.0
+    /** While building, nothing falls. */
+    @Volatile var still = false
 
     init {
         // an empty baseplate so the view isn't just sky before the first run
@@ -144,6 +149,28 @@ class Scene(private val physics: Physics? = Physics.open()) {
         return best
     }
 
+    /** How far you can see from a point before something solid is in the way, or null when nothing is. */
+    @Synchronized
+    fun clearView(x: Float, y: Float, z: Float, dir: FloatArray, distance: Float): Float? {
+        val o = doubleArrayOf(x.toDouble(), y.toDouble(), z.toDouble())
+        val d = DoubleArray(3) { dir[it].toDouble() }
+        var best: Double? = null
+        for (p in parts.values) {
+            if (p.id < 0 || p.isCharacter || !p.canCollide || !p.anchored || p.transparency > 0.25f) continue
+            val t = rayHit(o, d, p) ?: continue
+            if (t < (best ?: distance.toDouble())) best = t
+        }
+        if (physics != null && physics.terrainVersion() > 0) {
+            val hits = physics.command("ray", doubleArrayOf(o[0], o[1], o[2], d[0] * distance, d[1] * distance, d[2] * distance))
+            // for each hit: what, how far along, and four numbers about the surface
+            if (hits != null) for (i in 0 until hits.size / 6) if (hits[i * 6].toInt() == TERRAIN) {
+                val t = hits[i * 6 + 1] * distance
+                if (t < (best ?: distance.toDouble())) best = t
+            }
+        }
+        return best?.toFloat()
+    }
+
     /** How far along the ray a part is. */
     @Synchronized
     fun distance(o: DoubleArray, d: DoubleArray, id: Int): Double? = parts[id]?.let { rayHit(o, d, it) }
@@ -201,6 +228,7 @@ class Scene(private val physics: Physics? = Physics.open()) {
     @Synchronized
     fun step(dt: Double) {
         val physics = physics ?: return
+        if (still) return
         if (busy) {
             owed = minOf(owed + dt, 0.1)
             return

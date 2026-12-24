@@ -26,16 +26,25 @@ class Camera {
     @Volatile var width = 1
     @Volatile var height = 1
 
+    /** While following: how far back the camera can go before something is in the way. */
+    @Volatile var room = 400f
+    private val away get() = if (follow) minOf(distance, room) else distance
+    /** So close that the character would fill the screen. */
+    val inside get() = script == null && follow && away < 1.5f
     val firstPerson get() = script == null && follow && distance < 1.5f
 
     fun orbit(dx: Float, dy: Float) {
         yaw -= dx * 0.008f
-        pitch = (pitch + dy * 0.008f).coerceIn(if (follow) -1.35f else -0.2f, 1.5f)
+        pitch = (pitch + dy * 0.008f).coerceIn(lowest(), 1.5f)
     }
 
     fun zoom(factor: Float) {
         distance = (distance / factor).coerceIn(minDistance, maxDistance)
+        pitch = maxOf(pitch, lowest())
     }
+
+    /** While building, the camera stays above the ground: from below you'd see nothing but its dark underside. */
+    private fun lowest() = if (follow) -1.35f else asin(((1f - targetY) / distance).coerceIn(-0.2f, 0.2f))
 
     /** Moves the target in the camera's ground plane. */
     fun pan(dx: Float, dy: Float) {
@@ -78,6 +87,9 @@ class Camera {
         }
     }
 
+    /** From what we look at towards the camera. */
+    fun back() = floatArrayOf(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
+
     /** Where the camera is and its rotation, row by row, like a CFrame. */
     fun frame(): FloatArray {
         script?.let { return it }
@@ -85,8 +97,9 @@ class Camera {
         val cp = cos(pitch); val sp = sin(pitch)
         // back points from what we look at towards the camera
         val bx = cp * sy; val bz = cp * cy
+        val d = away
         return floatArrayOf(
-            targetX + bx * distance, targetY + sp * distance, targetZ + bz * distance,
+            targetX + bx * d, targetY + sp * d, targetZ + bz * d,
             cy, -sp * sy, bx,
             0f, cp, sp,
             -sy, -sp * cy, bz,

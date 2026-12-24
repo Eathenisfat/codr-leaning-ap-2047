@@ -3,56 +3,69 @@
 === lesson lu-events | beginner | When something happens
 An **event** tells you that something happened. You connect a function to it, and Roblox runs that function every time.
 
-```luau 3d
+```luau world
+do
 local pad = Instance.new("Part")
+pad.Name = "Pad"
 pad.Anchored = true
 pad.Size = Vector3.new(10, 1, 10)
 pad.Position = Vector3.new(0, 1, 0)
 pad.Parent = workspace
+end
+do
+local ball = Instance.new("Part")
+ball.Name = "Ball"
+ball.Shape = Enum.PartType.Ball
+ball.Position = Vector3.new(0, 15, 0)
+ball.Parent = workspace
+end
+```
+```luau 3d
+local pad = workspace.Pad
 
 pad.Touched:Connect(function(hit)
 	print("Touched by", hit.Name)
 	pad.Color = Color3.fromHSV(math.random(), 1, 1)
 end)
 
-local ball = Instance.new("Part")
-ball.Name = "Ball"
-ball.Shape = Enum.PartType.Ball
-ball.Position = Vector3.new(0, 15, 0)
-ball.Parent = workspace
+local ball = workspace.Ball
 ```
 
 Events send information along. `Touched` gives you the part that did the touching. You choose what to call it.
 
 --- exercise
 When `pad` is touched, turn it green (0, 255, 0). The ball is already falling onto it.
-starter:
-```luau
+```luau world
+do
 local pad = Instance.new("Part")
+pad.Name = "Pad"
 pad.Anchored = true
 pad.Size = Vector3.new(10, 1, 10)
 pad.Position = Vector3.new(0, 1, 0)
 pad.Parent = workspace
-
+end
+do
 local ball = Instance.new("Part")
+ball.Name = "Ball"
 ball.Position = Vector3.new(0, 6, 0)
 ball.Parent = workspace
+end
+```
+starter:
+```luau
+local pad = workspace.Pad
+
+local ball = workspace.Ball
 ```
 solution:
 ```luau
-local pad = Instance.new("Part")
-pad.Anchored = true
-pad.Size = Vector3.new(10, 1, 10)
-pad.Position = Vector3.new(0, 1, 0)
-pad.Parent = workspace
+local pad = workspace.Pad
 
 pad.Touched:Connect(function()
 	pad.Color = Color3.fromRGB(0, 255, 0)
 end)
 
-local ball = Instance.new("Part")
-ball.Position = Vector3.new(0, 6, 0)
-ball.Parent = workspace
+local ball = workspace.Ball
 ```
 run: 3d
 check:
@@ -72,14 +85,20 @@ hint: pad.Touched:Connect(function() ... end)
 === lesson lu-touched-player | beginner | Was that a player?
 Anything can touch a part: a ball, another brick, a foot. When it's a player, `hit` is one of their body parts, and the body has a `Humanoid` in it:
 
-```luau play
+```luau world
+do
 local lava = Instance.new("Part")
+lava.Name = "Lava"
 lava.Anchored = true
 lava.Size = Vector3.new(10, 1, 10)
 lava.Position = Vector3.new(0, 0.5, -15)
 lava.Color = Color3.fromRGB(255, 60, 0)
 lava.Material = Enum.Material.Neon
 lava.Parent = workspace
+end
+```
+```luau play
+local lava = workspace.Lava
 
 lava.Touched:Connect(function(hit)
 	local humanoid = hit.Parent:FindFirstChildOfClass("Humanoid")
@@ -95,24 +114,24 @@ To get the player themselves, for their coins say, use `game.Players:GetPlayerFr
 
 --- exercise
 Make this pad heal: when a character touches it, set the humanoid's `Health` to 100. Watch out for things that aren't characters.
-starter:
-```luau
+```luau world
+do
 local pad = Instance.new("Part")
 pad.Name = "Pad"
 pad.Anchored = true
 pad.Size = Vector3.new(60, 1, 60)
 pad.Position = Vector3.new(0, 0.5, 0)
 pad.Parent = workspace
+end
+```
+starter:
+```luau
+local pad = workspace.Pad
 
 ```
 solution:
 ```luau
-local pad = Instance.new("Part")
-pad.Name = "Pad"
-pad.Anchored = true
-pad.Size = Vector3.new(60, 1, 60)
-pad.Position = Vector3.new(0, 0.5, 0)
-pad.Parent = workspace
+local pad = workspace.Pad
 
 pad.Touched:Connect(function(hit)
 	local humanoid = hit.Parent:FindFirstChildOfClass("Humanoid")
@@ -142,12 +161,18 @@ hint: hit.Parent:FindFirstChildOfClass("Humanoid"), and check it isn't nil.
 === lesson lu-debounce | beginner | Not so fast: debounce
 `Touched` fires again and again while someone walks over a part: every foot, every step. One coin could count ten times. A **debounce** is a variable that says "wait, I'm busy":
 
-```luau play
+```luau world
+do
 local button = Instance.new("Part")
+button.Name = "Button"
 button.Anchored = true
 button.Size = Vector3.new(6, 1, 6)
 button.Position = Vector3.new(0, 0.5, -10)
 button.Parent = workspace
+end
+```
+```luau play
+local button = workspace.Button
 
 local busy = false
 local presses = 0
@@ -383,20 +408,23 @@ print("Go!")
 
 --- exercise
 Fade `ghost` out: over 10 steps, 0.05 seconds apart, raise its `Transparency` from 0 to 1.
-starter:
-```luau
+```luau world
+do
 local ghost = Instance.new("Part")
+ghost.Name = "Ghost"
 ghost.Anchored = true
 ghost.Position = Vector3.new(0, 5, 0)
 ghost.Parent = workspace
+end
+```
+starter:
+```luau
+local ghost = workspace.Ghost
 
 ```
 solution:
 ```luau
-local ghost = Instance.new("Part")
-ghost.Anchored = true
-ghost.Position = Vector3.new(0, 5, 0)
-ghost.Parent = workspace
+local ghost = workspace.Ghost
 
 for i = 1, 10 do
 	ghost.Transparency = i / 10
@@ -500,13 +528,19 @@ hint: task.spawn(game1), without brackets after game1.
 === lesson lu-heartbeat | intermediate | Every frame
 For smooth movement, connect to `RunService.Heartbeat`. It fires every frame, about 60 times a second, and tells you how long the last one took:
 
-```luau 3d
-local RunService = game:GetService("RunService")
+```luau world
+do
 local fan = Instance.new("Part")
+fan.Name = "Fan"
 fan.Size = Vector3.new(12, 1, 1)
 fan.Anchored = true
 fan.Position = Vector3.new(0, 6, 0)
 fan.Parent = workspace
+end
+```
+```luau 3d
+local RunService = game:GetService("RunService")
+local fan = workspace.Fan
 
 RunService.Heartbeat:Connect(function(dt)
 	fan.CFrame *= CFrame.Angles(0, math.rad(180) * dt, 0) -- half a turn per second
@@ -519,24 +553,25 @@ There's also `RenderStepped` (LocalScripts only, just before drawing: for camera
 
 --- exercise
 Move `cart` along X at 10 studs a second, using Heartbeat.
-starter:
-```luau
-local RunService = game:GetService("RunService")
+```luau world
+do
 local cart = Instance.new("Part")
 cart.Name = "Cart"
 cart.Anchored = true
 cart.Position = Vector3.new(0, 3, 0)
 cart.Parent = workspace
+end
+```
+starter:
+```luau
+local RunService = game:GetService("RunService")
+local cart = workspace.Cart
 
 ```
 solution:
 ```luau
 local RunService = game:GetService("RunService")
-local cart = Instance.new("Part")
-cart.Name = "Cart"
-cart.Anchored = true
-cart.Position = Vector3.new(0, 3, 0)
-cart.Parent = workspace
+local cart = workspace.Cart
 
 RunService.Heartbeat:Connect(function(dt)
 	cart.Position += Vector3.new(10 * dt, 0, 0)
@@ -564,12 +599,18 @@ hint: cart.Position += Vector3.new(10 * dt, 0, 0)
 === lesson lu-prompts | beginner | Click it, press it
 Two ready-made ways for players to use something. A `ClickDetector` makes a part clickable:
 
-```luau 3d
+```luau world
+do
 local button = Instance.new("Part")
+button.Name = "Button"
 button.Anchored = true
 button.Size = Vector3.new(5, 5, 1)
 button.Position = Vector3.new(0, 4, 0)
 button.Parent = workspace
+end
+```
+```luau 3d
+local button = workspace.Button
 local detector = Instance.new("ClickDetector")
 detector.MaxActivationDistance = 40
 detector.Parent = button
@@ -581,12 +622,18 @@ end)
 
 A `ProximityPrompt` pops up when you walk close, and works with keyboard, touch and controller:
 
-```luau play
+```luau world
+do
 local door = Instance.new("Part")
+door.Name = "Door"
 door.Anchored = true
 door.Size = Vector3.new(6, 9, 1)
 door.Position = Vector3.new(0, 4.5, -12)
 door.Parent = workspace
+end
+```
+```luau play
+local door = workspace.Door
 local prompt = Instance.new("ProximityPrompt")
 prompt.ActionText = "Open"
 prompt.ObjectText = "Door"
@@ -605,20 +652,23 @@ Prompts are the better choice in most games. Clicking small things is hard on a 
 
 --- exercise
 Give `chest` a ProximityPrompt that says `Open` and has to be held for 1 second.
-starter:
-```luau
+```luau world
+do
 local chest = Instance.new("Part")
+chest.Name = "Chest"
 chest.Anchored = true
 chest.Position = Vector3.new(0, 1, -8)
 chest.Parent = workspace
+end
+```
+starter:
+```luau
+local chest = workspace.Chest
 
 ```
 solution:
 ```luau
-local chest = Instance.new("Part")
-chest.Anchored = true
-chest.Position = Vector3.new(0, 1, -8)
-chest.Parent = workspace
+local chest = workspace.Chest
 
 local prompt = Instance.new("ProximityPrompt")
 prompt.ActionText = "Open"

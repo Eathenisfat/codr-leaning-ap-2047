@@ -3,42 +3,50 @@
 === lesson ob-1 | intermediate | 1. The course
 In the next lessons you build one whole game. Every step starts from the finished code of the step before, so you can't get stuck behind a mistake. Tap **Open in the 3D Workspace** at any time to walk around in it. Once you change something there, it's kept as a project of your own.
 
-An obby is a list of platforms. So write it as a list, and let a script do the building:
+The course is standing in the Workspace already: ten platforms in a folder called `Course`. Each one has two things on it:
 
-```luau 3d
---== ModuleScript in ServerScriptService called Course
-return {
-	{ kind = "Plain", at = Vector3.new(0, 3, 0) },
-	{ kind = "Plain", at = Vector3.new(0, 5, -13) },
-}
---== Script in ServerScriptService called Build
-local Course = require(script.Parent.Course)
-for _, info in Course do
-	print(info.kind, info.at)
+- a **tag** that says what kind it is: `Checkpoint`, `Plain`, `Lava`, `Moving`, `Vanishing` or `Finish`
+- an attribute `Number`: how far along the course it is
+
+```luau world
+local course = Instance.new("Folder")
+course.Name = "Course"
+course.Parent = workspace
+for number, info in {
+	{ "Checkpoint", Vector3.new(0, 3, 0) },
+	{ "Plain", Vector3.new(0, 5, -13) },
+	{ "Lava", Vector3.new(0, 5, -26) },
+	{ "Plain", Vector3.new(0, 7, -36) },
+	{ "Checkpoint", Vector3.new(0, 9, -49) },
+	{ "Moving", Vector3.new(0, 9, -64) },
+	{ "Vanishing", Vector3.new(0, 11, -78) },
+	{ "Vanishing", Vector3.new(8, 13, -88) },
+	{ "Checkpoint", Vector3.new(0, 15, -100) },
+	{ "Finish", Vector3.new(0, 17, -114) },
+} do
+	local platform = part("Platform" .. number, Vector3.new(8, 1, 8), info[2], nil, {
+		ClassName = if number == 1 then "SpawnLocation" else "Part",
+		Parent = course,
+	})
+	platform:SetAttribute("Number", number)
+	platform:AddTag(info[1])
+end
+```
+```luau play
+local CollectionService = game:GetService("CollectionService")
+for _, part in CollectionService:GetTagged("Checkpoint") do
+	print(part.Name, part:GetAttribute("Number"))
 end
 ```
 
-Every platform gets its kind as a **tag**. Each trap then becomes a small script of its own that looks for its tag. Want a harder course later? Add lines to the list.
+Every trap becomes a small script of its own that looks for its tag. Want a harder course later? Copy a platform in the Workspace and drag it into place. The copy has the same tag, so it works at once, without a line of code.
 
 --- exercise
-Finish `Build`: for every line in the course, set up the part: anchored, named `Platform`, 8 x 1 x 8 in size, at the right place, with the kind as its tag, in the workspace.
+The platforms are all grey. Finish `Paint`: give every platform the colour of its tag.
 starter:
 ```luau
---== ModuleScript in ServerScriptService called Course
-return {
-	{ kind = "Checkpoint", at = Vector3.new(0, 3, 0) },
-	{ kind = "Plain", at = Vector3.new(0, 5, -13) },
-	{ kind = "Lava", at = Vector3.new(0, 5, -26) },
-	{ kind = "Plain", at = Vector3.new(0, 7, -36) },
-	{ kind = "Checkpoint", at = Vector3.new(0, 9, -49) },
-	{ kind = "Moving", at = Vector3.new(0, 9, -64) },
-	{ kind = "Vanishing", at = Vector3.new(0, 11, -78) },
-	{ kind = "Vanishing", at = Vector3.new(8, 13, -88) },
-	{ kind = "Checkpoint", at = Vector3.new(0, 15, -100) },
-	{ kind = "Finish", at = Vector3.new(0, 17, -114) },
-}
---== Script in ServerScriptService called Build
-local Course = require(script.Parent.Course)
+--== Script in ServerScriptService called Paint
+local CollectionService = game:GetService("CollectionService")
 local COLORS = {
 	Plain = Color3.fromRGB(120, 160, 190),
 	Checkpoint = Color3.fromRGB(90, 200, 120),
@@ -48,29 +56,14 @@ local COLORS = {
 	Finish = Color3.fromRGB(255, 255, 255),
 }
 
-for number, info in Course do
-	-- new players start on the first one
-	local part = Instance.new(if number == 1 then "SpawnLocation" else "Part")
+for tag, color in COLORS do
 
 end
 ```
 solution:
 ```luau
---== ModuleScript in ServerScriptService called Course
-return {
-	{ kind = "Checkpoint", at = Vector3.new(0, 3, 0) },
-	{ kind = "Plain", at = Vector3.new(0, 5, -13) },
-	{ kind = "Lava", at = Vector3.new(0, 5, -26) },
-	{ kind = "Plain", at = Vector3.new(0, 7, -36) },
-	{ kind = "Checkpoint", at = Vector3.new(0, 9, -49) },
-	{ kind = "Moving", at = Vector3.new(0, 9, -64) },
-	{ kind = "Vanishing", at = Vector3.new(0, 11, -78) },
-	{ kind = "Vanishing", at = Vector3.new(8, 13, -88) },
-	{ kind = "Checkpoint", at = Vector3.new(0, 15, -100) },
-	{ kind = "Finish", at = Vector3.new(0, 17, -114) },
-}
---== Script in ServerScriptService called Build
-local Course = require(script.Parent.Course)
+--== Script in ServerScriptService called Paint
+local CollectionService = game:GetService("CollectionService")
 local COLORS = {
 	Plain = Color3.fromRGB(120, 160, 190),
 	Checkpoint = Color3.fromRGB(90, 200, 120),
@@ -80,31 +73,21 @@ local COLORS = {
 	Finish = Color3.fromRGB(255, 255, 255),
 }
 
-for number, info in Course do
-	local part = Instance.new(if number == 1 then "SpawnLocation" else "Part")
-	part.Name = "Platform"
-	part.Anchored = true
-	part.Size = Vector3.new(8, 1, 8)
-	part.Position = info.at
-	part.Color = COLORS[info.kind]
-	part:SetAttribute("Number", number)
-	part:AddTag(info.kind)
-	part.Parent = workspace
+for tag, color in COLORS do
+	for _, part in CollectionService:GetTagged(tag) do
+		part.Color = color
+	end
 end
 ```
 run: play
 check:
 ```
-local n = 0
-for _, p in workspace:GetChildren() do if p.Name == "Platform" then n += 1 check(p.Anchored, "The platforms should be anchored") end end
-check(n == 10, `There should be 10 platforms. There are {n}.`)
-for _, info in require(game.ServerScriptService.Course) do
-local found
-for _, p in game:GetService("CollectionService"):GetTagged(info.kind) do if (p.Position - info.at).Magnitude < 0.1 then found = true end end
-check(found, `No platform tagged {info.kind} at {info.at}`)
+local want = { Plain = Color3.fromRGB(120, 160, 190), Checkpoint = Color3.fromRGB(90, 200, 120), Lava = Color3.fromRGB(230, 80, 30), Moving = Color3.fromRGB(230, 190, 70), Vanishing = Color3.fromRGB(190, 130, 220), Finish = Color3.fromRGB(255, 255, 255) }
+for tag, color in want do
+for _, p in game:GetService("CollectionService"):GetTagged(tag) do check(p.Color == color, `{p.Name} has the tag {tag}, but not its colour`) end
 end
 ```
-hint: info.at is the Position, and part:AddTag(info.kind) sets the tag. COLORS[info.kind] gives the colour.
+hint: A loop inside the loop: for _, part in CollectionService:GetTagged(tag) do part.Color = color end
 
 === lesson ob-2 | intermediate | 2. Checkpoints
 Players hate starting over. Touch a checkpoint, and that's where you come back.
@@ -114,7 +97,7 @@ The player's stage goes on the leaderboard as `leaderstats.Stage`. Two rules mat
 - A checkpoint only counts if it's **further** than the one you had. Walking back must not lose progress.
 - After every respawn, move the new character to the last checkpoint.
 
-`Number` is an attribute on every platform. `Build` puts it there.
+`Number` is the attribute that's on every platform.
 
 ```luau
 local stage = 3
@@ -296,12 +279,11 @@ Two more kinds, two more small scripts.
 
 **Vanishing**: when you step on it, it fades out, then lets you fall, and comes back after a while. It needs a debounce, or every footstep starts it again.
 
+```luau world
+part("Platform", Vector3.new(8, 1, 8), Vector3.new(0, 5, 0), Color3.fromRGB(190, 130, 220))
+```
 ```luau 3d
-local part = Instance.new("Part")
-part.Anchored = true
-part.Size = Vector3.new(8, 1, 8)
-part.Position = Vector3.new(0, 5, 0)
-part.Parent = workspace
+local part = workspace.Platform
 for i = 1, 3 do
 	for t = 0, 1, 0.1 do
 		part.Transparency = t
@@ -318,6 +300,8 @@ end
 --- exercise
 Finish `vanish`: wait 0.6 seconds, make the part see-through (`Transparency` 1) and not solid, wait 2 seconds, and bring it back. The `Moving` script is done: have a look at it.
 builds on: last
+```luau world
+```
 starter:
 ```luau
 --== Script in ServerScriptService called Moving
@@ -694,8 +678,8 @@ check(b:GetAttribute("BestTime") == 20, "Someone who comes back should get their
 hint: collect: stage = player.leaderstats.Stage.Value and best = player:GetAttribute("BestTime"). Loading is the same, the other way round.
 
 --- quiz
-? You'd like to make the obby twice as long. What do you change?
-* Only the list in Course
-- Every script
-- The Checkpoints script
-! That's the reward for keeping the data apart from the code.
+? You'd like to make the obby twice as long. What do you do?
+* Copy platforms in the Workspace and put them in place
+- Change every script
+- Write a new Checkpoints script
+! The scripts go by the tags, so they don't care how many platforms there are. New checkpoints only need a `Number` of their own.

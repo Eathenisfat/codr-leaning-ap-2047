@@ -4287,6 +4287,16 @@ function __codr_load(builder)
 			state[r[1]].props[r[2]] = target
 		end
 	end
+	if IS3D then
+		-- which part is which in the Explorer
+		local out = {}
+		for id, inst in byId do
+			if state[inst].partId then
+				table.insert(out, `{state[inst].partId} {id}`)
+			end
+		end
+		GUI("partnodes", table.concat(out, "\n"))
+	end
 end
 
 ------------------------------------------------------------------------------------------
@@ -4553,6 +4563,9 @@ function __codr_run(main)
 		end
 		if IS3D then
 			handleEvents()
+			if hooks.closed() then
+				break
+			end
 		end
 		if IS_PLAY and now - lastUi > 0.1 then
 			lastUi = now

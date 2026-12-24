@@ -66,10 +66,16 @@ end
 
 `math.sin` of something that keeps growing swings smoothly between -1 and 1. That's how you make things bob:
 
-```luau 3d
+```luau world
+do
 local gem = Instance.new("Part")
+gem.Name = "Gem"
 gem.Anchored = true
 gem.Parent = workspace
+end
+```
+```luau 3d
+local gem = workspace.Gem
 local start = os.clock()
 while os.clock() - start < 5 do
 	gem.Position = Vector3.new(0, 5 + math.sin(os.clock() * 3), 0)
@@ -89,6 +95,8 @@ print(math.sinh(0), math.cosh(0), math.tanh(0))
 
 --- exercise
 Place 6 parts named `Post` evenly on a circle with a radius of 10 around 0, 0, 0, at height 2.
+```luau world
+```
 starter:
 ```luau
 for i = 1, 6 do

@@ -357,6 +357,34 @@
 		end
 		return nil
 	end
+	-- Stop: everybody leaves and the server closes, so the game can save, as on Roblox
+	local bound, ending, since = {}, nil, 0
+	classes.DataModel.methods.BindToClose = function(_, f)
+		table.insert(bound, f)
+	end
+	hooks.event.close = function()
+		if ending then
+			return
+		end
+		ending, since = {}, CLOCK()
+		for _, player in players:GetPlayers() do
+			fireIf(state[players], "PlayerRemoving", player)
+		end
+		for _, f in bound do
+			table.insert(ending, task.spawn(f))
+		end
+	end
+	hooks.closed = function()
+		if not ending or CLOCK() - since < 0.1 then
+			return false
+		end
+		for _, co in ending do
+			if coroutine.status(co) ~= "dead" and CLOCK() - since < 2 then
+				return false
+			end
+		end
+		return true
+	end
 	hooks.event.bot = function(text)
 		local what, name, rest = string.match(text, "^(%S+)\t([^\t]*)\t?(.*)$")
 		if what == "join" then
@@ -405,8 +433,115 @@
 	end
 
 	-- Lessons can hold several scripts: { class, place, name, source } ----------------------------
+	if __world then
+		local env = setmetatable({
+			part = function(name, size, at, color, props)
+				local p = Instance.new(props and props.ClassName or "Part")
+				p.Name = name
+				p.Size = size
+				if typeof(at) == "CFrame" then p.CFrame = at else p.Position = at end
+				p.Color = color or p.Color
+				p.Anchored = true
+				for k, v in props or {} do
+					if k ~= "ClassName" and k ~= "Parent" then p[k] = v end
+				end
+				p.Parent = props and props.Parent or workspaceProxy
+				return p
+			end,
+		}, { __index = GLOBALS })
+		local build, err = COMPILE(__world, "World", env)
+		if build then build() else OUT(2, tostring(err)) end
+	end
+
+	-- What World made, as the JSON that Node.fromJson reads, so the app can put it in a project
+	local function bake()
+		local quote = function(text) return services.HttpService:JSONEncode(text) end
+		local function num(n)
+			return if n ~= n then '"nan"' elseif n == math.huge then '"inf"' elseif n == -math.huge then '"-inf"' else string.format("%.10g", n)
+		end
+		local function list(kind, ...)
+			local out = {}
+			for i, n in { ... } do out[i] = num(n) end
+			return `["{kind}",{table.concat(out, ",")}]`
+		end
+		local ids, count = {}, 0
+		for _, service in services do
+			for _, d in service:GetDescendants() do
+				count += 1
+				ids[d] = count
+			end
+		end
+		local function value(v)
+			local t = typeof(v)
+			if t == "string" then return `["s",{quote(v)}]`
+			elseif t == "number" then return list("n", v)
+			elseif t == "boolean" then return `["b",{v}]`
+			elseif t == "Vector3" then return list("v3", v.X, v.Y, v.Z)
+			elseif t == "Vector2" then return list("v2", v.X, v.Y)
+			elseif t == "Color3" then return list("c3", v.R, v.G, v.B)
+			elseif t == "CFrame" then return list("cf", v:GetComponents())
+			elseif t == "UDim2" then return list("u2", v.X.Scale, v.X.Offset, v.Y.Scale, v.Y.Offset)
+			elseif t == "UDim" then return list("u", v.Scale, v.Offset)
+			elseif t == "EnumItem" then return `["e",{v.Value}]`
+			elseif t == "Instance" then return ids[v] and `["r",{ids[v]}]`
+			elseif t == "NumberRange" then return `["q","nr",{num(v.Min)},{num(v.Max)}]`
+			elseif t == "NumberSequence" then
+				local out = {}
+				for _, k in v.Keypoints do table.insert(out, `{num(k.Time)},{num(k.Value)},{num(k.Envelope)}`) end
+				return `["q","ns",{table.concat(out, ",")}]`
+			elseif t == "ColorSequence" then
+				local out = {}
+				for _, k in v.Keypoints do table.insert(out, `{num(k.Time)},{num(k.Value.R)},{num(k.Value.G)},{num(k.Value.B)}`) end
+				return `["q","cs",{table.concat(out, ",")}]`
+			end
+			return nil
+		end
+		local plain = {}
+		-- always there to change in the Explorer, even when they are what a new part has
+		local shown = { Size = true, CFrame = true, Color = true, Anchored = true }
+		local function node(inst)
+			local st = state[inst]
+			local class = st.cls.name
+			if not plain[class] then
+				local _, fresh = newInstance(class)
+				plain[class] = fresh.props
+			end
+			local props, kids, attributes = {}, {}, {}
+			for k, v in st.props do
+				local def = lookupProp(st.cls, k)
+				if def and not def.readonly and (v ~= plain[class][k] or shown[k] and st.partId) then
+					local text = value(v)
+					if text then table.insert(props, quote(k) .. ":" .. text) end
+				end
+			end
+			for k, v in inst:GetAttributes() do
+				local text = value(v)
+				if text then table.insert(attributes, quote(k) .. ":" .. text) end
+			end
+			if #attributes > 0 then table.insert(props, `"Attributes":["at",\{{table.concat(attributes, ",")}}]`) end
+			local tags = inst:GetTags()
+			if #tags > 0 then table.insert(props, `"Tags":["s",{quote(table.concat(tags, "\0"))}]`) end
+			for _, child in inst:GetChildren() do table.insert(kids, node(child)) end
+			return `\{"c":{quote(class)},"n":{quote(inst.Name)},"i":{ids[inst] or 0},"p":\{{table.concat(props, ",")}},"k":[{table.concat(kids, ",")}]}`
+		end
+		local out = {}
+		for _, name in { "Workspace", "ReplicatedStorage", "ServerStorage", "Lighting" } do
+			local kids = {}
+			for _, child in services[name]:GetChildren() do
+				local class = state[child].cls.name
+				if class ~= "Camera" and class ~= "Terrain" and state[child].Name ~= "Baseplate" then table.insert(kids, node(child)) end
+			end
+			table.insert(out, `\{"c":"{name}","k":[{table.concat(kids, ",")}]}`)
+		end
+		OUT(0, "[" .. table.concat(out, ",") .. "]")
+	end
+
 	for _, s in __scripts or {} do
 		local class, place, name, source = table.unpack(s)
+		if class == "Bake" then
+			bake()
+			continue
+		end
 		local where = place == "workspace" and workspaceProxy or services[place]
 		if place == "StarterPlayerScripts" or place == "StarterCharacterScripts" then
 			where = services.StarterPlayer:FindFirstChild(place)

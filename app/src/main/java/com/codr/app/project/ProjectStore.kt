@@ -76,7 +76,7 @@ class Project(
             PropValue.CFrame(x, y, z, doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
 
         /** A fresh project, set up the way Roblox Studio's Baseplate template is. */
-        fun blank(name: String, mainScript: String): Project {
+        fun blank(name: String, mainScript: String, parts: List<Node> = emptyList()): Project {
             val workspace = Node("Workspace").apply {
                 children += Node("Part", "Baseplate").apply {
                     props["Size"] = v3(512.0, 16.0, 512.0)
@@ -86,9 +86,11 @@ class Project(
                     props["Color"] = PropValue.Color(91 / 255.0, 93 / 255.0, 105 / 255.0)
                 }
                 // a game made of several scripts decides for itself where players start
-                if (!LessonScripts.several(mainScript)) children += Node("SpawnLocation").apply {
+                var starts = LessonScripts.split(mainScript).size > 1
+                for (p in parts) p.walk { if (it.className == "SpawnLocation") starts = true }
+                if (!starts) children += Node("SpawnLocation").apply {
                     props["Size"] = v3(12.0, 1.0, 12.0)
-                    props["CFrame"] = at(0.0, 0.5, 60.0)
+                    props["CFrame"] = at(0.0, 0.5, 30.0)
                     props["Anchored"] = PropValue.Bool(true)
                 }
             }
@@ -106,6 +108,7 @@ class Project(
             )
             LessonScripts.place(mainScript, roots)
             assignIds(roots)
+            Bake.add(parts, roots)
             return Project(UUID.randomUUID().toString(), name, roots)
         }
     }

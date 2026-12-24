@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,11 +88,14 @@ fun BlockView(block: Block, language: String, onTryCode: ((String) -> Unit)? = n
     when (block) {
         is Block.Paragraph -> Text(rich(block.text), style = MaterialTheme.typography.bodyLarge)
         is Block.Heading -> Text(block.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
-        is Block.Code -> CodeBlock(
+        is Block.Code -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            WorldNote(block.world)
+            CodeBlock(
             block.code, block.lang.ifBlank { language },
-            if (block.open != null && onOpen != null) ({ onOpen(it, block.open) }) else onTryCode, onExplainCode,
+            if (block.open != null && onOpen != null) ({ onOpen(com.codr.app.project.LessonScripts.inWorld(block.world, it), block.open) }) else onTryCode, onExplainCode,
             tryLabel = if (block.open == null || onOpen == null) "Try it" else if (block.open == "play") "Play it" else "Run in 3D",
-        )
+            )
+        }
         is Block.Tip -> TipBox(block.text)
         is Block.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             block.items.forEachIndexed { i, item ->
@@ -107,6 +111,19 @@ fun BlockView(block: Block, language: String, onTryCode: ((String) -> Unit)? = n
             }
         }
     }
+}
+
+/** Which parts are in the Workspace before the code runs. */
+@Composable
+fun WorldNote(world: String?) {
+    if (world == null) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val names by androidx.compose.runtime.produceState(emptyList<String>(), world) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.codr.app.project.Bake.names(context, world) }
+    }
+    if (names.isEmpty()) return
+    val shown = names.take(8).joinToString(", ") { "`$it`" } + if (names.size > 8) " and ${names.size - 8} more" else ""
+    Text(rich("In the Workspace: $shown"), style = MaterialTheme.typography.bodyMedium, color = extra.muted)
 }
 
 @Composable

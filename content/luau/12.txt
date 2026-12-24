@@ -745,12 +745,18 @@ hint: CFrame.lookAt(where it is, where it looks, up)
 === lesson lu-worldgui | intermediate | Signs in the world
 Two more containers show GUIs in the 3D world. A `BillboardGui` floats and always faces you: names above heads, damage numbers. A `SurfaceGui` lies flat on a part, like a poster.
 
-```luau 3d
+```luau world
+do
 local wall = Instance.new("Part")
+wall.Name = "Wall"
 wall.Anchored = true
 wall.Size = Vector3.new(16, 8, 1)
 wall.Position = Vector3.new(0, 4, 0)
 wall.Parent = workspace
+end
+```
+```luau 3d
+local wall = workspace.Wall
 
 local surface = Instance.new("SurfaceGui")
 surface.Face = Enum.NormalId.Back
@@ -778,12 +784,18 @@ A Script on the server can make these too, and then everybody sees them.
 
 --- exercise
 Write `nameTag(part, text)`, which floats a `BillboardGui` with a TextLabel saying `text` above the part. The code calls it with `npc`.
-starter:
-```luau
+```luau world
+do
 local npc = Instance.new("Part")
+npc.Name = "Npc"
 npc.Anchored = true
 npc.Position = Vector3.new(0, 3, 0)
 npc.Parent = workspace
+end
+```
+starter:
+```luau
+local npc = workspace.Npc
 
 local function nameTag(part, text)
 
@@ -793,10 +805,7 @@ nameTag(npc, "Bob")
 ```
 solution:
 ```luau
-local npc = Instance.new("Part")
-npc.Anchored = true
-npc.Position = Vector3.new(0, 3, 0)
-npc.Parent = workspace
+local npc = workspace.Npc
 
 local function nameTag(part, text)
 	local gui = Instance.new("BillboardGui")

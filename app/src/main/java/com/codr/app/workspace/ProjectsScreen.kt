@@ -166,9 +166,8 @@ fun ProjectsScreen(state: AppState) {
                             ex.title,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable {
                                 newDialog = false
-                                val code = if (ex.file.isEmpty()) "-- Your game starts here\nprint(\"Hello world!\")\n" else loadExample(context, ex.file)
-                                val p = Project.blank(ex.title.substringBefore(" (").let { if (ex.file.isEmpty()) "My game" else it }, code)
-                                if (!ex.withSpawn) p.roots.first { it.className == "Workspace" }.children.removeAll { it.className == "SpawnLocation" }
+                                val p = if (ex.file.isEmpty()) Project.blank("My game", "-- Your game starts here\nprint(\"Hello world!\")\n")
+                                else exampleProject(context, ex.title.substringBefore(" ("), ex.file)
                                 store.saveNow(p)
                                 version++
                                 state.go(Screen.Workspace(p.id))

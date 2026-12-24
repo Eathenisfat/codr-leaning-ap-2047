@@ -20,6 +20,17 @@ print(old.coins, old.owned ~= nil)
 
 --- exercise
 Finish `fillIn(data)`: start with `data` (or a new table if it's nil), and give it everything from `TEMPLATE` that's missing. Tables have to be copied, or all players share one.
+```luau world
+part("Spawn", Vector3.new(12, 1, 12), Vector3.new(0, 0.5, 14), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local shop = Instance.new("Model")
+shop.Name = "ShopStall"
+shop.Parent = workspace
+local wood = Color3.fromRGB(140, 100, 65)
+part("Counter", Vector3.new(16, 3.5, 3), Vector3.new(0, 1.75, -10), wood, { Material = Enum.Material.Wood, Parent = shop })
+part("PostLeft", Vector3.new(1, 11, 1), Vector3.new(-8, 5.5, -11), wood, { Material = Enum.Material.Wood, Parent = shop })
+part("PostRight", Vector3.new(1, 11, 1), Vector3.new(8, 5.5, -11), wood, { Material = Enum.Material.Wood, Parent = shop })
+part("Awning", Vector3.new(19, 0.6, 8), CFrame.new(0, 11, -10) * CFrame.Angles(math.rad(12), 0, 0), Color3.fromRGB(190, 60, 60), { Material = Enum.Material.Fabric, Parent = shop })
+```
 code:
 ```luau
 --== ModuleScript in ServerScriptService called Data
@@ -355,13 +366,13 @@ for name, item in Items do
 		elseif buy:InvokeServer(name) == "poor" then
 			button.Text = "Too expensive"
 			task.wait(0.8)
-			button.Text = labelFor(name, item)
+			button.Text = labelFor(name, item) or "?"
 		end
 	end)
 end
 local function show()
 	for name, button in buttons do
-		button.Text = labelFor(name, Items[name])
+		button.Text = labelFor(name, Items[name]) or "?"
 	end
 end
 player.AttributeChanged:Connect(show)

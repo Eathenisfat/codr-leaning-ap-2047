@@ -13,7 +13,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import com.codr.app.roblox.RobloxAssets
-import android.opengl.GLSurfaceView
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -106,10 +105,11 @@ import com.codr.app.ui.theme.CodeStyle
 import com.codr.app.ui.theme.extra
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
 
-data class Example(val title: String, val file: String, val withSpawn: Boolean = true)
+data class Example(val title: String, val file: String)
 
 val examples = listOf(
     Example("Tower", "01_tower"),
@@ -118,7 +118,7 @@ val examples = listOf(
     Example("Spinner", "04_spinner"),
     Example("Sliding door", "05_tween_door"),
     Example("Rainbow wall", "06_rainbow_wall"),
-    Example("Obby (press Play)", "07_obby", withSpawn = false),
+    Example("Obby (press Play)", "07_obby"),
     Example("Speed & jump pads (press Play)", "08_pads"),
 )
 
@@ -204,11 +204,11 @@ fun WorkspaceScreen(state: AppState, projectId: String?, initialCode: String?, s
         when {
             projectId != null -> state.openProject(projectId)
             // examples are only kept once you change something
-            initialCode != null && start != null -> Project.blank(title ?: "Example", initialCode).also { state.rememberProject(it) }
+            initialCode != null && start != null -> Project.blank(title ?: "Example", initialCode, com.codr.app.project.Bake.parts(context, initialCode)).also { state.rememberProject(it) }
             initialCode != null -> Project.blank("Playground script", initialCode).also { store.saveNow(it); state.rememberProject(it) }
             else -> state.progress.lastProject()?.let { state.openProject(it) }
                 ?: store.list().firstOrNull()?.let { state.openProject(it.id) }
-                ?: Project.blank("My first game", loadExample(context, "01_tower")).also { store.saveNow(it); state.rememberProject(it) }
+                ?: exampleProject(context, "My first game", "01_tower").also { store.saveNow(it); state.rememberProject(it) }
         }
     }
     if (project == null) {
@@ -224,21 +224,46 @@ fun WorkspaceScreen(state: AppState, projectId: String?, initialCode: String?, s
 fun loadExample(context: android.content.Context, file: String) =
     context.assets.open("luau/examples/$file.luau").bufferedReader().use { it.readText() }
 
-/** Runs a lesson's exercise in a world nobody sees, for at most fifteen seconds. */
-suspend fun runExercise(runner: com.codr.app.run.LuauRunner, state: AppState, code: String, how: String?, sink: (com.codr.app.run.OutKind, String) -> Unit): Boolean {
-    val scene = Scene()
-    val store = HashMap<String, String>()
-    val host = object : com.codr.app.run.LuauHost(sink) {
+/** An example as a project of your own, with its parts in the Explorer. */
+fun exampleProject(context: android.content.Context, name: String, file: String): Project {
+    val code = loadExample(context, file)
+    return Project.blank(name, code, com.codr.app.project.Bake.parts(context, code))
+}
+
+/** Puts the project's parts in the 3D view without running any scripts. [tree] is a project written without scripts. Returns which part (by its number in the scene) is which node. */
+internal fun showProject(context: android.content.Context, tree: String, scene: Scene, renderer: SceneRenderer): Map<Int, Int> {
+    val nodes = HashMap<Int, Int>()
+    val token = LuauNative.newCancelToken()
+    val host = object : LuauHost({ _, _ -> }) {
         override fun onPartUpdate(id: Int, fields: DoubleArray) = scene.update(id, fields)
         override fun onPartRemove(id: Int) = scene.remove(id)
         override fun partTransform(id: Int) = scene.transform(id)
-        override fun worldCommand(cmd: String, args: DoubleArray) = scene.command(cmd, args)
-        override fun store(op: String, name: String, key: String, value: String): String {
-            val k = "$name\n$key"
-            when (op) { "get" -> return store[k] ?: ""; "set" -> store[k] = value; "remove" -> store.remove(k) }
-            return ""
+        override fun worldCommand(cmd: String, args: DoubleArray): DoubleArray? {
+            // the first pause means everything is there
+            if (cmd == "idle") LuauNative.cancel(token)
+            return scene.command(cmd, args)
+        }
+        override fun onGui(cmd: String, data: String) {
+            if (cmd == "partnodes") data.lines().forEach { l -> l.split(' ').let { if (it.size == 2) nodes[it[0].toInt()] = it[1].toInt() } }
+            else if (cmd == "gui") renderer.panels = GuiPage.parse(data).panels
+            else scene.stage.command(cmd, data)
         }
     }
+    renderer.hold = true
+    try {
+        scene.clear()
+        scene.still = true
+        LuauNative.run(LuauNative.shim(context), "", LuauNative.MODE_3D, 8.0, token, host, tree)
+    } finally {
+        LuauNative.freeCancelToken(token)
+        renderer.hold = false
+    }
+    return nodes
+}
+
+/** Runs a lesson's exercise in a world nobody sees, for at most fifteen seconds. */
+suspend fun runExercise(runner: com.codr.app.run.LuauRunner, state: AppState, code: String, how: String?, sink: (com.codr.app.run.OutKind, String) -> Unit): Boolean {
+    val host = LessonWorld(sink)
     val mode = when (how) { "play" -> LuauNative.MODE_PLAY; "3d" -> LuauNative.MODE_3D; else -> LuauNative.MODE_TEXT }
     return kotlinx.coroutines.coroutineScope {
         val limit = launch { kotlinx.coroutines.delay(15000); runner.stop() }
@@ -246,7 +271,7 @@ suspend fun runExercise(runner: com.codr.app.run.LuauRunner, state: AppState, co
             runner.runWithHost(code, host, mode)
         } finally {
             limit.cancel()
-            scene.close()
+            host.close()
         }
     }
 }
@@ -266,7 +291,6 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
     val events = remember { ConcurrentLinkedQueue<String>() }
     val sounds = remember { SoundPlayer(assets, { scene.position(it) }, { camera.frame() }, { events.add(it) }) }
     val renderer = remember { SceneRenderer(scene, camera, assets, density) }
-    renderer.panels = ui.gui.panels
     var running by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
@@ -305,17 +329,38 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
     var note by remember { mutableStateOf(com.codr.app.project.unseenNote(project.roots)?.takeIf { it != notes.getString(project.id, null) }) }
     var askBit by remember { mutableStateOf(false) }
 
-    fun run(play: Boolean) {
-        if (running) {
-            luau.stop()
-            return
+    // while nothing runs, the 3D view shows the project as it is in the Explorer
+    val world = remember { kotlinx.coroutines.sync.Mutex() }
+    var stopped by remember { mutableIntStateOf(0) }
+    var partNodes by remember { mutableStateOf(emptyMap<Int, Int>()) }
+    if (running) renderer.panels = ui.gui.panels
+    LaunchedEffect(version, stopped) {
+        if (running || start != null && version == 0 && stopped == 0) return@LaunchedEffect
+        delay(120) // several changes in a row, such as typing a number, are one
+        world.withLock {
+            if (running) return@withLock
+            val tree = LuauTreeWriter.write(project.roots, scripts = false)
+            partNodes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { showProject(context, tree, scene, renderer) }
         }
+    }
+
+    var closing by remember { mutableStateOf(false) }
+    /** Lets the game save first, the way a Roblox server does when it closes. A second press doesn't wait. */
+    fun stopGame() {
+        if (!running) return
+        if (closing) return luau.stop()
+        closing = true
+        events.add("close")
+        scope.launch { delay(2500); if (closing) luau.stop() }
+    }
+
+    fun run(play: Boolean) {
+        if (running) return stopGame()
         running = true
         playing = play
         output.clear()
         ui.clear()
         events.clear()
-        scene.clear()
         if (!play) tab = 2
         camera.script = null
         camera.follow = play
@@ -334,6 +379,9 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
             }
         }) { k, t -> output.add(k, t) }
         scope.launch {
+            world.lock()
+            scene.clear()
+            scene.still = false
             try {
                 val mode = if (play) LuauNative.MODE_PLAY else LuauNative.MODE_3D
                 luau.runWithHost("", host, mode, tree)
@@ -342,6 +390,8 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
             }
             output.finish()
             running = false
+            if (closing) stopped++
+            closing = false
             playing = false
             camera.follow = false
             camera.script = null
@@ -351,6 +401,7 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
             sounds.stopAll()
             ui.clear()
             scene.character?.let { it.inputX = 0.0; it.inputZ = 0.0; it.jumpHeld = false }
+            world.unlock()
         }
     }
 
@@ -371,6 +422,10 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
         }
         hud = Hud()
     }
+
+    var leaving by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(running) { leaving = true; stopGame() }
+    LaunchedEffect(running, leaving) { if (leaving && !running) state.back() }
 
     var started by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -405,7 +460,7 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
         if (kind == ExportKind.PROJECT) RbxlxWriter.project(project.roots) else RbxlxWriter.snapshot(scene.snapshot())
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        TopBar(project.name, onBack = { state.back() }) {
+        TopBar(project.name, onBack = { if (running) { leaving = true; stopGame() } else state.back() }) {
             TextButton(onClick = { askBit = true }) { Text("Ask Bit") }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
@@ -448,14 +503,9 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
         ) {
             AndroidView(
                 factory = { ctx ->
-                    GLSurfaceView(ctx).apply {
-                        setEGLContextClientVersion(2)
-                        setEGLConfigChooser(8, 8, 8, 8, 24, 8)
-                        setRenderer(renderer)
-                        renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-                    }
+                    WorldView(ctx, renderer)
                 },
-                onRelease = { it.onPause() },
+                onRelease = { it.stop() },
                 modifier = Modifier.fillMaxSize(),
             )
             // drag to look around, two fingers to pan and zoom, tap to click; the game's own buttons come first
@@ -468,8 +518,10 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
                             if (item != null) {
                                 if (item.isButton) { events.add("g ${item.id} down"); events.add("g ${item.id} up"); events.add("g ${item.id} click") }
                                 else if (item.kind == "box") { events.add("focus ${item.id}"); ui.typing = item.id }
-                            } else if (part != null) {
+                            } else if (part != null && running) {
                                 events.add("click $part")
+                            } else if (part != null) {
+                                partNodes[part]?.let { selected = it; tab = 0 }
                             }
                         },
                         onPressed = { pressed = it },
@@ -482,7 +534,7 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
                 }
             )
             if (playing) {
-                PlayOverlay(scene, camera, hud, output, ui, events, painter, pressed, assets.version, onStop = { luau.stop() })
+                PlayOverlay(scene, camera, hud, output, ui, events, painter, pressed, assets.version, onStop = { stopGame() })
             } else {
                 IconButton(
                     onClick = { camera.reset() },
@@ -491,7 +543,7 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
                 ) { Icon(Icons.Outlined.CenterFocusStrong, contentDescription = "Reset camera") }
                 Row(Modifier.align(Alignment.BottomEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (running) {
-                        Button(onClick = { luau.stop() }) { Text("Stop") }
+                        Button(onClick = { stopGame() }) { Text(if (closing) "Stopping" else "Stop") }
                     } else {
                         OutlinedButton(
                             onClick = { run(false) },
@@ -501,7 +553,7 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
                     }
                 }
                 Text(
-                    "drag to orbit · pinch to zoom · tap a part to click it",
+                    if (running) "drag to orbit · pinch to zoom · tap a part to click it" else "drag to orbit · pinch to zoom · tap a part to find it",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
@@ -593,7 +645,7 @@ private fun ProjectWorkspace(state: AppState, project: Project, start: String?) 
                     ExportChoice(exportKind == ExportKind.PROJECT, "The whole project",
                         "Every part, script, GUI and value, in the same places as in the Explorer.") { exportKind = ExportKind.PROJECT }
                     ExportChoice(exportKind == ExportKind.SNAPSHOT, "Snapshot of the 3D view",
-                        "Just the parts you see right now (including ones scripts made), with no scripts.") { exportKind = ExportKind.SNAPSHOT }
+                        "Just the parts you see right now, with no scripts. Do this while it runs to keep the parts your scripts made.") { exportKind = ExportKind.SNAPSHOT }
                     if (mode == "publish") {
                         if (!target.complete) {
                             Text("Set up your API key and game IDs first in Settings → Publish to Roblox.", color = extra.warn)

@@ -252,7 +252,7 @@ bool loadChunk(lua_State* L, const std::string& src, const char* chunkname, int 
 
 // A lesson can hold several scripts, each under a line such as
 //   --== LocalScript in StarterGui called Shop
-// They're handed over as __scripts. "--== Check" becomes the main script. Line numbers start again in each script.
+// They're handed over as __scripts. "--== Check" (or "Main") becomes the main script, and "World" makes the parts. Line numbers start again in each script.
 bool splitScripts(lua_State* L, const std::string& source, std::string& main) {
     if (source.compare(0, 5, "--== ") != 0 && source.find("\n--== ") == std::string::npos) return false;
     main.clear();
@@ -268,8 +268,13 @@ bool splitScripts(lua_State* L, const std::string& source, std::string& main) {
             if (word == "in") words >> place;
             else if (word == "called") words >> name;
         }
-        if (cls == "Check") {
+        if (cls == "Check" || cls == "Main") {
             main = body;
+            return;
+        }
+        if (cls == "World") { // what's in the Workspace before anything runs
+            lua_pushlstring(L, body.data(), body.size());
+            lua_setglobal(L, "__world");
             return;
         }
         if (place.empty()) place = cls == "Script" ? "ServerScriptService" : cls == "ModuleScript" ? "ReplicatedStorage" : "StarterPlayerScripts";
@@ -294,7 +299,8 @@ bool splitScripts(lua_State* L, const std::string& source, std::string& main) {
         }
     }
     finish();
-    lua_setglobal(L, "__scripts");
+    if (count > 0) lua_setglobal(L, "__scripts");
+    else lua_pop(L, 1);
     return true;
 }
 

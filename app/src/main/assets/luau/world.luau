@@ -1640,7 +1640,11 @@ local toolOf -- (character) the Tool it holds
 				for name, prop in { Head = "HeadColor", Torso = "TorsoColor", ["Left Arm"] = "LeftArmColor", ["Right Arm"] = "RightArmColor", ["Left Leg"] = "LeftLegColor", ["Right Leg"] = "RightLegColor" } do
 					local p = model:FindFirstChild(name)
 					if p then
-						p.Color = d[prop]
+						-- one nobody has filled in is black in Roblox's own data, which would only look broken
+						local c = d[prop]
+						if c[1] + c[2] + c[3] > 0 then
+							p.Color = c
+						end
 					end
 				end
 			end,

@@ -200,6 +200,7 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
     val runner = state.runners.forLanguage(language)
 
     for (block in ex.prompt) BlockView(block, language)
+    WorldNote(ex.world)
 
     EditedCodeView(code, language, minLines = 6) { state.progress.saveDraft(draftKey, it) }
 
@@ -227,7 +228,7 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
                         if (text.startsWith('\u0001')) { mark = text.drop(1).trim(); runner.stop() } else output.add(kind, text)
                     }
                 }
-                val whole = if (check) checkedCode(ex, code.text) else code.text
+                val whole = LessonScripts.inWorld(ex.world, if (check) checkedCode(ex, code.text) else code.text)
                 if (runner is com.codr.app.run.LuauRunner && (ex.run != null || check && ex.check != null)) {
                     com.codr.app.workspace.runExercise(runner, state, whole, ex.run, sink) || mark != null
                 } else runner.run(whole, "", sink)
@@ -264,7 +265,7 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
     }
     Row {
         if (ex.run != null) TextButton(onClick = {
-            state.go(Screen.Workspace(code = code.text, start = if (ex.run == "play") "play" else "run", title = "Exercise"))
+            state.go(Screen.Workspace(code = LessonScripts.inWorld(ex.world, code.text), start = if (ex.run == "play") "play" else "run", title = "Exercise"))
         }) { Text("See it") }
         TextButton(onClick = {
             code.set(ex.starter)

@@ -143,20 +143,21 @@ fun assignIds(roots: List<Node>) {
  * Compiling Luau is much faster than parsing JSON in Luau, which matters for big places.
  */
 object LuauTreeWriter {
-    fun write(roots: List<Node>): String {
+    /** Without [scripts] it's only what things look like. */
+    fun write(roots: List<Node>, scripts: Boolean = true): String {
         val sb = StringBuilder(4096)
         sb.append("return function(V, C, CF, E, U2, U, V2, R, X) return {\n")
         for (r in roots) {
-            node(sb, r)
+            node(sb, r, scripts)
             sb.append(",\n")
         }
         sb.append("} end\n")
         return sb.toString()
     }
 
-    private fun node(sb: StringBuilder, n: Node) {
+    private fun node(sb: StringBuilder, n: Node, scripts: Boolean) {
         sb.append("{c=").append(str(n.className)).append(",n=").append(str(n.name)).append(",i=").append(n.id)
-        n.source?.let { sb.append(",s=").append(str(it)) }
+        if (scripts || !n.isScript) n.source?.let { sb.append(",s=").append(str(it)) }
         if (n.props.isNotEmpty()) {
             sb.append(",p={")
             for ((k, v) in n.props) {
@@ -169,7 +170,7 @@ object LuauTreeWriter {
         if (n.children.isNotEmpty()) {
             sb.append(",k={")
             for (c in n.children) {
-                node(sb, c)
+                node(sb, c, scripts)
                 sb.append(',')
             }
             sb.append('}')
