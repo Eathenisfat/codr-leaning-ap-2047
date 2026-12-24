@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
@@ -165,37 +166,46 @@ private fun unitColor(level: Level, c: com.codr.app.ui.theme.Extra, primary: Col
     Level.ADVANCED -> c.level
 }
 
-/** Lessons as round buttons on a winding path, one unit per level. */
+/** Lessons as round buttons on a winding path. Tapping a unit's banner opens and closes it. */
 @Composable
 private fun LessonPath(state: AppState, course: Course, startHere: String?) {
     val p = state.progress
     val language = course.info.language
     var open by remember { mutableStateOf<String?>(null) }
+    val units = course.units
+    val many = units.size > 4
+    val here = units.indexOfFirst { u -> u.lessons.any { it.id == startHere } }
+    var shown by rememberSaveable(language) { mutableStateOf(if (many) listOf(maxOf(here, 0)) else units.indices.toList()) }
     var number = 0
-    for ((unitIndex, level) in Level.entries.withIndex()) {
-        val lessons = course.lessonsAt(level)
+    for ((unitIndex, unit) in units.withIndex()) {
+        val lessons = unit.lessons
         if (lessons.isEmpty()) continue
-        val color = unitColor(level, extra, MaterialTheme.colorScheme.primary)
-        // unit banner
+        val expanded = unitIndex in shown
+        val color = unitColor(lessons[0].level, extra, MaterialTheme.colorScheme.primary)
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 22.dp, bottom = 10.dp)
+                .padding(top = if (many) 10.dp else 22.dp, bottom = if (expanded) 10.dp else 0.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(color.shade(0.18f))
+                .clickable(enabled = many) { shown = if (expanded) shown - unitIndex else shown + unitIndex }
                 .padding(bottom = 4.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(color)
                 .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
-            Column {
-                Text("UNIT ${unitIndex + 1} · ${level.label.uppercase()}", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
-                Text(
-                    "${lessons.count { p.isDone(it.id) }} of ${lessons.size} lessons done",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("${unitIndex + 1}. ${unit.title}", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    if (unit.about.isNotEmpty()) Text(unit.about, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("${lessons.count { p.isDone(it.id) }}/${lessons.size}", style = MaterialTheme.typography.titleMedium, color = Color.White)
             }
+        }
+        if (!expanded) {
+            number += lessons.size
+            continue
         }
         for ((i, lesson) in lessons.withIndex()) {
             number++

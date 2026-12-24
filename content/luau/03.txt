@@ -1,0 +1,327 @@
+=== unit Decisions | if, and, or, and what counts as true
+
+=== lesson lu-compare | beginner | True or false
+Comparing two things gives `true` or `false`:
+
+```luau
+print(5 > 3)
+print(5 == 3)  -- equal? two equals signs
+print(5 ~= 3)  -- not equal
+print(5 >= 5)  -- bigger or the same
+print("a" < "b") -- text compares alphabetically
+```
+
+One `=` stores a value. Two, `==`, asks a question. Mixing them up is the classic slip.
+
+You can keep the answer in a variable:
+
+```luau
+local coins = 80
+local canBuy = coins >= 50
+print(canBuy)
+```
+
+--- exercise
+Make a variable `isFull` that's true when `players` has reached `max`, and print it.
+starter:
+```luau
+local players = 12
+local max = 12
+```
+solution:
+```luau
+local players = 12
+local max = 12
+local isFull = players >= max
+print(isFull)
+```
+check:
+```
+check(isFull == true, "isFull should be true here")
+```
+output:
+```
+true
+```
+require: players\s*(>=|==)\s*max|max\s*(<=|==)\s*players :: Compare `players` with `max`.
+hint: local isFull = players >= max
+
+--- quiz
+? How do you write "not equal" in Luau?
+- !=
+* ~=
+- =/=
+! `!=` is from other languages.
+
+=== lesson lu-if | beginner | if
+`if` runs its lines only when something is true. It ends with `end`.
+
+```luau
+local health = 0
+if health <= 0 then
+	print("Game over")
+end
+print("This always runs")
+```
+
+`else` is for when it isn't, and `elseif` asks another question:
+
+```luau
+local health = 20
+if health <= 0 then
+	print("Game over")
+elseif health < 30 then
+	print("Careful!")
+else
+	print("You're fine")
+end
+```
+
+Luau goes down the list and runs the **first** one that's true. The rest are skipped.
+
+--- exercise
+100 points or more is `Gold`. 50 or more is `Silver`. Anything else is `Bronze`. Print the right one for `score`.
+starter:
+```luau
+local score = 72
+```
+solution:
+```luau
+local score = 72
+if score >= 100 then
+	print("Gold")
+elseif score >= 50 then
+	print("Silver")
+else
+	print("Bronze")
+end
+```
+output:
+```
+Silver
+```
+require: elseif :: Use `elseif` for the middle case.
+require: Gold.*Silver :: Check for Gold first.
+hint: Start with the biggest: if score >= 100 then
+why: 72 isn't 100 or more, so Gold is skipped. It is 50 or more, so Silver prints and the rest is ignored. If you asked about 50 first, a score of 120 would get Silver.
+
+--- quiz
+? With `score = 120`, how many of the three lines print?
+* One
+- Two
+- Three
+! Only the first match runs.
+
+=== lesson lu-logic | beginner | and, or, not
+- `and`: both have to be true.
+- `or`: at least one has to be.
+- `not`: flips it.
+
+```luau
+local hasKey, isLocked = false, true
+if isLocked and not hasKey then
+	print("It won't open")
+end
+
+local isAdmin, isOwner = false, true
+print(isAdmin or isOwner)
+```
+
+When you mix them, `and` goes before `or`. Use brackets so you don't have to remember that.
+
+Luau is lazy in a good way: if the left side of an `and` is false, it doesn't even look at the right side. So this is safe when `part` is nil:
+
+```luau
+local part = nil
+if part and part.Anchored then
+	print("Anchored")
+else
+	print("No part, or it's loose")
+end
+```
+
+--- exercise
+A player can enter the VIP room if they're at least level 10 **and** they aren't banned. Print `Welcome` if so, otherwise `Sorry`.
+starter:
+```luau
+local level = 15
+local banned = false
+```
+solution:
+```luau
+local level = 15
+local banned = false
+if level >= 10 and not banned then
+	print("Welcome")
+else
+	print("Sorry")
+end
+```
+output:
+```
+Welcome
+```
+require: and :: Both have to be right, so use `and`.
+require: banned :: Check `banned` too.
+hint: if level >= 10 and not banned then
+
+--- quiz
+? What is `true and false or true`?
+* true
+- false
+- An error
+! `and` first gives false, then `false or true` is true.
+
+=== lesson lu-truthy | beginner | What counts as true
+In an `if`, only two things count as false: `false` and `nil`. **Everything** else counts as true, including `0` and an empty string.
+
+```luau
+if 0 then print("0 counts as true") end
+if "" then print('"" counts as true') end
+if not nil then print("nil counts as false") end
+```
+
+That's why you can ask whether something exists just by naming it:
+
+```luau
+local part = workspace:FindFirstChild("Treasure")
+if part then
+	print("Found it")
+else
+	print("No treasure here")
+end
+```
+
+--- exercise
+Print `Named` if `nickname` isn't empty, and `No name` if it is. Careful: it's an empty string, not nil.
+starter:
+```luau
+local nickname = ""
+if nickname then
+	print("Named")
+else
+	print("No name")
+end
+```
+solution:
+```luau
+local nickname = ""
+if nickname ~= "" then
+	print("Named")
+else
+	print("No name")
+end
+```
+output:
+```
+No name
+```
+hint: Compare it: nickname ~= ""
+
+--- quiz
+? Which one counts as false?
+- 0
+- "false"
+* nil
+! Only `nil` and `false`.
+
+=== lesson lu-or-default | beginner | Defaults
+`or` doesn't really give true or false. It gives the first side if that counts as true, and otherwise the second. That makes a neat default:
+
+```luau
+local savedCoins = nil
+local coins = savedCoins or 100
+print(coins)
+```
+
+"Use what was saved, or 100 if nothing was."
+
+`and` gives the second side if the first is true, otherwise the first.
+
+There's a trap: a setting that's `false` on purpose counts as "nothing" to `or`:
+
+```luau
+local musicOn = false
+print(musicOn or true)  -- true! The player's choice is ignored
+print(if musicOn == nil then true else musicOn)
+```
+
+--- exercise
+Set `speed` to `savedSpeed` if there is one, or 16 if there isn't. Print it.
+starter:
+```luau
+local savedSpeed = nil
+```
+solution:
+```luau
+local savedSpeed = nil
+local speed = savedSpeed or 16
+print(speed)
+```
+output:
+```
+16
+```
+require: \bor\b :: Use `or`.
+hint: local speed = savedSpeed or ...
+
+--- quiz
+? What is `nil or "Guest"`?
+- nil
+* "Guest"
+- true
+! The left side counts as false, so you get the right side.
+
+=== lesson lu-ifelse-expr | beginner | if in one line
+`if` can also give you a value. This form has no `end`, and it needs an `else`:
+
+```luau
+local coins = 30
+local message = if coins >= 50 then "Buy" else "Too expensive"
+print(message)
+```
+
+Use it when you're choosing between two values. Use the normal `if` when you're choosing between two things to **do**.
+
+It can have `elseif` too:
+
+```luau
+local hp = 20
+local mood = if hp > 60 then "green" elseif hp > 25 then "yellow" else "red"
+print(mood)
+```
+
+You'll also see an old trick for this: `coins >= 50 and "Buy" or "Too expensive"`. It works until the middle value is `false` or `nil`, so `if` is better.
+
+--- exercise
+Make the part green when `safe` is true and red when it isn't, with a one-line `if`.
+starter:
+```luau
+local safe = true
+local part = Instance.new("Part")
+local green, red = Color3.new(0, 1, 0), Color3.new(1, 0, 0)
+
+part.Parent = workspace
+```
+solution:
+```luau
+local safe = true
+local part = Instance.new("Part")
+local green, red = Color3.new(0, 1, 0), Color3.new(1, 0, 0)
+part.Color = if safe then green else red
+part.Parent = workspace
+```
+run: 3d
+check:
+```
+check(part.Color == green, "It should be green, because safe is true")
+```
+require: =\s*if\s+safe :: Write it as `part.Color = if safe then ...`
+hint: part.Color = if safe then green else red
+
+--- quiz
+? What's missing in `local x = if ready then 1`?
+- end
+* else and a value
+- brackets
+! It always has to give a value, so it needs an `else`.

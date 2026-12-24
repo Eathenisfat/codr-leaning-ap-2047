@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
     // the runtime is several files that make one chunk, as in LuauNative.shim
     auto slash = shim.find_last_of('/');
     std::string dir = slash == std::string::npos ? "" : shim.substr(0, slash + 1), all;
-    for (const char* name : {"api", "shim", "world", "stage", "screen"})
+    for (const char* name : {"api", "shim", "world", "stage", "screen", "players"})
         all += slurp((dir + name + ".luau").c_str());
     bool ok = codr::runScript(host, all, slurp(argv[2]), opts, cancel, project);
     return ok ? 0 : 1;

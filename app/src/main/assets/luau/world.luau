@@ -1382,7 +1382,7 @@ local toolOf -- (character) the Tool it holds
 			return
 		end
 		if st.destroyed or not inWorkspace(inst) then
-			if npcs[inst] then
+			if npcs[inst] and npcs[inst].id then
 				CHAR("npc", npcs[inst].id, 0, 0, 0, 0, 0, 0)
 				npcs[inst] = nil
 			end

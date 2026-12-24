@@ -1,0 +1,422 @@
+=== unit Hello, Roblox | Print, parts and your first script
+
+=== lesson lu-print | beginner | Say something
+Every Roblox game runs on scripts written in **Luau**. A script is a list of instructions, and Roblox follows them from top to bottom.
+
+The first instruction to learn is `print`. It writes a message in the Output window.
+
+```luau
+print("Hello!")
+print("Second line")
+```
+
+The text goes inside quotes. Text in quotes is called a **string**.
+
+> In Roblox Studio, open View, then Output, to see what your scripts print. In Codr it shows up under your code.
+
+--- exercise
+Print exactly `Hello, Roblox!`
+starter:
+```luau
+
+```
+solution:
+```luau
+print("Hello, Roblox!")
+```
+output:
+```
+Hello, Roblox!
+```
+hint: print("...") with the message between the quotes. Check the comma and the exclamation mark.
+why: `print` shows whatever is in its brackets. The quotes tell Luau this is text to show, not an instruction to follow.
+
+--- quiz
+? In what order does Luau run these lines?
+* Top to bottom
+- Bottom to top
+- All at the same moment
+! One line after another, starting at the top.
+
+=== lesson lu-first-part | beginner | Make a part
+Scripts can build things. This makes a block and puts it in the world:
+
+```luau 3d
+local part = Instance.new("Part")
+part.Parent = workspace
+```
+
+- `Instance.new("Part")` makes a new part. It exists, but it isn't anywhere yet.
+- `local part =` gives it a name, so the next lines can talk about it.
+- `part.Parent = workspace` puts it in **workspace**, which is the 3D world.
+
+Forgetting the `Parent` line is the most common beginner mistake in Roblox. No parent, nothing to see.
+
+--- exercise
+Make a part and put it in the workspace.
+starter:
+```luau
+local part = Instance.new("Part")
+```
+solution:
+```luau
+local part = Instance.new("Part")
+part.Parent = workspace
+```
+run: 3d
+check:
+```
+check(part.Parent == workspace, "Your part isn't in the workspace yet. Set its Parent.")
+```
+hint: The part needs a parent: `part.Parent = workspace`
+why: `Instance.new` only creates the part. Things show up in the world once their `Parent` is `workspace` (or something that's already inside it).
+
+--- quiz
+? A script runs `Instance.new("Part")` and nothing else. What do you see?
+- A grey block
+* Nothing
+- An error
+! The part exists, but it has no parent, so it isn't in the world.
+
+=== lesson lu-comments | beginner | Notes to yourself
+Anything after two dashes is a **comment**. Luau skips it. Comments are for people.
+
+```luau
+-- this whole line is a note
+print("hi") -- so is this bit at the end
+
+--[[
+	This kind can go on
+	for several lines.
+]]
+```
+
+They're also handy for switching a line off while you test: put `--` in front and it won't run.
+
+--- exercise
+This script prints three lines. Turn the middle one into a comment so it only prints `Ready` and `Go!`
+starter:
+```luau
+print("Ready")
+print("Wait, not yet")
+print("Go!")
+```
+solution:
+```luau
+print("Ready")
+-- print("Wait, not yet")
+print("Go!")
+```
+output:
+```
+Ready
+Go!
+```
+require: Wait, not yet :: Keep the line, but comment it out instead of deleting it.
+hint: Put `--` at the start of the second line.
+
+--- quiz
+? What does `-- print("hi")` do?
+- Prints hi
+- Prints -- hi
+* Nothing
+! The whole line is a comment.
+
+=== lesson lu-variables | beginner | Give things names
+A **variable** is a name for a value. You make one with `local`.
+
+```luau
+local playerName = "Alex"
+local coins = 50
+local alive = true
+print(playerName, coins, alive)
+```
+
+`print` can take several things with commas between them.
+
+You've already used a variable: `part` in `local part = Instance.new("Part")` is one too. Without a name there would be no way to say which part you mean.
+
+--- exercise
+Make a variable called `pet` with the text `Dragon` in it, and a variable called `level` with the number `7`. Then print both on one line.
+starter:
+```luau
+local pet = 
+
+print(pet, level)
+```
+solution:
+```luau
+local pet = "Dragon"
+local level = 7
+print(pet, level)
+```
+check:
+```
+check(pet == "Dragon", 'pet should be the text "Dragon"')
+check(level == 7, "level should be the number 7")
+```
+hint: Text needs quotes, numbers don't.
+why: `local pet = "Dragon"` makes the name `pet` stand for that text from then on.
+
+--- quiz
+? Why does `local pet = Dragon` go wrong?
+* Without quotes, Luau looks for a variable called Dragon
+- Dragons aren't allowed
+- It needs a capital P
+! There's no such variable, so `pet` ends up as `nil`, which means "nothing".
+
+=== lesson lu-change | beginner | Change a variable
+Assign to a variable again to change it. Only write `local` the first time.
+
+```luau
+local coins = 50
+coins = 60
+coins = coins + 10
+print(coins) -- 70
+```
+
+`coins = coins + 10` looks odd as maths, but read it as an instruction: work out `coins + 10`, then store the answer in `coins`.
+
+It's so common that there's a short way:
+
+```luau
+local coins = 50
+coins += 10 -- add
+coins -= 5  -- take away
+coins *= 2  -- times
+coins /= 4  -- divide
+print(coins) -- 27.5
+```
+
+--- exercise
+The player has 100 health. They take 30 damage, then heal 10. Change `health` twice, then print it.
+starter:
+```luau
+local health = 100
+
+print(health)
+```
+solution:
+```luau
+local health = 100
+health -= 30
+health += 10
+print(health)
+```
+output:
+```
+80
+```
+require: health\s*(-=|=\s*health\s*-) :: Take the damage away from `health` in the code, instead of typing the answer.
+hint: `health -= 30`, then a line that adds 10.
+
+--- quiz
+? After `local x = 3` and `x *= 4`, what is `x`?
+- 7
+- 34
+* 12
+! `*=` multiplies and stores the result.
+
+=== lesson lu-properties | beginner | Shape your part
+Everything about a part is a **property** you can set: how big it is, where it is, whether it falls.
+
+```luau 3d
+local part = Instance.new("Part")
+part.Size = Vector3.new(12, 1, 6)
+part.Position = Vector3.new(0, 10, 0)
+part.Anchored = true
+part.Parent = workspace
+```
+
+- `Size` and `Position` need three numbers, so they use a **Vector3**: x, y and z.
+- **y is up.** Position `(0, 10, 0)` is ten studs above the middle of the world.
+- `Anchored = true` freezes the part. Without it, gravity pulls it down.
+
+A stud is Roblox's unit of length. A character is about 5 studs tall.
+
+--- exercise
+Make a platform: a part that's 10 wide, 1 tall and 10 deep, floating at a height of 20, that doesn't fall.
+starter:
+```luau
+local platform = Instance.new("Part")
+platform.Size = Vector3.new(4, 1, 2)
+
+platform.Parent = workspace
+```
+solution:
+```luau
+local platform = Instance.new("Part")
+platform.Size = Vector3.new(10, 1, 10)
+platform.Position = Vector3.new(0, 20, 0)
+platform.Anchored = true
+platform.Parent = workspace
+```
+run: 3d
+check:
+```
+check(platform.Size == Vector3.new(10, 1, 10), "Size should be 10, 1, 10")
+check(platform.Anchored, "It falls! Set Anchored to true.")
+check(math.abs(platform.Position.Y - 20) < 0.1, "Its height (the middle number of Position) should be 20")
+check(platform.Parent == workspace, "Put it in the workspace")
+```
+hint: Position is a Vector3 too: Vector3.new(0, 20, 0)
+
+--- quiz
+? Which number in `Vector3.new(5, 12, 3)` is the height?
+- 5
+* 12
+- 3
+! x, y, z, and y points up.
+
+=== lesson lu-colour | beginner | Colour and material
+Colours are made from red, green and blue, each from 0 to 255:
+
+```luau 3d
+local part = Instance.new("Part")
+part.Position = Vector3.new(0, 5, 0)
+part.Anchored = true
+part.Color = Color3.fromRGB(255, 140, 0)
+part.Material = Enum.Material.Neon
+part.Transparency = 0.3
+part.Parent = workspace
+```
+
+`Material` is picked from a fixed list. Lists like that are called **enums** and always start with `Enum`. Some good ones: `Wood`, `Grass`, `Neon`, `Glass`, `Ice`, `Metal`, `Brick`.
+
+`Transparency` goes from 0 (solid) to 1 (invisible).
+
+> Spelling counts, and so do capitals: `part.Color` works, `part.color` doesn't. Roblox uses the American spelling, Color.
+
+--- exercise
+Make a glowing red lava block: colour 255, 0, 0 and the Neon material. Don't forget to put it in the workspace.
+starter:
+```luau
+local lava = Instance.new("Part")
+lava.Anchored = true
+
+```
+solution:
+```luau
+local lava = Instance.new("Part")
+lava.Anchored = true
+lava.Color = Color3.fromRGB(255, 0, 0)
+lava.Material = Enum.Material.Neon
+lava.Parent = workspace
+```
+run: 3d
+check:
+```
+check(lava.Color == Color3.fromRGB(255, 0, 0), "Color should be 255, 0, 0")
+check(lava.Material == Enum.Material.Neon, "Material should be Enum.Material.Neon")
+check(lava.Parent == workspace, "Put it in the workspace")
+```
+hint: lava.Color = Color3.fromRGB(255, 0, 0)
+
+--- quiz
+? What colour is `Color3.fromRGB(0, 0, 0)`?
+* Black
+- White
+- Invisible
+! No red, no green and no blue leaves black. All three at 255 is white.
+
+=== lesson lu-types | beginner | Kinds of value
+Every value has a **type**. You've met most of them already:
+
+- `string`: text, like `"Alex"`
+- `number`: `50`, `3.5`, `-2`
+- `boolean`: `true` or `false`
+- `nil`: nothing at all
+
+`typeof` tells you what something is. It also knows Roblox's own types.
+
+```luau
+print(typeof("50"))
+print(typeof(50))
+print(typeof(true))
+print(typeof(nil))
+print(typeof(Vector3.new(1, 2, 3)))
+print(typeof(workspace))
+```
+
+`"50"` and `50` are different things. One is text that happens to look like a number.
+
+> There's an older function called `type` as well. It calls everything Roblox made `userdata` or `vector`, so `typeof` is more useful.
+
+--- exercise
+Print the type of `mystery` using `typeof`.
+starter:
+```luau
+local mystery = Color3.new(1, 0, 0)
+```
+solution:
+```luau
+local mystery = Color3.new(1, 0, 0)
+print(typeof(mystery))
+```
+output:
+```
+Color3
+```
+require: typeof\s*\(\s*mystery :: Ask Luau with `typeof(mystery)`.
+hint: typeof goes inside print.
+
+--- quiz
+? What is `typeof("true")`?
+- boolean
+* string
+- nil
+! The quotes make it text.
+
+=== lesson lu-errors-read | beginner | When it goes red
+Everyone's scripts break, all the time. The red text tells you where and why.
+
+```luau error
+local part = Instance.new("Part")
+part.Colour = Color3.new(1, 0, 0)
+```
+
+It says something like `Script:2: Colour is not a valid member of Part`. Read it in two halves:
+
+- `Script:2` means line 2.
+- The rest is the reason: parts have no property called `Colour`.
+
+A few you'll see a lot:
+
+- **attempt to index nil with 'X'**: the thing before the dot doesn't exist.
+- **attempt to call a nil value**: you called a function that doesn't exist. Often a typo, like `prin("hi")`.
+- **Expected 'end'**: you opened something and never closed it.
+
+A script stops at the first error, so nothing after that line runs.
+
+--- exercise
+This script has two mistakes. Run it, read the red text, fix it, and run it again. It should print `Built Tower`.
+starter:
+```luau
+local tower = Instance.new("Part")
+tower.name = "Tower"
+tower.Parent = workspace
+prnt("Built", tower.Name)
+```
+solution:
+```luau
+local tower = Instance.new("Part")
+tower.Name = "Tower"
+tower.Parent = workspace
+print("Built", tower.Name)
+```
+check:
+```
+check(tower.Name == "Tower", 'Its Name should be "Tower"')
+```
+contains:
+```
+Built
+```
+hint: Capital letters matter in property names. And look closely at how print is spelled.
+
+--- quiz
+? The output says `Script:14: attempt to index nil with 'Position'`. Where do you look first?
+* Line 14, at whatever is before `.Position`
+- Line 1
+- The Position property itself
+! The thing in front of `.Position` is nil: it doesn't exist, or you misspelled it.

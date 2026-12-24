@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns content/*.txt course files into app/src/main/assets/courses/*.json.
 
-Course file format (one file per language):
+Course file format (one file per language, or a folder of files read in name order):
 
     @language luau
     @name Luau
@@ -17,11 +17,20 @@ Course file format (one file per language):
     * right option
     ! explanation shown after answering
 
+    === unit Unit title | One line about it          (optional; without units, levels are used)
+
     === lesson some-id | beginner | Lesson title
     Paragraphs. `inline code` and **bold** work.
 
     ```luau
     code block
+    ```
+
+    ```luau 3d
+    an example whose button opens it in the 3D workspace ("play" also joins as a player)
+    ```
+    ```luau error
+    an example that's meant to stop with an error
     ```
 
     > A tip box.
@@ -40,15 +49,22 @@ Course file format (one file per language):
     ```
     hi
     ```
+    run: play          (or 3d; Luau exercises that need a world or a player)
+    check:             (Luau run after the learner's code, sees its locals; use check(condition, "message"))
+    ```
+    check(coins == 5, "coins should be 5")
+    ```
+    check after 2:     (the same, but started two seconds in: for code that never ends. Can't see locals.)
     require: regex :: message shown when the code does not match
     hint: A hint.
 
     --- quiz
     (same question format as placement, without the [level])
 
-Usage: build_content.py [--verify]
+Usage: build_content.py [--verify] [lesson-id-start ...]
   --verify  also runs every exercise solution and checks it passes.
 """
+import concurrent.futures
 import json
 import os
 import re
@@ -177,7 +193,11 @@ def parse_exercise(lines):
     i = 0
     while i < len(lines):
         s = lines[i].strip()
-        key = s.rstrip(":") if s.endswith(":") and s[:-1] in ("starter", "solution", "output", "contains") else None
+        after = re.fullmatch(r"check after ([\d.]+):", s)
+        if after:
+            ex["after"] = float(after.group(1))
+            s = "check:"
+        key = s.rstrip(":") if s.endswith(":") and s[:-1] in ("starter", "solution", "output", "contains", "check") else None
         if key:
             i += 1
             while i < len(lines) and not lines[i].strip():
@@ -185,6 +205,10 @@ def parse_exercise(lines):
             if i >= len(lines) or not lines[i].strip().startswith("```"):
                 raise ParseError(f"{key}: must be followed by a code block")
             _, code, i = take_code(lines, i)
+            if key == "check":
+                if "--" in code:
+                    raise ParseError("no comments in check: it's joined into one line")
+                code = " ".join(l.strip() for l in code.split("\n"))
             ex[key] = code
             continue
         if s.startswith("require:"):
@@ -194,6 +218,10 @@ def parse_exercise(lines):
             rx, msg = body.split("::", 1)
             re.compile(rx.strip())
             ex["require"].append({"re": rx.strip(), "msg": msg.strip()})
+        elif s.startswith("run:"):
+            ex["run"] = s[4:].strip()
+            if ex["run"] not in ("3d", "play"):
+                raise ParseError("run: is 3d or play")
         elif s.startswith("hint:"):
             ex["hint"] = s[5:].strip()
         elif s.startswith("why:"):
@@ -207,14 +235,14 @@ def parse_exercise(lines):
     ex.setdefault("starter", "")
     if not ex["require"]:
         del ex["require"]
-    if "output" not in ex and "contains" not in ex and "require" not in ex:
-        raise ParseError("exercise needs output:, contains: or require:")
+    if not {"output", "contains", "require", "check"} & set(ex):
+        raise ParseError("exercise needs output:, contains:, check: or require:")
     return ex
 
 
 def parse_course(path):
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().split("\n")
+    files = [os.path.join(path, f) for f in sorted(os.listdir(path)) if f.endswith(".txt")] if os.path.isdir(path) else [path]
+    lines = "\n".join(open(f, encoding="utf-8").read() for f in files).split("\n")
     course = {"lessons": [], "placement": []}
     sections = []  # (header, lines)
     cur = None
@@ -234,6 +262,10 @@ def parse_course(path):
         try:
             if header == "placement":
                 course["placement"] = parse_questions(body, True)
+                continue
+            if header.startswith("unit "):
+                title, _, about = header[5:].partition("|")
+                course.setdefault("units", []).append({"title": title.strip(), "about": about.strip()})
                 continue
             m = re.match(r"lesson\s+([\w-]+)\s*\|\s*(\w+)\s*\|\s*(.+)", header)
             if not m:
@@ -256,6 +288,8 @@ def parse_course(path):
                 lesson["quiz"] = parse_questions(parts["quiz"], False)
             if "exercise" not in lesson and "quiz" not in lesson:
                 raise ParseError("lesson needs an exercise or a quiz")
+            if "units" in course:
+                lesson["unit"] = len(course["units"]) - 1
             course["lessons"].append(lesson)
         except ParseError as e:
             raise ParseError(f"{os.path.basename(path)} [{header}]: {e}") from None
@@ -271,15 +305,46 @@ def norm(text):
     return "\n".join(l.rstrip() for l in text.replace("\r", "").strip("\n").split("\n")).strip()
 
 
+HOST = os.environ.get("CODR_LUAU_HOST", "/tmp/codr_luau_host")
+SHIM = os.path.join(ROOT, "app/src/main/assets/luau/shim.luau")
+# the same as checkedCode in LessonScreen.kt
+CHECK = 'local function check(c, m) if not c then print("\\1" .. (m or "")) coroutine.yield() end end '
+
+
+def with_check(code, ex):
+    if "check" in ex and re.search(r"^--== ", code, re.M):  # several scripts: the check is one more
+        return f"{code}\n--== Check\ntask.wait({ex.get('after', 1)}) {CHECK}{ex['check']} print('\\1ok')"
+    if "check" not in ex:
+        return code
+    if "after" in ex:
+        return f"task.delay({ex['after']}, function() {CHECK}{ex['check']} print('\\1ok') end) " + code
+    return f"{code}\ndo {CHECK}{ex['check']} print('\\1ok') end"
+
+
+def run_luau(code, mode, limit):
+    """Runs until it ends, prints the check's mark, or the time is up. Returns (printed, everything, mark)."""
+    with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:
+        f.write(code)
+    p = subprocess.Popen(["timeout", str(limit), HOST, SHIM, f.name] + ([f"--{mode}"] if mode else []), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    printed, everything, mark = [], [], None
+    for line in p.stdout:
+        if "\1" in line:
+            mark = line.split("\1", 1)[1].rstrip("\n")
+            p.kill()
+            break
+        everything.append(line)
+        if not re.match(r"\[(error|warn|info|system|gui)", line):
+            printed.append(line)
+    p.wait()
+    os.unlink(f.name)
+    return "".join(printed), "".join(everything), mark
+
+
 def run_solution(lang, code):
     with tempfile.TemporaryDirectory() as d:
         if lang == "luau":
-            p = os.path.join(d, "s.luau")
-            open(p, "w").write(code)
-            host = os.environ.get("CODR_LUAU_HOST", "/tmp/codr_luau_host")
-            r = subprocess.run([host, os.path.join(ROOT, "app/src/main/assets/luau/shim.luau"), p],
-                               capture_output=True, text=True, timeout=20)
-            return r.stdout
+            return run_luau(code, None, 20)[1]
         if lang == "python":
             p = os.path.join(d, "s.py")
             open(p, "w").write(code)
@@ -309,13 +374,45 @@ def check(ex, code, output):
     return problems
 
 
+def attempt(lang, ex, code):
+    """What the app's Check button would say about this code."""
+    if lang != "luau" or ("check" not in ex and "run" not in ex):
+        return check(ex, code, run_solution(lang, code))
+    printed, everything, mark = run_luau(with_check(code, ex), ex.get("run"), 14 if "check" in ex else 3)
+    probs = check(ex, code, printed)
+    if "check" in ex and mark != "ok":
+        probs.append(mark or "the check never finished:\n" + everything[-600:])
+    return probs
+
+
+def verify_lesson(lang, l):
+    probs = []
+    ex = l.get("exercise")
+    if ex:
+        probs = attempt(lang, ex, ex["solution"])
+        # starter code should not already pass
+        if not probs and ex.get("starter") and ("output" in ex or "check" in ex) and not attempt(lang, ex, ex["starter"]):
+            probs.append("starter code already passes")
+    if lang == "luau":
+        for b in l["body"] + (ex["prompt"] if ex else []):
+            if b["t"] != "code" or b["lang"] not in ("luau", "luau 3d", "luau play", "luau error"):
+                continue
+            mode = b["lang"][5:]
+            _, out, _ = run_luau(b["text"], None if mode in ("", "error") else mode, 2.5)
+            bad = [x for x in out.split("\n") if x.startswith("[error")]
+            if bool(bad) != (mode == "error"):
+                probs.append(f"example: {bad or 'no error'}\n{b['text'][:200]}")
+    return l["id"], probs
+
+
 def main():
+    only = [a for a in sys.argv[1:] if not a.startswith("-")]
     verify = "--verify" in sys.argv
     os.makedirs(OUT, exist_ok=True)
     index = []
     failures = 0
     for name in sorted(os.listdir(SRC)):
-        if not name.endswith(".txt"):
+        if not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
             continue
         course = parse_course(os.path.join(SRC, name))
         lang = course["language"]
@@ -332,20 +429,12 @@ def main():
         counts = {lv: sum(1 for l in course["lessons"] if l["level"] == lv) for lv in LEVELS}
         print(f"{lang:12} {len(course['lessons']):3} lessons {counts} placement={len(course['placement'])}")
         if verify and course["runnable"]:
-            for l in course["lessons"]:
-                ex = l.get("exercise")
-                if not ex:
-                    continue
-                out = run_solution(lang, ex["solution"])
-                probs = check(ex, ex["solution"], out)
-                # starter code should not already pass (unless it's a fix-the-bug with no output)
-                if not probs and ex.get("starter") and "output" in ex:
-                    sout = run_solution(lang, ex["starter"])
-                    if not check(ex, ex["starter"], sout):
-                        probs.append("starter code already passes")
-                if probs:
-                    failures += 1
-                    print(f"  FAIL {l['id']}: " + "\n    ".join(probs))
+            todo = [l for l in course["lessons"] if not only or any(l["id"].startswith(o) for o in only)]
+            with concurrent.futures.ThreadPoolExecutor(6) as pool:
+                for lid, probs in pool.map(lambda l: verify_lesson(lang, l), todo):
+                    if probs:
+                        failures += 1
+                        print(f"  FAIL {lid}: " + "\n    ".join(probs))
     index.sort(key=lambda c: c["order"])
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, indent=1)

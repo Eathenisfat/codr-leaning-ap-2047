@@ -1,0 +1,854 @@
+=== unit The world | Finding, copying and moving things in 3D
+
+=== lesson lu-tree | beginner | The family tree
+Everything in a game sits inside something else. The **Explorer** in Studio shows it as a tree, with `game` at the top and `workspace` holding the 3D world.
+
+Things inside others are **children**. The one they're in is their **parent**.
+
+```luau
+local car = Instance.new("Model")
+car.Name = "Car"
+local wheel = Instance.new("Part")
+wheel.Name = "Wheel"
+wheel.Parent = car
+car.Parent = workspace
+
+print(workspace.Car.Wheel.Parent)
+print(wheel:GetFullName())
+```
+
+`workspace.Car` is quick, but it's an error if there's no Car. When you're not sure, ask:
+
+```luau
+local car = workspace:FindFirstChild("Car")
+if car then
+	print("There it is")
+else
+	print("No car")
+end
+```
+
+--- exercise
+If there's something called `Chest` in the workspace, print `Found`. If not, print `Missing`. It mustn't stop with an error.
+starter:
+```luau
+print(workspace.Chest)
+```
+solution:
+```luau
+if workspace:FindFirstChild("Chest") then
+	print("Found")
+else
+	print("Missing")
+end
+```
+output:
+```
+Missing
+```
+hint: workspace:FindFirstChild("Chest") gives nil when it isn't there.
+
+--- quiz
+? `workspace.Door` and there's no Door. What happens?
+- nil
+* An error
+- It makes one
+! `FindFirstChild` is the one that gives `nil`.
+
+=== lesson lu-finding | beginner | More ways to find things
+```luau
+local house = Instance.new("Model", workspace)
+local room = Instance.new("Folder", house)
+room.Name = "Room"
+local lamp = Instance.new("Part", room)
+lamp.Name = "Lamp"
+Instance.new("PointLight", lamp)
+
+print(house:FindFirstChild("Lamp"))       -- nil: it's not directly inside
+print(house:FindFirstChild("Lamp", true)) -- true means: look all the way down
+print(lamp:FindFirstChildOfClass("PointLight"))
+print(room:FindFirstChildWhichIsA("BasePart"))
+print(lamp:FindFirstAncestorOfClass("Model") == house)
+print(lamp:IsDescendantOf(house))
+```
+
+`OfClass` wants that exact class. `WhichIsA` also accepts relatives: a `Part`, a `WedgePart` and a `MeshPart` all count as `BasePart`.
+
+`WaitForChild` waits until something turns up. You need it in LocalScripts, where the world is still arriving when your script starts:
+
+```luau
+task.delay(0.5, function()
+	local door = Instance.new("Part")
+	door.Name = "Door"
+	door.Parent = workspace
+end)
+local door = workspace:WaitForChild("Door")
+print("Got", door)
+print(workspace:WaitForChild("Unicorn", 0.2)) -- give up after 0.2 seconds
+```
+
+--- exercise
+Somewhere inside `castle` there's a part called `Key`. Find it, however deep it is, and make it bright yellow (255, 255, 0).
+starter:
+```luau
+local castle = Instance.new("Model", workspace)
+local tower = Instance.new("Model", castle)
+local room = Instance.new("Folder", tower)
+Instance.new("Part", room).Name = "Key"
+
+```
+solution:
+```luau
+local castle = Instance.new("Model", workspace)
+local tower = Instance.new("Model", castle)
+local room = Instance.new("Folder", tower)
+Instance.new("Part", room).Name = "Key"
+
+local key = castle:FindFirstChild("Key", true)
+key.Color = Color3.fromRGB(255, 255, 0)
+```
+run: 3d
+check:
+```
+check(room.Key.Color == Color3.fromRGB(255, 255, 0), "The key isn't yellow yet")
+```
+hint: castle:FindFirstChild("Key", true)
+
+--- quiz
+? Which finds a `WedgePart`?
+- FindFirstChildOfClass("BasePart")
+* FindFirstChildWhichIsA("BasePart")
+! `OfClass` needs the exact class.
+
+=== lesson lu-children | beginner | Do it to all of them
+`GetChildren` gives a list of what's directly inside. `GetDescendants` goes all the way down.
+
+```luau 3d
+local town = Instance.new("Folder", workspace)
+for i = 1, 6 do
+	local house = Instance.new("Part", town)
+	house.Anchored = true
+	house.Size = Vector3.new(4, i, 4)
+	house.Position = Vector3.new(i * 6, i / 2, 0)
+end
+
+for _, thing in town:GetChildren() do
+	if thing:IsA("BasePart") then
+		thing.Color = Color3.fromHSV(math.random(), 0.6, 1)
+	end
+end
+```
+
+Check with `IsA` before you touch a property. A folder or a script in there has no `Color`, and one of those would stop the loop with an error.
+
+--- exercise
+Anchor every part inside `building`, including the ones deeper down. Leave everything else alone.
+starter:
+```luau
+local building = Instance.new("Model", workspace)
+Instance.new("Part", building)
+local roof = Instance.new("Folder", building)
+Instance.new("WedgePart", roof)
+Instance.new("Sound", roof)
+Instance.new("Part", roof)
+
+```
+solution:
+```luau
+local building = Instance.new("Model", workspace)
+Instance.new("Part", building)
+local roof = Instance.new("Folder", building)
+Instance.new("WedgePart", roof)
+Instance.new("Sound", roof)
+Instance.new("Part", roof)
+
+for _, thing in building:GetDescendants() do
+	if thing:IsA("BasePart") then
+		thing.Anchored = true
+	end
+end
+```
+run: 3d
+check:
+```
+for _, d in building:GetDescendants() do if d:IsA("BasePart") then check(d.Anchored, `{d:GetFullName()} isn't anchored`) end end
+```
+hint: GetDescendants, and IsA("BasePart") so the Sound is skipped.
+
+--- quiz
+? Why `IsA("BasePart")` instead of `ClassName == "Part"`?
+* Wedges and meshes are BaseParts too
+- It's shorter
+- ClassName doesn't exist
+! `IsA` knows the whole family.
+
+=== lesson lu-clone | beginner | Copy and destroy
+Build something once, then stamp out copies with `Clone`:
+
+```luau 3d
+local coin = Instance.new("Part")
+coin.Name = "Coin"
+coin.Shape = Enum.PartType.Cylinder
+coin.Size = Vector3.new(0.4, 3, 3)
+coin.Color = Color3.fromRGB(255, 200, 0)
+coin.Anchored = true
+
+for i = 1, 10 do
+	local copy = coin:Clone()
+	copy.Position = Vector3.new(i * 5, 3, 0)
+	copy.Parent = workspace
+end
+```
+
+A clone has no parent, so nothing shows until you give it one. In a real game the original waits in **ServerStorage** or **ReplicatedStorage**, where nobody sees it.
+
+`Destroy` removes something for good, along with everything inside it and its events:
+
+```luau
+local part = Instance.new("Part", workspace)
+part:Destroy()
+print(part.Parent)
+print(#workspace:GetChildren())
+```
+
+`Debris` does it later, without making your script wait:
+
+```luau 3d
+local part = Instance.new("Part", workspace)
+part.Position = Vector3.new(0, 20, 0)
+game:GetService("Debris"):AddItem(part, 3)
+```
+
+--- exercise
+Make 5 copies of `tree`, at X = 10, 20, 30, 40 and 50, and then destroy the original.
+starter:
+```luau
+local tree = Instance.new("Part")
+tree.Name = "Tree"
+tree.Anchored = true
+tree.Parent = workspace
+
+```
+solution:
+```luau
+local tree = Instance.new("Part")
+tree.Name = "Tree"
+tree.Anchored = true
+tree.Parent = workspace
+
+for i = 1, 5 do
+	local copy = tree:Clone()
+	copy.Position = Vector3.new(i * 10, 0, 0)
+	copy.Parent = workspace
+end
+tree:Destroy()
+```
+run: 3d
+check:
+```
+local xs = {}
+for _, t in workspace:GetChildren() do if t.Name == "Tree" then table.insert(xs, math.round(t.Position.X)) end end
+check(#xs == 5, `There should be 5 trees. There are {#xs}.`)
+for i = 1, 5 do check(table.find(xs, i * 10), `No tree at X = {i * 10}`) end
+```
+hint: Clone inside a loop, set Position and Parent, and call tree:Destroy() after the loop.
+
+--- quiz
+? You cloned something and nothing appears. Why?
+* The clone has no Parent yet
+- Clone only works once
+- It has to be anchored
+! Just like `Instance.new`.
+
+=== lesson lu-vector3 | beginner | Moving with Vector3
+A `Vector3` is three numbers, and you can do sums with it as a whole:
+
+```luau
+local a = Vector3.new(1, 2, 3)
+print(a + Vector3.new(10, 0, 0))
+print(a * 2)
+print(-a)
+print(a.X, a.Y, a.Z)
+print(Vector3.zero, Vector3.one, Vector3.yAxis)
+```
+
+So moving a part up by 5 is adding:
+
+```luau 3d
+local lift = Instance.new("Part")
+lift.Anchored = true
+lift.Size = Vector3.new(8, 1, 8)
+lift.Position = Vector3.new(0, 1, 0)
+lift.Parent = workspace
+for i = 1, 100 do
+	lift.Position += Vector3.new(0, 0.1, 0)
+	task.wait()
+end
+```
+
+You can't change just one of the numbers. `part.Position.Y = 5` is an error. Make a new Vector3, or add to the old one.
+
+--- exercise
+Move `part` 3 studs up and 7 studs along X, starting from wherever it is now.
+starter:
+```luau
+local part = Instance.new("Part")
+part.Anchored = true
+part.Position = Vector3.new(2, 5, 9)
+part.Parent = workspace
+
+```
+solution:
+```luau
+local part = Instance.new("Part")
+part.Anchored = true
+part.Position = Vector3.new(2, 5, 9)
+part.Parent = workspace
+part.Position += Vector3.new(7, 3, 0)
+```
+run: 3d
+check:
+```
+check((part.Position - Vector3.new(9, 8, 9)).Magnitude < 0.01, `It should end up at 9, 8, 9. It's at {part.Position}.`)
+```
+require: Position\s*(\+=|=\s*part\.Position) :: Add to the old position.
+hint: part.Position += Vector3.new(7, 3, 0)
+
+--- quiz
+? How do you raise a part by 1?
+- part.Position.Y += 1
+* part.Position += Vector3.new(0, 1, 0)
+! You can't change one number of a Vector3.
+
+=== lesson lu-distance | intermediate | Distance and direction
+Take one position away from another and you get the arrow between them. Two things about that arrow come up all the time:
+
+- `.Magnitude` is how long it is: the **distance**.
+- `.Unit` is the same arrow, but 1 long: the **direction**.
+
+```luau
+local player = Vector3.new(0, 0, 0)
+local enemy = Vector3.new(30, 0, 40)
+local arrow = enemy - player
+print(arrow.Magnitude)
+print(arrow.Unit)
+print(player + arrow.Unit * 10) -- ten studs towards the enemy
+```
+
+To go from A to B, it's **B minus A**.
+
+`Lerp` finds a spot part of the way along: 0 is the start, 1 is the end.
+
+```luau
+local a, b = Vector3.new(0, 0, 0), Vector3.new(10, 0, 0)
+print(a:Lerp(b, 0.25))
+```
+
+> Careful: `.Unit` of an arrow with no length is `nan, nan, nan`, and a part sent there disappears. Check the distance first.
+
+--- exercise
+Find the coin nearest to `player` and print its name.
+starter:
+```luau
+local player = Vector3.new(10, 0, 0)
+local coins = {
+	{ name = "Gold", at = Vector3.new(0, 0, 0) },
+	{ name = "Silver", at = Vector3.new(12, 0, 3) },
+	{ name = "Bronze", at = Vector3.new(10, 9, 0) },
+}
+```
+solution:
+```luau
+local player = Vector3.new(10, 0, 0)
+local coins = {
+	{ name = "Gold", at = Vector3.new(0, 0, 0) },
+	{ name = "Silver", at = Vector3.new(12, 0, 3) },
+	{ name = "Bronze", at = Vector3.new(10, 9, 0) },
+}
+local nearest, best = nil, math.huge
+for _, coin in coins do
+	local distance = (coin.at - player).Magnitude
+	if distance < best then
+		nearest, best = coin, distance
+	end
+end
+print(nearest.name)
+```
+output:
+```
+Silver
+```
+require: Magnitude :: Use `.Magnitude` for the distance.
+hint: Start with best = math.huge, so the first coin always beats it.
+
+--- quiz
+? Which is the direction from `a` to `b`?
+- (a - b).Unit
+* (b - a).Unit
+- (a + b).Unit
+! End minus start.
+
+=== lesson lu-dot-cross | intermediate | Is it in front of me?
+`Dot` tells you how much two directions agree. For two arrows of length 1:
+
+- 1: the same way
+- 0: at right angles
+- -1: opposite ways
+
+```luau
+local forward = Vector3.new(0, 0, -1)
+print(forward:Dot(Vector3.new(0, 0, -1)))
+print(forward:Dot(Vector3.new(1, 0, 0)))
+print(forward:Dot(Vector3.new(0, 0, 1)))
+```
+
+That answers "can the guard see me?":
+
+```luau
+local guardAt, guardLooks = Vector3.new(0, 0, 0), Vector3.new(0, 0, -1)
+local function canSee(point)
+	local towards = (point - guardAt).Unit
+	return guardLooks:Dot(towards) > 0.7 -- roughly 45 degrees each side
+end
+print(canSee(Vector3.new(1, 0, -10)), canSee(Vector3.new(0, 0, 10)))
+```
+
+`Cross` gives an arrow at right angles to both. Forward cross up is right:
+
+```luau
+print(Vector3.new(0, 0, -1):Cross(Vector3.new(0, 1, 0)))
+print(Vector3.xAxis:Angle(Vector3.yAxis)) -- the angle between, in radians
+```
+
+--- exercise
+Write `isBehind(position, look, target)`: true when `target` is behind someone standing at `position` and looking along `look`.
+starter:
+```luau
+local function isBehind(position, look, target)
+
+end
+
+print(isBehind(Vector3.zero, Vector3.new(0, 0, -1), Vector3.new(0, 0, 5)))
+```
+solution:
+```luau
+local function isBehind(position, look, target)
+	return look:Dot(target - position) < 0
+end
+
+print(isBehind(Vector3.zero, Vector3.new(0, 0, -1), Vector3.new(0, 0, 5)))
+```
+check:
+```
+local z, f = Vector3.zero, Vector3.new(0, 0, -1)
+check(isBehind(z, f, Vector3.new(3, 0, 5)) == true, "That target is behind")
+check(isBehind(z, f, Vector3.new(3, 0, -5)) == false, "That target is in front")
+check(isBehind(Vector3.new(0, 0, 10), f, Vector3.new(0, 0, 5)) == false, "Remember to take the position away from the target")
+```
+hint: Behind means the Dot is less than 0.
+
+--- quiz
+? The Dot of two directions is 0. What does that mean?
+- They're the same
+* They're at right angles
+- They're opposite
+! Neither towards nor away.
+
+=== lesson lu-cframe | intermediate | CFrame: where and which way
+`Position` says where a part is. A **CFrame** also says which way it's turned.
+
+```luau 3d
+local part = Instance.new("Part")
+part.Size = Vector3.new(2, 2, 8)
+part.Anchored = true
+part.Parent = workspace
+
+part.CFrame = CFrame.new(0, 5, 0) * CFrame.Angles(0, math.rad(45), 0)
+print(part.Position, part.Orientation)
+```
+
+Angles are in radians, so wrap degrees in `math.rad`.
+
+`*` puts one CFrame on top of another: "go there, **then** turn". The order matters. Turn first and "forward" is a different direction:
+
+```luau
+print((CFrame.new(0, 0, -5) * CFrame.Angles(0, math.rad(90), 0)).Position)
+print((CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, 0, -5)).Position)
+```
+
+`CFrame + Vector3` moves in the world's directions, whatever way the part is turned.
+
+--- exercise
+Put `sign` at 0, 8, 0 and turn it 90 degrees around the Y axis.
+starter:
+```luau
+local sign = Instance.new("Part")
+sign.Size = Vector3.new(8, 4, 1)
+sign.Anchored = true
+sign.Parent = workspace
+
+```
+solution:
+```luau
+local sign = Instance.new("Part")
+sign.Size = Vector3.new(8, 4, 1)
+sign.Anchored = true
+sign.Parent = workspace
+sign.CFrame = CFrame.new(0, 8, 0) * CFrame.Angles(0, math.rad(90), 0)
+```
+run: 3d
+check:
+```
+check((sign.Position - Vector3.new(0, 8, 0)).Magnitude < 0.01, "It should be at 0, 8, 0")
+check(math.abs(sign.CFrame.LookVector.X) > 0.99, "It isn't turned 90 degrees around Y. Remember math.rad.")
+```
+hint: CFrame.new(0, 8, 0) * CFrame.Angles(0, math.rad(90), 0)
+
+--- quiz
+? What does `math.rad(180)` give?
+* About 3.14
+- 180
+- 2
+! Half a turn is pi radians.
+
+=== lesson lu-cframe-relative | intermediate | In front of, on top of
+A CFrame knows its own directions: `LookVector` (forward), `RightVector` and `UpVector`. And multiplying by `CFrame.new(x, y, z)` moves in **those** directions. Forward is **negative Z**.
+
+```luau 3d
+local player = Instance.new("Part")
+player.Anchored = true
+player.CFrame = CFrame.new(0, 3, 0) * CFrame.Angles(0, math.rad(30), 0)
+player.Parent = workspace
+
+local shield = Instance.new("Part")
+shield.Anchored = true
+shield.Size = Vector3.new(6, 6, 0.5)
+shield.CFrame = player.CFrame * CFrame.new(0, 0, -4) -- 4 in front, whichever way it faces
+shield.Parent = workspace
+```
+
+`CFrame.lookAt` stands in one place and looks at another:
+
+```luau 3d
+local target = Vector3.new(20, 5, 10)
+local turret = Instance.new("Part")
+turret.Size = Vector3.new(2, 2, 8)
+turret.Anchored = true
+turret.CFrame = CFrame.lookAt(Vector3.new(0, 5, 0), target)
+turret.Parent = workspace
+```
+
+And to find out where something is **from the point of view** of something else, use `ToObjectSpace`:
+
+```luau
+local car = CFrame.new(100, 0, 0) * CFrame.Angles(0, math.rad(90), 0)
+local wheel = car * CFrame.new(3, -1, 4)
+print(car:ToObjectSpace(wheel).Position)
+print(car:PointToObjectSpace(Vector3.new(100, 5, 0)))
+print(car:PointToWorldSpace(Vector3.new(0, 5, 0)))
+```
+
+--- exercise
+Put `hat` exactly 3 studs above `head` in the head's own directions, turned the same way.
+starter:
+```luau
+local head = Instance.new("Part")
+head.Anchored = true
+head.CFrame = CFrame.new(5, 10, 5) * CFrame.Angles(math.rad(90), 0, 0)
+head.Parent = workspace
+local hat = Instance.new("Part")
+hat.Anchored = true
+hat.Parent = workspace
+
+```
+solution:
+```luau
+local head = Instance.new("Part")
+head.Anchored = true
+head.CFrame = CFrame.new(5, 10, 5) * CFrame.Angles(math.rad(90), 0, 0)
+head.Parent = workspace
+local hat = Instance.new("Part")
+hat.Anchored = true
+hat.Parent = workspace
+hat.CFrame = head.CFrame * CFrame.new(0, 3, 0)
+```
+run: 3d
+check:
+```
+local d = head.CFrame:ToObjectSpace(hat.CFrame)
+check((d.Position - Vector3.new(0, 3, 0)).Magnitude < 0.01, "It isn't 3 above the head in the head's own directions. Multiply CFrames.")
+check(d.LookVector.Z < -0.99, "It should be turned the same way as the head")
+```
+hint: head.CFrame * CFrame.new(0, 3, 0)
+
+--- quiz
+? Which is 10 studs in front of `cf`?
+- cf + Vector3.new(0, 0, 10)
+* cf * CFrame.new(0, 0, -10)
+- cf * CFrame.new(10, 0, 0)
+! Forward is -Z.
+
+=== lesson lu-models | intermediate | Move a whole model
+A **Model** is a group of parts. Move it with `PivotTo`, and everything inside keeps its place:
+
+```luau 3d
+local table_ = Instance.new("Model")
+table_.Name = "Table"
+local top = Instance.new("Part", table_)
+top.Anchored = true
+top.Size = Vector3.new(8, 1, 5)
+top.Position = Vector3.new(0, 4, 0)
+for _, x in { -3, 3 } do
+	local leg = Instance.new("Part", table_)
+	leg.Anchored = true
+	leg.Size = Vector3.new(1, 3.5, 4)
+	leg.Position = Vector3.new(x, 1.75, 0)
+end
+table_.PrimaryPart = top
+table_.Parent = workspace
+
+task.wait(1)
+table_:PivotTo(table_:GetPivot() * CFrame.Angles(0, math.rad(90), 0) + Vector3.new(10, 0, 0))
+print(table_:GetExtentsSize())
+```
+
+`PrimaryPart` is the part the model is measured from. Without one, it's the middle.
+
+`ScaleTo(2)` makes a whole model twice as big.
+
+--- exercise
+Move `house` up by 20 studs, whole.
+starter:
+```luau
+local house = Instance.new("Model", workspace)
+for i = 1, 3 do
+	local part = Instance.new("Part", house)
+	part.Anchored = true
+	part.Position = Vector3.new(i * 5, i, 0)
+end
+
+```
+solution:
+```luau
+local house = Instance.new("Model", workspace)
+for i = 1, 3 do
+	local part = Instance.new("Part", house)
+	part.Anchored = true
+	part.Position = Vector3.new(i * 5, i, 0)
+end
+
+house:PivotTo(house:GetPivot() + Vector3.new(0, 20, 0))
+```
+run: 3d
+check:
+```
+for i, p in house:GetChildren() do check((p.Position - Vector3.new(i * 5, i + 20, 0)).Magnitude < 0.05, `Part {i} should be at {i * 5}, {i + 20}, 0`) end
+```
+hint: house:PivotTo(house:GetPivot() + Vector3.new(0, 20, 0))
+
+--- quiz
+? How do you move a model?
+- model.Position = ...
+* model:PivotTo(cframe)
+- Move each part by hand
+! Models have no `Position`.
+
+=== lesson lu-attributes | intermediate | Attributes: your own properties
+You can stick your own values on anything. They show up in Studio's Properties window and get saved with the place.
+
+```luau
+local sword = Instance.new("Part")
+sword:SetAttribute("Damage", 25)
+sword:SetAttribute("Element", "Fire")
+print(sword:GetAttribute("Damage"))
+print(sword:GetAttribute("Price")) -- nil
+for name, value in sword:GetAttributes() do
+	print(name, value)
+end
+
+sword:GetAttributeChangedSignal("Damage"):Connect(function()
+	print("Now it does", sword:GetAttribute("Damage"))
+end)
+sword:SetAttribute("Damage", 40)
+sword:SetAttribute("Element", nil) -- takes it off
+```
+
+It's a good way for builders to change numbers without opening a script: one script reads `Damage` from every weapon.
+
+Attributes can hold numbers, text, true or false, and Roblox values like `Vector3` and `Color3`. They can't hold tables or instances.
+
+--- exercise
+Give each coin an attribute `Value`: 1, 5 and 10. Then print the total by reading the attributes back.
+starter:
+```luau
+local folder = Instance.new("Folder", workspace)
+local total = 0
+for _, value in { 1, 5, 10 } do
+	local coin = Instance.new("Part", folder)
+
+end
+
+for _, coin in folder:GetChildren() do
+
+end
+print(total)
+```
+solution:
+```luau
+local folder = Instance.new("Folder", workspace)
+local total = 0
+for _, value in { 1, 5, 10 } do
+	local coin = Instance.new("Part", folder)
+	coin:SetAttribute("Value", value)
+end
+
+for _, coin in folder:GetChildren() do
+	total += coin:GetAttribute("Value")
+end
+print(total)
+```
+output:
+```
+16
+```
+require: GetAttribute :: Read the values back with `GetAttribute`.
+hint: coin:SetAttribute("Value", value), and later coin:GetAttribute("Value")
+
+--- quiz
+? Which of these can't go in an attribute?
+- "Fire"
+- true
+* { 1, 2, 3 }
+! No tables.
+
+=== lesson lu-tags | intermediate | Tags: one script for all the lava
+Say you have forty lava parts. Forty copies of a script means forty places to fix a bug. Give them all a **tag** instead, and write one script:
+
+```luau 3d
+local CollectionService = game:GetService("CollectionService")
+
+local function setupLava(part)
+	part.Color = Color3.fromRGB(255, 80, 0)
+	part.Material = Enum.Material.Neon
+end
+
+for _, part in CollectionService:GetTagged("Lava") do
+	setupLava(part)
+end
+CollectionService:GetInstanceAddedSignal("Lava"):Connect(setupLava)
+
+for i = 1, 5 do
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.Position = Vector3.new(i * 6, 1, 0)
+	part:AddTag("Lava")
+	part.Parent = workspace
+end
+```
+
+Handle the ones that are there already **and** the ones that come later. That pattern is worth remembering.
+
+`HasTag`, `RemoveTag` and `GetTags` do what they say. In Studio you can set tags in the Properties window.
+
+--- exercise
+Make every part tagged `Bouncy` pink (255, 105, 180). The parts are already there.
+starter:
+```luau
+local CollectionService = game:GetService("CollectionService")
+for i = 1, 4 do
+	local part = Instance.new("Part", workspace)
+	part.Name = "P" .. i
+	if i % 2 == 0 then
+		part:AddTag("Bouncy")
+	end
+end
+
+```
+solution:
+```luau
+local CollectionService = game:GetService("CollectionService")
+for i = 1, 4 do
+	local part = Instance.new("Part", workspace)
+	part.Name = "P" .. i
+	if i % 2 == 0 then
+		part:AddTag("Bouncy")
+	end
+end
+
+for _, part in CollectionService:GetTagged("Bouncy") do
+	part.Color = Color3.fromRGB(255, 105, 180)
+end
+```
+run: 3d
+check:
+```
+local pink = Color3.fromRGB(255, 105, 180)
+check(workspace.P2.Color == pink and workspace.P4.Color == pink, "P2 and P4 are tagged, so they should be pink")
+check(workspace.P1.Color ~= pink and workspace.P3.Color ~= pink, "P1 and P3 aren't tagged. Leave them alone.")
+```
+hint: CollectionService:GetTagged("Bouncy") gives you a list.
+
+--- quiz
+? Why connect `GetInstanceAddedSignal` as well?
+* To catch tagged things that appear later
+- GetTagged doesn't work without it
+- To make it faster
+! Clones made during the game get handled too.
+
+=== lesson lu-enums | intermediate | Enums
+An enum is a fixed list of choices. `Enum.Material.Wood` is one item from the list `Enum.Material`.
+
+```luau
+local m = Enum.Material.Wood
+print(m, m.Name, m.Value)
+print(typeof(m))
+
+for i, item in Enum.PartType:GetEnumItems() do
+	print(i, item.Name)
+end
+print(Enum.Material:FromName("Ice"))
+print(Enum.Material:FromValue(512))
+```
+
+`GetEnumItems` is handy for picking something at random:
+
+```luau 3d
+local all = Enum.Material:GetEnumItems()
+local part = Instance.new("Part")
+part.Anchored = true
+part.Size = Vector3.new(8, 8, 8)
+part.Position = Vector3.new(0, 4, 0)
+part.Parent = workspace
+for i = 1, 10 do
+	pcall(function() -- a few materials only work for terrain
+		part.Material = all[math.random(#all)]
+	end)
+	task.wait(0.3)
+end
+```
+
+Roblox also takes the name as text, `part.Material = "Wood"`, but writing the enum catches typing mistakes sooner.
+
+--- exercise
+Print how many shapes `Enum.PartType` has.
+starter:
+```luau
+
+```
+solution:
+```luau
+print(#Enum.PartType:GetEnumItems())
+```
+output:
+```
+6
+```
+require: GetEnumItems :: Count the list that `GetEnumItems` gives.
+hint: # gives the length of a list.
+
+--- quiz
+? What is `Enum.KeyCode.E.Name`?
+* "E"
+- 101
+- Enum.KeyCode.E
+! `.Name` is text and `.Value` is a number.

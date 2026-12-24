@@ -1,0 +1,51 @@
+package com.codr.app.project
+
+/**
+ * Lesson code can hold several scripts, each under a line such as
+ * `--== LocalScript in StarterGui called Shop`. The runtime (codr_luau.cpp) splits them the same way.
+ */
+object LessonScripts {
+    private val head = Regex("^--== (\\w+)(?: in (\\w+))?(?: called (\\w+))?\\s*$")
+    private val clientOnly = Regex("LocalPlayer|UserInputService|ContextActionService|PlayerGui|RenderStepped")
+
+    class Section(val kind: String, val place: String, val name: String, val source: String)
+
+    fun several(code: String) = code.startsWith("--== ") || "\n--== " in code
+
+    fun split(code: String): List<Section> {
+        if (!several(code)) {
+            // a single script goes where Roblox would need it to be
+            val client = clientOnly.containsMatchIn(code)
+            return listOf(Section(if (client) "LocalScript" else "Script", if (client) "StarterPlayerScripts" else "ServerScriptService", "Main", code))
+        }
+        val out = ArrayList<Section>()
+        var match: MatchResult? = null
+        val body = StringBuilder()
+        fun finish() {
+            val m = match ?: return
+            val (kind, place, name) = m.destructured
+            out += Section(kind, place.ifEmpty {
+                when (kind) { "Script" -> "ServerScriptService"; "ModuleScript" -> "ReplicatedStorage"; else -> "StarterPlayerScripts" }
+            }, name.ifEmpty { if (kind == "Exploiter") "Guest" else kind }, body.toString().trim('\n') + "\n")
+        }
+        for (line in code.lines()) {
+            val m = head.find(line)
+            if (m != null) { finish(); match = m; body.clear() } else body.append(line).append('\n')
+        }
+        finish()
+        return out
+    }
+
+    /** Puts the scripts in a project's tree. */
+    fun place(code: String, roots: MutableList<Node>) {
+        for (s in split(code)) {
+            val node = Node(if (s.kind == "Exploiter") "LocalScript" else s.kind, s.name, source = s.source)
+            if (s.kind == "Exploiter") node.props["Attributes"] = PropValue.Attributes(mapOf("Exploiter" to PropValue.Str(s.name)))
+            val service = if (s.place == "workspace") "Workspace" else s.place
+            val parent = roots.firstOrNull { it.className == service }
+                ?: roots.flatMap { it.children }.firstOrNull { it.className == service }
+                ?: Node(service).also { roots += it }
+            parent.children += node
+        }
+    }
+}

@@ -83,11 +83,15 @@ fun rich(text: String): AnnotatedString {
 }
 
 @Composable
-fun BlockView(block: Block, language: String, onTryCode: ((String) -> Unit)? = null, onExplainCode: ((String) -> Unit)? = null) {
+fun BlockView(block: Block, language: String, onTryCode: ((String) -> Unit)? = null, onExplainCode: ((String) -> Unit)? = null, onOpen: ((String, String) -> Unit)? = null) {
     when (block) {
         is Block.Paragraph -> Text(rich(block.text), style = MaterialTheme.typography.bodyLarge)
         is Block.Heading -> Text(block.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
-        is Block.Code -> CodeBlock(block.code, block.lang.ifBlank { language }, onTryCode, onExplainCode)
+        is Block.Code -> CodeBlock(
+            block.code, block.lang.ifBlank { language },
+            if (block.open != null && onOpen != null) ({ onOpen(it, block.open) }) else onTryCode, onExplainCode,
+            tryLabel = if (block.open == null || onOpen == null) "Try it" else if (block.open == "play") "Play it" else "Run in 3D",
+        )
         is Block.Tip -> TipBox(block.text)
         is Block.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             block.items.forEachIndexed { i, item ->
@@ -125,7 +129,7 @@ fun TipBox(text: String) {
 }
 
 @Composable
-fun CodeBlock(code: String, language: String, onTry: ((String) -> Unit)? = null, onExplain: ((String) -> Unit)? = null) {
+fun CodeBlock(code: String, language: String, onTry: ((String) -> Unit)? = null, onExplain: ((String) -> Unit)? = null, tryLabel: String = "Try it") {
     val c = extra
     val highlighted = remember(code, language, c) { highlight(code, language, c) }
     Column(
@@ -154,7 +158,7 @@ fun CodeBlock(code: String, language: String, onTry: ((String) -> Unit)? = null,
                     modifier = Modifier.clickable { onExplain(code) }.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
                 if (onTry != null) Text(
-                    "Try it",
+                    tryLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.clickable { onTry(code) }.padding(horizontal = 14.dp, vertical = 8.dp),

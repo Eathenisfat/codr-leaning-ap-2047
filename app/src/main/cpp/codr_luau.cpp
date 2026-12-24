@@ -1,3 +1,4 @@
+#include <sstream>
 #include "codr_luau.h"
 
 #include "lua.h"
@@ -242,6 +243,55 @@ bool loadChunk(lua_State* L, const std::string& src, const char* chunkname, int 
     return status == 0;
 }
 
+// A lesson can hold several scripts, each under a line such as
+//   --== LocalScript in StarterGui called Shop
+// They're handed over as __scripts. "--== Check" becomes the main script. Lines keep their numbers.
+bool splitScripts(lua_State* L, const std::string& source, std::string& main) {
+    if (source.compare(0, 5, "--== ") != 0 && source.find("\n--== ") == std::string::npos) return false;
+    main.clear();
+    lua_newtable(L);
+    int count = 0, line = 0;
+    std::string head, body;
+    auto finish = [&] {
+        if (head.empty()) return;
+        std::istringstream words(head);
+        std::string cls, word, place, name;
+        words >> cls;
+        while (words >> word) {
+            if (word == "in") words >> place;
+            else if (word == "called") words >> name;
+        }
+        if (cls == "Check") {
+            main = body;
+            return;
+        }
+        if (place.empty()) place = cls == "Script" ? "ServerScriptService" : cls == "ModuleScript" ? "ReplicatedStorage" : "StarterPlayerScripts";
+        lua_createtable(L, 4, 0);
+        int i = 0;
+        for (const std::string* s : {&cls, &place, &name, &body}) {
+            lua_pushlstring(L, s->data(), s->size());
+            lua_rawseti(L, -2, ++i);
+        }
+        lua_rawseti(L, -2, ++count);
+    };
+    std::istringstream in(source);
+    std::string text;
+    while (std::getline(in, text)) {
+        line++;
+        if (text.compare(0, 5, "--== ") == 0) {
+            finish();
+            head = text.substr(5);
+            body = std::string(line, '\n');
+        } else {
+            body += text;
+            body += '\n';
+        }
+    }
+    finish();
+    lua_setglobal(L, "__scripts");
+    return true;
+}
+
 } // namespace
 
 bool runScript(Host& host, const std::string& shimSource, const std::string& userSource,
@@ -278,6 +328,9 @@ bool runScript(Host& host, const std::string& shimSource, const std::string& use
     reg(L, "__store", n_store);
     reg(L, "__hasproject", n_hasproject);
 
+    std::string mainScript;
+    const std::string& user = splitScripts(L, userSource, mainScript) ? mainScript : userSource;
+
     // The shim defines globals (print, task, Instance, Vector3...) and __codr_run.
     if (!loadChunk(L, shimSource, "=CodrRuntime", 1) || lua_pcall(L, 0, 0, 0) != 0) {
         host.out(OUT_ERROR, std::string("Internal error in runtime: ") + lua_tostring(L, -1));
@@ -301,7 +354,7 @@ bool runScript(Host& host, const std::string& shimSource, const std::string& use
     luaL_sandboxthread(T);
 
     bool ok = true;
-    if (!loadChunk(T, userSource, "=Script", 0)) {
+    if (!loadChunk(T, user, "=Script", 0)) {
         host.out(OUT_ERROR, lua_tostring(T, -1));
         ok = false;
     } else {

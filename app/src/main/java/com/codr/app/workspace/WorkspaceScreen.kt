@@ -224,6 +224,33 @@ fun WorkspaceScreen(state: AppState, projectId: String?, initialCode: String?, s
 fun loadExample(context: android.content.Context, file: String) =
     context.assets.open("luau/examples/$file.luau").bufferedReader().use { it.readText() }
 
+/** Runs a lesson's exercise in a world nobody sees, for at most fifteen seconds. */
+suspend fun runExercise(runner: com.codr.app.run.LuauRunner, state: AppState, code: String, how: String?, sink: (com.codr.app.run.OutKind, String) -> Unit): Boolean {
+    val scene = Scene()
+    val store = HashMap<String, String>()
+    val host = object : com.codr.app.run.LuauHost(sink) {
+        override fun onPartUpdate(id: Int, fields: DoubleArray) = scene.update(id, fields)
+        override fun onPartRemove(id: Int) = scene.remove(id)
+        override fun partTransform(id: Int) = scene.transform(id)
+        override fun worldCommand(cmd: String, args: DoubleArray) = scene.command(cmd, args)
+        override fun store(op: String, name: String, key: String, value: String): String {
+            val k = "$name\n$key"
+            when (op) { "get" -> return store[k] ?: ""; "set" -> store[k] = value; "remove" -> store.remove(k) }
+            return ""
+        }
+    }
+    val mode = when (how) { "play" -> LuauNative.MODE_PLAY; "3d" -> LuauNative.MODE_3D; else -> LuauNative.MODE_TEXT }
+    return kotlinx.coroutines.coroutineScope {
+        val limit = launch { kotlinx.coroutines.delay(15000); runner.stop() }
+        try {
+            runner.runWithHost(code, host, mode)
+        } finally {
+            limit.cancel()
+            scene.close()
+        }
+    }
+}
+
 @Composable
 private fun ProjectWorkspace(state: AppState, project: Project, start: String?) {
     val context = LocalContext.current

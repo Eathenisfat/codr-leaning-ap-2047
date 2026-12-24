@@ -1,0 +1,571 @@
+=== unit Functions | Teach Luau new instructions
+
+=== lesson lu-function | beginner | Make a function
+A **function** is a piece of code with a name. Writing it doesn't run it. **Calling** it, with brackets, does.
+
+```luau
+local function greet()
+	print("Hello!")
+	print("Good luck")
+end
+
+greet()
+greet()
+```
+
+Anything you'd otherwise copy and paste belongs in a function. When something has to change, you change it in one place.
+
+You've been calling functions all along: `print` is one.
+
+--- exercise
+Make a function `cheer` that prints `Hooray!`, and call it three times.
+starter:
+```luau
+
+```
+solution:
+```luau
+local function cheer()
+	print("Hooray!")
+end
+
+cheer()
+cheer()
+cheer()
+```
+output:
+```
+Hooray!
+Hooray!
+Hooray!
+```
+require: function\s+cheer :: Name the function `cheer`.
+hint: local function cheer() ... end, and then cheer() on its own line.
+
+--- quiz
+? What does writing `local function boom() print("Boom") end` print on its own?
+- Boom
+* Nothing
+! It only teaches Luau what `boom` means. `boom()` does it.
+
+=== lesson lu-params | beginner | Give it something to work with
+Names in the brackets are **parameters**. They're filled in by whoever calls the function.
+
+```luau 3d
+local function makeBlock(x, height, color)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.Size = Vector3.new(4, height, 4)
+	part.Position = Vector3.new(x, height / 2, 0)
+	part.Color = color
+	part.Parent = workspace
+end
+
+makeBlock(0, 4, Color3.new(1, 0, 0))
+makeBlock(5, 8, Color3.new(0, 1, 0))
+makeBlock(10, 12, Color3.new(0, 0, 1))
+```
+
+The order matters: the first value goes to `x`, the second to `height`. If you leave one out, it's `nil`. That's a good place for a default:
+
+```luau
+local function heal(amount)
+	amount = amount or 10
+	print("Healed", amount)
+end
+heal(25)
+heal()
+```
+
+--- exercise
+Write `announce(name, coins)`, which prints a line like `Sam found 5 coins`. The calls are already there.
+starter:
+```luau
+
+
+announce("Sam", 5)
+announce("Kim", 12)
+```
+solution:
+```luau
+local function announce(name, coins)
+	print(`{name} found {coins} coins`)
+end
+
+announce("Sam", 5)
+announce("Kim", 12)
+```
+output:
+```
+Sam found 5 coins
+Kim found 12 coins
+```
+hint: local function announce(name, coins), then print with backticks.
+
+--- quiz
+? With `local function f(a, b)`, what is `b` in `f(1)`?
+- 1
+- 0
+* nil
+! Missing values are `nil`.
+
+=== lesson lu-return | beginner | Get an answer back
+`return` hands a value back to whoever called:
+
+```luau
+local function area(width, depth)
+	return width * depth
+end
+
+local floor = area(10, 20)
+print(floor)
+print(area(2, 3) + area(4, 5))
+```
+
+A function stops at `return`. That's handy for getting awkward cases out of the way first:
+
+```luau
+local function damage(health, amount)
+	if amount < 0 then
+		return health -- no healing by cheating
+	end
+	return math.max(health - amount, 0)
+end
+print(damage(100, 30), damage(20, 50), damage(20, -5))
+```
+
+`print` and `return` aren't the same. `print` shows something to you. `return` gives something to the script.
+
+--- exercise
+Write `xpFor(level)`: the XP needed for a level is the level squared times 100. So level 1 needs 100, and level 3 needs 900.
+starter:
+```luau
+local function xpFor(level)
+
+end
+
+print(xpFor(1), xpFor(3))
+```
+solution:
+```luau
+local function xpFor(level)
+	return level ^ 2 * 100
+end
+
+print(xpFor(1), xpFor(3))
+```
+check:
+```
+check(xpFor(1) ~= nil, "xpFor doesn't give anything back. Did you forget return?")
+check(xpFor(1) == 100, "xpFor(1) should be 100")
+check(xpFor(7) == 4900, "xpFor(7) should be 4900")
+```
+hint: return level * level * 100
+
+--- quiz
+? What does a function give back if it has no `return`?
+- 0
+* Nothing, so you get nil
+- The last thing it worked out
+! You have to say `return`.
+
+=== lesson lu-multi-return | beginner | More than one answer
+A function can return several values. Catch them with several names:
+
+```luau
+local function timeLeft(seconds)
+	return seconds // 60, seconds % 60
+end
+
+local minutes, seconds = timeLeft(135)
+print(minutes, seconds)
+```
+
+Only want the second one? The usual name for "don't care" is `_`:
+
+```luau
+local position, found = ("hello world"):find("world")
+local _, last = ("hello world"):find("world")
+print(position, found, last)
+```
+
+The same trick swaps two variables without a third:
+
+```luau
+local a, b = 1, 2
+a, b = b, a
+print(a, b)
+```
+
+--- exercise
+Write `minMax(a, b)`, which returns the smaller one first and then the bigger one.
+starter:
+```luau
+local function minMax(a, b)
+
+end
+
+print(minMax(8, 3))
+```
+solution:
+```luau
+local function minMax(a, b)
+	if a < b then
+		return a, b
+	end
+	return b, a
+end
+
+print(minMax(8, 3))
+```
+check:
+```
+local x, y = minMax(8, 3)
+check(x == 3 and y == 8, "minMax(8, 3) should give 3, 8")
+x, y = minMax(1, 9)
+check(x == 1 and y == 9, "minMax(1, 9) should give 1, 9")
+```
+hint: return a, b when a is smaller, otherwise return b, a
+
+--- quiz
+? `local x = timeLeft(135)`, where `timeLeft` returns 2 and 15. What is `x`?
+* 2
+- 15
+- Both
+! One name catches the first value. The rest are dropped.
+
+=== lesson lu-scope | beginner | Where a name lives
+A `local` variable only exists inside the block it was made in: a function, a loop, an `if`.
+
+```luau
+local score = 10
+if score > 5 then
+	local bonus = 100
+	print(score, bonus)
+end
+print(bonus) -- nil: it was only there inside the if
+```
+
+So if you need something after the block, make it **before** the block:
+
+```luau
+local message
+if 3 > 2 then
+	message = "yes"
+end
+print(message)
+```
+
+Making a second variable with the same name hides the first one for a while. This is called shadowing, and it's a common bug:
+
+```luau
+local coins = 0
+if true then
+	local coins = 50 -- a different variable!
+end
+print(coins) -- still 0
+```
+
+Leave out `local` and the variable is global: visible to the whole script, slower, and easy to change by accident. Always write `local`.
+
+--- exercise
+This should print 50, but it prints 0. Fix it by deleting one word.
+starter:
+```luau
+local coins = 0
+local function reward()
+	local coins = coins + 50
+end
+reward()
+print(coins)
+```
+solution:
+```luau
+local coins = 0
+local function reward()
+	coins = coins + 50
+end
+reward()
+print(coins)
+```
+output:
+```
+50
+```
+require: reward\(\) :: Keep the function.
+hint: One of the two `local`s makes a second variable.
+
+--- quiz
+? A variable is made with `local` inside a loop. Can you use it after the loop?
+- Yes
+* No
+! It's gone when that turn of the loop ends.
+
+=== lesson lu-func-values | intermediate | Functions are values
+A function can go in a variable, into a table, or be handed to another function, just like a number.
+
+```luau
+local function twice(action)
+	action()
+	action()
+end
+
+twice(function()
+	print("Knock")
+end)
+```
+
+`function() ... end` without a name makes one on the spot. You'll use this constantly for events: "when this is touched, run this".
+
+Notice the difference: `twice(knock)` hands over the function itself. `twice(knock())` runs it first and hands over whatever it returned.
+
+```luau
+local function add(a, b) return a + b end
+local function times(a, b) return a * b end
+local moves = { plus = add, x = times }
+print(moves.plus(2, 3), moves.x(2, 3))
+```
+
+--- exercise
+Write `applyTo(value, change)`, which calls the function `change` with `value` and returns the result.
+starter:
+```luau
+local function applyTo(value, change)
+
+end
+
+print(applyTo(5, function(n)
+	return n * 10
+end))
+```
+solution:
+```luau
+local function applyTo(value, change)
+	return change(value)
+end
+
+print(applyTo(5, function(n)
+	return n * 10
+end))
+```
+check:
+```
+check(applyTo(5, function(n) return n * 10 end) == 50, "It should give back 50")
+check(applyTo("a", function(s) return s .. "b" end) == "ab", "It should work with any function")
+```
+hint: Call it like any function: change(value). And return what comes back.
+
+--- quiz
+? Which one runs `boom` later, when the part is touched?
+* part.Touched:Connect(boom)
+- part.Touched:Connect(boom())
+! With brackets, you'd run it now and connect its result.
+
+=== lesson lu-closures | intermediate | Functions that remember
+A function made inside another one can keep using its variables, even after the outer one has finished. That's a **closure**.
+
+```luau
+local function makeCounter()
+	local count = 0
+	return function()
+		count += 1
+		return count
+	end
+end
+
+local red = makeCounter()
+local blue = makeCounter()
+print(red(), red(), red()) -- 1 2 3
+print(blue())              -- 1: it has its own count
+```
+
+Nothing outside can touch `count`. Only that function can.
+
+It matters in loops too. Each turn gets its own `i`, so each button remembers its own number:
+
+```luau
+local buttons = {}
+for i = 1, 3 do
+	buttons[i] = function()
+		print("Button", i)
+	end
+end
+buttons[2]()
+```
+
+--- exercise
+Write `makeCooldown(limit)`. It returns a function that gives `true` the first `limit` times you call it, and `false` after that.
+starter:
+```luau
+local function makeCooldown(limit)
+
+end
+
+local try = makeCooldown(2)
+print(try(), try(), try())
+```
+solution:
+```luau
+local function makeCooldown(limit)
+	local used = 0
+	return function()
+		used += 1
+		return used <= limit
+	end
+end
+
+local try = makeCooldown(2)
+print(try(), try(), try())
+```
+check:
+```
+local a, b = makeCooldown(2), makeCooldown(1)
+check(a() == true and a() == true, "The first two calls should give true")
+check(a() == false, "The third call should give false")
+check(b() == true, "Each one needs its own count, so make the variable inside makeCooldown")
+```
+hint: Make a local variable inside makeCooldown, then return a function that adds 1 to it.
+
+--- quiz
+? In the counter example, why does `blue()` give 1 after `red()` reached 3?
+* Each call to makeCounter makes a new `count`
+- blue resets red
+- Luau clears variables
+! Two calls, two separate variables.
+
+=== lesson lu-varargs | intermediate | Any number of values
+`...` in a function's brackets accepts however many values it's given:
+
+```luau
+local function sum(...)
+	local total = 0
+	for _, n in { ... } do
+		total += n
+	end
+	return total
+end
+print(sum(1, 2, 3), sum(10, 20))
+```
+
+`{ ... }` puts them all in a list. `select` works on them directly:
+
+```luau
+local function info(...)
+	print(select("#", ...), "values") -- how many, counting nils
+	print(select(2, ...))             -- from the second one on
+	print((select(-1, ...)))          -- the last one
+end
+info("a", nil, "c")
+```
+
+`table.pack` is `{ ... }` plus a count in `n`, and `table.unpack` goes the other way, from a list to separate values:
+
+```luau
+local t = table.pack("a", nil, "c")
+print(t.n)
+print(math.max(table.unpack({ 4, 9, 2 })))
+```
+
+--- exercise
+Write `log(tag, ...)`, which prints the tag in square brackets and then everything else. `log("Shop", "sold", 3)` prints `[Shop] sold 3`.
+starter:
+```luau
+local function log(tag, ...)
+
+end
+
+log("Shop", "sold", 3)
+log("Round", "started")
+```
+solution:
+```luau
+local function log(tag, ...)
+	print(`[{tag}]`, ...)
+end
+
+log("Shop", "sold", 3)
+log("Round", "started")
+```
+output:
+```
+[Shop] sold 3
+[Round] started
+```
+hint: You can pass ... straight on: print(something, ...)
+
+--- quiz
+? What does `select("#", nil, nil)` give?
+- 0
+* 2
+- nil
+! It counts every value, even `nil`.
+
+=== lesson lu-recursion | intermediate | Functions that call themselves
+A function can call itself. It needs a case where it stops, or it goes on until Luau gives up with a "stack overflow".
+
+```luau
+local function countdown(n)
+	if n == 0 then
+		print("Lift-off!")
+		return
+	end
+	print(n)
+	countdown(n - 1)
+end
+countdown(3)
+```
+
+Loops are better for counting. This shines for things inside things inside things, like the folders in a game:
+
+```luau
+local function show(instance, indent)
+	print(indent .. instance.Name)
+	for _, child in instance:GetChildren() do
+		show(child, indent .. "  ")
+	end
+end
+
+local car = Instance.new("Model")
+car.Name = "Car"
+local body = Instance.new("Part", car)
+body.Name = "Body"
+Instance.new("Fire", body)
+Instance.new("Seat", car)
+show(car, "")
+```
+
+--- exercise
+Write `factorial(n)`: 5 factorial is 5 x 4 x 3 x 2 x 1. For 1 or less it's 1. Make it call itself.
+starter:
+```luau
+local function factorial(n)
+
+end
+
+print(factorial(5))
+```
+solution:
+```luau
+local function factorial(n)
+	if n <= 1 then
+		return 1
+	end
+	return n * factorial(n - 1)
+end
+
+print(factorial(5))
+```
+check:
+```
+check(factorial(5) == 120, "factorial(5) should be 120")
+check(factorial(1) == 1 and factorial(0) == 1, "factorial(1) and factorial(0) should both be 1")
+```
+require: \*\s*factorial\(|factorial\([^)]*\)\s*\* :: Let `factorial` call itself.
+hint: factorial(5) is 5 * factorial(4).
+
+--- quiz
+? What happens if a recursive function has no stopping case?
+- It returns nil
+* An error: stack overflow
+- It stops by itself after 100
+! It keeps calling until the memory for calls runs out.

@@ -1,0 +1,109 @@
+@language luau
+@name Luau
+@order 1
+@runnable yes
+@blurb Roblox's own language, and everything you need to build a game with it
+
+=== placement
+? [beginner] What does this print?
+```luau
+local coins = 10
+coins = coins + 5
+print(coins)
+```
+- 10
+* 15
+- coins
+- 105
+! `coins` starts at 10 and 5 is added to it.
+
+? [beginner] Which line makes a comment in Luau?
+- // like this
+- # like this
+* -- like this
+- /* like this
+! Luau comments start with two dashes.
+
+? [beginner] What is the value of `#{"a", "b", "c"}`?
+- 0
+- 2
+* 3
+- "abc"
+! `#` gives the length of a list.
+
+? [beginner] Which of these makes a new part appear in the game?
+- Part.new(workspace)
+* local p = Instance.new("Part") and then p.Parent = workspace
+- workspace:Part()
+- print("Part")
+! `Instance.new` makes the part, and setting its `Parent` puts it in the world.
+
+? [intermediate] How do you run code whenever a part is touched?
+- part.Touched = function(hit) end
+* part.Touched:Connect(function(hit) end)
+- part:Touched(function(hit) end)
+- on part.Touched do end
+! Events are connected with `:Connect`.
+
+? [intermediate] What does `task.wait(2)` do?
+- Stops the whole game for 2 seconds
+* Pauses this thread for about 2 seconds
+- Waits for 2 frames
+- Waits until 2 parts exist
+! Only the current thread pauses. The rest of the game keeps running.
+
+? [intermediate] What does this print?
+```luau
+local a = { 1, 2 }
+local b = a
+b[1] = 9
+print(a[1])
+```
+- 1
+* 9
+- nil
+- An error
+! `b = a` doesn't copy a table. Both names point at the same one.
+
+? [intermediate] What is `part.CFrame * CFrame.new(0, 0, -5)`?
+* A spot 5 studs in front of the part, whichever way it faces
+- A spot 5 studs to the north of the part
+- The part, made 5 studs smaller
+- An error
+! Multiplying CFrames moves in the part's own directions, and forward is -Z.
+
+? [advanced] What does this print?
+```luau
+local Dog = {}
+Dog.__index = Dog
+function Dog.new(name) return setmetatable({name = name}, Dog) end
+function Dog:speak() return self.name .. " says woof" end
+print(Dog.new("Rex"):speak())
+```
+* Rex says woof
+- Dog says woof
+- nil says woof
+- An error
+! `__index` makes the object look up `speak` on `Dog`, and `self` is the object.
+
+? [advanced] What does `pcall` return when the function errors?
+- Only the error message
+- nil
+* false, followed by the error message
+- It throws the error again
+! `pcall` catches errors and returns `false, message` instead of stopping the script.
+
+? [advanced] A LocalScript fires `BuySword:FireServer(price)`. What should the server do with `price`?
+- Take that many coins from the player
+* Ignore it and look the price up itself
+- Check that it's a number, then use it
+- Send it back to the client
+! A cheater can send any number, including 0. The server decides prices.
+
+? [advanced] Why save with `UpdateAsync` instead of `SetAsync`?
+- It's faster
+- It can't fail
+* It works from the value that's saved now, so two servers can't overwrite each other blindly
+- It saves for free
+! The function you give it gets the current value and returns the new one.
+

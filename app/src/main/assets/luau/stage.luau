@@ -634,3 +634,61 @@
 		sendCamera()
 	end)
 end)()
+
+-- Library functions that only Roblox adds
+do
+	local d = table.clone(debug)
+	local category = "Script"
+	function d.profilebegin(label) assert(type(label) == "string", "missing argument #1 to 'profilebegin' (string expected)") end
+	function d.profileend() end
+	function d.getmemorycategory() return category end
+	function d.setmemorycategory(name) local old = category category = tostring(name) return old end
+	function d.resetmemorycategory() category = "Script" end
+	debug = table.freeze(d)
+
+	local b = table.clone(buffer)
+	for _, n in { 2, 3 } do
+		if not b["readvectorf32x" .. n] then
+			b["readvectorf32x" .. n] = function(buf, at)
+				return Vector3.new(buffer.readf32(buf, at), buffer.readf32(buf, at + 4), if n == 3 then buffer.readf32(buf, at + 8) else 0)
+			end
+			b["writevectorf32x" .. n] = function(buf, at, v)
+				buffer.writef32(buf, at, v.X)
+				buffer.writef32(buf, at + 4, v.Y)
+				if n == 3 then buffer.writef32(buf, at + 8, v.Z) end
+			end
+		end
+	end
+	buffer = table.freeze(b)
+
+	local u = table.clone(utf8)
+	-- Codes that belong to the symbol before them: accents, joiners, variation selectors, skin tones
+	local function extends(c)
+		return (c >= 0x300 and c <= 0x36F) or (c >= 0x1AB0 and c <= 0x1AFF) or (c >= 0x20D0 and c <= 0x20FF)
+			or (c >= 0xFE00 and c <= 0xFE0F) or (c >= 0xFE20 and c <= 0xFE2F) or c == 0x200D
+			or (c >= 0x1F3FB and c <= 0x1F3FF) or (c >= 0xE0020 and c <= 0xE007F)
+	end
+	function u.graphemes(s, i, j)
+		local spans, before, flags = {}, nil, 0
+		for at, c in utf8.codes(s) do
+			if at >= (i or 1) and at <= (j or #s) then
+				local size = #utf8.char(c)
+				local flag = c >= 0x1F1E6 and c <= 0x1F1FF
+				flags = if flag then flags + 1 else 0
+				if #spans > 0 and (extends(c) or before == 0x200D or (flag and flags % 2 == 0) or (before == 13 and c == 10)) then
+					spans[#spans][2] = at + size - 1
+				else
+					table.insert(spans, { at, at + size - 1 })
+				end
+				before = c
+			end
+		end
+		local n = 0
+		return function()
+			n += 1
+			if spans[n] then return spans[n][1], spans[n][2] end
+			return nil
+		end
+	end
+	utf8 = table.freeze(u)
+end

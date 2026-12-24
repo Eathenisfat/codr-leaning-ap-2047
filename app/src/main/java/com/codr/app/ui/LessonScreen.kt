@@ -65,6 +65,16 @@ fun checkExercise(ex: Exercise, code: String, printed: String, ranOk: Boolean): 
     return CheckResult(problems.isEmpty(), problems)
 }
 
+private const val CHECK = "local function check(c, m) if not c then print('\\1' .. (m or '')) coroutine.yield() end end "
+
+/** The learner's code with the exercise's check attached, on lines that don't move theirs. Same as tools/build_content.py. */
+fun checkedCode(ex: Exercise, code: String): String = when {
+    ex.check == null -> code
+    com.codr.app.project.LessonScripts.several(code) -> "$code\n--== Check\ntask.wait(${ex.after ?: 1}) $CHECK${ex.check} print('\\1ok')"
+    ex.after != null -> "task.delay(${ex.after}, function() $CHECK${ex.check} print('\\1ok') end) $code"
+    else -> "$code\ndo $CHECK${ex.check} print('\\1ok') end"
+}
+
 @Composable
 fun LessonScreen(state: AppState, language: String, lessonId: String) {
     val course = state.courses.course(language)
@@ -98,7 +108,7 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill(lesson.level.label, extra.muted)
+                Pill(if (lesson.unit >= 0) course.units[lesson.unit].title else lesson.level.label, extra.muted)
                 if (alreadyDone) {
                     Spacer(Modifier.width(8.dp))
                     Pill("done", extra.success)
@@ -109,7 +119,7 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
             val tryCode: ((String) -> Unit)? = if (canRun) { code -> state.go(Screen.Playground(language, code)) } else null
             for (block in lesson.body) BlockView(block, language, tryCode, onExplainCode = { c ->
                 explaining = ExplainRequest.Code(c, language, lesson.title)
-            })
+            }, onOpen = { code, how -> state.go(Screen.Workspace(code = code, start = if (how == "play") "play" else "run", title = lesson.title)) })
 
             lesson.exercise?.let { ex ->
                 Spacer(Modifier.height(8.dp))
@@ -216,9 +226,19 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
         if (runner == null || running) return
         running = true
         output.clear()
+        var mark: String? = null
         scope.launch {
             val ok = try {
-                runner.run(code.text, "") { kind, text -> output.add(kind, text) }
+                val sink = { kind: com.codr.app.run.OutKind, text: String ->
+                    // the check says it's done with a line starting \u0001; nothing after that matters
+                    if (mark == null) {
+                        if (text.startsWith('\u0001')) { mark = text.drop(1).trim(); runner.stop() } else output.add(kind, text)
+                    }
+                }
+                val whole = if (check) checkedCode(ex, code.text) else code.text
+                if (runner is com.codr.app.run.LuauRunner && (ex.run != null || check && ex.check != null)) {
+                    com.codr.app.workspace.runExercise(runner, state, whole, ex.run, sink) || mark != null
+                } else runner.run(whole, "", sink)
             } catch (e: Throwable) {
                 output.add(com.codr.app.run.OutKind.ERROR, (e.message ?: e.toString()) + "\n")
                 false
@@ -226,7 +246,10 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
             output.finish()
             running = false
             if (check) {
-                val r = checkExercise(ex, code.text, output.printed(), ok)
+                var r = checkExercise(ex, code.text, output.printed(), ok)
+                if (ex.check != null && ok && mark != "ok") {
+                    r = CheckResult(false, r.problems + (mark ?: "Your code didn't get to the end, so it couldn't be checked. Is something waiting for ever?"))
+                }
                 result = r
                 if (r.passed) {
                     onPass()
@@ -247,6 +270,9 @@ private fun ExerciseView(state: AppState, language: String, lessonId: String, ex
         )
         ChunkyButton(text = "Check", onClick = { run(true) }, enabled = !running, modifier = Modifier.width(120.dp), height = 46.dp, color = extra.success)
         Spacer(Modifier.weight(1f))
+        if (ex.run != null) TextButton(onClick = {
+            state.go(Screen.Workspace(code = code.text, start = if (ex.run == "play") "play" else "run", title = "Exercise"))
+        }) { Text("See it") }
         TextButton(onClick = {
             code = TextFieldValue(ex.starter, TextRange(ex.starter.length))
             state.progress.saveDraft(draftKey, ex.starter)

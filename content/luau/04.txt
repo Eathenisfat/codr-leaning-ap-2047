@@ -1,0 +1,336 @@
+=== unit Loops | Do it again, without writing it again
+
+=== lesson lu-for | beginner | Count with for
+A `for` loop runs its lines once for each number:
+
+```luau
+for i = 1, 5 do
+	print("Lap", i)
+end
+```
+
+`i` is a variable that only exists inside the loop. It's 1 the first time, then 2, and so on up to 5.
+
+This is where scripting beats building by hand:
+
+```luau 3d
+for i = 1, 20 do
+	local step = Instance.new("Part")
+	step.Size = Vector3.new(6, 1, 2)
+	step.Position = Vector3.new(0, i, i * 2)
+	step.Anchored = true
+	step.Parent = workspace
+end
+```
+
+Twenty steps from seven lines. Changing 20 to 200 costs nothing.
+
+--- exercise
+Build a tower: 8 anchored parts stacked on top of each other. Each one is 4 x 2 x 4, so their heights are 2 apart: the first at Y = 1, then 3, 5 and so on. Name them all `Floor`.
+starter:
+```luau
+for i = 1, 8 do
+	local part = Instance.new("Part")
+	part.Name = "Floor"
+	part.Anchored = true
+	part.Size = Vector3.new(4, 2, 4)
+	part.Position = Vector3.new(0, 1, 0)
+	part.Parent = workspace
+end
+```
+solution:
+```luau
+for i = 1, 8 do
+	local part = Instance.new("Part")
+	part.Name = "Floor"
+	part.Anchored = true
+	part.Size = Vector3.new(4, 2, 4)
+	part.Position = Vector3.new(0, i * 2 - 1, 0)
+	part.Parent = workspace
+end
+```
+run: 3d
+check:
+```
+local seen = {}
+for _, p in workspace:GetChildren() do if p.Name == "Floor" then seen[math.round(p.Position.Y)] = true end end
+for i = 1, 8 do check(seen[i * 2 - 1], `No floor at a height of {i * 2 - 1}`) end
+```
+hint: The height has to depend on i. When i is 1 it should be 1, when i is 2 it should be 3.
+why: `i * 2` gives 2, 4, 6… Taking away 1 gives 1, 3, 5…
+
+--- quiz
+? How many times does `for i = 3, 6 do` run?
+- 3
+* 4
+- 6
+! 3, 4, 5 and 6.
+
+=== lesson lu-for-step | beginner | Count in steps
+A third number says how far to jump each time. It can go backwards:
+
+```luau
+for i = 0, 10, 5 do
+	print(i)
+end
+for i = 3, 1, -1 do
+	print(i)
+end
+print("Go!")
+```
+
+Without the `-1`, a loop from 3 to 1 wouldn't run at all: it's already past the end.
+
+--- exercise
+Print the even numbers from 10 down to 2, one on each line.
+starter:
+```luau
+
+```
+solution:
+```luau
+for i = 10, 2, -2 do
+	print(i)
+end
+```
+output:
+```
+10
+8
+6
+4
+2
+```
+require: for :: Use a `for` loop.
+hint: for i = 10, 2, -2 do
+
+--- quiz
+? What does `for i = 5, 1 do print(i) end` print?
+- 5 4 3 2 1
+- 5 1
+* Nothing
+! Counting up from 5 is already past 1. Add `, -1`.
+
+=== lesson lu-while | beginner | while
+`while` keeps going as long as something is true:
+
+```luau
+local fuel = 3
+while fuel > 0 do
+	print("Fuel:", fuel)
+	fuel -= 1
+end
+print("Empty")
+```
+
+If it never becomes false, the loop never ends. In Roblox that freezes everything, so a loop that runs for ever **must** wait inside:
+
+```luau 3d
+local part = Instance.new("Part")
+part.Position = Vector3.new(0, 5, 0)
+part.Anchored = true
+part.Parent = workspace
+
+for i = 1, 30 do -- a game would use: while true do
+	part.Color = Color3.fromHSV(math.random(), 1, 1)
+	task.wait(0.1)
+end
+```
+
+`task.wait(0.1)` pauses this script for a tenth of a second and lets the rest of the game carry on.
+
+--- exercise
+Coins double every day. Starting from 5, how many days until you have at least 1000? Count them in `days` and print it.
+starter:
+```luau
+local coins = 5
+local days = 0
+
+print(days)
+```
+solution:
+```luau
+local coins = 5
+local days = 0
+while coins < 1000 do
+	coins *= 2
+	days += 1
+end
+print(days)
+```
+output:
+```
+8
+```
+require: while|repeat :: Let a loop do the counting.
+hint: While coins is less than 1000: double it and add 1 to days.
+
+--- quiz
+? What's wrong with `while true do part.Position += Vector3.new(0, 1, 0) end`?
+* It never waits, so the game freezes
+- true isn't allowed there
+- Position can't change
+! Put a `task.wait()` inside.
+
+=== lesson lu-repeat | beginner | repeat until
+`repeat` runs its lines first and checks afterwards, so they always run at least once:
+
+```luau
+local roll
+local tries = 0
+repeat
+	roll = math.random(1, 6)
+	tries += 1
+until roll == 6
+print("Got a six after", tries)
+```
+
+`math.random(1, 6)` picks a whole number from 1 to 6.
+
+Notice that it's the other way round from `while`. It stops when the condition becomes **true**. And unlike other blocks, the condition can see variables made inside the loop.
+
+--- exercise
+Take 15 away from `boss` again and again until it's 0 or less. Count the hits, then print `Defeated in 7 hits`, using your count.
+starter:
+```luau
+local boss = 100
+local hits = 0
+```
+solution:
+```luau
+local boss = 100
+local hits = 0
+repeat
+	boss -= 15
+	hits += 1
+until boss <= 0
+print(`Defeated in {hits} hits`)
+```
+output:
+```
+Defeated in 7 hits
+```
+require: until :: Use `repeat` and `until`.
+require: \{\s*hits\s*\}|\.\.\s*hits :: Print the count from your variable.
+hint: repeat ... until boss <= 0
+
+--- quiz
+? How many times do the lines in a `repeat` run, at the least?
+- 0
+* 1
+- 2
+! It checks at the end.
+
+=== lesson lu-break | beginner | Leave early, skip one
+`break` leaves the loop. `continue` skips to the next turn.
+
+```luau
+for i = 1, 10 do
+	if i == 3 then
+		continue -- no 3
+	end
+	if i == 6 then
+		break -- stop here
+	end
+	print(i)
+end
+```
+
+`continue` saves you from burying everything inside an `if`. `break` is how you get out of `while true`.
+
+--- exercise
+Print the numbers from 1 to 20, but skip every multiple of 3 and stop completely when you reach 11 (don't print 11).
+starter:
+```luau
+for i = 1, 20 do
+
+	print(i)
+end
+```
+solution:
+```luau
+for i = 1, 20 do
+	if i == 11 then
+		break
+	end
+	if i % 3 == 0 then
+		continue
+	end
+	print(i)
+end
+```
+output:
+```
+1
+2
+4
+5
+7
+8
+10
+```
+require: break :: Use `break` to stop.
+hint: i % 3 == 0 is true for multiples of 3.
+
+--- quiz
+? Inside two loops, one in the other, what does `break` leave?
+* Only the inner one
+- Both
+- The whole script
+! It leaves the loop it's directly in.
+
+=== lesson lu-nested | beginner | Loops inside loops
+Put one loop inside another and you get a grid. For each row, go along all the columns:
+
+```luau 3d
+for x = 1, 8 do
+	for z = 1, 8 do
+		local tile = Instance.new("Part")
+		tile.Anchored = true
+		tile.Size = Vector3.new(4, 1, 4)
+		tile.Position = Vector3.new(x * 4, 1, z * 4)
+		tile.Color = if (x + z) % 2 == 0 then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
+		tile.Parent = workspace
+	end
+end
+```
+
+8 times 8 is 64 parts. Be careful with three loops: 100 x 100 x 100 is a million parts.
+
+--- exercise
+Build a wall 6 wide and 4 high out of 2 x 2 x 2 blocks named `Brick`. Blocks sit side by side with no gaps: x goes 0, 2, 4… and y goes 1, 3, 5, 7.
+starter:
+```luau
+for column = 0, 5 do
+
+end
+```
+solution:
+```luau
+for column = 0, 5 do
+	for row = 0, 3 do
+		local brick = Instance.new("Part")
+		brick.Name = "Brick"
+		brick.Anchored = true
+		brick.Size = Vector3.new(2, 2, 2)
+		brick.Position = Vector3.new(column * 2, row * 2 + 1, 0)
+		brick.Parent = workspace
+	end
+end
+```
+run: 3d
+check:
+```
+local seen, n = {}, 0
+for _, p in workspace:GetChildren() do if p.Name == "Brick" then n += 1 seen[`{math.round(p.Position.X)},{math.round(p.Position.Y)}`] = true end end
+check(n == 24, `There should be 24 bricks. You have {n}.`)
+for x = 0, 10, 2 do for y = 1, 7, 2 do check(seen[`{x},{y}`], `No brick at x = {x}, y = {y}`) end end
+```
+hint: Inside the first loop, add `for row = 0, 3 do`. The height is row * 2 + 1.
+
+--- quiz
+? How many parts do loops of 5, 5 and 5 inside each other make?
+- 15
+- 25
+* 125
+! 5 x 5 x 5.

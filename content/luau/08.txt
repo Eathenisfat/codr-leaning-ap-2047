@@ -1,0 +1,702 @@
+=== unit Events and time | React to what happens, and wait for things
+
+=== lesson lu-events | beginner | When something happens
+An **event** tells you that something happened. You connect a function to it, and Roblox runs that function every time.
+
+```luau 3d
+local pad = Instance.new("Part")
+pad.Anchored = true
+pad.Size = Vector3.new(10, 1, 10)
+pad.Position = Vector3.new(0, 1, 0)
+pad.Parent = workspace
+
+pad.Touched:Connect(function(hit)
+	print("Touched by", hit.Name)
+	pad.Color = Color3.fromHSV(math.random(), 1, 1)
+end)
+
+local ball = Instance.new("Part")
+ball.Name = "Ball"
+ball.Shape = Enum.PartType.Ball
+ball.Position = Vector3.new(0, 15, 0)
+ball.Parent = workspace
+```
+
+Events send information along. `Touched` gives you the part that did the touching. You choose what to call it.
+
+--- exercise
+When `pad` is touched, turn it green (0, 255, 0). The ball is already falling onto it.
+starter:
+```luau
+local pad = Instance.new("Part")
+pad.Anchored = true
+pad.Size = Vector3.new(10, 1, 10)
+pad.Position = Vector3.new(0, 1, 0)
+pad.Parent = workspace
+
+local ball = Instance.new("Part")
+ball.Position = Vector3.new(0, 6, 0)
+ball.Parent = workspace
+```
+solution:
+```luau
+local pad = Instance.new("Part")
+pad.Anchored = true
+pad.Size = Vector3.new(10, 1, 10)
+pad.Position = Vector3.new(0, 1, 0)
+pad.Parent = workspace
+
+pad.Touched:Connect(function()
+	pad.Color = Color3.fromRGB(0, 255, 0)
+end)
+
+local ball = Instance.new("Part")
+ball.Position = Vector3.new(0, 6, 0)
+ball.Parent = workspace
+```
+run: 3d
+check:
+```
+task.wait(1.5)
+check(pad.Color == Color3.fromRGB(0, 255, 0), "The ball landed, but the pad isn't green")
+```
+hint: pad.Touched:Connect(function() ... end)
+
+--- quiz
+? When does the connected function run?
+- Once, straight away
+* Every time the event happens
+- Once a second
+! Connecting only signs you up.
+
+=== lesson lu-touched-player | beginner | Was that a player?
+Anything can touch a part: a ball, another brick, a foot. When it's a player, `hit` is one of their body parts, and the body has a `Humanoid` in it:
+
+```luau play
+local lava = Instance.new("Part")
+lava.Anchored = true
+lava.Size = Vector3.new(10, 1, 10)
+lava.Position = Vector3.new(0, 0.5, -15)
+lava.Color = Color3.fromRGB(255, 60, 0)
+lava.Material = Enum.Material.Neon
+lava.Parent = workspace
+
+lava.Touched:Connect(function(hit)
+	local humanoid = hit.Parent:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Health = 0
+	end
+end)
+```
+
+`hit.Parent` is the character. If there's no Humanoid in there, it wasn't a player (or an NPC), so nothing happens.
+
+To get the player themselves, for their coins say, use `game.Players:GetPlayerFromCharacter(hit.Parent)`.
+
+--- exercise
+Make this pad heal: when a character touches it, set the humanoid's `Health` to 100. Watch out for things that aren't characters.
+starter:
+```luau
+local pad = Instance.new("Part")
+pad.Name = "Pad"
+pad.Anchored = true
+pad.Size = Vector3.new(60, 1, 60)
+pad.Position = Vector3.new(0, 0.5, 0)
+pad.Parent = workspace
+
+```
+solution:
+```luau
+local pad = Instance.new("Part")
+pad.Name = "Pad"
+pad.Anchored = true
+pad.Size = Vector3.new(60, 1, 60)
+pad.Position = Vector3.new(0, 0.5, 0)
+pad.Parent = workspace
+
+pad.Touched:Connect(function(hit)
+	local humanoid = hit.Parent:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Health = 100
+	end
+end)
+```
+run: play
+check after 1:
+```
+local h = game.Players.LocalPlayer.Character.Humanoid
+h.Health = 20
+local crate = Instance.new("Part") crate.Position = Vector3.new(8, 4, 0) crate.Parent = workspace
+for i = 1, 40 do h.Jump = true task.wait(0.1) if h.Health > 95 then break end end
+check(h.Health > 95, "The player landed on the pad, but wasn't healed to 100")
+```
+hint: hit.Parent:FindFirstChildOfClass("Humanoid"), and check it isn't nil.
+
+--- quiz
+? What is `hit` when a player steps on the pad?
+- The player
+* One of their body parts
+- Their Humanoid
+! That's why you look in `hit.Parent`.
+
+=== lesson lu-debounce | beginner | Not so fast: debounce
+`Touched` fires again and again while someone walks over a part: every foot, every step. One coin could count ten times. A **debounce** is a variable that says "wait, I'm busy":
+
+```luau play
+local button = Instance.new("Part")
+button.Anchored = true
+button.Size = Vector3.new(6, 1, 6)
+button.Position = Vector3.new(0, 0.5, -10)
+button.Parent = workspace
+
+local busy = false
+local presses = 0
+button.Touched:Connect(function(hit)
+	if busy then
+		return
+	end
+	busy = true
+	presses += 1
+	print("Pressed", presses)
+	button.Color = Color3.new(0, 1, 0)
+	task.wait(1)
+	button.Color = Color3.new(1, 0, 0)
+	busy = false
+end)
+```
+
+The first touch sets `busy`. All the others leave at once, until the second is over.
+
+This one is shared by everybody. If each player needs their own, use a table with the player as the key: `if busy[player] then return end`.
+
+--- exercise
+`pressed()` is called three times in a row, but only the first should count. After half a second it should work again. Add the debounce.
+starter:
+```luau
+local count = 0
+local function pressed()
+	count += 1
+end
+
+pressed()
+pressed()
+pressed()
+task.wait(0.7)
+pressed()
+print(count)
+```
+solution:
+```luau
+local count = 0
+local busy = false
+local function pressed()
+	if busy then
+		return
+	end
+	busy = true
+	count += 1
+	task.delay(0.5, function()
+		busy = false
+	end)
+end
+
+pressed()
+pressed()
+pressed()
+task.wait(0.7)
+pressed()
+print(count)
+```
+output:
+```
+2
+```
+hint: Set busy to true, and use task.delay(0.5, function() busy = false end) so pressed() itself doesn't wait.
+
+--- quiz
+? Where must `local busy = false` go?
+* Outside the function
+- Inside the function
+! Inside, every call would start with a fresh `false`.
+
+=== lesson lu-connections | intermediate | Stop listening
+`Connect` gives you a **connection**. Call `Disconnect` on it when you've heard enough:
+
+```luau
+local bell = Instance.new("BindableEvent")
+local count = 0
+local connection
+connection = bell.Event:Connect(function()
+	count += 1
+	print("Ding", count)
+	if count == 2 then
+		connection:Disconnect()
+	end
+end)
+bell:Fire()
+bell:Fire()
+bell:Fire() -- nobody is listening
+print(connection.Connected)
+```
+
+Two shortcuts: `Once` disconnects itself after the first time, and `Wait` pauses your script until the event happens and gives you what it sent.
+
+```luau
+local bell = Instance.new("BindableEvent")
+bell.Event:Once(function(who)
+	print("Only the first:", who)
+end)
+task.delay(0.2, function()
+	bell:Fire("Ana")
+	bell:Fire("Ben")
+end)
+print("Waited for", bell.Event:Wait())
+```
+
+Destroying an instance disconnects its events for you. Connections to things that stay, like `Players` or `RunService`, are yours to clean up.
+
+--- exercise
+Only the first person to fire `finish` should win. Print `Winner: Kim`, once.
+starter:
+```luau
+local finish = Instance.new("BindableEvent")
+finish.Event:Connect(function(name)
+	print("Winner:", name)
+end)
+
+finish:Fire("Kim")
+finish:Fire("Lee")
+```
+solution:
+```luau
+local finish = Instance.new("BindableEvent")
+finish.Event:Once(function(name)
+	print("Winner:", name)
+end)
+
+finish:Fire("Kim")
+finish:Fire("Lee")
+```
+output:
+```
+Winner: Kim
+```
+hint: There's a version of Connect that only listens once.
+
+--- quiz
+? What does `part.Touched:Wait()` give you?
+* The part that touched it, once that happens
+- true
+- A connection
+! Your thread waits right there.
+
+=== lesson lu-changed | intermediate | When a property changes
+```luau
+local part = Instance.new("Part")
+part:GetPropertyChangedSignal("Transparency"):Connect(function()
+	print("Now", part.Transparency)
+end)
+part.Transparency = 0.5
+part.Transparency = 0.5 -- no change, no event
+part.Transparency = 1
+
+part.Changed:Connect(function(property)
+	print("Some property:", property)
+end)
+part.Name = "Ghost"
+```
+
+`GetPropertyChangedSignal` listens to one property. `Changed` listens to all of them and tells you which.
+
+It's different for value objects like `IntValue`. Their `Changed` gives you the **new value**:
+
+```luau
+local coins = Instance.new("IntValue")
+coins.Changed:Connect(function(value)
+	print("Coins:", value)
+end)
+coins.Value = 10
+coins.Value += 5
+```
+
+Other useful ones: `ChildAdded`, `ChildRemoved`, `DescendantAdded` and `AncestryChanged` (it moved in the tree).
+
+--- exercise
+Print `Door opened` whenever `door.CanCollide` becomes false, and nothing when it becomes true.
+starter:
+```luau
+local door = Instance.new("Part")
+
+door.CanCollide = false
+door.CanCollide = true
+door.CanCollide = false
+```
+solution:
+```luau
+local door = Instance.new("Part")
+door:GetPropertyChangedSignal("CanCollide"):Connect(function()
+	if not door.CanCollide then
+		print("Door opened")
+	end
+end)
+
+door.CanCollide = false
+door.CanCollide = true
+door.CanCollide = false
+```
+output:
+```
+Door opened
+Door opened
+```
+hint: door:GetPropertyChangedSignal("CanCollide"):Connect(...), and check the value inside.
+
+--- quiz
+? What does `Changed` on an `IntValue` send?
+- "Value"
+* The new number
+- The old number
+! For most other things it sends the property's name.
+
+=== lesson lu-wait | beginner | Wait
+`task.wait(seconds)` pauses this script and gives back how long it really was:
+
+```luau
+print("Ready")
+local really = task.wait(0.5)
+print("Go!", really > 0.4)
+```
+
+With no number it waits one frame, about a sixtieth of a second. That's how you animate by hand.
+
+A countdown:
+
+```luau
+for i = 3, 1, -1 do
+	print(i)
+	task.wait(0.3)
+end
+print("Go!")
+```
+
+> Old scripts use `wait()`. It's slower and less exact, so always use `task.wait()`.
+
+--- exercise
+Fade `ghost` out: over 10 steps, 0.05 seconds apart, raise its `Transparency` from 0 to 1.
+starter:
+```luau
+local ghost = Instance.new("Part")
+ghost.Anchored = true
+ghost.Position = Vector3.new(0, 5, 0)
+ghost.Parent = workspace
+
+```
+solution:
+```luau
+local ghost = Instance.new("Part")
+ghost.Anchored = true
+ghost.Position = Vector3.new(0, 5, 0)
+ghost.Parent = workspace
+
+for i = 1, 10 do
+	ghost.Transparency = i / 10
+	task.wait(0.05)
+end
+```
+run: 3d
+check:
+```
+check(ghost.Transparency > 0.99, `It should end at 1. It's at {ghost.Transparency}.`)
+```
+require: task\.wait :: Wait between the steps, or you'd only see the end.
+hint: for i = 1, 10 do, with Transparency = i / 10
+
+--- quiz
+? What does `task.wait()` without a number do?
+- Nothing
+* Waits one frame
+- Waits for ever
+! The shortest wait there is.
+
+=== lesson lu-spawn | intermediate | Two things at once
+A script does one thing at a time. If one job waits, everything after it waits too. `task.spawn` starts a function on its own **thread**, so yours can carry on:
+
+```luau
+task.spawn(function()
+	for i = 1, 3 do
+		print("Music", i)
+		task.wait(0.2)
+	end
+end)
+print("The rest carries on")
+task.wait(0.3)
+print("Still going")
+```
+
+The whole family:
+
+- `task.spawn(f, ...)` starts now, and comes back to you when `f` first waits.
+- `task.defer(f, ...)` starts soon, once your current code has finished.
+- `task.delay(seconds, f, ...)` starts later.
+- `task.cancel(thread)` stops one of them.
+
+```luau
+local bomb = task.delay(0.5, function()
+	print("BOOM")
+end)
+print("Cut the wire!")
+task.cancel(bomb)
+```
+
+Extra values are passed to the function: `task.delay(2, print, "hi")`.
+
+--- exercise
+`game1` and `game2` each take a while. Start them both so they run side by side, and `Both started` prints before either has finished.
+starter:
+```luau
+local function game1()
+	task.wait(0.2)
+	print("Game 1 done")
+end
+local function game2()
+	task.wait(0.1)
+	print("Game 2 done")
+end
+
+game1()
+game2()
+print("Both started")
+```
+solution:
+```luau
+local function game1()
+	task.wait(0.2)
+	print("Game 1 done")
+end
+local function game2()
+	task.wait(0.1)
+	print("Game 2 done")
+end
+
+task.spawn(game1)
+task.spawn(game2)
+print("Both started")
+```
+output:
+```
+Both started
+Game 2 done
+Game 1 done
+```
+hint: task.spawn(game1), without brackets after game1.
+
+--- quiz
+? What is the difference between `task.spawn(f)` and `f()`?
+* With spawn, your code doesn't wait while f waits
+- spawn runs f twice
+- f() is faster
+! `f` gets its own thread.
+
+=== lesson lu-heartbeat | intermediate | Every frame
+For smooth movement, connect to `RunService.Heartbeat`. It fires every frame, about 60 times a second, and tells you how long the last one took:
+
+```luau 3d
+local RunService = game:GetService("RunService")
+local fan = Instance.new("Part")
+fan.Size = Vector3.new(12, 1, 1)
+fan.Anchored = true
+fan.Position = Vector3.new(0, 6, 0)
+fan.Parent = workspace
+
+RunService.Heartbeat:Connect(function(dt)
+	fan.CFrame *= CFrame.Angles(0, math.rad(180) * dt, 0) -- half a turn per second
+end)
+```
+
+**Multiply by `dt`.** Then it's "per second" instead of "per frame", and it moves at the same speed on a slow phone and a fast computer.
+
+There's also `RenderStepped` (LocalScripts only, just before drawing: for cameras) and `Stepped` (before physics).
+
+--- exercise
+Move `cart` along X at 10 studs a second, using Heartbeat.
+starter:
+```luau
+local RunService = game:GetService("RunService")
+local cart = Instance.new("Part")
+cart.Name = "Cart"
+cart.Anchored = true
+cart.Position = Vector3.new(0, 3, 0)
+cart.Parent = workspace
+
+```
+solution:
+```luau
+local RunService = game:GetService("RunService")
+local cart = Instance.new("Part")
+cart.Name = "Cart"
+cart.Anchored = true
+cart.Position = Vector3.new(0, 3, 0)
+cart.Parent = workspace
+
+RunService.Heartbeat:Connect(function(dt)
+	cart.Position += Vector3.new(10 * dt, 0, 0)
+end)
+```
+run: 3d
+check after 0.3:
+```
+local cart = workspace:FindFirstChild("Cart")
+local x, t = cart.Position.X, os.clock()
+task.wait(1)
+local speed = (cart.Position.X - x) / (os.clock() - t)
+check(speed > 0.5, "The cart isn't moving")
+check(speed > 7 and speed < 13, `It should go 10 studs a second. It goes {math.round(speed)}. Did you multiply by dt?`)
+```
+hint: cart.Position += Vector3.new(10 * dt, 0, 0)
+
+--- quiz
+? Without `dt`, what happens on a phone that runs at 30 frames a second?
+* Everything moves at half the speed
+- Nothing changes
+- It crashes
+! Half the frames means half the steps.
+
+=== lesson lu-prompts | beginner | Click it, press it
+Two ready-made ways for players to use something. A `ClickDetector` makes a part clickable:
+
+```luau 3d
+local button = Instance.new("Part")
+button.Anchored = true
+button.Size = Vector3.new(5, 5, 1)
+button.Position = Vector3.new(0, 4, 0)
+button.Parent = workspace
+local detector = Instance.new("ClickDetector")
+detector.MaxActivationDistance = 40
+detector.Parent = button
+detector.MouseClick:Connect(function(player)
+	button.Color = Color3.fromHSV(math.random(), 0.8, 1)
+	print("Clicked!")
+end)
+```
+
+A `ProximityPrompt` pops up when you walk close, and works with keyboard, touch and controller:
+
+```luau play
+local door = Instance.new("Part")
+door.Anchored = true
+door.Size = Vector3.new(6, 9, 1)
+door.Position = Vector3.new(0, 4.5, -12)
+door.Parent = workspace
+local prompt = Instance.new("ProximityPrompt")
+prompt.ActionText = "Open"
+prompt.ObjectText = "Door"
+prompt.HoldDuration = 0.5
+prompt.Parent = door
+
+prompt.Triggered:Connect(function(player)
+	local open = door.CanCollide
+	door.CanCollide = not open
+	door.Transparency = if open then 0.7 else 0
+	prompt.ActionText = if open then "Close" else "Open"
+end)
+```
+
+Prompts are the better choice in most games. Clicking small things is hard on a phone.
+
+--- exercise
+Give `chest` a ProximityPrompt that says `Open` and has to be held for 1 second.
+starter:
+```luau
+local chest = Instance.new("Part")
+chest.Anchored = true
+chest.Position = Vector3.new(0, 1, -8)
+chest.Parent = workspace
+
+```
+solution:
+```luau
+local chest = Instance.new("Part")
+chest.Anchored = true
+chest.Position = Vector3.new(0, 1, -8)
+chest.Parent = workspace
+
+local prompt = Instance.new("ProximityPrompt")
+prompt.ActionText = "Open"
+prompt.HoldDuration = 1
+prompt.Parent = chest
+```
+run: play
+check:
+```
+local p = chest:FindFirstChildOfClass("ProximityPrompt")
+check(p, "The chest has no ProximityPrompt in it")
+check(p.ActionText == "Open", 'ActionText should be "Open"')
+check(p.HoldDuration == 1, "HoldDuration should be 1")
+```
+hint: Instance.new("ProximityPrompt"), set ActionText and HoldDuration, and make chest its Parent.
+
+--- quiz
+? Which event says that a prompt was used?
+- Clicked
+* Triggered
+- Touched
+! `Triggered` also tells you which player it was.
+
+=== lesson lu-bindable | intermediate | Your own events
+A `BindableEvent` lets your scripts talk to each other. One script fires it, and any number listen:
+
+```luau
+local roundEnded = Instance.new("BindableEvent")
+
+roundEnded.Event:Connect(function(winner)
+	print("Scoreboard:", winner)
+end)
+roundEnded.Event:Connect(function(winner)
+	print("Fireworks for", winner)
+end)
+
+roundEnded:Fire("Ana")
+```
+
+The round code doesn't need to know about fireworks. Next week you can add confetti without touching it.
+
+A `BindableFunction` is for questions: one script asks with `Invoke`, and the other answers.
+
+```luau
+local getPrice = Instance.new("BindableFunction")
+getPrice.OnInvoke = function(item)
+	return if item == "Sword" then 100 else 10
+end
+print(getPrice:Invoke("Sword"))
+```
+
+Both only work on one side: between server scripts, or between the local scripts of one player. For talking between server and player you need remotes, which come later.
+
+--- exercise
+Fire `levelUp` with the number 5, and connect a function that prints `Reached level 5`.
+starter:
+```luau
+local levelUp = Instance.new("BindableEvent")
+
+```
+solution:
+```luau
+local levelUp = Instance.new("BindableEvent")
+levelUp.Event:Connect(function(level)
+	print("Reached level", level)
+end)
+levelUp:Fire(5)
+```
+output:
+```
+Reached level 5
+```
+require: :Fire\( :: Use `levelUp:Fire(5)`.
+hint: Connect first and fire after, or nobody's listening yet.
+
+--- quiz
+? You fire first and connect after. What happens?
+* The function doesn't run
+- It runs as soon as you connect
+- An error
+! Events aren't kept for later listeners.

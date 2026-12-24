@@ -1105,6 +1105,13 @@
 		end
 	end
 	classes.Player.events.Chatted = true
+	hooks.chat = function(player, text)
+		fireIf(state[player], "Chatted", text)
+		say(channels:FindFirstChild("RBXGeneral"), player, text)
+		if player.Character then
+			bubble(player.Character, text)
+		end
+	end
 
 	-- StarterGui:SetCore --------------------------------------------------------------------
 	local cores = {}

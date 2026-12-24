@@ -1,0 +1,297 @@
+=== unit Numbers and text | Sums, strings and turning one into the other
+
+=== lesson lu-maths | beginner | Sums
+Luau is a calculator: `+`, `-`, `*` for times and `/` for divide.
+
+```luau
+print(7 + 3, 7 - 3, 7 * 3, 7 / 2)
+print(2 ^ 3)   -- to the power of: 8
+print(17 // 5) -- divide and round down: 3
+print(17 % 5)  -- what's left over: 2
+```
+
+Times and divide happen before plus and minus. Brackets happen first:
+
+```luau
+print(2 + 3 * 4)   -- 14
+print((2 + 3) * 4) -- 20
+```
+
+`%` is more useful than it looks. `n % 2` is 0 for even numbers, and `seconds % 60` is what's left after taking out whole minutes.
+
+--- exercise
+A round has lasted 135 seconds. Print the whole minutes and the seconds left over: `2 15`
+starter:
+```luau
+local total = 135
+```
+solution:
+```luau
+local total = 135
+print(total // 60, total % 60)
+```
+check:
+```
+check(total == 135, "Leave total at 135")
+```
+output:
+```
+2 15
+```
+require: // :: Use `//` for the minutes.
+require: % :: Use `%` for the seconds.
+hint: print(total // 60, ...)
+why: 135 // 60 is 2, because 60 fits in twice. 135 % 60 is the 15 that's left.
+
+--- quiz
+? What is `10 - 2 * 3`?
+- 24
+* 4
+- 6
+! Times first: 10 - 6.
+
+=== lesson lu-number-forms | beginner | Ways to write numbers
+Big numbers are easier to read with underscores, and Luau ignores them. `e` means "times ten to the power of".
+
+```luau
+print(1_000_000)
+print(2.5e3)  -- 2500
+print(0xFF)   -- hexadecimal: 255
+print(0b1010) -- binary: 10
+```
+
+Two special numbers turn up when you divide by zero:
+
+```luau
+print(1 / 0)  -- inf: bigger than everything
+print(0 / 0)  -- nan: "not a number"
+print(math.huge == 1 / 0)
+```
+
+`nan` is odd: it isn't even equal to itself. So `x ~= x` is the test for it.
+
+Decimals aren't perfectly exact, on any computer:
+
+```luau
+print(0.1 + 0.2 == 0.3)
+print(math.abs(0.1 + 0.2 - 0.3) < 0.0001)
+```
+
+So never compare decimals with `==`. Check that they're very close.
+
+--- exercise
+Set `price` to one and a half million, written with underscores, and print it.
+starter:
+```luau
+local price = 
+print(price)
+```
+solution:
+```luau
+local price = 1_500_000
+print(price)
+```
+output:
+```
+1500000
+```
+require: _ :: Use underscores, like 1_000.
+hint: 1_500_000
+
+--- quiz
+? What is the safest way to check that a decimal `x` is 0.3?
+- x == 0.3
+* math.abs(x - 0.3) < 0.0001
+- typeof(x) == 0.3
+! Decimals can be off by a tiny bit.
+
+=== lesson lu-join | beginner | Join text
+Two dots glue strings together:
+
+```luau
+local name = "Sam"
+print("Hi " .. name .. "!")
+```
+
+There's a nicer way for longer messages. Use backticks instead of quotes, and put values in `{ }`:
+
+```luau
+local name, coins = "Sam", 12
+print(`{name} has {coins} coins`)
+print(`Next level at {coins * 10}`)
+```
+
+> The backtick is that slanted mark. In Codr it's on the symbol bar above the keyboard.
+
+--- exercise
+Print `Wave 3: 12 zombies left` using both variables.
+starter:
+```luau
+local wave = 3
+local zombies = 12
+
+```
+solution:
+```luau
+local wave = 3
+local zombies = 12
+print(`Wave {wave}: {zombies} zombies left`)
+```
+output:
+```
+Wave 3: 12 zombies left
+```
+require: [{.]\s*wave :: Use the `wave` variable instead of typing 3.
+require: [{.]\s*zombies :: Use the `zombies` variable instead of typing 12.
+hint: Start with print(`Wave {wave}: ...`)
+
+--- quiz
+? What does `"5" .. "5"` give?
+- 10
+* "55"
+- An error
+! `..` joins text. It never adds.
+
+=== lesson lu-escapes | beginner | Awkward characters
+How do you put a quote inside quotes? With a backslash in front:
+
+```luau
+print("She said \"run!\"")
+print('She said "run!"') -- or use the other kind of quotes outside
+print("one\ntwo")        -- \n starts a new line
+print("a\tb")            -- \t is a tab
+print("C:\\games")       -- \\ is one backslash
+```
+
+For text with many lines, use double square brackets. Nothing inside needs a backslash:
+
+```luau
+local rules = [[
+1. Have fun
+2. Don't push
+]]
+print(rules)
+```
+
+--- exercise
+Print this over two lines with a single `print`:
+
+- first line: `GAME OVER`
+- second line: `Press "Retry"`
+starter:
+```luau
+
+```
+solution:
+```luau
+print("GAME OVER\nPress \"Retry\"")
+```
+output:
+```
+GAME OVER
+Press "Retry"
+```
+hint: \n between the lines, \" for each quote. Or use [[ ]].
+
+--- quiz
+? What does `\n` do inside a string?
+* Starts a new line
+- Types the letter n
+- Ends the string
+! n for new line.
+
+=== lesson lu-string-basics | beginner | Work with text
+Strings have functions of their own. Call them with a colon:
+
+```luau
+local s = "Roblox"
+print(#s)           -- how many characters: 6
+print(s:upper())    -- ROBLOX
+print(s:lower())    -- roblox
+print(s:reverse())  -- xolboR
+print(s:rep(3))     -- RobloxRobloxRoblox
+print(s:rep(3, "-")) -- Roblox-Roblox-Roblox
+```
+
+`sub` cuts out a piece. Give it the first and last character you want. Negative numbers count from the end:
+
+```luau
+local s = "Roblox"
+print(s:sub(1, 3)) -- Rob
+print(s:sub(4))    -- lox
+print(s:sub(-2))   -- ox
+```
+
+None of these change `s`. They give you a **new** string, so you have to keep it: `s = s:upper()`.
+
+--- exercise
+Players type names in all sorts of ways. Turn `typed` into a capital first letter with the rest small, so it prints `Dragon`.
+starter:
+```luau
+local typed = "dRAGon"
+```
+solution:
+```luau
+local typed = "dRAGon"
+print(typed:sub(1, 1):upper() .. typed:sub(2):lower())
+```
+output:
+```
+Dragon
+```
+require: sub :: Cut the text up with `sub`.
+hint: The first letter is typed:sub(1, 1). The rest is typed:sub(2).
+why: You can chain calls. `typed:sub(1, 1):upper()` takes the first letter, then makes it a capital.
+
+--- quiz
+? After `local s = "hi"` and `s:upper()`, what does `print(s)` show?
+- HI
+* hi
+- nil
+! `upper` gives back a new string. The old one stays as it was.
+
+=== lesson lu-convert | beginner | Text to number and back
+What a player types is always text, even if it looks like a number. `tonumber` turns it into one:
+
+```luau
+local typed = "25"
+local n = tonumber(typed)
+print(n + 1)
+print(tonumber("hello")) -- nil: that isn't a number
+print(tonumber("ff", 16)) -- hexadecimal: 255
+```
+
+`tostring` goes the other way:
+
+```luau
+local text = tostring(99)
+print(#text) -- 2 characters
+print(tostring(true) .. "!")
+```
+
+`tonumber` giving `nil` is useful. It's how you find out that someone typed nonsense.
+
+--- exercise
+`typed` came from a text box. Turn it into a number, double it, and print the answer.
+starter:
+```luau
+local typed = "21"
+```
+solution:
+```luau
+local typed = "21"
+print(tonumber(typed) * 2)
+```
+output:
+```
+42
+```
+require: tonumber :: Use `tonumber`.
+hint: tonumber(typed) * 2
+
+--- quiz
+? What does `tonumber("12 coins")` give?
+- 12
+* nil
+- An error
+! The whole text has to be a number.

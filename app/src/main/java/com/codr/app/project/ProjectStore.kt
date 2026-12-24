@@ -94,7 +94,7 @@ class Project(
             val roots = mutableListOf(
                 workspace,
                 Node("ReplicatedStorage"),
-                Node("ServerScriptService").apply { children += Node("Script", "Main", source = mainScript) },
+                Node("ServerScriptService"),
                 Node("ServerStorage"),
                 Node("StarterGui"),
                 Node("StarterPlayer").apply {
@@ -103,6 +103,7 @@ class Project(
                 },
                 Node("Lighting"),
             )
+            LessonScripts.place(mainScript, roots)
             assignIds(roots)
             return Project(UUID.randomUUID().toString(), name, roots)
         }

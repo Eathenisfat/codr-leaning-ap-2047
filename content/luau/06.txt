@@ -1,0 +1,590 @@
+=== unit Tables | Lists, dictionaries and everything built from them
+
+=== lesson lu-lists | beginner | Lists
+A **table** holds many values. The simplest kind is a list:
+
+```luau
+local fruits = { "apple", "banana", "cherry" }
+print(fruits[1]) -- the first one
+print(fruits[3])
+print(#fruits)   -- how many
+fruits[2] = "blueberry"
+print(fruits[2])
+```
+
+**Luau counts from 1**, not from 0 like most languages.
+
+Asking for something that isn't there gives `nil`, not an error:
+
+```luau
+local fruits = { "apple" }
+print(fruits[10])
+```
+
+--- exercise
+Print the last item of `queue`, in a way that still works if the list gets longer.
+starter:
+```luau
+local queue = { "Ana", "Ben", "Cho", "Dee" }
+```
+solution:
+```luau
+local queue = { "Ana", "Ben", "Cho", "Dee" }
+print(queue[#queue])
+```
+output:
+```
+Dee
+```
+require: \[\s*# :: Use `#queue` to find the last position.
+hint: The last position is the same as the length.
+
+--- quiz
+? What is the first item of a list called `t`?
+- t[0]
+* t[1]
+- t.first
+! Lists start at 1.
+
+=== lesson lu-list-edit | beginner | Add and remove
+```luau
+local bag = { "sword", "potion" }
+table.insert(bag, "map")       -- at the end
+table.insert(bag, 1, "torch")  -- at position 1, the rest move along
+print(table.concat(bag, ", "))
+
+local gone = table.remove(bag, 2) -- take out number 2
+print(gone, #bag)
+table.remove(bag)              -- without a number: the last one
+print(table.concat(bag, ", "))
+```
+
+`table.concat` joins a list into one string, with whatever you like in between.
+
+Don't use `bag[2] = nil` to remove something from a list. It leaves a hole, and then `#bag` can't be trusted.
+
+--- exercise
+Take the first person off `queue`, add `"Eli"` at the end, and print the queue joined with `, `
+starter:
+```luau
+local queue = { "Ana", "Ben", "Cho" }
+```
+solution:
+```luau
+local queue = { "Ana", "Ben", "Cho" }
+table.remove(queue, 1)
+table.insert(queue, "Eli")
+print(table.concat(queue, ", "))
+```
+output:
+```
+Ben, Cho, Eli
+```
+require: table\.remove :: Use `table.remove`.
+require: table\.insert :: Use `table.insert`.
+hint: table.remove(queue, 1) takes out the first one.
+
+--- quiz
+? What does `table.remove(t)` give back?
+* The item it removed
+- The new list
+- true
+! So you can use it: `local last = table.remove(t)`.
+
+=== lesson lu-list-loop | beginner | Go through a list
+```luau
+local fruits = { "apple", "banana", "cherry" }
+for i, fruit in fruits do
+	print(i, fruit)
+end
+```
+
+Each turn gives the position and the value. If you don't need the position, call it `_`.
+
+In older scripts you'll see `ipairs(fruits)` around the list. It does the same, but stops at the first `nil`.
+
+Here's a real use. It works on any list, including the parts in your game:
+
+```luau 3d
+local colors = { "Bright red", "Bright blue", "Bright green", "Bright yellow" }
+for i, name in colors do
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.Position = Vector3.new(i * 6, 2, 0)
+	part.BrickColor = BrickColor.new(name)
+	part.Parent = workspace
+end
+```
+
+> Never add to or remove from a list while you're looping forwards over it: items get skipped. Loop backwards, `for i = #t, 1, -1 do`, when you need to remove.
+
+--- exercise
+Add up all the numbers in `coins` and print the total.
+starter:
+```luau
+local coins = { 5, 10, 25, 1 }
+local total = 0
+
+print(total)
+```
+solution:
+```luau
+local coins = { 5, 10, 25, 1 }
+local total = 0
+for _, coin in coins do
+	total += coin
+end
+print(total)
+```
+output:
+```
+41
+```
+require: for :: Use a loop.
+hint: for _, coin in coins do ... total += coin
+
+--- quiz
+? In `for a, b in list do`, what is `a`?
+* The position: 1, 2, 3…
+- The value
+- The list
+! Position first, then value.
+
+=== lesson lu-dict | beginner | Look things up by name
+Tables can use names instead of positions. That's a **dictionary**:
+
+```luau
+local prices = {
+	Sword = 100,
+	Shield = 75,
+}
+print(prices.Sword)
+print(prices["Shield"])
+
+prices.Potion = 20   -- add
+prices.Sword = 120   -- change
+prices.Shield = nil  -- remove
+print(prices.Potion, prices.Sword, prices.Shield)
+```
+
+`prices.Sword` and `prices["Sword"]` are the same thing. You need the brackets when the name is in a variable, or has a space in it:
+
+```luau
+local prices = { Sword = 100, ["Fire Sword"] = 500 }
+local wanted = "Fire Sword"
+print(prices[wanted])
+print(prices.wanted) -- nil! This looks for something called "wanted"
+```
+
+--- exercise
+Print the price of whatever is in `item`.
+starter:
+```luau
+local prices = { Hat = 50, Cape = 200, Boots = 80 }
+local item = "Cape"
+```
+solution:
+```luau
+local prices = { Hat = 50, Cape = 200, Boots = 80 }
+local item = "Cape"
+print(prices[item])
+```
+output:
+```
+200
+```
+require: prices\s*\[\s*item :: Use the variable: `prices[item]`.
+hint: A dot looks for the word itself. Brackets use the variable.
+
+--- quiz
+? How do you remove `Hat` from `prices`?
+- table.remove(prices, "Hat")
+* prices.Hat = nil
+- prices.Hat = 0
+! `table.remove` is for lists.
+
+=== lesson lu-dict-loop | beginner | Go through a dictionary
+```luau
+local score = { Ana = 5, Ben = 12, Cho = 9 }
+for name, points in score do
+	print(name, points)
+end
+```
+
+The order **isn't guaranteed**. If you need an order, use a list, or sort the names first.
+
+`#` doesn't work on dictionaries either. It only counts 1, 2, 3… To count names, loop:
+
+```luau
+local score = { Ana = 5, Ben = 12 }
+print(#score) -- 0
+local n = 0
+for _ in score do
+	n += 1
+end
+print(n)
+```
+
+You'll see `pairs(score)` in older scripts. It means the same thing.
+
+`next(t)` gives you some entry, or `nil` if there are none. That makes `next(t) == nil` the test for an empty table.
+
+--- exercise
+Find who has the most points. Print the name.
+starter:
+```luau
+local score = { Ana = 5, Ben = 12, Cho = 9 }
+local best, bestPoints = nil, 0
+
+print(best)
+```
+solution:
+```luau
+local score = { Ana = 5, Ben = 12, Cho = 9 }
+local best, bestPoints = nil, 0
+for name, points in score do
+	if points > bestPoints then
+		best, bestPoints = name, points
+	end
+end
+print(best)
+```
+output:
+```
+Ben
+```
+require: for :: Go through everyone with a loop.
+hint: If this player's points beat bestPoints, remember the name and the points.
+
+--- quiz
+? What is `#{ a = 1, b = 2 }`?
+- 2
+* 0
+- An error
+! `#` only counts positions 1, 2, 3…
+
+=== lesson lu-nested-tables | intermediate | Tables in tables
+Real games describe their things with tables of tables:
+
+```luau
+local pets = {
+	{ name = "Cat", power = 5, rare = false },
+	{ name = "Dragon", power = 90, rare = true },
+}
+for _, pet in pets do
+	print(pet.name, pet.power)
+end
+print(pets[2].name)
+
+local shop = {
+	Sword = { price = 100, damage = 12 },
+	Bow = { price = 150, damage = 9 },
+}
+print(shop.Bow.damage)
+```
+
+Keeping data like this apart from the code pays off. Adding a new pet is one line, and none of the code changes.
+
+Going too deep into something that isn't there is an error: `shop.Axe.price` breaks, because `shop.Axe` is `nil`. Check first: `local item = shop.Axe` and then `if item then`.
+
+--- exercise
+Print the names of all the rare pets, one on each line.
+starter:
+```luau
+local pets = {
+	{ name = "Cat", rare = false },
+	{ name = "Dragon", rare = true },
+	{ name = "Dog", rare = false },
+	{ name = "Unicorn", rare = true },
+}
+```
+solution:
+```luau
+local pets = {
+	{ name = "Cat", rare = false },
+	{ name = "Dragon", rare = true },
+	{ name = "Dog", rare = false },
+	{ name = "Unicorn", rare = true },
+}
+for _, pet in pets do
+	if pet.rare then
+		print(pet.name)
+	end
+end
+```
+output:
+```
+Dragon
+Unicorn
+```
+require: for :: Go through the list with a loop.
+hint: for _, pet in pets do, and then check pet.rare
+
+--- quiz
+? `shop` has no `Axe`. What does `shop.Axe.price` do?
+- Gives nil
+* Stops with an error
+- Gives 0
+! `shop.Axe` is `nil`, and you can't look inside `nil`.
+
+=== lesson lu-references | intermediate | The same table twice
+`b = a` doesn't copy a table. It gives the same table a second name:
+
+```luau
+local a = { 1, 2, 3 }
+local b = a
+b[1] = 99
+print(a[1]) -- 99!
+```
+
+So a function can change a table you give it. Numbers and strings don't work that way: those are always copied.
+
+`==` asks whether it's the **same** table, not whether they look alike:
+
+```luau
+print({ 1 } == { 1 }) -- false: two different tables
+```
+
+`table.clone` makes a real copy, one level deep:
+
+```luau
+local a = { coins = 5, items = { "hat" } }
+local b = table.clone(a)
+b.coins = 100
+b.items[1] = "cape" -- the inner table is still shared!
+print(a.coins, a.items[1])
+```
+
+--- exercise
+Every new player should start with their own copy of `defaults`. Right now they share one, so Ben gets Ana's coins. Fix it so it prints `100 0`.
+starter:
+```luau
+local defaults = { coins = 0, level = 1 }
+local ana = defaults
+local ben = defaults
+ana.coins += 100
+print(ana.coins, ben.coins)
+```
+solution:
+```luau
+local defaults = { coins = 0, level = 1 }
+local ana = table.clone(defaults)
+local ben = table.clone(defaults)
+ana.coins += 100
+print(ana.coins, ben.coins)
+```
+output:
+```
+100 0
+```
+require: table\.clone|for :: Copy the table instead of sharing it.
+hint: table.clone(defaults)
+
+--- quiz
+? What is `{} == {}`?
+- true
+* false
+! Two different tables, even though both are empty.
+
+=== lesson lu-deep-copy | intermediate | Copy all the way down
+`table.clone` only copies the top level. For tables inside tables, copy the inner ones too. A function that calls itself does it:
+
+```luau
+local function deepCopy(t)
+	local copy = table.clone(t)
+	for key, value in copy do
+		if type(value) == "table" then
+			copy[key] = deepCopy(value)
+		end
+	end
+	return copy
+end
+
+local a = { items = { "hat" } }
+local b = deepCopy(a)
+b.items[1] = "cape"
+print(a.items[1])
+```
+
+You'll want this function in nearly every game that saves data.
+
+--- exercise
+Write `sameValues(a, b)`, which returns true when two flat tables have exactly the same keys and values.
+starter:
+```luau
+local function sameValues(a, b)
+
+end
+
+print(sameValues({ x = 1 }, { x = 1 }), sameValues({ x = 1 }, { x = 1, y = 2 }))
+```
+solution:
+```luau
+local function sameValues(a, b)
+	for key, value in a do
+		if b[key] ~= value then
+			return false
+		end
+	end
+	for key in b do
+		if a[key] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+print(sameValues({ x = 1 }, { x = 1 }), sameValues({ x = 1 }, { x = 1, y = 2 }))
+```
+check:
+```
+check(sameValues({ x = 1, y = 2 }, { x = 1, y = 2 }) == true, "The same values should give true")
+check(sameValues({ x = 1 }, { x = 2 }) == false, "Different values should give false")
+check(sameValues({ x = 1 }, { x = 1, y = 2 }) == false, "An extra key in the second table should give false")
+check(sameValues({ x = 1, y = 2 }, { x = 1 }) == false, "An extra key in the first table should give false")
+```
+hint: Check that everything in a is in b, and then the other way round.
+
+--- quiz
+? What does `table.clone` do with a table inside the table?
+* Both copies share it
+- It copies it too
+- It leaves it out
+! One level only.
+
+=== lesson lu-sort | intermediate | Put things in order
+```luau
+local numbers = { 5, 2, 9, 1 }
+table.sort(numbers)
+print(table.concat(numbers, " "))
+```
+
+For anything else, give it a function that answers "should `a` come before `b`?"
+
+```luau
+local players = {
+	{ name = "Ana", points = 5 },
+	{ name = "Ben", points = 12 },
+	{ name = "Cho", points = 9 },
+}
+table.sort(players, function(a, b)
+	return a.points > b.points
+end)
+for place, p in players do
+	print(place, p.name, p.points)
+end
+```
+
+`table.sort` changes the list itself and returns nothing. Use `<` or `>` and never `<=`: for equal items it has to say false, or you can get an "invalid order function" error.
+
+To sort a dictionary, put its keys in a list first and sort that.
+
+--- exercise
+Sort `items` from cheapest to most expensive and print their names in that order.
+starter:
+```luau
+local items = {
+	{ name = "Cape", price = 200 },
+	{ name = "Hat", price = 50 },
+	{ name = "Boots", price = 80 },
+}
+```
+solution:
+```luau
+local items = {
+	{ name = "Cape", price = 200 },
+	{ name = "Hat", price = 50 },
+	{ name = "Boots", price = 80 },
+}
+table.sort(items, function(a, b)
+	return a.price < b.price
+end)
+for _, item in items do
+	print(item.name)
+end
+```
+output:
+```
+Hat
+Boots
+Cape
+```
+require: table\.sort :: Use `table.sort`.
+hint: The function returns a.price < b.price
+
+--- quiz
+? What does `local sorted = table.sort(t)` put in `sorted`?
+- The sorted list
+* nil
+! It sorts `t` itself.
+
+=== lesson lu-table-rest | intermediate | The rest of the table library
+You've seen `insert`, `remove`, `concat`, `sort`, `clone`, `pack` and `unpack`. These are the others:
+
+```luau
+local t = { "a", "b", "c", "b" }
+print(table.find(t, "b"))    -- where is it? 2
+print(table.find(t, "b", 3)) -- look from position 3: 4
+print(table.find(t, "z"))    -- nil
+
+local zeros = table.create(5, 0) -- five zeros
+print(#zeros)
+
+local more = table.move(t, 1, 2, 5) -- copy items 1 to 2 to position 5
+print(table.concat(more, " "))
+print(table.concat(table.move(t, 2, 3, 1, {}), " ")) -- into a new table
+
+table.clear(zeros) -- empties it, and keeps the memory ready
+print(#zeros)
+print(table.maxn({ [1] = "x", [100] = "y" })) -- the biggest position used
+```
+
+`table.freeze` locks a table, so any change is an error. It's good for settings that should never change:
+
+```luau
+local SETTINGS = table.freeze({ speed = 16 })
+print(table.isfrozen(SETTINGS))
+print(pcall(function()
+	SETTINGS.speed = 100
+end))
+```
+
+--- exercise
+Write `removeValue(list, value)`: it takes the first `value` out of the list, if it's there. If it isn't, nothing should change.
+starter:
+```luau
+local function removeValue(list, value)
+
+end
+
+local bag = { "hat", "map", "key" }
+removeValue(bag, "map")
+removeValue(bag, "banana")
+print(table.concat(bag, " "))
+```
+solution:
+```luau
+local function removeValue(list, value)
+	local i = table.find(list, value)
+	if i then
+		table.remove(list, i)
+	end
+end
+
+local bag = { "hat", "map", "key" }
+removeValue(bag, "map")
+removeValue(bag, "banana")
+print(table.concat(bag, " "))
+```
+output:
+```
+hat key
+```
+hint: table.find gives the position, or nil. table.remove(list, nil) removes the last item, so check first!
+
+--- quiz
+? Why check the result of `table.find` before calling `table.remove`?
+* If it's nil, the last item gets removed
+- table.find is slow
+- It changes the list
+! `table.remove(t, nil)` means "the last one".

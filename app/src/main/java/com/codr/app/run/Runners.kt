@@ -57,7 +57,7 @@ object LuauNative {
     @Volatile private var shimSource: String? = null
 
     fun shim(context: Context): String =
-        shimSource ?: listOf("api", "shim", "world", "stage", "screen")
+        shimSource ?: listOf("api", "shim", "world", "stage", "screen", "players")
             .joinToString("") { name -> context.assets.open("luau/$name.luau").bufferedReader().use { it.readText() } }
             .also { shimSource = it }
 }

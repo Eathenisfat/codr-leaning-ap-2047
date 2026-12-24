@@ -2,10 +2,10 @@
  {
   "language": "luau",
   "name": "Luau",
-  "blurb": "The scripting language of Roblox. Start here if you want to make Roblox games.",
+  "blurb": "Roblox's own language, and everything you need to build a game with it",
   "runnable": true,
   "order": 1,
-  "lessons": 17
+  "lessons": 84
  },
  {
   "language": "python",

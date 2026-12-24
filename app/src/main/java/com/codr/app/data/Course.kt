@@ -17,7 +17,8 @@ enum class Level(val key: String, val label: String) {
 sealed interface Block {
     data class Paragraph(val text: String) : Block
     data class Heading(val text: String) : Block
-    data class Code(val lang: String, val code: String) : Block
+    /** open: how its button runs it, "3d" or "play"; null for the playground, "" for no button. */
+    data class Code(val lang: String, val code: String, val open: String? = null) : Block
     data class Tip(val text: String) : Block
     data class Bullets(val ordered: Boolean, val items: List<String>) : Block
 }
@@ -43,6 +44,11 @@ data class Exercise(
     val hint: String?,
     /** Why the solution works, shown by the Explain button. */
     val why: String? = null,
+    /** "3d" or "play" when it needs a world. */
+    val run: String? = null,
+    /** Luau that inspects the result, on one line; [after] seconds in, for code that never ends. */
+    val check: String? = null,
+    val after: Double? = null,
 )
 
 data class Lesson(
@@ -52,7 +58,10 @@ data class Lesson(
     val body: List<Block>,
     val exercise: Exercise?,
     val quiz: List<Question>,
+    val unit: Int = -1,
 )
+
+class CourseUnit(val title: String, val about: String, val lessons: List<Lesson>)
 
 data class CourseInfo(
     val language: String,
@@ -66,7 +75,14 @@ data class Course(
     val info: CourseInfo,
     val lessons: List<Lesson>,
     val placement: List<Question>,
+    private val unitNames: List<Pair<String, String>> = emptyList(),
 ) {
+    /** Named units, or one for each level. */
+    val units: List<CourseUnit> by lazy {
+        if (unitNames.isEmpty()) Level.entries.map { CourseUnit(it.label, "", lessonsAt(it)) }.filter { it.lessons.isNotEmpty() }
+        else unitNames.mapIndexed { i, (t, a) -> CourseUnit(t, a, lessons.filter { it.unit == i }) }
+    }
+
     fun lessonsAt(level: Level) = lessons.filter { it.level == level }
 }
 
@@ -97,6 +113,7 @@ class CourseRepository(private val context: Context) {
             info = info(language),
             lessons = o.getJSONArray("lessons").map { parseLesson(it) },
             placement = o.getJSONArray("placement").map { parseQuestion(it) },
+            unitNames = o.optJSONArray("units")?.map { it.getString("title") to it.optString("about") } ?: emptyList(),
         )
     }
 
@@ -110,6 +127,7 @@ class CourseRepository(private val context: Context) {
         body = parseBlocks(o.getJSONArray("body")),
         exercise = o.optJSONObject("exercise")?.let { parseExercise(it) },
         quiz = o.optJSONArray("quiz")?.map { parseQuestion(it) } ?: emptyList(),
+        unit = o.optInt("unit", -1),
     )
 
     private fun parseExercise(o: JSONObject) = Exercise(
@@ -123,6 +141,9 @@ class CourseRepository(private val context: Context) {
         } ?: emptyList(),
         hint = o.optStringOrNull("hint"),
         why = o.optStringOrNull("why"),
+        run = o.optStringOrNull("run"),
+        check = o.optStringOrNull("check"),
+        after = if (o.has("after")) o.getDouble("after") else null,
     )
 
     private fun parseQuestion(o: JSONObject): Question {
@@ -142,7 +163,7 @@ class CourseRepository(private val context: Context) {
             when (b.getString("t")) {
                 "p" -> Block.Paragraph(b.getString("text"))
                 "h" -> Block.Heading(b.getString("text"))
-                "code" -> Block.Code(b.optString("lang"), b.getString("text"))
+                "code" -> b.optString("lang").split(" ").let { l -> Block.Code(l[0], b.getString("text"), l.getOrNull(1)?.let { if (it == "error") null else it }) }
                 "tip" -> Block.Tip(b.getString("text"))
                 "list" -> {
                     val items = b.getJSONArray("items")

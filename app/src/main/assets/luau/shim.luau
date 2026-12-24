@@ -7,6 +7,7 @@ local OUT, CLOCK, SLEEP, MODE = __out, __clock, __sleep, __mode
 local PART, PARTDEL, PARTPOS, POLL, CHAR = __part, __partdel, __partpos, __poll, __char
 local COMPILE, EVENTS, GUI, STORE = __compile, __events, __gui, __store
 local HASPROJECT = __hasproject()
+local HASSCRIPTS = HASPROJECT or __scripts ~= nil
 local API = __codr_api
 __codr_api = nil
 __out, __clock, __sleep, __mode, __part, __partdel, __partpos, __poll, __char = nil, nil, nil, nil, nil, nil, nil, nil, nil
@@ -2470,7 +2471,7 @@ local function startScript(inst)
 	if st.started or st.destroyed then
 		return
 	end
-	if st.props.Disabled then
+	if st.props.Disabled or (hooks.othersScript and hooks.othersScript(inst)) then
 		return
 	end
 	st.started = true
@@ -4382,7 +4383,7 @@ onPlayerJoined = function(player)
 	local sps = services.StarterPlayer:FindFirstChild("StarterPlayerScripts")
 	if sps then
 		cloneInto(sps, ps)
-		runLocalScriptsIn(ps)
+		task.defer(runLocalScriptsIn, ps) -- the server hears about the player first
 	end
 end
 
@@ -4434,7 +4435,7 @@ function __codr_run(main)
 		report(co, err)
 		mainOk = false
 	end
-	if HASPROJECT then
+	if HASSCRIPTS then
 		-- server scripts in Workspace and ServerScriptService start in tree order
 		for _, root in { workspaceProxy, services.ServerScriptService } do
 			for _, d in root:GetDescendants() do
@@ -4447,10 +4448,10 @@ function __codr_run(main)
 	if IS_PLAY then
 		-- like Roblox: scripts start first, then the player joins and gets a character
 		task.defer(function()
+			setParent(localPlayer, players)
 			if onPlayerJoined then
 				onPlayerJoined(localPlayer)
 			end
-			setParent(localPlayer, players)
 			fireIf(state[players], "PlayerAdded", localPlayer)
 			if players.CharacterAutoLoads then
 				loadCharacter(localPlayer)
@@ -4462,7 +4463,7 @@ function __codr_run(main)
 	local lastUi = 0
 	while true do
 		-- play mode keeps going until you press Stop
-		local listening = IS_PLAY or (IS3D and HASPROJECT) or heartbeatConns > 0 or (IS3D and touchListeners > 0)
+		local listening = IS_PLAY or (IS3D and HASSCRIPTS) or heartbeatConns > 0 or (IS3D and touchListeners > 0)
 		if #sleeping == 0 and not listening then
 			break
 		end
@@ -4531,7 +4532,7 @@ function __codr_run(main)
 			nextWake = math.min(nextWake, entry.wake)
 		end
 		local pause = nextWake - CLOCK()
-		if IS_PLAY or (IS3D and HASPROJECT) or heartbeatConns > 0 or (IS3D and touchListeners > 0) then
+		if IS_PLAY or (IS3D and HASSCRIPTS) or heartbeatConns > 0 or (IS3D and touchListeners > 0) then
 			pause = math.min(pause, 1 / 60)
 		end
 		if IS3D then
