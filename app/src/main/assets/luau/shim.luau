@@ -1038,6 +1038,26 @@ local function inWorkspace(inst)
 	return false
 end
 
+-- world.luau, stage.luau and screen.luau add themselves to these
+local hooks = {
+	tree = {}, -- (inst) something moved in or out of the tree
+	prop = {}, -- (inst, st, name) a property was set
+	frame = {}, -- (now, dt) about 60 times a second in 3D
+	idle = {}, -- () just before scripts rest and physics runs
+	event = {}, -- name -> (text) input from the app
+	material = function() -- (st) density, friction, elasticity and their weights
+		return 0.7, 0.3, 0.5, 1, 1
+	end,
+	group = function()
+		return 0
+	end,
+}
+local function runHooks(list, ...)
+	for _, fn in list do
+		fn(...)
+	end
+end
+
 local function emitPart(inst, setPos)
 	if not IS3D then
 		return
@@ -1050,8 +1070,11 @@ local function emitPart(inst, setPos)
 		-- the app draws and moves the character itself; scripts can only teleport it
 		if setPos and st.charRole == "root" and st.charAlive then
 			local c = st.props.CFrame
-			CHAR("move", c[1], c[2], c[3])
+			local r = c[4]
+			CHAR("move", c[1], c[2], c[3], math.atan2(r[3], r[9]))
 		end
+		local col = st.props.Color
+		CHAR("paint", st.partId, col[1], col[2], col[3], st.props.Transparency)
 		return
 	end
 	if st.destroyed or not inWorkspace(inst) then
@@ -1069,6 +1092,8 @@ local function emitPart(inst, setPos)
 	local shape = st.cls.fixedShape or (p.Shape and p.Shape.Value) or 1
 	local first = not st.rendered
 	st.rendered = true
+	local density, friction, elasticity, fw, ew = hooks.material(st)
+	local flags = (p.CanTouch ~= false and 1 or 0) + (p.Massless and 2 or 0) + (p.CanQuery ~= false and 4 or 0) + (st.cls.name == "TrussPart" and 8 or 0)
 	PART(
 		st.partId,
 		shape,
@@ -1079,7 +1104,12 @@ local function emitPart(inst, setPos)
 		p.Transparency,
 		p.Anchored and 1 or 0,
 		p.CanCollide and 1 or 0,
-		(setPos or first) and 1 or 0
+		(setPos or first) and 1 or 0,
+		p.Material and p.Material.Value or 256,
+		density, friction, elasticity, fw, ew,
+		flags,
+		hooks.group(p.CollisionGroup),
+		p.Reflectance or 0
 	)
 end
 
@@ -1088,6 +1118,7 @@ local function emitTree(inst)
 		return
 	end
 	emitPart(inst, false)
+	runHooks(hooks.tree, inst)
 	for _, child in state[inst].children do
 		emitTree(child)
 	end
@@ -1095,11 +1126,10 @@ end
 
 -- pulls the simulated position back into the part (3D mode, unanchored parts)
 local function syncFromPhysics(st)
-	if IS3D and st.partId and (st.rendered or st.charRole) and not st.props.Anchored then
-		local x, y, z = PARTPOS(st.partId)
+	if IS3D and st.partId and (st.rendered or (st.charRole and st.charAlive)) and (not st.props.Anchored or st.jointed) then
+		local x, y, z, a, b, c, d, e, f, g, h, i = PARTPOS(st.partId)
 		if x then
-			local c = st.props.CFrame
-			st.props.CFrame = cf(x, y, z, c[4])
+			st.props.CFrame = cf(x, y, z, { a, b, c, d, e, f, g, h, i })
 		end
 	end
 end
@@ -1109,7 +1139,7 @@ local function getSignal(st, name)
 	local s = st.signals[name]
 	if not s then
 		local onChange
-		if name == "Touched" then
+		if name == "Touched" or name == "TouchEnded" then
 			onChange = function(d)
 				touchListeners += d
 			end
@@ -1303,6 +1333,9 @@ InstanceMt.__newindex = function(inst, k, v)
 	propChanged(inst, st, k)
 	if st.partId and not p.noRender then
 		emitPart(inst, p.movesPart)
+	end
+	if IS3D then
+		runHooks(hooks.prop, inst, st, k)
 	end
 end
 
@@ -1544,6 +1577,10 @@ defineClass("BasePart", "PVInstance", {
 				return v3(c[1], c[2], c[3])
 			end,
 			set = function(inst, st, v)
+				syncFromPhysics(st)
+				if hooks.moveAlone then
+					hooks.moveAlone(inst, st)
+				end
 				local c = st.props.CFrame
 				st.props.CFrame = cf(v[1], v[2], v[3], c[4])
 			end,
@@ -1552,11 +1589,16 @@ defineClass("BasePart", "PVInstance", {
 			kind = "Vector3",
 			movesPart = true,
 			get = function(inst, st)
+				syncFromPhysics(st)
 				local x, y, z = toOrientation(st.props.CFrame[4])
 				return v3(math.deg(x), math.deg(y), math.deg(z))
 			end,
 			set = function(inst, st, v)
+				syncFromPhysics(st)
 				local c = st.props.CFrame
+				if hooks.moveAlone then
+					hooks.moveAlone(inst, st)
+				end
 				local r = CFrame.fromOrientation(math.rad(v[1]), math.rad(v[2]), math.rad(v[3]))
 				st.props.CFrame = cf(c[1], c[2], c[3], r[4])
 			end,
@@ -1601,7 +1643,6 @@ defineClass("BasePart", "PVInstance", {
 			default = function()
 				return 0
 			end,
-			noRender = true,
 		},
 		Anchored = {
 			kind = "boolean",
@@ -1624,7 +1665,6 @@ defineClass("BasePart", "PVInstance", {
 			default = function()
 				return true
 			end,
-			noRender = true,
 		},
 		Locked = {
 			kind = "boolean",
@@ -2273,13 +2313,13 @@ local charState = nil -- { model, humanoid, root, alive }
 
 local bodyLayout = {
 	-- name, role, size
-	{ "HumanoidRootPart", "root", v3(2, 2, 1) },
-	{ "Head", "head", v3(2, 1, 1) },
-	{ "Torso", "torso", v3(2, 2, 1) },
-	{ "Left Arm", "larm", v3(1, 2, 1) },
-	{ "Right Arm", "rarm", v3(1, 2, 1) },
-	{ "Left Leg", "lleg", v3(1, 2, 1) },
-	{ "Right Leg", "rleg", v3(1, 2, 1) },
+	{ "HumanoidRootPart", "root", v3(2, 2, 1), c3(0.929, 0.78, 0.62) },
+	{ "Head", "head", v3(2, 1, 1), c3(0.929, 0.78, 0.62) },
+	{ "Torso", "torso", v3(2, 2, 1), c3(0.878, 0.361, 0.2) },
+	{ "Left Arm", "larm", v3(1, 2, 1), c3(0.929, 0.78, 0.62) },
+	{ "Right Arm", "rarm", v3(1, 2, 1), c3(0.929, 0.78, 0.62) },
+	{ "Left Leg", "lleg", v3(1, 2, 1), c3(0.2, 0.251, 0.329) },
+	{ "Right Leg", "rleg", v3(1, 2, 1), c3(0.2, 0.251, 0.329) },
 }
 
 pushStats = function(humanoid)
@@ -2296,6 +2336,15 @@ local function spawnPoint(player)
 		spot = nil
 		for _, d in workspaceProxy:GetDescendants() do
 			if d.ClassName == "SpawnLocation" then
+				spot = d
+				break
+			end
+		end
+	end
+	if spot and state[spot].cls.name == "SpawnLocation" and hooks.canSpawn and not hooks.canSpawn(player, spot) then
+		-- another team's: use one of ours if there is one
+		for _, d in workspaceProxy:GetDescendants() do
+			if d.ClassName == "SpawnLocation" and hooks.canSpawn(player, d) then
 				spot = d
 				break
 			end
@@ -2342,6 +2391,7 @@ loadCharacter = function(player)
 		st.props.Size = info[3]
 		st.props.CFrame = cf(x, y, z)
 		st.props.CanCollide = info[2] ~= "root"
+		st.props.Color = info[4]
 		if info[2] == "root" then
 			st.props.Transparency = 1
 			root = part
@@ -2353,9 +2403,18 @@ loadCharacter = function(player)
 	setParent(humanoid, model)
 	state[model].props.PrimaryPart = root
 	charState = { model = model, humanoid = humanoid, root = root, alive = true }
+	charState.ids = ids
 	CHAR("spawn", x, y, z, table.unpack(ids))
+	for _, part in model:GetChildren() do
+		if state[part].charRole then
+			emitPart(part, false)
+		end
+	end
 	pushStats(humanoid)
 	pst.props.Character = model
+	if hooks.spawned then
+		hooks.spawned(player, model)
+	end
 	setParent(model, workspaceProxy)
 	propChanged(player, pst, "Character")
 	if onCharacterAdded then
@@ -4273,6 +4332,11 @@ end
 
 local function handleEvents()
 	for _, ev in EVENTS() do
+		local word, rest = string.match(ev, "^(%a+) ?(.*)$")
+		if hooks.event[word] then
+			hooks.event[word](rest)
+			continue
+		end
 		local kind, idText = string.match(ev, "^(%a+) (%-?%d+)")
 		local id = tonumber(idText)
 		if kind == "click" then
@@ -4335,6 +4399,12 @@ onPlayerJoined = function(player)
 	local bp = newInstance("Backpack")
 	state[bp].Name = "Backpack"
 	setParent(bp, player)
+	local sg = newInstance("StarterGear")
+	state[sg].Name = "StarterGear"
+	setParent(sg, player)
+	if hooks.joined then
+		hooks.joined(player)
+	end
 	local sps = services.StarterPlayer:FindFirstChild("StarterPlayerScripts")
 	if sps then
 		cloneInto(sps, ps)
@@ -4377,6 +4447,9 @@ end
 -- Main loop
 ------------------------------------------------------------------------------------------
 function __codr_run(main)
+	if IS3D then
+		CHAR("busy")
+	end
 	local co = coroutine.create(main)
 	local ok, err = coroutine.resume(co)
 	local mainOk = true
@@ -4408,6 +4481,7 @@ function __codr_run(main)
 		end)
 	end
 	local last = CLOCK()
+	local lastFrame = last
 	local lastUi, lastGuiText = 0, nil
 	while true do
 		-- play mode keeps going until you press Stop
@@ -4446,21 +4520,29 @@ function __codr_run(main)
 			end
 		end
 		if IS_PLAY and charState then
-			local info = CHAR("poll") -- { fellOffMap, moveX, moveZ }
+			local info = CHAR("poll") -- fell, moveX, moveZ, on ground, floor part, climbing, vy, swimming, jumped, seat, jump held
+			charState.info = info
 			state[charState.humanoid].moveDir = v3(info[2] or 0, 0, info[3] or 0)
 			if info[1] == 1 and charState.alive then
 				charState.humanoid.Health = 0
 			end
 		end
-		if IS3D and (touchListeners > 0 or IS_PLAY) then
+		if IS3D then
 			local pairsList = POLL()
-			for i = 1, #pairsList, 2 do
+			for i = 1, #pairsList, 3 do
 				local a, b = partById[pairsList[i]], partById[pairsList[i + 1]]
 				if a and b then
-					fireIf(state[a], "Touched", b)
-					fireIf(state[b], "Touched", a)
+					local ev = pairsList[i + 2] == 1 and "Touched" or "TouchEnded"
+					if ev == "Touched" and hooks.touched then
+						hooks.touched(a, b)
+						hooks.touched(b, a)
+					end
+					fireIf(state[a], ev, b)
+					fireIf(state[b], ev, a)
 				end
 			end
+			runHooks(hooks.frame, now, now - lastFrame)
+			lastFrame = now
 		end
 		if heartbeatConns > 0 then
 			local dt = now - last
@@ -4480,10 +4562,17 @@ function __codr_run(main)
 		if IS_PLAY or (IS3D and HASPROJECT) or heartbeatConns > 0 or (IS3D and touchListeners > 0) then
 			pause = math.min(pause, 1 / 60)
 		end
+		if IS3D then
+			runHooks(hooks.idle)
+			CHAR("idle")
+		end
 		if pause > 0 and pause < math.huge then
 			SLEEP(pause)
 		else
 			SLEEP(0)
+		end
+		if IS3D then
+			CHAR("busy")
 		end
 	end
 	return mainOk

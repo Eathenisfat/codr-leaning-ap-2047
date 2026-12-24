@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "codr_luau.h"
+#include "world.h"
 
 namespace {
 
@@ -48,9 +49,9 @@ public:
         mOut = env->GetMethodID(c, "onOutput", "(ILjava/lang/String;)V");
         mPart = env->GetMethodID(c, "onPartUpdate", "(I[D)V");
         mRemove = env->GetMethodID(c, "onPartRemove", "(I)V");
-        mPos = env->GetMethodID(c, "partPosition", "(I)[D");
+        mPos = env->GetMethodID(c, "partTransform", "(I)[D");
         mPoll = env->GetMethodID(c, "pollTouches", "()[I");
-        mChar = env->GetMethodID(c, "charCommand", "(Ljava/lang/String;[D)[D");
+        mChar = env->GetMethodID(c, "worldCommand", "(Ljava/lang/String;[D)[D");
         mEvents = env->GetMethodID(c, "pollEvents", "()[Ljava/lang/String;");
         mGui = env->GetMethodID(c, "onGui", "(Ljava/lang/String;Ljava/lang/String;)V");
         mStore = env->GetMethodID(c, "store", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
@@ -77,16 +78,12 @@ public:
         clearException();
     }
 
-    bool partPosition(int id, double& x, double& y, double& z) override {
+    bool partTransform(int id, double* out) override {
         auto arr = (jdoubleArray)env->CallObjectMethod(host, mPos, (jint)id);
         if (clearException() || !arr)
             return false;
-        jdouble v[3];
-        env->GetDoubleArrayRegion(arr, 0, 3, v);
+        env->GetDoubleArrayRegion(arr, 0, 12, out);
         env->DeleteLocalRef(arr);
-        x = v[0];
-        y = v[1];
-        z = v[2];
         return true;
     }
 
@@ -102,7 +99,7 @@ public:
         return out;
     }
 
-    std::vector<double> charCommand(const std::string& cmd, const std::vector<double>& args) override {
+    std::vector<double> worldCommand(const std::string& cmd, const std::vector<double>& args) override {
         jstring jcmd = toJava(env, cmd);
         jdoubleArray jargs = env->NewDoubleArray((jsize)args.size());
         if (!args.empty())
@@ -193,6 +190,78 @@ JNIEXPORT jboolean JNICALL Java_com_codr_app_run_LuauNative_run(
     opts.budgetSeconds = budget;
     auto* cancel = reinterpret_cast<std::atomic<bool>*>(token);
     return codr::runScript(h, toStd(env, shim), toStd(env, code), opts, *cancel, toStd(env, project)) ? JNI_TRUE : JNI_FALSE;
+}
+
+// ---- com.codr.app.workspace.Physics ----
+
+static codr::World* world(jlong h) { return reinterpret_cast<codr::World*>(h); }
+
+static jdoubleArray doubles(JNIEnv* env, const std::vector<double>& v) {
+    jdoubleArray arr = env->NewDoubleArray((jsize)v.size());
+    if (arr && !v.empty())
+        env->SetDoubleArrayRegion(arr, 0, (jsize)v.size(), v.data());
+    return arr;
+}
+
+static jintArray ints(JNIEnv* env, const std::vector<int>& v) {
+    jintArray arr = env->NewIntArray((jsize)v.size());
+    if (arr && !v.empty())
+        env->SetIntArrayRegion(arr, 0, (jsize)v.size(), reinterpret_cast<const jint*>(v.data()));
+    return arr;
+}
+
+JNIEXPORT jlong JNICALL Java_com_codr_app_workspace_Physics_create(JNIEnv*, jclass) {
+    return reinterpret_cast<jlong>(new codr::World());
+}
+
+JNIEXPORT void JNICALL Java_com_codr_app_workspace_Physics_destroy(JNIEnv*, jclass, jlong h) { delete world(h); }
+
+JNIEXPORT void JNICALL Java_com_codr_app_workspace_Physics_setPart(JNIEnv* env, jclass, jlong h, jint id, jdoubleArray f) {
+    std::vector<double> v(env->GetArrayLength(f));
+    env->GetDoubleArrayRegion(f, 0, (jsize)v.size(), v.data());
+    if (v.size() >= 23)
+        world(h)->setPart(id, v.data(), (int)v.size());
+}
+
+JNIEXPORT void JNICALL Java_com_codr_app_workspace_Physics_removePart(JNIEnv*, jclass, jlong h, jint id) { world(h)->removePart(id); }
+
+JNIEXPORT void JNICALL Java_com_codr_app_workspace_Physics_clear(JNIEnv*, jclass, jlong h) { world(h)->clear(); }
+
+JNIEXPORT void JNICALL Java_com_codr_app_workspace_Physics_step(JNIEnv*, jclass, jlong h, jdouble dt) { world(h)->step(dt); }
+
+JNIEXPORT jdoubleArray JNICALL Java_com_codr_app_workspace_Physics_transform(JNIEnv* env, jclass, jlong h, jint id) {
+    std::vector<double> v(12);
+    return world(h)->transform(id, v.data()) ? doubles(env, v) : nullptr;
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_com_codr_app_workspace_Physics_moving(JNIEnv* env, jclass, jlong h) {
+    std::vector<double> v;
+    world(h)->moving(v);
+    return doubles(env, v);
+}
+
+JNIEXPORT jintArray JNICALL Java_com_codr_app_workspace_Physics_pollTouches(JNIEnv* env, jclass, jlong h) {
+    return ints(env, world(h)->pollTouches());
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_com_codr_app_workspace_Physics_command(JNIEnv* env, jclass, jlong h, jstring name, jdoubleArray a) {
+    std::vector<double> v(env->GetArrayLength(a));
+    env->GetDoubleArrayRegion(a, 0, (jsize)v.size(), v.data());
+    return doubles(env, world(h)->command(toStd(env, name), v));
+}
+
+JNIEXPORT jint JNICALL Java_com_codr_app_workspace_Physics_terrainVersion(JNIEnv*, jclass, jlong h) { return world(h)->terrainVersion(); }
+
+JNIEXPORT jintArray JNICALL Java_com_codr_app_workspace_Physics_terrainChanges(JNIEnv* env, jclass, jlong h, jint since) {
+    return ints(env, world(h)->terrainChanges(since));
+}
+
+JNIEXPORT jfloatArray JNICALL Java_com_codr_app_workspace_Physics_terrainMesh(JNIEnv* env, jclass, jlong h, jint chunk) {
+    std::vector<float> v = world(h)->terrainMesh(chunk);
+    jfloatArray arr = env->NewFloatArray((jsize)v.size());
+    if (arr && !v.empty())
+        env->SetFloatArrayRegion(arr, 0, (jsize)v.size(), v.data());
+    return arr;
 }
 
 } // extern "C"

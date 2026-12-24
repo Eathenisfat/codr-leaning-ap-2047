@@ -37,8 +37,12 @@ interface CodeRunner {
 // ---------------------------------------------------------------------------------------------
 
 object LuauNative {
-    init {
+    /** False only in unit tests on a computer, where there is no native library. */
+    val available: Boolean = try {
         System.loadLibrary("codrluau")
+        true
+    } catch (e: UnsatisfiedLinkError) {
+        false
     }
 
     @JvmStatic external fun newCancelToken(): Long
@@ -53,7 +57,7 @@ object LuauNative {
     @Volatile private var shimSource: String? = null
 
     fun shim(context: Context): String =
-        shimSource ?: listOf("api", "shim")
+        shimSource ?: listOf("api", "shim", "world", "stage", "screen")
             .joinToString("") { name -> context.assets.open("luau/$name.luau").bufferedReader().use { it.readText() } }
             .also { shimSource = it }
 }
@@ -63,9 +67,9 @@ open class LuauHost(private val sink: (OutKind, String) -> Unit) {
     fun onOutput(kind: Int, text: String) = sink(OutKind.entries[kind], text + "\n")
     open fun onPartUpdate(id: Int, fields: DoubleArray) {}
     open fun onPartRemove(id: Int) {}
-    open fun partPosition(id: Int): DoubleArray? = null
+    open fun partTransform(id: Int): DoubleArray? = null
     open fun pollTouches(): IntArray = IntArray(0)
-    open fun charCommand(cmd: String, args: DoubleArray): DoubleArray? = null
+    open fun worldCommand(cmd: String, args: DoubleArray): DoubleArray? = null
     /** Taps and button presses from the app, e.g. "click 12" or "gui 4". */
     open fun pollEvents(): Array<String> = emptyArray()
     /** Something to show: "gui", "leaderstats" or "prompts" with tab-separated data. */

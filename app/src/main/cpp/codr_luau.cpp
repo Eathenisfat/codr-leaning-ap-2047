@@ -118,9 +118,18 @@ int n_char(lua_State* L) {
     std::string cmd = luaL_checkstring(L, 1);
     int top = lua_gettop(L);
     std::vector<double> args;
-    for (int i = 2; i <= top; i++)
-        args.push_back(luaL_checknumber(L, i));
-    std::vector<double> out = ctxOf(L)->host->charCommand(cmd, args);
+    for (int i = 2; i <= top; i++) {
+        if (lua_istable(L, i)) { // a table of numbers is spread out, for long lists
+            int n = lua_objlen(L, i);
+            for (int k = 1; k <= n; k++) {
+                lua_rawgeti(L, i, k);
+                args.push_back(lua_tonumber(L, -1));
+                lua_pop(L, 1);
+            }
+        } else
+            args.push_back(luaL_checknumber(L, i));
+    }
+    std::vector<double> out = ctxOf(L)->host->worldCommand(cmd, args);
     lua_createtable(L, (int)out.size(), 0);
     for (size_t i = 0; i < out.size(); i++) {
         lua_pushnumber(L, out[i]);
@@ -144,13 +153,12 @@ int n_partdel(lua_State* L) {
 }
 
 int n_partpos(lua_State* L) {
-    double x, y, z;
-    if (!ctxOf(L)->host->partPosition(luaL_checkinteger(L, 1), x, y, z))
+    double cf[12];
+    if (!ctxOf(L)->host->partTransform(luaL_checkinteger(L, 1), cf))
         return 0;
-    lua_pushnumber(L, x);
-    lua_pushnumber(L, y);
-    lua_pushnumber(L, z);
-    return 3;
+    for (double v : cf)
+        lua_pushnumber(L, v);
+    return 12;
 }
 
 int n_poll(lua_State* L) {

@@ -230,7 +230,9 @@ class WorkspaceTools(private val state: AppState) : ToolSet {
         val host = object : LuauHost({ k, t -> synchronized(out) { if (out.length < 20_000) out.append(if (k.ordinal == 2) "[error] " else if (k.ordinal == 1) "[warn] " else "").append(t) } }) {
             override fun onPartUpdate(id: Int, fields: DoubleArray) = scene.update(id, fields)
             override fun onPartRemove(id: Int) = scene.remove(id)
-            override fun partPosition(id: Int): DoubleArray? = scene.position(id)
+            override fun partTransform(id: Int): DoubleArray? = scene.transform(id)
+            override fun pollTouches(): IntArray = scene.pollTouches()
+            override fun worldCommand(cmd: String, args: DoubleArray): DoubleArray? = scene.command(cmd, args)
             override fun store(op: String, name: String, key: String, value: String): String = when (op) {
                 "get" -> state.projects.dataGet(p.id, name, key)
                 "set" -> { state.projects.dataSet(p.id, name, key, value); "" }
@@ -252,6 +254,7 @@ class WorkspaceTools(private val state: AppState) : ToolSet {
             stopper.cancel()
         }
         val parts = scene.snapshot().size
+        scene.close()
         synchronized(out) {
             out.toString().replace("[error] Script stopped\n", "").ifBlank { "(nothing was printed)" } +
                 "\n-- ran for up to ${seconds.toInt()}s; $parts parts were in the world at the end"

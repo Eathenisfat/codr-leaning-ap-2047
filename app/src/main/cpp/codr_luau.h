@@ -10,9 +10,8 @@ namespace codr {
 
 enum OutKind { OUT_PRINT = 0, OUT_WARN = 1, OUT_ERROR = 2, OUT_INFO = 3 };
 
-// Number of floats sent per part update, see shim.luau `emitPart`.
-// shape, px,py,pz, sx,sy,sz, r00..r22, cr,cg,cb, transparency, anchored, canCollide, setPos
-constexpr int PART_FIELDS = 23;
+// Numbers sent per part update, see shim.luau `emitPart` and PartField in world.h.
+constexpr int PART_FIELDS = 32;
 
 class Host {
 public:
@@ -22,12 +21,12 @@ public:
     // Only used when running in 3D mode.
     virtual void partUpdate(int id, const double* fields) {}
     virtual void partRemove(int id) {}
-    // Current simulated position. Return false if the part is unknown.
-    virtual bool partPosition(int id, double& x, double& y, double& z) { return false; }
-    // Pairs of part ids that started touching since the last call (flattened a,b,a,b...).
+    // Current simulated position and rotation (12 numbers). Return false if the part is unknown.
+    virtual bool partTransform(int id, double* out) { return false; }
+    // Touches that started or ended since the last call: a, b, 1 or 0, repeated.
     virtual std::vector<int> pollTouches() { return {}; }
-    // Play mode: commands for the walking character (see shim.luau `CHAR`).
-    virtual std::vector<double> charCommand(const std::string& cmd, const std::vector<double>& args) { return {}; }
+    // Everything else about the physical world, by name (see World::command in world.cpp).
+    virtual std::vector<double> worldCommand(const std::string& cmd, const std::vector<double>& args) { return {}; }
     // Input from the app since the last call, e.g. "click 12", "prompt 40", "gui 7", "promptdown 40".
     virtual std::vector<std::string> pollEvents() { return {}; }
     // Things for the app to show: leaderstats, GUI trees, proximity prompts.

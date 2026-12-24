@@ -11,9 +11,11 @@ file(GLOB LUAU_SRC
     ${L}/Compiler/src/*.cpp
     ${L}/VM/src/*.cpp)
 
-add_library(codrluau SHARED codr_luau.cpp jni_bridge.cpp place_codec.cpp zstd/zstddeclib.c ${LUAU_SRC})
+file(GLOB_RECURSE JOLT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/jolt/Jolt/*.cpp)
+
+add_library(codrluau SHARED codr_luau.cpp jni_bridge.cpp world.cpp terrain.cpp place_codec.cpp zstd/zstddeclib.c ${LUAU_SRC} ${JOLT_SRC})
 target_include_directories(codrluau PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/jolt
     ${L}/Common/include ${L}/Ast/include ${L}/Bytecode/include
     ${L}/Compiler/include ${L}/VM/include ${L}/VM/src)
 target_link_libraries(codrluau log)

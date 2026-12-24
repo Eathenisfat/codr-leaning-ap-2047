@@ -1,9 +1,5 @@
 package com.codr.app.workspace
 
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
-
 /** Shapes, numbered like Enum.PartType in the Luau runtime. */
 object Shape {
     const val BALL = 0
@@ -20,38 +16,40 @@ class Part(val id: Int) {
     val rot = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0) // row major
     val color = floatArrayOf(0.64f, 0.63f, 0.65f)
     var transparency = 0f
+    var reflectance = 0f
+    /** Enum.Material's number. */
+    var material = 256
     var anchored = false
     var canCollide = true
     var isCharacter = false
-    val vel = DoubleArray(3)
 
-    /** Half size of the axis-aligned box around the (possibly rotated) part. */
-    fun halfExtents(out: DoubleArray) {
-        for (i in 0..2) {
-            out[i] = 0.5 * (abs(rot[i * 3]) * size[0] + abs(rot[i * 3 + 1]) * size[1] + abs(rot[i * 3 + 2]) * size[2])
-        }
+    fun place(t: DoubleArray, at: Int = 0) {
+        for (i in 0..2) pos[i] = t[at + i]
+        for (i in 0..8) rot[i] = t[at + 3 + i]
     }
 
     fun copy(): Part = Part(id).also {
         it.shape = shape
         pos.copyInto(it.pos); size.copyInto(it.size); rot.copyInto(it.rot); color.copyInto(it.color)
-        it.transparency = transparency; it.anchored = anchored; it.canCollide = canCollide
-        it.isCharacter = isCharacter
+        it.transparency = transparency; it.reflectance = reflectance; it.material = material
+        it.anchored = anchored; it.canCollide = canCollide; it.isCharacter = isCharacter
     }
 }
 
 /**
- * The parts a 3D script has made, plus a very small physics simulation: gravity, boxes pushing
- * each other apart, and Touched events. Rotation is ignored for collisions (boxes stay upright),
- * which is good enough for learning but not the same as Roblox's physics.
+ * The parts a 3D script has made. How they look is kept here; how they move is worked out by
+ * [Physics]. The script thread changes things, the renderer's thread steps and draws them.
  */
-class Scene {
+class Scene(private val physics: Physics? = Physics.open()) {
     private val parts = LinkedHashMap<Int, Part>()
-    private val touching = HashSet<Long>()
-    private val newTouches = ArrayList<Int>()
-    var gravity = 196.2
-    @Volatile var version = 0
+
+    /** The walking character in play mode, or null. */
+    @Volatile var character: PlayerCharacter? = null
         private set
+
+    /** True while scripts run. Like in Roblox, nothing moves until they wait. */
+    private var busy = false
+    private var owed = 0.0
 
     init {
         // an empty baseplate so the view isn't just sky before the first run
@@ -59,94 +57,76 @@ class Scene {
             91 / 255.0, 93 / 255.0, 105 / 255.0, 0.0, 1.0, 1.0, 1.0))
     }
 
-    /** The walking character in play mode, or null. */
-    @Volatile var character: CharacterSim? = null
-        private set
-    private val charTouching = HashSet<Long>()
-
     @Synchronized
     fun clear() {
         character = null
-        charTouching.clear()
+        looks.clear()
+        busy = false
         parts.clear()
-        touching.clear()
-        newTouches.clear()
-        version++
+        physics?.clear()
     }
 
-    /** Called from the script thread. Field order matches codr::PART_FIELDS. */
+    @Synchronized
+    fun close() {
+        parts.clear()
+        physics?.close()
+    }
+
+    /** Called from the script thread. Field order matches codr::PartField. */
     @Synchronized
     fun update(id: Int, f: DoubleArray) {
+        val fresh = id !in parts
         val p = parts.getOrPut(id) { Part(id) }
         p.shape = f[0].toInt()
-        val setPos = f[22] != 0.0
-        if (setPos || p.anchored || f[20] != 0.0) {
-            p.pos[0] = f[1]; p.pos[1] = f[2]; p.pos[2] = f[3]
+        if (fresh || f[22] != 0.0) {
+            for (i in 0..2) p.pos[i] = f[1 + i]
             for (i in 0..8) p.rot[i] = f[7 + i]
-            if (setPos) p.vel.fill(0.0)
         }
         p.size[0] = f[4]; p.size[1] = f[5]; p.size[2] = f[6]
         p.color[0] = f[16].toFloat(); p.color[1] = f[17].toFloat(); p.color[2] = f[18].toFloat()
         p.transparency = f[19].toFloat()
         p.anchored = f[20] != 0.0
         p.canCollide = f[21] != 0.0
-        version++
+        if (f.size > 23) p.material = f[23].toInt()
+        if (f.size > 31) p.reflectance = f[31].toFloat()
+        physics?.setPart(id, f)
     }
 
     @Synchronized
     fun remove(id: Int) {
         parts.remove(id)
-        touching.removeAll { (it shr 32).toInt() == id || it.toInt() == id }
-        version++
+        physics?.removePart(id)
     }
 
     @Synchronized
-    fun position(id: Int): DoubleArray? {
-        parts[id]?.let { return it.pos.copyOf() }
-        val c = character ?: return null
-        if (id !in c.ids) return null
-        return c.bodyParts().firstOrNull { it.id == id }?.pos
+    fun transform(id: Int): DoubleArray? {
+        physics?.transform(id)?.let { return it }
+        val p = parts[id] ?: return null
+        return p.pos + p.rot
     }
 
-    /** Commands from the Luau runtime about the character (see shim.luau). */
     @Synchronized
-    fun charCommand(cmd: String, a: DoubleArray): DoubleArray? {
+    fun position(id: Int): DoubleArray? = transform(id)?.copyOf(3)
+
+    /** Anything else the Luau runtime wants to do to the world (see World::command in world.cpp). */
+    @Synchronized
+    fun command(cmd: String, a: DoubleArray): DoubleArray? {
         when (cmd) {
-            "spawn" -> {
-                character = CharacterSim(IntArray(7) { a[3 + it].toInt() }, a[0], a[1], a[2])
-                charTouching.clear()
-                version++
+            "busy" -> { busy = true; return null }
+            "idle" -> { busy = false; return null }
+            "spawn" -> character = PlayerCharacter(IntArray(7) { a[3 + it].toInt() }, a[0], a[1], a[2])
+            "paint" -> {
+                looks[a[0].toInt()] = Look(floatArrayOf(a[1].toFloat(), a[2].toFloat(), a[3].toFloat()), a[4].toFloat())
+                return null
             }
-            "stats" -> character?.apply {
-                walkSpeed = a[0]; jumpPower = a[1]; health = a[2]; maxHealth = a[3]
-            }
-            "die" -> character?.apply {
-                alive = false
-                health = 0.0
-                vel.fill(0.0)
-            }
-            "move" -> character?.apply {
-                pos[0] = a[0]; pos[1] = a[1]; pos[2] = a[2]
-                vel.fill(0.0)
-                fell = false
-                version++
-            }
-            "poll" -> {
-                val c = character ?: return doubleArrayOf(0.0, 0.0, 0.0)
-                val fell = c.fell
-                c.fell = false
-                return doubleArrayOf(if (fell) 1.0 else 0.0, c.moveX, c.moveZ)
-            }
+            "stats" -> character?.apply { health = a[2]; maxHealth = a[3] }
+            "die" -> character?.apply { alive = false; health = 0.0 }
         }
-        return null
+        return physics?.command(cmd, a)
     }
 
     @Synchronized
-    fun pollTouches(): IntArray {
-        val out = newTouches.toIntArray()
-        newTouches.clear()
-        return out
-    }
+    fun pollTouches(): IntArray = physics?.pollTouches() ?: IntArray(0)
 
     /** The part a ray hits first (not the character, not invisible parts), or null. */
     @Synchronized
@@ -190,106 +170,57 @@ class Scene {
     @Synchronized
     fun snapshot(): List<Part> {
         val list = parts.values.mapTo(ArrayList()) { it.copy() }
-        character?.takeIf { it.alive }?.let { list.addAll(it.bodyParts()) }
+        if (character?.alive != true) return list
+        val body = physics?.command("body") ?: return list
+        for (i in 0 until body.size / 13) {
+            list.add(Part(body[i * 13].toInt()).apply {
+                isCharacter = true
+                place(body, i * 13 + 1)
+                val look = looks[id]
+                val s = BODY_SIZES[i]
+                for (k in 0..2) size[k] = s[k]
+                look?.color?.copyInto(color)
+                transparency = look?.transparency ?: if (i == 0) 1f else 0f
+                material = 272
+            })
+        }
         return list
     }
 
+    private class Look(val color: FloatArray, val transparency: Float)
+    private val looks = HashMap<Int, Look>()
+
     @Synchronized
-    fun step(dtIn: Double) {
-        val dt = min(dtIn, 1.0 / 30)
-        if (dt <= 0) return
-        val list = parts.values.toList()
-        val dynamic = list.filter { !it.anchored }
-        stepCharacter(dt, list)
-        if (dynamic.isEmpty() && touching.isEmpty()) return
-        for (p in dynamic) {
-            p.vel[1] -= gravity * dt
-            for (i in 0..2) p.pos[i] += p.vel[i] * dt
-            // Roblox removes parts that fall too far; we just stop them
-            if (p.pos[1] < -500) {
-                p.pos[1] = -500.0; p.vel.fill(0.0)
-            }
+    fun step(dt: Double) {
+        val physics = physics ?: return
+        if (busy) {
+            owed = minOf(owed + dt, 0.1)
+            return
         }
-        val ha = DoubleArray(3)
-        val hb = DoubleArray(3)
-        val nowTouching = HashSet<Long>()
-        // a few passes so stacks settle
-        repeat(3) { pass ->
-            for (i in list.indices) {
-                val a = list[i]
-                for (j in i + 1 until list.size) {
-                    val b = list[j]
-                    if (a.anchored && b.anchored) continue
-                    a.halfExtents(ha)
-                    b.halfExtents(hb)
-                    var minPen = Double.MAX_VALUE
-                    var axis = -1
-                    var overlapAll = true
-                    for (k in 0..2) {
-                        val d = b.pos[k] - a.pos[k]
-                        val pen = ha[k] + hb[k] - abs(d)
-                        if (pen < -0.02) { overlapAll = false; break }
-                        if (pen < minPen) { minPen = pen; axis = k }
-                    }
-                    if (!overlapAll) continue
-                    if (pass == 0) nowTouching.add(pairKey(a.id, b.id))
-                    if (!a.canCollide || !b.canCollide || minPen <= 0) continue
-                    val dir = if (b.pos[axis] >= a.pos[axis]) 1.0 else -1.0
-                    when {
-                        a.anchored -> push(b, axis, dir * minPen)
-                        b.anchored -> push(a, axis, -dir * minPen)
-                        else -> {
-                            push(a, axis, -dir * minPen / 2)
-                            push(b, axis, dir * minPen / 2)
-                        }
-                    }
-                }
-            }
+        character?.let { physics.command("input", doubleArrayOf(it.inputX, it.inputZ, if (it.jumpHeld) 1.0 else 0.0)) }
+        physics.step(minOf(dt + owed, 0.1))
+        owed = 0.0
+        val m = physics.moving()
+        for (i in 0 until m.size / 13) parts[m[i * 13].toInt()]?.place(m, i * 13 + 1)
+        character?.let { c ->
+            val p = physics.command("player")
+            if (p.size >= 3) for (i in 0..2) c.pos[i] = p[i]
         }
-        // friction for things resting on something
-        for (p in dynamic) {
-            if (abs(p.vel[1]) < 0.5) {
-                val f = max(0.0, 1.0 - 6 * dt)
-                p.vel[0] *= f; p.vel[2] *= f
-            }
-        }
-        for (key in nowTouching) if (key !in touching) {
-            newTouches.add((key shr 32).toInt())
-            newTouches.add(key.toInt())
-        }
-        touching.clear()
-        touching.addAll(nowTouching)
-        if (dynamic.isNotEmpty()) version++
     }
 
-    private fun stepCharacter(dt: Double, list: List<Part>) {
-        val c = character ?: return
-        c.step(dt, list, gravity)
-        val now = ArrayList<Pair<Int, Int>>()
-        c.contacts(list, now)
-        val keys = HashSet<Long>()
-        for ((body, part) in now) {
-            val key = (body.toLong() shl 32) or (part.toLong() and 0xffffffffL)
-            keys.add(key)
-            if (key !in charTouching) {
-                newTouches.add(body)
-                newTouches.add(part)
-            }
-        }
-        charTouching.clear()
-        charTouching.addAll(keys)
-        version++
+    /** Terrain pieces that changed since [since], and the version to ask with next time. */
+    @Synchronized
+    fun terrain(since: Int): Pair<Int, Map<Int, FloatArray>>? {
+        val physics = physics ?: return null
+        val now = physics.terrainVersion()
+        if (now == since) return null
+        return now to physics.terrainChanges(since).associateWith { physics.terrainMesh(it) }
     }
 
-    private fun push(p: Part, axis: Int, amount: Double) {
-        p.pos[axis] += amount
-        // stop moving into the thing we hit
-        if (p.vel[axis] * amount < 0) p.vel[axis] = 0.0
-    }
-
-    private fun pairKey(a: Int, b: Int): Long {
-        val lo = min(a, b)
-        val hi = max(a, b)
-        return (lo.toLong() shl 32) or (hi.toLong() and 0xffffffffL)
+    private companion object {
+        val BODY_SIZES = arrayOf(
+            doubleArrayOf(2.0, 2.0, 1.0), doubleArrayOf(2.0, 1.0, 1.0), doubleArrayOf(2.0, 2.0, 1.0),
+            doubleArrayOf(1.0, 2.0, 1.0), doubleArrayOf(1.0, 2.0, 1.0), doubleArrayOf(1.0, 2.0, 1.0), doubleArrayOf(1.0, 2.0, 1.0),
+        )
     }
 }

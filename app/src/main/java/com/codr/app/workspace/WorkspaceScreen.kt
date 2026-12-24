@@ -132,9 +132,9 @@ private class SceneHost(
     private val main = Handler(Looper.getMainLooper())
     override fun onPartUpdate(id: Int, fields: DoubleArray) = scene.update(id, fields)
     override fun onPartRemove(id: Int) = scene.remove(id)
-    override fun partPosition(id: Int): DoubleArray? = scene.position(id)
+    override fun partTransform(id: Int): DoubleArray? = scene.transform(id)
     override fun pollTouches(): IntArray = scene.pollTouches()
-    override fun charCommand(cmd: String, args: DoubleArray): DoubleArray? = scene.charCommand(cmd, args)
+    override fun worldCommand(cmd: String, args: DoubleArray): DoubleArray? = scene.command(cmd, args)
     override fun pollEvents(): Array<String> {
         val out = ArrayList<String>()
         while (true) out.add(events.poll() ?: break)
