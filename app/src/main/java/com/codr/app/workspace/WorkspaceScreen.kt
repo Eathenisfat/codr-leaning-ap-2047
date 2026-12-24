@@ -84,7 +84,6 @@ import com.codr.app.run.LuauNative
 import com.codr.app.run.OutKind
 import com.codr.app.ui.AppState
 import com.codr.app.ui.CodeEditor
-import com.codr.app.ui.InstallBanner
 import com.codr.app.ui.OutputBuffer
 import com.codr.app.ui.OutputPanel
 import com.codr.app.ui.Screen
@@ -173,13 +172,6 @@ fun WorkspaceScreen(state: AppState, projectId: String?, initialCode: String?) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             TopBar("3D Workspace", onBack = { state.back() })
             Text("This project couldn't be opened.", modifier = Modifier.padding(20.dp))
-        }
-        return
-    }
-    if (!state.progress.isInstalled("luau")) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            TopBar(project.name, onBack = { state.back() })
-            Column(Modifier.padding(16.dp)) { InstallBanner(state, "luau") }
         }
         return
     }

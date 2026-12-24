@@ -71,8 +71,7 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
     val index = course.lessons.indexOfFirst { it.id == lessonId }
     val lesson = course.lessons[index]
     val info = course.info
-    val installed = state.progress.isInstalled(language)
-    val canRun = info.runnable && installed
+    val canRun = info.runnable
 
     LaunchedEffect(lessonId) { state.progress.setLastLesson(language, lessonId) }
 
@@ -115,15 +114,10 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
             lesson.exercise?.let { ex ->
                 Spacer(Modifier.height(8.dp))
                 SectionHeader("Your turn")
-                if (!installed && info.runnable) {
-                    for (block in ex.prompt) BlockView(block, language)
-                    InstallBanner(state, language)
-                } else {
-                    if (exercisePassed && saved.second) {
-                        Text("You already passed this exercise. You can try it again below.", color = extra.success, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    ExerciseView(state, language, lessonId, ex, onFail = { exerciseFails++ }) { exercisePassed = true; persist() }
+                if (exercisePassed && saved.second) {
+                    Text("You already passed this exercise. You can try it again below.", color = extra.success, style = MaterialTheme.typography.bodyMedium)
                 }
+                ExerciseView(state, language, lessonId, ex, onFail = { exerciseFails++ }) { exercisePassed = true; persist() }
             }
 
             if (lesson.quiz.isNotEmpty()) {

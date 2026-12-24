@@ -39,26 +39,6 @@ fun SettingsScreen(state: AppState) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Languages", style = MaterialTheme.typography.titleLarge)
-            for (info in state.courses.index) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LanguageDot(languageColor(info.language), 10)
-                    Spacer(Modifier.width(10.dp))
-                    Text(info.name, modifier = Modifier.weight(1f))
-                    if (state.progress.isInstalled(info.language)) {
-                        TextButton(onClick = { state.uninstall(info.language) }) { Text("Remove") }
-                    } else {
-                        InstallButton(state, info)
-                    }
-                }
-            }
-            Text(
-                "Removing a language hides it and turns off running code for it. Your progress is kept.",
-                style = MaterialTheme.typography.bodySmall,
-                color = extra.muted,
-            )
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             com.codr.app.ai.ClaudeSettingsSection(state)
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -69,6 +49,7 @@ fun SettingsScreen(state: AppState) {
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Progress", style = MaterialTheme.typography.titleLarge)
+            BackupSection(state)
             OutlinedButton(onClick = { confirmReset = true }) { Text("Reset all progress") }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -87,7 +68,7 @@ fun SettingsScreen(state: AppState) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Reset all progress?") },
-            text = { Text("This clears finished lessons, your streak, placement results, saved code and installed languages.") },
+            text = { Text("This clears finished lessons, your streak, placement results and saved code. Your 3D projects stay.") },
             confirmButton = {
                 TextButton(onClick = {
                     state.progress.resetAll()

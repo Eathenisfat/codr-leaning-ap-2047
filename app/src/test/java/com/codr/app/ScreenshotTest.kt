@@ -26,7 +26,7 @@ class ScreenshotTest {
         val today = LocalDate.now()
         val days = listOf(0L, 1L, 2L, 4L, 5L).map { today.minusDays(it).toString() }.toSet()
         ctx.getSharedPreferences("progress", Context.MODE_PRIVATE).edit()
-            .putStringSet("installed", setOf("luau", "python", "html"))
+            .putString("recent", "luau,python,html")
             .putStringSet("completed", setOf("luau-output", "luau-variables", "luau-strings", "py-print"))
             .putStringSet("activeDays", days)
             .putInt("bestStreak", 6)
@@ -53,7 +53,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun quizLesson() = shot("lesson_java", Screen.Lesson("java", "java-control"))
     @Test fun placement() = shot("placement", Screen.Placement("luau"))
     @Test fun playground() = shot("playground", Screen.Playground("luau"))
-    @Test fun courseNotInstalled() = shot("course_js", Screen.Course("javascript"))
+    @Test fun courseNew() = shot("course_js", Screen.Course("javascript"))
     @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun settings() = shot("settings", Screen.Settings)
     @Test fun projects() {
         val s = state()

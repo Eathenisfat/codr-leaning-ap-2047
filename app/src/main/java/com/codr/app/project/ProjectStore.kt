@@ -208,6 +208,34 @@ class ProjectStore(context: Context) {
         return p
     }
 
+    // ---- backup --------------------------------------------------------------------------------
+
+    @Synchronized
+    fun exportAll(): JSONObject = JSONObject().apply {
+        put("places", JSONArray().also { a -> for (s in list()) a.put(JSONObject(file(s.id).readText())) })
+        put("data", JSONObject().also { d ->
+            for (s in list()) if (dataFile(s.id).exists()) d.put(s.id, JSONObject(dataFile(s.id).readText()))
+        })
+    }
+
+    @Synchronized
+    fun importAll(o: JSONObject): Int {
+        val places = o.getJSONArray("places")
+        // parse all of them first: one broken project should stop the restore before it writes
+        val loaded = (0 until places.length()).map { Project.fromJson(places.getJSONObject(it)) }
+        for (p in loaded) {
+            // ids become file names, so they must be the UUIDs we made
+            UUID.fromString(p.id)
+        }
+        val data = o.optJSONObject("data")
+        for (p in loaded) {
+            write(p.id, p.toJson().toString())
+            data?.optJSONObject(p.id)?.let { dataFile(p.id).writeText(it.toString()) }
+            dataCache.remove(p.id)
+        }
+        return loaded.size
+    }
+
     // ---- DataStoreService data, kept per project ---------------------------------------------
 
     private val dataCache = HashMap<String, JSONObject>()

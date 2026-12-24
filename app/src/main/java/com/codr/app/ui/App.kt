@@ -47,8 +47,6 @@ sealed interface Screen {
     data class LessonDone(val language: String, val lessonId: String, val xp: Int, val accuracy: Int, val nextId: String?) : Screen
 }
 
-enum class InstallState { NOT_INSTALLED, INSTALLING, INSTALLED, FAILED }
-
 class AppState(context: Context) {
     val appContext: Context = context.applicationContext
     val courses = CourseRepository(appContext)
@@ -65,6 +63,9 @@ class AppState(context: Context) {
 
     fun openProject(id: String): com.codr.app.project.Project? =
         openProjects[id] ?: projects.load(id)?.also { openProjects[id] = it }
+
+    /** After restoring a backup the copies in memory are out of date. */
+    fun forgetOpenProjects() = openProjects.clear()
 
     fun rememberProject(p: com.codr.app.project.Project) {
         openProjects[p.id] = p
@@ -107,49 +108,6 @@ class AppState(context: Context) {
         return true
     }
 
-    // ---- installing languages --------------------------------------------------------------
-
-    private val installing = mutableStateMapOf<String, InstallState>()
-    val installErrors = mutableStateMapOf<String, String>()
-
-    fun installState(language: String): InstallState =
-        installing[language] ?: if (progress.isInstalled(language)) InstallState.INSTALLED else InstallState.NOT_INSTALLED
-
-    /**
-     * The runtimes ship inside the app, so "installing" unpacks and starts the language once
-     * and runs a tiny test program to make sure it works on this phone.
-     */
-    fun install(language: String) {
-        if (installing[language] == InstallState.INSTALLING) return
-        installing[language] = InstallState.INSTALLING
-        installErrors.remove(language)
-        scope.launch {
-            try {
-                val runner = runners.forLanguage(language)
-                if (runner != null) {
-                    runner.warmUp()
-                    val test = when (language) {
-                        "luau" -> "print(\"ok\")"
-                        "python" -> "print('ok')"
-                        else -> "console.log('ok')"
-                    }
-                    val out = StringBuilder()
-                    val ok = runner.run(test, "") { kind, text -> if (kind == OutKind.OUT) out.append(text) }
-                    check(ok && out.trim().toString() == "ok") { "The test program didn't run correctly." }
-                }
-                progress.setInstalled(language, true)
-                installing.remove(language)
-            } catch (e: Throwable) {
-                installErrors[language] = e.message ?: e.toString()
-                installing[language] = InstallState.FAILED
-            }
-        }
-    }
-
-    fun uninstall(language: String) {
-        progress.setInstalled(language, false)
-        installing.remove(language)
-    }
 }
 
 @Composable

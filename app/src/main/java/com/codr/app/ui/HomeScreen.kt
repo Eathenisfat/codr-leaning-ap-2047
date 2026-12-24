@@ -61,8 +61,8 @@ private fun greeting(state: AppState): Pair<String, Mood> {
 fun HomeScreen(state: AppState) {
     val p = state.progress
     val courses = state.courses.index
-    val mine = courses.filter { p.isInstalled(it.language) }
-    val others = courses.filter { !p.isInstalled(it.language) }
+    // the ones you used last come first; the rest keep their usual order
+    val ordered = p.recent.mapNotNull { l -> courses.firstOrNull { it.language == l } }.let { r -> r + (courses - r.toSet()) }
 
     Column(
         Modifier
@@ -87,13 +87,8 @@ fun HomeScreen(state: AppState) {
 
         ContinueCard(state)
 
-        if (mine.isNotEmpty()) {
-            SectionLabel("Your courses")
-            for (info in mine) CourseRow(state, info)
-        }
-
-        SectionLabel(if (mine.isEmpty()) "Pick a language" else "Add a language")
-        for (info in others) AddCourseRow(state, info)
+        SectionLabel(if (p.recent.isEmpty()) "Pick a language" else "Languages")
+        for (info in ordered) CourseRow(state, info)
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -258,55 +253,8 @@ private fun CourseRow(state: AppState, info: CourseInfo) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(info.name, style = MaterialTheme.typography.titleMedium)
-                Text("$done of ${info.lessonCount} lessons", style = MaterialTheme.typography.bodySmall, color = extra.muted)
+                Text(if (done == 0) info.blurb else "$done of ${info.lessonCount} lessons", style = MaterialTheme.typography.bodySmall, color = extra.muted)
             }
         }
-    }
-}
-
-@Composable
-private fun AddCourseRow(state: AppState, info: CourseInfo) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { state.go(Screen.Course(info.language)) }
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LanguageDot(languageColor(info.language), 14)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(info.name, style = MaterialTheme.typography.titleMedium)
-                if (!info.runnable) {
-                    Spacer(Modifier.width(8.dp))
-                    Pill("read + quiz", extra.muted)
-                }
-            }
-            Text(info.blurb, style = MaterialTheme.typography.bodySmall, color = extra.muted)
-            state.installErrors[info.language]?.let {
-                Text("Couldn't install: $it", style = MaterialTheme.typography.bodySmall, color = extra.error)
-            }
-        }
-        Spacer(Modifier.width(10.dp))
-        InstallButton(state, info)
-    }
-}
-
-@Composable
-fun InstallButton(state: AppState, info: CourseInfo) {
-    when (state.installState(info.language)) {
-        InstallState.INSTALLING -> Box(Modifier.size(width = 96.dp, height = 44.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-        }
-        InstallState.INSTALLED -> {}
-        else -> ChunkyButton(
-            text = if (info.runnable) "Install" else "Add",
-            onClick = { state.install(info.language) },
-            modifier = Modifier.width(104.dp),
-            height = 40.dp,
-            color = extra.teal,
-        )
     }
 }

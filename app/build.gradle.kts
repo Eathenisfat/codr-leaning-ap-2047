@@ -34,11 +34,21 @@ android {
         }
     }
 
+    signingConfigs {
+        // One key kept in the repo, so an APK built anywhere installs over the last one.
+        // It is public, so only install Codr APKs you got from someone you trust.
+        create("codr") {
+            storeFile = rootProject.file("signing/codr.keystore")
+            storePassword = "codr-sideload"
+            keyAlias = "codr"
+            keyPassword = "codr-sideload"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Not published to a store, so the debug key is fine for sideloading.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("codr")
         }
     }
 

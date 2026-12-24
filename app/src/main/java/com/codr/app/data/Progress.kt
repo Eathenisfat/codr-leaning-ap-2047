@@ -16,7 +16,8 @@ class Progress(context: Context) {
 
     var completed by mutableStateOf(prefs.getStringSet("completed", emptySet())!!.toSet())
         private set
-    var installed by mutableStateOf(prefs.getStringSet("installed", emptySet())!!.toSet())
+    /** Languages in the order they were last opened, newest first. */
+    var recent by mutableStateOf(prefs.getString("recent", "")!!.split(',').filter { it.isNotEmpty() })
         private set
     var activeDays by mutableStateOf(prefs.getStringSet("activeDays", emptySet())!!.toSet())
         private set
@@ -80,6 +81,7 @@ class Progress(context: Context) {
     fun setLastLesson(language: String, lessonId: String) {
         lastLesson = "$language/$lessonId"
         prefs.edit().putString("lastLesson", lastLesson).apply()
+        touchLanguage(language)
     }
 
     /** Quiz answers and whether the exercise was passed, for a lesson that isn't finished yet. */
@@ -105,11 +107,10 @@ class Progress(context: Context) {
 
     fun lastProject(): String? = prefs.getString("lastProject", null)
 
-    fun isInstalled(language: String) = language in installed
-
-    fun setInstalled(language: String, value: Boolean) {
-        installed = if (value) installed + language else installed - language
-        prefs.edit().putStringSet("installed", installed).apply()
+    fun touchLanguage(language: String) {
+        if (recent.firstOrNull() == language) return
+        recent = listOf(language) + (recent - language)
+        prefs.edit().putString("recent", recent.joinToString(",")).apply()
     }
 
     // ---- placement ----------------------------------------------------------------------
@@ -163,17 +164,41 @@ class Progress(context: Context) {
         prefs.edit().putString("draft_$key", code).apply()
     }
 
+    // ---- backup ---------------------------------------------------------------------------
+
+    fun export(): org.json.JSONObject = prefsToJson(prefs.all)
+
+    fun import(o: org.json.JSONObject) {
+        val e = prefs.edit().clear()
+        for (k in o.keys()) {
+            val pair = o.getJSONArray(k)
+            when (pair.getString(0)) {
+                "s" -> e.putString(k, pair.getString(1))
+                "i" -> e.putInt(k, pair.getInt(1))
+                "b" -> e.putBoolean(k, pair.getBoolean(1))
+                "set" -> pair.getJSONArray(1).let { a -> e.putStringSet(k, (0 until a.length()).map { a.getString(it) }.toSet()) }
+            }
+        }
+        e.apply()
+        reload()
+    }
+
+    /** Reads everything again after the stored values were swapped out underneath. */
+    private fun reload() {
+        completed = prefs.getStringSet("completed", emptySet())!!.toSet()
+        recent = prefs.getString("recent", "")!!.split(',').filter { it.isNotEmpty() }
+        activeDays = prefs.getStringSet("activeDays", emptySet())!!.toSet()
+        bestStreak = prefs.getInt("bestStreak", 0)
+        lastLesson = prefs.getString("lastLesson", null)
+        xp = prefs.getInt("xp", 0)
+        xpByDay = parseDays(prefs.getString("xpByDay", "") ?: "")
+        dailyGoal = prefs.getInt("dailyGoal", 30)
+        placementVersion++
+    }
+
     fun resetAll() {
         prefs.edit().clear().apply()
-        xp = 0
-        xpByDay = emptyMap()
-        dailyGoal = 30
-        completed = emptySet()
-        installed = emptySet()
-        activeDays = emptySet()
-        bestStreak = 0
-        lastLesson = null
-        placementVersion++
+        reload()
     }
 
     companion object {

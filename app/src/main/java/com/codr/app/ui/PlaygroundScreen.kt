@@ -83,8 +83,7 @@ fun HtmlPreview(html: String, modifier: Modifier = Modifier) {
 @Composable
 fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: String?) {
     val runnable = state.courses.index.filter { it.runnable }
-    val installed = runnable.filter { state.progress.isInstalled(it.language) }
-    var language by rememberSaveable { mutableStateOf(initialLanguage ?: installed.firstOrNull()?.language ?: "luau") }
+    var language by rememberSaveable { mutableStateOf(initialLanguage ?: state.progress.recent.firstOrNull { r -> runnable.any { it.language == r } } ?: "luau") }
     val draftKey = "play_$language"
     var code by remember(language) {
         val text = if (language == initialLanguage && initialCode != null) initialCode
@@ -97,7 +96,6 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
     var running by remember { mutableStateOf(false) }
     var preview by remember(language) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val isInstalled = state.progress.isInstalled(language)
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar("Playground", onBack = { state.back() })
@@ -118,10 +116,6 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (!isInstalled) {
-                InstallBanner(state, language)
-                return@Column
-            }
             CodeEditor(
                 value = code,
                 onValueChange = {

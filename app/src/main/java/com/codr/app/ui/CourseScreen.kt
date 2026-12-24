@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.animation.core.animateFloat
@@ -82,7 +83,7 @@ fun CourseScreen(state: AppState, language: String) {
     @Suppress("UNUSED_VARIABLE") val v = p.placementVersion
     val placed = p.placement(language)
     val startHere = recommendedLesson(state, course)
-    val installed = p.isInstalled(language)
+    LaunchedEffect(language) { p.touchLanguage(language) }
     val info = course.info
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -102,10 +103,7 @@ fun CourseScreen(state: AppState, language: String) {
             Text(info.blurb, style = MaterialTheme.typography.bodyLarge, color = extra.muted)
             Spacer(Modifier.height(16.dp))
 
-            if (!installed) {
-                InstallBanner(state, language)
-                Spacer(Modifier.height(16.dp))
-            } else if (!info.runnable) {
+            if (!info.runnable) {
                 Text(
                     "Codr can't run ${info.name} on a phone, so this course is reading and quizzes.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -144,7 +142,7 @@ fun CourseScreen(state: AppState, language: String) {
                 }
             }
 
-            if (info.runnable && installed) {
+            if (info.runnable) {
                 Spacer(Modifier.height(10.dp))
                 Row {
                     TextButton(onClick = { state.go(Screen.Playground(language)) }) { Text("Open ${info.name} playground") }
@@ -276,38 +274,6 @@ private fun PathNode(done: Boolean, current: Boolean, color: Color, label: Strin
                 done -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(34.dp))
                 current -> Icon(Icons.Outlined.Star, contentDescription = "Start here", tint = Color.White, modifier = Modifier.size(34.dp))
                 else -> Text(label, style = MaterialTheme.typography.titleLarge, color = extra.muted)
-            }
-        }
-    }
-}
-
-@Composable
-fun InstallBanner(state: AppState, language: String) {
-    val info = state.courses.info(language)
-    val installing = state.installState(language) == InstallState.INSTALLING
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                if (info.runnable) "Install ${info.name} to run code" else "Add ${info.name} to your languages",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (info.runnable) "${info.name} comes with Codr. Installing sets it up on this phone and runs a quick test. You can read the lessons without it."
-                else "Codr can't run ${info.name} on a phone, so this course is reading and quizzes.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            state.installErrors[language]?.let {
-                Spacer(Modifier.height(6.dp))
-                Text("Install failed: $it", color = extra.error, style = MaterialTheme.typography.bodyMedium)
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = { state.install(language) }, enabled = !installing) {
-                Text(if (installing) "Installing…" else if (info.runnable) "Install ${info.name}" else "Add course")
             }
         }
     }
