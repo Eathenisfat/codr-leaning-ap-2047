@@ -1,0 +1,544 @@
+=== unit Good code | Code you still understand next month
+
+=== lesson lu-structure | intermediate | How a real project is laid out
+Small games start as one script. Around the third feature that becomes a mess. This layout works for almost anything:
+
+- **ServerScriptService**: one Script that starts everything, and a ModuleScript for each subject: `Coins`, `Shop`, `Rounds`.
+- **ReplicatedStorage**: a folder with the remotes, and modules both sides need, like the list of items.
+- **StarterPlayerScripts**: LocalScripts for input and camera.
+- **StarterGui**: screens.
+- **ServerStorage**: things to clone: maps, enemies, tools.
+
+```luau play
+--== ModuleScript in ReplicatedStorage called Items
+return {
+	Sword = { price = 100, damage = 12 },
+	Bow = { price = 150, damage = 9 },
+}
+--== ModuleScript in ServerScriptService called Wallet
+local Wallet = {}
+local coins = {}
+function Wallet.add(player, amount)
+	coins[player] = (coins[player] or 0) + amount
+end
+function Wallet.take(player, amount)
+	if (coins[player] or 0) < amount then
+		return false
+	end
+	coins[player] -= amount
+	return true
+end
+return Wallet
+--== Script in ServerScriptService called Start
+local Wallet = require(script.Parent.Wallet)
+local Items = require(game:GetService("ReplicatedStorage").Items)
+game.Players.PlayerAdded:Connect(function(player)
+	Wallet.add(player, 120)
+	print("Sword:", Wallet.take(player, Items.Sword.price))
+	print("Bow:", Wallet.take(player, Items.Bow.price))
+end)
+```
+
+Only `Wallet` can touch the coins. When a number is wrong, there's just one place to look.
+
+--- exercise
+Finish the module `Score`: `Score.add(name, points)` and `Score.get(name)`. Someone who has no points yet has 0.
+starter:
+```luau
+--== ModuleScript in ServerScriptService called Score
+local Score = {}
+local points = {}
+
+return Score
+--== Script in ServerScriptService
+local Score = require(script.Parent.Score)
+Score.add("Ana", 5)
+Score.add("Ana", 10)
+print(Score.get("Ana"), Score.get("Ben"))
+```
+solution:
+```luau
+--== ModuleScript in ServerScriptService called Score
+local Score = {}
+local points = {}
+
+function Score.add(name, amount)
+	points[name] = (points[name] or 0) + amount
+end
+
+function Score.get(name)
+	return points[name] or 0
+end
+
+return Score
+--== Script in ServerScriptService
+local Score = require(script.Parent.Score)
+Score.add("Ana", 5)
+Score.add("Ana", 10)
+print(Score.get("Ana"), Score.get("Ben"))
+```
+output:
+```
+15 0
+```
+hint: points[name] or 0 works for both functions.
+
+--- quiz
+? Where does a list of prices go that both the shop screen and the server need?
+* A ModuleScript in ReplicatedStorage
+- ServerStorage
+- Copied into both scripts
+! One list, one place to change it.
+
+=== lesson lu-names | beginner | Names and small functions
+Code is read far more often than it's written, mostly by you, months later. Compare:
+
+```luau
+local function f(a, b)
+	if a > 0 and b == false then return a - 1 end
+	return a
+end
+```
+
+```luau
+local function livesAfterHit(lives, isShielded)
+	if lives <= 0 or isShielded then
+		return lives
+	end
+	return lives - 1
+end
+print(livesAfterHit(3, false), livesAfterHit(3, true))
+```
+
+What helps:
+
+- Name things after what they are: `spawnDelay`, not `x2`. For true or false: `isOpen`, `hasKey`.
+- Give numbers a name at the top: `local MAX_PLAYERS = 12`. Capitals mean it never changes.
+- One function does one thing. If you need "and" to describe it, split it.
+- Leave early (`if not player then return end`) instead of nesting five ifs.
+- A comment says **why**. The code already says what.
+
+--- exercise
+The number 16 appears twice here and means "normal speed". Give it a name in capitals at the top, and use that name in both places.
+starter:
+```luau
+local speed = 16
+speed = speed * 2
+print(speed)
+speed = 16
+print(speed)
+```
+solution:
+```luau
+local NORMAL_SPEED = 16
+local speed = NORMAL_SPEED
+speed = speed * 2
+print(speed)
+speed = NORMAL_SPEED
+print(speed)
+```
+output:
+```
+32
+16
+```
+require: local\s+[A-Z][A-Z_]+\s*=\s*16 :: Start with something like `local NORMAL_SPEED = 16`.
+require: speed\s*=\s*[A-Z][A-Z_]+\s[\s\S]*speed\s*=\s*[A-Z][A-Z_]+ :: Use the name both times.
+hint: local NORMAL_SPEED = 16, then speed = NORMAL_SPEED
+
+--- quiz
+? Which comment is worth writing?
+- -- add 1 to coins
+* -- Touched fires twice for one step, so wait a bit
+- -- this is a function
+! It says something the code can't.
+
+=== lesson lu-debugging | intermediate | Hunt down a bug
+Everybody writes bugs. Good programmers are just quicker at finding them:
+
+1. **Read the error.** The first red line has the script and the line number.
+2. **Make it happen again.** If you can't, you can't tell whether it's fixed.
+3. **Print what you believe.** Before the broken line, print every value in it. One of them won't be what you thought.
+4. **Halve it.** Is it still fine in the middle? Then it goes wrong in the second half.
+5. Fix the cause, not the symptom.
+
+```luau
+local prices = { sword = 100 }
+local item = "Sword"
+print("item is", item, "price is", prices[item]) -- nil! Aha: a capital S
+print(prices[item:lower()])
+```
+
+What the common ones mean:
+
+- `attempt to index nil with 'X'`: whatever is before `.X` doesn't exist. Often something hasn't loaded yet: `WaitForChild`.
+- `attempt to call a nil value`: the function's name is wrong, or it's defined further down.
+- `X is not a valid member of Y`: a typing mistake, or it isn't there yet.
+- `Infinite yield possible on ... WaitForChild`: it's never coming. Wrong name, or it's in ServerStorage.
+
+In Studio, click next to a line number to set a **breakpoint**. The game freezes there and you can look at every variable.
+
+--- exercise
+Find the bug. It should print the average, 20.
+starter:
+```luau
+local scores = { 10, 20, 30 }
+local total = 0
+for score in scores do
+	total += score
+end
+print(total / #scores)
+```
+solution:
+```luau
+local scores = { 10, 20, 30 }
+local total = 0
+for _, score in scores do
+	total += score
+end
+print(total / #scores)
+```
+output:
+```
+20
+```
+require: for :: Keep the loop.
+hint: Print score inside the loop. What do you get: 10, 20, 30, or 1, 2, 3?
+
+--- quiz
+? `attempt to index nil with 'Humanoid'` on `hit.Parent.Humanoid`. What is nil?
+- Humanoid
+* hit.Parent
+- hit
+! What's **before** the last dot is nil. (If the Humanoid were missing, you'd get "not a valid member".)
+
+=== lesson lu-memory | advanced | Clean up after yourself
+A server can run for days. Small leaks add up until it lags and dies. The usual suspects:
+
+- Connections that never get disconnected.
+- Tables with players as keys who left long ago.
+- Parts that fall for ever, or get cloned and never destroyed.
+
+Destroying an instance disconnects its events. For everything else, collect what you made and clean it up in one go:
+
+```luau
+local function cleaner()
+	local jobs = {}
+	return {
+		add = function(self, thing)
+			table.insert(jobs, thing)
+			return thing
+		end,
+		clean = function()
+			for _, job in jobs do
+				if typeof(job) == "RBXScriptConnection" then
+					job:Disconnect()
+				elseif typeof(job) == "Instance" then
+					job:Destroy()
+				elseif type(job) == "function" then
+					job()
+				end
+			end
+			table.clear(jobs)
+		end,
+	}
+end
+
+local round = cleaner()
+round:add(Instance.new("Part", workspace))
+round:add(workspace.ChildAdded:Connect(print))
+round:add(function()
+	print("Round over")
+end)
+round:clean()
+```
+
+This is called a **Maid** or **Janitor**, and you'll come across ready-made ones. One for each round, one for each player, and nothing is forgotten.
+
+In a running game, press F9 (or type /console) and look at **Memory**. If a number only ever climbs, that's your leak.
+
+--- exercise
+Every player gets a connection in `connections`. Finish `playerLeft(name)`, so it disconnects theirs and removes it from the table.
+starter:
+```luau
+local bell = Instance.new("BindableEvent")
+local connections = {}
+local heard = 0
+local function playerJoined(name)
+	connections[name] = bell.Event:Connect(function()
+		heard += 1
+	end)
+end
+local function playerLeft(name)
+
+end
+
+playerJoined("Ana")
+playerJoined("Ben")
+playerLeft("Ana")
+bell:Fire()
+print(heard, connections.Ana)
+```
+solution:
+```luau
+local bell = Instance.new("BindableEvent")
+local connections = {}
+local heard = 0
+local function playerJoined(name)
+	connections[name] = bell.Event:Connect(function()
+		heard += 1
+	end)
+end
+local function playerLeft(name)
+	connections[name]:Disconnect()
+	connections[name] = nil
+end
+
+playerJoined("Ana")
+playerJoined("Ben")
+playerLeft("Ana")
+bell:Fire()
+print(heard, connections.Ana)
+```
+output:
+```
+1 nil
+```
+hint: connections[name]:Disconnect(), and then set it to nil.
+
+--- quiz
+? Which of these gets cleaned up by itself?
+* Touched connections of a destroyed part
+- A Heartbeat connection
+- An entry in your own table
+! Destroy takes care of its own events only.
+
+=== lesson lu-performance | advanced | Keep it running smoothly
+A phone has 16 milliseconds to make a frame. What uses it up, from worst to mildest:
+
+- **Too many parts.** Join small ones into a mesh. Use `CastShadow = false` and `CanTouch = false` on decoration.
+- **Too many unanchored parts.** Anchor everything that doesn't need to move.
+- **Work every frame** that could be done ten times a second.
+- **Searching** the whole workspace over and over. Use tags, or remember what you found.
+- **Remotes** with big tables, sent often.
+
+`StreamingEnabled` (on for new places) only sends each player what's near them. That's why LocalScripts have to use `WaitForChild`: far-away things may not be there.
+
+When you make many parts, set all the properties **before** the Parent. Otherwise everything is worked out again after every line:
+
+```luau
+local folder = Instance.new("Folder")
+for i = 1, 200 do
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.Position = Vector3.new(i, 0, 0)
+	part.Parent = folder
+end
+folder.Parent = workspace -- all at once
+print(#folder:GetChildren())
+```
+
+And re-use instead of destroying and making new: a **pool** of bullets that you hide and bring back.
+
+--- exercise
+Finish the pool: `take()` gives back a part from `free` if there is one, and otherwise makes a new one (counting in `made`). `give(part)` puts one back.
+starter:
+```luau
+local free = {}
+local made = 0
+local function take()
+
+end
+local function give(part)
+
+end
+
+for i = 1, 10 do
+	local bullet = take()
+	give(bullet)
+end
+print(made)
+```
+solution:
+```luau
+local free = {}
+local made = 0
+local function take()
+	local part = table.remove(free)
+	if not part then
+		made += 1
+		part = Instance.new("Part")
+	end
+	return part
+end
+local function give(part)
+	table.insert(free, part)
+end
+
+for i = 1, 10 do
+	local bullet = take()
+	give(bullet)
+end
+print(made)
+```
+output:
+```
+1
+```
+check:
+```
+local a, b = take(), take()
+check(typeof(a) == "Instance" and typeof(b) == "Instance", "take() should give back a part")
+check(a ~= b, "Two parts in use at the same time can't be the same one")
+check(made == 2, `Only a second part was needed. It made {made}.`)
+```
+hint: table.remove(free) gives the last one, or nil if it's empty.
+
+--- quiz
+? You make 500 parts in a loop. When do you set Parent?
+* Last, after all other properties
+- First
+- It doesn't matter
+! Everything you change after that costs extra.
+
+=== lesson lu-chat | intermediate | Chat commands
+`TextChatService` runs the chat. A `TextChatCommand` listens for a word:
+
+```luau play
+--== Script in ServerScriptService
+local TextChatService = game:GetService("TextChatService")
+local Players = game:GetService("Players")
+local ADMINS = { [1] = true } -- UserIds, not names
+
+local command = Instance.new("TextChatCommand")
+command.PrimaryAlias = "/speed"
+command.Triggered:Connect(function(source, text)
+	local player = Players:GetPlayerByUserId(source.UserId)
+	if not player or not ADMINS[player.UserId] then
+		return
+	end
+	local speed = tonumber(text:split(" ")[2])
+	if speed and player.Character then
+		player.Character.Humanoid.WalkSpeed = math.clamp(speed, 0, 100)
+	end
+end)
+command.Parent = TextChatService
+```
+
+Press See it, open the chat and type `/speed 60`.
+
+Admin commands are checked on the **server**, by UserId. A list of admins in a LocalScript protects nothing.
+
+To change how messages look, for a VIP label say, set `TextChatService.OnIncomingMessage` in a LocalScript and return a `TextChatMessageProperties` with a `PrefixText`.
+
+--- exercise
+Write `parse(text)`: it splits a command into its name (small letters, no slash) and a list with the rest. If it doesn't start with `/`, it returns `nil`.
+starter:
+```luau
+local function parse(text)
+
+end
+
+local name, args = parse("/Give Ana 50")
+print(name, args[1], args[2])
+```
+solution:
+```luau
+local function parse(text)
+	if text:sub(1, 1) ~= "/" then
+		return nil
+	end
+	local words = text:sub(2):split(" ")
+	local name = table.remove(words, 1):lower()
+	return name, words
+end
+
+local name, args = parse("/Give Ana 50")
+print(name, args[1], args[2])
+```
+output:
+```
+give Ana 50
+```
+check:
+```
+check(parse("hello") == nil, "Ordinary chat should give nil")
+local n, a = parse("/RESET")
+check(n == "reset" and #a == 0, "/RESET should give reset and an empty list")
+```
+hint: text:sub(2):split(" ") gives the words. table.remove(words, 1) takes the first one out.
+
+--- quiz
+? Why check admins by UserId?
+* Names can be changed
+- Names are too long
+- UserIds are secret
+! Someone else could take the old name.
+
+=== lesson lu-studio | beginner | From Codr to Roblox Studio
+You can build a whole game here and take it to Studio: in the 3D Workspace, open the menu and choose **Save as Roblox place file**. It opens in Studio with every part and script in its place.
+
+Studio is free, for Windows and Mac. What you'll find there:
+
+- **Explorer**: the tree with everything in the game. **Properties**: what's selected.
+- **Toolbox**: free models and sounds. Look inside before you use one. Some carry scripts you don't want.
+- **Play**: test it. **Test → Clients and Servers** starts several players at once.
+- **Output**: what your scripts print. Open it under View, and leave it open.
+
+To put it online: **File → Publish to Roblox**. A new game is private until you change that in the game settings.
+
+Before you invite people: play it on a phone, play it with a friend, and leave and come back to see whether your data is still there.
+
+```luau
+print("Ready for Studio")
+```
+
+What only exists over there: other people's meshes and animations in full, voice chat, avatars with their own clothes, and real players.
+
+--- exercise
+One last warm-up before the big projects. Print every number from 1 to 15, but `Fizz` for multiples of 3, `Buzz` for multiples of 5, and `FizzBuzz` for both.
+starter:
+```luau
+
+```
+solution:
+```luau
+for i = 1, 15 do
+	if i % 15 == 0 then
+		print("FizzBuzz")
+	elseif i % 3 == 0 then
+		print("Fizz")
+	elseif i % 5 == 0 then
+		print("Buzz")
+	else
+		print(i)
+	end
+end
+```
+output:
+```
+1
+2
+Fizz
+4
+Buzz
+Fizz
+7
+8
+Fizz
+Buzz
+11
+Fizz
+13
+14
+FizzBuzz
+```
+require: for :: Use a loop.
+hint: Check for both first: i % 15 == 0.
+
+--- quiz
+? Who can see your game right after you publish it?
+* Only you, until you make it public
+- Everyone
+- Your friends
+! Take your time.

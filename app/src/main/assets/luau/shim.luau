@@ -456,10 +456,12 @@ CFmt.__index = function(c, k)
 		return c[3]
 	elseif k == "LookVector" or k == "lookVector" then
 		return v3(-c[4][3], -c[4][6], -c[4][9])
-	elseif k == "RightVector" then
+	elseif k == "RightVector" or k == "XVector" or k == "rightVector" then
 		return v3(c[4][1], c[4][4], c[4][7])
-	elseif k == "UpVector" then
+	elseif k == "UpVector" or k == "YVector" or k == "upVector" then
 		return v3(c[4][2], c[4][5], c[4][8])
+	elseif k == "ZVector" then
+		return v3(c[4][3], c[4][6], c[4][9])
 	elseif k == "Rotation" then
 		return cf(0, 0, 0, c[4])
 	end
@@ -3860,7 +3862,67 @@ function DataStoreMt:GetAsync(key)
 	return jsonDecode(text)
 end
 function DataStoreMt:SetAsync(key, value)
+	if self._ordered and not (type(value) == "number" and value % 1 == 0) then
+		error("An ordered data store only takes whole numbers", 2)
+	end
 	STORE("set", self._name, storeKey(key), jsonEncode(value))
+	local keys = self:_keys()
+	if not keys[storeKey(key)] then
+		keys[storeKey(key)] = true
+		STORE("set", self._name, "\1keys", jsonEncode(keys))
+	end
+end
+-- the keys in use, for ListKeysAsync and GetSortedAsync
+function DataStoreMt:_keys()
+	local text = STORE("get", self._name, "\1keys")
+	return text == "" and {} or jsonDecode(text)
+end
+local function pagesOf(list, size)
+	local at = 1
+	local pages = {}
+	function pages:GetCurrentPage()
+		return table.move(list, at, math.min(at + size - 1, #list), 1, {})
+	end
+	function pages:AdvanceToNextPageAsync()
+		if self.IsFinished then
+			error("No pages to advance to", 2)
+		end
+		at += size
+		self.IsFinished = at + size > #list
+	end
+	pages.IsFinished = at + size > #list
+	return pages
+end
+function DataStoreMt:ListKeysAsync(prefix, size)
+	local list = {}
+	for key in self:_keys() do
+		if string.sub(key, 1, #(prefix or "")) == (prefix or "") then
+			table.insert(list, { KeyName = key })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.KeyName < b.KeyName
+	end)
+	return pagesOf(list, if size and size > 0 then size else 50)
+end
+function DataStoreMt:GetSortedAsync(ascending, size, least, most)
+	if not self._ordered then
+		error("Only ordered data stores can be sorted: use GetOrderedDataStore", 2)
+	end
+	local list = {}
+	for key in self:_keys() do
+		local value = self:GetAsync(key)
+		if value and value >= (least or -math.huge) and value <= (most or math.huge) then
+			table.insert(list, { key = key, value = value })
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.value == b.value then
+			return a.key < b.key
+		end
+		return (a.value < b.value) == (ascending == true)
+	end)
+	return pagesOf(list, math.clamp(size or 50, 1, 100))
 end
 function DataStoreMt:UpdateAsync(key, fn)
 	local new = fn(self:GetAsync(key))
@@ -3877,6 +3939,9 @@ end
 function DataStoreMt:RemoveAsync(key)
 	local old = self:GetAsync(key)
 	STORE("remove", self._name, storeKey(key))
+	local keys = self:_keys()
+	keys[storeKey(key)] = nil
+	STORE("set", self._name, "\1keys", jsonEncode(keys))
 	return old
 end
 local function getStore(name, scope)
@@ -3894,7 +3959,9 @@ defineClass("DataStoreService", "Instance", {
 			return getStore("global")
 		end,
 		GetOrderedDataStore = function(self, name, scope)
-			return getStore("ordered:" .. tostring(name), scope)
+			local s = getStore("ordered:" .. tostring(name), scope)
+			s._ordered = true
+			return s
 		end,
 	},
 })
@@ -4463,7 +4530,7 @@ function __codr_run(main)
 	local lastUi = 0
 	while true do
 		-- play mode keeps going until you press Stop
-		local listening = IS_PLAY or (IS3D and HASSCRIPTS) or heartbeatConns > 0 or (IS3D and touchListeners > 0)
+		local listening = IS_PLAY or (IS3D and (HASSCRIPTS or hooks.walking())) or heartbeatConns > 0 or (IS3D and touchListeners > 0)
 		if #sleeping == 0 and not listening then
 			break
 		end
@@ -4532,7 +4599,7 @@ function __codr_run(main)
 			nextWake = math.min(nextWake, entry.wake)
 		end
 		local pause = nextWake - CLOCK()
-		if IS_PLAY or (IS3D and HASSCRIPTS) or heartbeatConns > 0 or (IS3D and touchListeners > 0) then
+		if IS3D or heartbeatConns > 0 then
 			pause = math.min(pause, 1 / 60)
 		end
 		if IS3D then

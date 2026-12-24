@@ -304,7 +304,20 @@
 		fireIf(state[remote], "OnServerEvent", player, send(...))
 		return nil
 	end
-	__bots = table.freeze({
+	-- for the checks behind lessons' exercises
+	__test = table.freeze({
+		me = function() return localPlayer end,
+		gui = function(name)
+			return localPlayer:FindFirstChildOfClass("PlayerGui"):FindFirstChild(name, true)
+		end,
+		press = function(button)
+			hooks.event.g(guiId(button) .. " click")
+			task.wait(0.05)
+		end,
+		key = function(name, down)
+			hooks.event.key(name .. (if down then " 1" else " 0"))
+			task.wait(0.05)
+		end,
 		join = join,
 		leave = leave,
 		walk = walk,

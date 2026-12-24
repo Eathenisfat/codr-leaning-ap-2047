@@ -1,0 +1,705 @@
+=== unit Look, sound and physics | Make it feel alive
+
+=== lesson lu-tween | intermediate | Smooth moves with TweenService
+A **tween** changes properties smoothly from what they are now to what you want:
+
+```luau 3d
+local TweenService = game:GetService("TweenService")
+local door = Instance.new("Part")
+door.Anchored = true
+door.Size = Vector3.new(8, 10, 1)
+door.Position = Vector3.new(0, 5, 0)
+door.Parent = workspace
+
+local info = TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local open = TweenService:Create(door, info, { Position = Vector3.new(0, 14, 0), Transparency = 0.5 })
+open:Play()
+open.Completed:Wait()
+print("Open")
+```
+
+`TweenInfo.new(time, style, direction, repeats, goBack, delay)`. The style is the shape of the movement: `Linear` is steady, `Quad` and `Sine` are soft, `Back` goes a bit too far, `Bounce` and `Elastic` do what they say.
+
+`-1` repeats for ever, and with `goBack` you get a floating platform in one line:
+
+```luau 3d
+local platform = Instance.new("Part")
+platform.Anchored = true
+platform.Size = Vector3.new(10, 1, 10)
+platform.Position = Vector3.new(0, 3, 0)
+platform.Parent = workspace
+local info = TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+game:GetService("TweenService"):Create(platform, info, { Position = Vector3.new(20, 3, 0) }):Play()
+```
+
+It works on anything with numbers in it: parts, GUIs, lights, sounds, the camera.
+
+--- exercise
+Tween `box` to a size of 10, 10, 10 in 0.5 seconds, wait until it's done, and print `Done`.
+starter:
+```luau
+local TweenService = game:GetService("TweenService")
+local box = Instance.new("Part")
+box.Anchored = true
+box.Position = Vector3.new(0, 5, 0)
+box.Parent = workspace
+
+```
+solution:
+```luau
+local TweenService = game:GetService("TweenService")
+local box = Instance.new("Part")
+box.Anchored = true
+box.Position = Vector3.new(0, 5, 0)
+box.Parent = workspace
+
+local tween = TweenService:Create(box, TweenInfo.new(0.5), { Size = Vector3.new(10, 10, 10) })
+tween:Play()
+tween.Completed:Wait()
+print("Done")
+```
+run: 3d
+require: :Create\( :: Use `TweenService:Create`.
+contains:
+```
+Done
+```
+check:
+```
+check((box.Size - Vector3.new(10, 10, 10)).Magnitude < 0.05, `When it says Done, the size should be 10, 10, 10. It's {box.Size}.`)
+```
+hint: TweenService:Create(box, TweenInfo.new(0.5), { Size = ... }), :Play(), and .Completed:Wait()
+
+--- quiz
+? You created a tween and nothing moves. Why?
+* You forgot :Play()
+- Tweens only work on GUIs
+- The part is anchored
+! Creating it only prepares it. (Anchored parts are fine.)
+
+=== lesson lu-sound | intermediate | Sound
+```luau 3d
+local sound = Instance.new("Sound")
+sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+sound.Volume = 0.6
+sound.Parent = workspace
+for i = 1, 5 do
+	sound.PlaybackSpeed = 0.8 + i * 0.1 -- higher every time
+	sound:Play()
+	task.wait(0.4)
+end
+```
+
+Where you put it decides how it's heard:
+
+- In a **part**: it comes from there, and gets quieter further away (`RollOffMaxDistance`).
+- In **workspace** or **SoundService**: equally loud everywhere. That's for music.
+
+A pick-up sound inside a coin stops when the coin is destroyed. So put it somewhere else, or let the sound itself be the last thing to go:
+
+```luau
+local function playAt(position, id)
+	local spot = Instance.new("Attachment")
+	spot.WorldPosition = position
+	spot.Parent = workspace.Terrain
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Parent = spot
+	sound:Play()
+	game:GetService("Debris"):AddItem(spot, 5)
+end
+playAt(Vector3.new(0, 5, 0), "rbxasset://sounds/electronicpingshort.wav")
+```
+
+Little trick: change `PlaybackSpeed` a bit at random each time. The same footstep a hundred times sounds like a machine.
+
+You find sounds in Studio's **Toolbox** under Audio. Roblox has a large free collection. Other people's songs you may not just use.
+
+--- exercise
+Put looping music in SoundService: a `Sound` named `Music`, at a volume of 0.3, `Looped`, and playing. The id is already there.
+starter:
+```luau
+local SoundService = game:GetService("SoundService")
+local id = "rbxasset://sounds/electronicpingshort.wav"
+
+```
+solution:
+```luau
+local SoundService = game:GetService("SoundService")
+local id = "rbxasset://sounds/electronicpingshort.wav"
+
+local music = Instance.new("Sound")
+music.Name = "Music"
+music.SoundId = id
+music.Volume = 0.3
+music.Looped = true
+music.Parent = SoundService
+music:Play()
+```
+run: 3d
+require: :Play\( :: Start it with `:Play()`.
+check:
+```
+local m = SoundService:FindFirstChild("Music")
+check(m and m:IsA("Sound"), "There's no Sound called Music in SoundService")
+check(m.SoundId == id, "Set the SoundId")
+check(math.abs(m.Volume - 0.3) < 0.001, "The volume should be 0.3")
+check(m.Looped, "It isn't Looped")
+```
+hint: Name, SoundId, Volume, Looped = true, Parent, and then :Play()
+
+--- quiz
+? Music should be equally loud everywhere. Where does the Sound go?
+* SoundService
+- In the player's head
+- In a part in the middle
+! In a part, it fades with distance.
+
+=== lesson lu-particles | intermediate | Particles, trails and beams
+A `ParticleEmitter` in a part throws out little pictures:
+
+```luau 3d
+local part = Instance.new("Part")
+part.Anchored = true
+part.Position = Vector3.new(0, 3, 0)
+part.Parent = workspace
+
+local sparks = Instance.new("ParticleEmitter")
+sparks.Rate = 40
+sparks.Lifetime = NumberRange.new(0.5, 1.5)
+sparks.Speed = NumberRange.new(5, 12)
+sparks.SpreadAngle = Vector2.new(30, 30)
+sparks.Size = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.2),
+	NumberSequenceKeypoint.new(0.3, 1),
+	NumberSequenceKeypoint.new(1, 0),
+})
+sparks.Color = ColorSequence.new(Color3.fromRGB(255, 220, 80), Color3.fromRGB(255, 60, 0))
+sparks.LightEmission = 1
+sparks.Parent = part
+```
+
+`NumberRange` picks something between two numbers. A **sequence** changes over the particle's life: 0 is birth and 1 is the end.
+
+For a single burst, switch it off and call `Emit`: that's how you do a coin pick-up or a hit.
+
+A `Trail` draws a ribbon between two attachments while they move. A `Beam` stretches between two attachments: lasers, ropes of light.
+
+```luau 3d
+local function post(x)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Size = Vector3.new(1, 6, 1)
+	p.Position = Vector3.new(x, 3, 0)
+	p.Parent = workspace
+	return Instance.new("Attachment", p)
+end
+local laser = Instance.new("Beam")
+laser.Attachment0, laser.Attachment1 = post(-10), post(10)
+laser.Color = ColorSequence.new(Color3.new(1, 0, 0))
+laser.Width0, laser.Width1 = 0.4, 0.4
+laser.LightEmission = 1
+laser.FaceCamera = true
+laser.Parent = workspace
+```
+
+--- exercise
+Write `burst(part)`: it puts a ParticleEmitter in the part that doesn't stream (`Rate` 0 or `Enabled` false) and emits 30 particles at once.
+starter:
+```luau
+local part = Instance.new("Part")
+part.Anchored = true
+part.Position = Vector3.new(0, 4, 0)
+part.Parent = workspace
+
+local function burst(part)
+
+end
+burst(part)
+```
+solution:
+```luau
+local part = Instance.new("Part")
+part.Anchored = true
+part.Position = Vector3.new(0, 4, 0)
+part.Parent = workspace
+
+local function burst(part)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.Parent = part
+	emitter:Emit(30)
+end
+burst(part)
+```
+run: 3d
+require: :Emit\(\s*30\s*\) :: Emit 30 with `:Emit(30)`.
+check:
+```
+local e = part:FindFirstChildOfClass("ParticleEmitter")
+check(e, "There's no ParticleEmitter in the part")
+check(not e.Enabled or e.Rate == 0, "It keeps streaming. Set Enabled to false.")
+```
+hint: Enabled = false, Parent = part, and then emitter:Emit(30)
+
+--- quiz
+? What does `NumberSequence.new(1, 0)` mean for Size?
+* Starts at 1 and shrinks to nothing
+- Between 0 and 1 at random
+- First 1 particle, then 0
+! Birth to end. For something random, use a NumberRange.
+
+=== lesson lu-lighting | intermediate | Light and mood
+`Lighting` controls the sun, the sky and the air:
+
+```luau 3d
+local Lighting = game:GetService("Lighting")
+for i = 1, 6 do
+	local pillar = Instance.new("Part")
+	pillar.Anchored = true
+	pillar.Size = Vector3.new(3, 14, 3)
+	pillar.Position = Vector3.new(i * 9 - 30, 7, -10)
+	pillar.Parent = workspace
+end
+-- a whole day in ten seconds
+for t = 6, 30, 0.1 do
+	Lighting.ClockTime = t % 24
+	task.wait(0.04)
+end
+```
+
+What makes the biggest difference:
+
+- `ClockTime`: 14 is midday, 18 is sunset, 0 is midnight.
+- `Ambient` and `OutdoorAmbient`: how dark the shadows are.
+- An `Atmosphere` in Lighting: haze that hides the edge of your map.
+- `BloomEffect`, `ColorCorrectionEffect`, `BlurEffect`, `SunRaysEffect`: filters over the whole picture.
+
+Lamps go in parts: `PointLight` shines all around, `SpotLight` is a cone, `SurfaceLight` shines from one side.
+
+```luau 3d
+game:GetService("Lighting").ClockTime = 0
+local lamp = Instance.new("Part")
+lamp.Anchored = true
+lamp.Position = Vector3.new(0, 6, 0)
+lamp.Material = Enum.Material.Neon
+lamp.Color = Color3.fromRGB(255, 200, 120)
+lamp.Parent = workspace
+local light = Instance.new("PointLight")
+light.Range = 30
+light.Brightness = 3
+light.Color = lamp.Color
+light.Parent = lamp
+```
+
+--- exercise
+Make a spooky night: `ClockTime` at 0, `FogEnd` at 100, and a `PointLight` with a `Range` of 20 in `candle`.
+starter:
+```luau
+local Lighting = game:GetService("Lighting")
+local candle = Instance.new("Part")
+candle.Anchored = true
+candle.Position = Vector3.new(0, 3, 0)
+candle.Parent = workspace
+
+```
+solution:
+```luau
+local Lighting = game:GetService("Lighting")
+local candle = Instance.new("Part")
+candle.Anchored = true
+candle.Position = Vector3.new(0, 3, 0)
+candle.Parent = workspace
+
+Lighting.ClockTime = 0
+Lighting.FogEnd = 100
+local light = Instance.new("PointLight")
+light.Range = 20
+light.Parent = candle
+```
+run: 3d
+check:
+```
+check(Lighting.ClockTime == 0, "It isn't midnight: ClockTime should be 0")
+check(Lighting.FogEnd == 100, "FogEnd should be 100")
+local l = candle:FindFirstChildOfClass("PointLight")
+check(l, "The candle has no PointLight")
+check(l.Range == 20, "The light's Range should be 20")
+```
+hint: Lighting.ClockTime, Lighting.FogEnd, and Instance.new("PointLight") in the candle.
+
+--- quiz
+? What time is `ClockTime = 18`?
+- Midday
+* Evening
+- Midnight
+! It's a 24-hour clock.
+
+=== lesson lu-raycast | intermediate | Raycasts
+A raycast shoots an invisible line and tells you what it hits first. Guns, line of sight, "is there ground below me?": they're all raycasts.
+
+```luau 3d
+local wall = Instance.new("Part")
+wall.Name = "Wall"
+wall.Anchored = true
+wall.Size = Vector3.new(20, 10, 1)
+wall.Position = Vector3.new(0, 5, -20)
+wall.Parent = workspace
+task.wait()
+
+local origin = Vector3.new(0, 5, 0)
+local direction = Vector3.new(0, 0, -50) -- which way AND how far
+local result = workspace:Raycast(origin, direction)
+if result then
+	print("Hit", result.Instance.Name, "at", result.Position)
+	print("Distance", result.Distance)
+	print("The surface faces", result.Normal)
+end
+```
+
+The second value is a **direction with a length**, not a target. To shoot from A at B: `B - A`. To always shoot 100 studs: `(B - A).Unit * 100`.
+
+Usually you want to ignore something, like the player who's shooting:
+
+```luau 3d
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+params.FilterDescendantsInstances = { workspace.Baseplate }
+print(workspace:Raycast(Vector3.new(0, 10, 0), Vector3.new(0, -100, 0), params))
+```
+
+There are thick ones as well, `workspace:Spherecast` and `workspace:Blockcast`. And `workspace:GetPartBoundsInRadius(position, radius)` gives everything in a ball: that's for explosions.
+
+--- exercise
+Write `groundBelow(position)`: it gives the height (Y) of the first thing below `position`, up to 500 studs down, or `nil` if there's nothing.
+starter:
+```luau
+local box = Instance.new("Part")
+box.Anchored = true
+box.Size = Vector3.new(10, 4, 10)
+box.Position = Vector3.new(50, 2, 0)
+box.Parent = workspace
+task.wait()
+
+local function groundBelow(position)
+
+end
+
+print(groundBelow(Vector3.new(50, 100, 0)), groundBelow(Vector3.new(0, 100, 0)))
+```
+solution:
+```luau
+local box = Instance.new("Part")
+box.Anchored = true
+box.Size = Vector3.new(10, 4, 10)
+box.Position = Vector3.new(50, 2, 0)
+box.Parent = workspace
+task.wait()
+
+local function groundBelow(position)
+	local result = workspace:Raycast(position, Vector3.new(0, -500, 0))
+	return if result then result.Position.Y else nil
+end
+
+print(groundBelow(Vector3.new(50, 100, 0)), groundBelow(Vector3.new(0, 100, 0)))
+```
+run: 3d
+check:
+```
+local a, b = groundBelow(Vector3.new(50, 100, 0)), groundBelow(Vector3.new(0, 100, 0))
+check(a and math.abs(a - 4) < 0.05, `Above the box it should give 4, the top of the box. It gave {a}.`)
+check(b and math.abs(b) < 0.05, `Above the baseplate it should give 0. It gave {b}.`)
+check(groundBelow(Vector3.new(5000, 100, 0)) == nil, "Outside the map there's nothing, so it should give nil")
+```
+hint: workspace:Raycast(position, Vector3.new(0, -500, 0)). The result can be nil.
+
+--- quiz
+? What is the second argument of `Raycast`?
+- The target's position
+* A direction, with its length as the range
+- The number of rays
+! Passing a target position is the most common raycast mistake.
+
+=== lesson lu-physics | intermediate | Push, fly, explode
+Unanchored parts obey physics. You steer them with speed and force:
+
+```luau 3d
+local ball = Instance.new("Part")
+ball.Shape = Enum.PartType.Ball
+ball.Size = Vector3.new(4, 4, 4)
+ball.Position = Vector3.new(0, 3, 0)
+ball.Parent = workspace
+task.wait(1)
+
+ball.AssemblyLinearVelocity = Vector3.new(0, 60, 0) -- set the speed: a launch
+task.wait(3)
+ball:ApplyImpulse(Vector3.new(1, 0.5, 0) * ball.AssemblyMass * 50) -- one shove
+task.wait(2)
+ball.AssemblyAngularVelocity = Vector3.new(0, 30, 0) -- spin
+```
+
+An **impulse** counts the mass: the same shove moves a crate less than a ball. Multiplying by `AssemblyMass` makes everything react the same.
+
+`CustomPhysicalProperties` changes how heavy, slippery and bouncy something is:
+
+```luau 3d
+for i, bounce in { 0, 0.5, 1 } do
+	local ball = Instance.new("Part")
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(3, 3, 3)
+	ball.Position = Vector3.new(i * 6, 20, 0)
+	-- density, friction, elasticity, and how much the last two count
+	ball.CustomPhysicalProperties = PhysicalProperties.new(1, 0.3, bounce, 1, 100)
+	ball.Parent = workspace
+end
+```
+
+`workspace.Gravity` is 196.2. Around 50 feels like the moon.
+
+--- exercise
+Make a jump pad: whatever `launch(part)` gets should fly straight up at 100 studs a second.
+starter:
+```luau
+local crate = Instance.new("Part")
+crate.Position = Vector3.new(0, 2, 0)
+crate.Parent = workspace
+
+local function launch(part)
+
+end
+
+task.wait(0.5)
+launch(crate)
+```
+solution:
+```luau
+local crate = Instance.new("Part")
+crate.Position = Vector3.new(0, 2, 0)
+crate.Parent = workspace
+
+local function launch(part)
+	part.AssemblyLinearVelocity = Vector3.new(0, 100, 0)
+end
+
+task.wait(0.5)
+launch(crate)
+```
+run: 3d
+check:
+```
+task.wait(0.3)
+check(crate.Position.Y > 12, `After 0.3 seconds the crate should be high up. It's at {math.round(crate.Position.Y)}.`)
+check(crate.Position.Y < 45, "That's a lot faster than 100 studs a second")
+```
+hint: part.AssemblyLinearVelocity = Vector3.new(0, 100, 0)
+
+--- quiz
+? An anchored part gets `AssemblyLinearVelocity`. What happens?
+* It stays where it is
+- It flies off
+- It loses its anchor
+! Anchored means physics can't move it.
+
+=== lesson lu-constraints | intermediate | Join things together
+Constraints connect parts, usually through **attachments**, which are little marked spots on a part.
+
+```luau 3d
+local post = Instance.new("Part")
+post.Anchored = true
+post.Size = Vector3.new(1, 10, 1)
+post.Position = Vector3.new(0, 5, 0)
+post.Parent = workspace
+local arm = Instance.new("Part")
+arm.Size = Vector3.new(14, 1, 1)
+arm.Position = Vector3.new(0, 9, 1.5)
+arm.Parent = workspace
+
+local a0 = Instance.new("Attachment", post)
+a0.Position = Vector3.new(0, 4, 0.5)
+a0.Axis = Vector3.zAxis
+local a1 = Instance.new("Attachment", arm)
+a1.Position = Vector3.new(0, 0, -1)
+a1.Axis = Vector3.zAxis
+
+local hinge = Instance.new("HingeConstraint")
+hinge.Attachment0, hinge.Attachment1 = a0, a1
+hinge.ActuatorType = Enum.ActuatorType.Motor
+hinge.AngularVelocity = 3
+hinge.MotorMaxTorque = 1e6
+hinge.Parent = arm
+```
+
+The ones you'll use most:
+
+- `WeldConstraint`: glue. It needs only `Part0` and `Part1`.
+- `HingeConstraint`: doors, wheels, windmills. It can have a motor.
+- `RopeConstraint`, `RodConstraint`, `SpringConstraint`: just what they're called.
+- `AlignPosition`, `AlignOrientation`: pull something to a spot or a direction, like a pet that follows you.
+- `LinearVelocity`, `VectorForce`: a steady push.
+
+--- exercise
+Glue `hat` to `head` with a WeldConstraint, so they fall together.
+starter:
+```luau
+local head = Instance.new("Part")
+head.Size = Vector3.new(2, 2, 2)
+head.Position = Vector3.new(0, 10, 0)
+head.Parent = workspace
+local hat = Instance.new("Part")
+hat.Size = Vector3.new(3, 1, 3)
+hat.Position = Vector3.new(4, 12, 0)
+hat.Parent = workspace
+
+```
+solution:
+```luau
+local head = Instance.new("Part")
+head.Size = Vector3.new(2, 2, 2)
+head.Position = Vector3.new(0, 10, 0)
+head.Parent = workspace
+local hat = Instance.new("Part")
+hat.Size = Vector3.new(3, 1, 3)
+hat.Position = Vector3.new(4, 12, 0)
+hat.Parent = workspace
+
+local weld = Instance.new("WeldConstraint")
+weld.Part0 = head
+weld.Part1 = hat
+weld.Parent = head
+```
+run: 3d
+check:
+```
+task.wait(2)
+local d = (hat.Position - head.Position).Magnitude
+check(math.abs(d - Vector3.new(4, 2, 0).Magnitude) < 0.2, `They came apart. They're {math.round(d * 10) / 10} studs from each other now.`)
+check(head.Position.Y < 9, "Leave them unanchored, so they can fall")
+```
+hint: Part0 = head, Part1 = hat, and give the weld a Parent.
+
+--- quiz
+? Which one makes a door swing?
+- WeldConstraint
+* HingeConstraint
+- RopeConstraint
+! A weld holds everything stiff.
+
+=== lesson lu-collision-groups | advanced | Who bumps into whom
+Sometimes players should walk through each other, or through a VIP door that stops everyone else. Collision groups decide which kinds of parts collide:
+
+```luau 3d
+local PhysicsService = game:GetService("PhysicsService")
+PhysicsService:RegisterCollisionGroup("Ghosts")
+PhysicsService:RegisterCollisionGroup("Walls")
+PhysicsService:CollisionGroupSetCollidable("Ghosts", "Walls", false)
+
+local wall = Instance.new("Part")
+wall.Anchored = true
+wall.Size = Vector3.new(12, 1, 12)
+wall.Position = Vector3.new(0, 8, 0)
+wall.CollisionGroup = "Walls"
+wall.Parent = workspace
+
+for i, group in { "Ghosts", "Default" } do
+	local ball = Instance.new("Part")
+	ball.Shape = Enum.PartType.Ball
+	ball.Position = Vector3.new(i * 5 - 7.5, 15, 0)
+	ball.CollisionGroup = group
+	ball.Color = if group == "Ghosts" then Color3.new(1, 1, 1) else Color3.new(0, 0, 1)
+	ball.Parent = workspace
+end
+```
+
+The white ball falls through the shelf. The blue one doesn't.
+
+To let players walk through each other, put every part of every character in a group that doesn't collide with itself: `CollisionGroupSetCollidable("Players", "Players", false)`.
+
+--- exercise
+Set things up so that parts in the group `Pets` don't collide with each other. They should still collide with everything else.
+starter:
+```luau
+local PhysicsService = game:GetService("PhysicsService")
+
+```
+solution:
+```luau
+local PhysicsService = game:GetService("PhysicsService")
+PhysicsService:RegisterCollisionGroup("Pets")
+PhysicsService:CollisionGroupSetCollidable("Pets", "Pets", false)
+```
+run: 3d
+check:
+```
+check(PhysicsService:IsCollisionGroupRegistered("Pets"), "The group Pets isn't registered")
+check(not PhysicsService:CollisionGroupsAreCollidable("Pets", "Pets"), "Pets still collide with each other")
+check(PhysicsService:CollisionGroupsAreCollidable("Pets", "Default"), "Pets should still collide with everything else")
+```
+hint: RegisterCollisionGroup first, then CollisionGroupSetCollidable("Pets", "Pets", false)
+
+--- quiz
+? What group are parts in if you don't choose one?
+* Default
+- None
+- Walls
+! Every part has a group.
+
+=== lesson lu-terrain | intermediate | Terrain from code
+Terrain is made of small cubes of 4 studs, blended smooth. You can fill it with shapes:
+
+```luau 3d
+local terrain = workspace.Terrain
+terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(120, 8, 120), Enum.Material.Grass)
+terrain:FillBall(Vector3.new(30, 0, -30), 22, Enum.Material.Rock)
+terrain:FillCylinder(CFrame.new(-30, 2, 20), 10, 14, Enum.Material.Sand)
+terrain:FillBall(Vector3.new(0, 2, 0), 14, Enum.Material.Air)   -- dig a hole
+terrain:FillBlock(CFrame.new(0, -3, 0), Vector3.new(22, 5, 22), Enum.Material.Water)
+```
+
+`Air` removes. With `math.noise` you can make endless hills:
+
+```luau 3d
+workspace.Baseplate:Destroy()
+local terrain = workspace.Terrain
+for x = -60, 60, 4 do
+	for z = -60, 60, 4 do
+		local height = 10 + math.noise(x / 40, z / 40, 1) * 16
+		local material = if height > 14 then Enum.Material.Rock else Enum.Material.Grass
+		terrain:FillBlock(CFrame.new(x, height / 2, z), Vector3.new(4, height, 4), material)
+	end
+end
+```
+
+For most games, Studio's **Terrain Editor** is quicker: you paint hills with a brush. Code is for worlds that are different every time.
+
+--- exercise
+Make a small island: a ball of `Sand` at 0, 0, 0 with a radius of 20, with a ball of `Grass` at 0, 6, 0 with a radius of 16 on top of it.
+starter:
+```luau
+local terrain = workspace.Terrain
+
+```
+solution:
+```luau
+local terrain = workspace.Terrain
+terrain:FillBall(Vector3.new(0, 0, 0), 20, Enum.Material.Sand)
+terrain:FillBall(Vector3.new(0, 6, 0), 16, Enum.Material.Grass)
+```
+run: 3d
+check:
+```
+local function at(x, y, z)
+local r = Region3.new(Vector3.new(x - 2, y - 2, z - 2), Vector3.new(x + 2, y + 2, z + 2)):ExpandToGrid(4)
+return terrain:ReadVoxels(r, 4)[1][1][1]
+end
+check(at(0, 10, 0) == Enum.Material.Grass, `There should be Grass at 0, 10, 0. It's {at(0, 10, 0).Name}.`)
+check(at(0, -14, 0) == Enum.Material.Sand, `There should be Sand at 0, -14, 0. It's {at(0, -14, 0).Name}.`)
+check(at(0, 40, 0) == Enum.Material.Air, "It's too big")
+```
+hint: terrain:FillBall(position, radius, material), twice, sand first.
+
+--- quiz
+? How do you dig a tunnel with code?
+* Fill it with Enum.Material.Air
+- terrain:Dig()
+- Destroy the terrain
+! Air takes away what was there.

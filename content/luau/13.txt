@@ -1,0 +1,666 @@
+=== unit Server and client | Remotes, and why you never trust them
+
+=== lesson lu-replication | intermediate | Who sees what
+When the **server** changes something in the workspace, every player sees it. When a **client** changes something, only that one player does. The server never hears of it.
+
+That rule explains most mysteries:
+
+- A LocalScript turns a wall red: red for you, grey for everyone else.
+- A LocalScript adds 1000 to your coins: your screen says 1000, but the server knows better.
+- A LocalScript destroys a door: you walk up to it and get pushed back, because on the server it's still there.
+
+There are a few exceptions. The server does accept where your **character** is, because it's your device that moves it, and the same goes for loose parts near you.
+
+What lives where:
+
+- **ReplicatedStorage**: both sides see it.
+- **ServerStorage**, **ServerScriptService**: only the server.
+- **PlayerGui**, **PlayerScripts**: only that player's device cares.
+
+```luau play
+--== Script in ServerScriptService
+local part = Instance.new("Part")
+part.Name = "Door"
+part.Anchored = true
+part.Size = Vector3.new(6, 9, 1)
+part.Position = Vector3.new(0, 4.5, -12)
+part.Parent = workspace
+--== LocalScript in StarterPlayerScripts
+local door = workspace:WaitForChild("Door")
+door.Color = Color3.new(1, 0, 0) -- red on this screen only
+```
+
+> Codr runs both sides in **one** world. Here a client's change is seen by everyone, and in Roblox it isn't. Codr does keep the rest apart: LocalPlayer, remotes, and who may call what.
+
+--- exercise
+Where does each job belong? Fill in `"server"` or `"client"`.
+starter:
+```luau
+local answers = {
+	giveCoins = "",
+	openMenu = "",
+	saveData = "",
+	shakeCamera = "",
+	dealDamage = "",
+	playClickSound = "",
+}
+```
+solution:
+```luau
+local answers = {
+	giveCoins = "server",
+	openMenu = "client",
+	saveData = "server",
+	shakeCamera = "client",
+	dealDamage = "server",
+	playClickSound = "client",
+}
+```
+check:
+```
+local right = { giveCoins = "server", openMenu = "client", saveData = "server", shakeCamera = "client", dealDamage = "server", playClickSound = "client" }
+for job, side in right do check(answers[job] == side, `{job} isn't right yet`) end
+```
+hint: Does it matter to other players, or could somebody cheat with it? Server. Is it only about what one person sees or hears? Client.
+
+--- quiz
+? A LocalScript sets your leaderstats Coins to a million. What happens in Roblox?
+- You're rich
+* Only your own screen shows it
+- You're banned
+! The server's number doesn't change, and that's the one that counts.
+
+=== lesson lu-remote-event | intermediate | RemoteEvent: tell the other side
+A `RemoteEvent` carries a message between a player's device and the server. Put it in ReplicatedStorage, where both can find it.
+
+```luau play
+--== Script in ServerScriptService
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local wave = Instance.new("RemoteEvent")
+wave.Name = "Wave"
+wave.Parent = ReplicatedStorage
+
+wave.OnServerEvent:Connect(function(player, message)
+	print(player.Name, "says", message)
+end)
+--== LocalScript in StarterPlayerScripts
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local wave = ReplicatedStorage:WaitForChild("Wave")
+wave:FireServer("hello!")
+```
+
+The client sends one thing, and the server gets two. Roblox puts the **player** in front, and that part can't be faked.
+
+Messages can hold text, numbers, tables, Roblox values and instances. Functions don't make the trip, and tables arrive as copies.
+
+--- exercise
+When the client fires `Jump` with a number, the server should print `Player1 jumped 7` (the name, `jumped`, and the number). Write both sides.
+starter:
+```luau
+--== Script in ServerScriptService
+local jump = Instance.new("RemoteEvent")
+jump.Name = "Jump"
+jump.Parent = game:GetService("ReplicatedStorage")
+
+--== LocalScript in StarterPlayerScripts
+local jump = game:GetService("ReplicatedStorage"):WaitForChild("Jump")
+
+```
+solution:
+```luau
+--== Script in ServerScriptService
+local jump = Instance.new("RemoteEvent")
+jump.Name = "Jump"
+jump.Parent = game:GetService("ReplicatedStorage")
+
+jump.OnServerEvent:Connect(function(player, height)
+	print(player.Name, "jumped", height)
+end)
+--== LocalScript in StarterPlayerScripts
+local jump = game:GetService("ReplicatedStorage"):WaitForChild("Jump")
+jump:FireServer(7)
+```
+run: play
+contains:
+```
+Player1 jumped 7
+```
+hint: Server: jump.OnServerEvent:Connect(function(player, height) ... end). Client: jump:FireServer(7).
+
+--- quiz
+? The client calls `remote:FireServer(5)`. What does the server's function get?
+- 5
+* The player, and 5
+- 5, and the player
+! The player always comes first.
+
+=== lesson lu-remote-client | intermediate | Talk to the players
+The other way round, the server chooses who hears it:
+
+```luau play
+--== Script in ServerScriptService
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local notice = Instance.new("RemoteEvent")
+notice.Name = "Notice"
+notice.Parent = ReplicatedStorage
+
+game.Players.PlayerAdded:Connect(function(player)
+	task.wait(1)
+	notice:FireClient(player, "Welcome, " .. player.Name) -- one player
+	task.wait(2)
+	notice:FireAllClients("The round is starting!")       -- everybody
+end)
+--== LocalScript in StarterPlayerScripts
+local notice = game:GetService("ReplicatedStorage"):WaitForChild("Notice")
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local label = Instance.new("TextLabel")
+label.Size = UDim2.new(1, 0, 0, 50)
+label.Position = UDim2.fromOffset(0, 80)
+label.TextSize = 24
+label.Visible = false
+label.Parent = gui
+
+notice.OnClientEvent:Connect(function(text)
+	label.Text = text
+	label.Visible = true
+	task.wait(1.5)
+	label.Visible = false
+end)
+```
+
+On the client there's no player in front: it's always for you.
+
+For things that come very often and don't matter if one goes missing, like where a laser points, there's `UnreliableRemoteEvent`. It works the same and is quicker.
+
+--- exercise
+Finish `announce(text)` so that everyone gets the text, and `whisper(player, text)` so that only that player does. Both use the remote `Notice`.
+starter:
+```luau
+--== Script in ServerScriptService
+local notice = Instance.new("RemoteEvent")
+notice.Name = "Notice"
+notice.Parent = game:GetService("ReplicatedStorage")
+
+local function announce(text)
+
+end
+local function whisper(player, text)
+
+end
+
+game.Players.PlayerAdded:Connect(function(player)
+	task.wait(0.3)
+	if player.Name == "Guest" then
+		whisper(player, "only you")
+		announce("everyone")
+	end
+end)
+--== LocalScript in StarterPlayerScripts
+game:GetService("ReplicatedStorage"):WaitForChild("Notice").OnClientEvent:Connect(print)
+```
+solution:
+```luau
+--== Script in ServerScriptService
+local notice = Instance.new("RemoteEvent")
+notice.Name = "Notice"
+notice.Parent = game:GetService("ReplicatedStorage")
+
+local function announce(text)
+	notice:FireAllClients(text)
+end
+local function whisper(player, text)
+	notice:FireClient(player, text)
+end
+
+game.Players.PlayerAdded:Connect(function(player)
+	task.wait(0.3)
+	if player.Name == "Guest" then
+		whisper(player, "only you")
+		announce("everyone")
+	end
+end)
+--== LocalScript in StarterPlayerScripts
+game:GetService("ReplicatedStorage"):WaitForChild("Notice").OnClientEvent:Connect(print)
+```
+run: play
+check:
+```
+local mine = {}
+game.ReplicatedStorage.Notice.OnClientEvent:Connect(function(t) table.insert(mine, t) end)
+local guest = __test.join("Guest")
+task.wait(0.8)
+local got = __test.received(guest)
+check(got[1] and got[1][1] == "only you", "whisper didn't reach the player it was meant for")
+check(got[2] and got[2][1] == "everyone", "announce should reach Guest too")
+check(not table.find(mine, "only you"), "Somebody else heard the whisper")
+check(table.find(mine, "everyone"), "announce should reach every player")
+```
+hint: FireAllClients(text), and FireClient(player, text)
+
+--- quiz
+? What is the first thing you give `FireClient`?
+* The player it's for
+- The message
+- The remote's name
+! `FireAllClients` doesn't need one.
+
+=== lesson lu-remote-function | intermediate | RemoteFunction: ask a question
+When the client needs an **answer**, use a `RemoteFunction`. It waits until the server replies:
+
+```luau play
+--== Script in ServerScriptService
+local getPrice = Instance.new("RemoteFunction")
+getPrice.Name = "GetPrice"
+getPrice.Parent = game:GetService("ReplicatedStorage")
+
+local prices = { Sword = 100, Bow = 150 }
+getPrice.OnServerInvoke = function(player, item)
+	return prices[item]
+end
+--== LocalScript in StarterPlayerScripts
+local getPrice = game:GetService("ReplicatedStorage"):WaitForChild("GetPrice")
+print("A bow costs", getPrice:InvokeServer("Bow"))
+```
+
+`OnServerInvoke` is **one function that you set**, not an event you connect to. There can only be one.
+
+There's an `InvokeClient` as well, but don't use it. If the player leaves or cheats, your server script waits for an answer that never comes. Use two RemoteEvents instead.
+
+--- exercise
+Finish the shop: `Buy` gives back `true` when the player has enough coins (and takes the coins), otherwise `false`. Prices are on the server.
+starter:
+```luau
+--== Script in ServerScriptService
+local buy = Instance.new("RemoteFunction")
+buy.Name = "Buy"
+buy.Parent = game:GetService("ReplicatedStorage")
+
+local prices = { Hat = 30, Crown = 500 }
+local coins = {}
+game.Players.PlayerAdded:Connect(function(player)
+	coins[player] = 100
+end)
+
+buy.OnServerInvoke = function(player, item)
+
+end
+--== LocalScript in StarterPlayerScripts
+local buy = game:GetService("ReplicatedStorage"):WaitForChild("Buy")
+task.wait(0.3)
+print(buy:InvokeServer("Hat"), buy:InvokeServer("Crown"))
+```
+solution:
+```luau
+--== Script in ServerScriptService
+local buy = Instance.new("RemoteFunction")
+buy.Name = "Buy"
+buy.Parent = game:GetService("ReplicatedStorage")
+
+local prices = { Hat = 30, Crown = 500 }
+local coins = {}
+game.Players.PlayerAdded:Connect(function(player)
+	coins[player] = 100
+end)
+
+buy.OnServerInvoke = function(player, item)
+	local price = prices[item]
+	if not price or coins[player] < price then
+		return false
+	end
+	coins[player] -= price
+	return true
+end
+--== LocalScript in StarterPlayerScripts
+local buy = game:GetService("ReplicatedStorage"):WaitForChild("Buy")
+task.wait(0.3)
+print(buy:InvokeServer("Hat"), buy:InvokeServer("Crown"))
+```
+run: play
+check:
+```
+local buy, guest = game.ReplicatedStorage.Buy, __test.join("Guest")
+task.wait(0.3)
+check(__test.fire(guest, buy, "Crown") == false, "A Crown costs 500 and they only have 100")
+for i = 1, 3 do check(__test.fire(guest, buy, "Hat") == true, `Hat number {i} should be fine: 100 coins buy three hats`) end
+check(__test.fire(guest, buy, "Hat") == false, "The coins run out after three hats. Did you take them away?")
+local ok, r = pcall(__test.fire, guest, buy, "Banana")
+check(ok and r == false, "Asking for something that isn't sold should give false, not an error")
+```
+hint: Look up the price. No such item, or not enough coins: return false. Otherwise take the coins and return true.
+
+--- quiz
+? How many functions can `OnServerInvoke` have?
+* One
+- As many as you like
+! Setting it again replaces the first one.
+
+=== lesson lu-exploits | intermediate | Meet the exploiter
+Some players run cheat programs. On **their own device** they can do anything: read every LocalScript, change every value, and fire any remote with anything in it.
+
+This server makes the classic mistake. Press See it, and watch:
+
+```luau play
+--== Script in ServerScriptService
+local add = Instance.new("RemoteEvent")
+add.Name = "AddCoins"
+add.Parent = game:GetService("ReplicatedStorage")
+
+game.Players.PlayerAdded:Connect(function(player)
+	local ls = Instance.new("Folder", player)
+	ls.Name = "leaderstats"
+	Instance.new("IntValue", ls).Name = "Coins"
+end)
+add.OnServerEvent:Connect(function(player, amount)
+	player.leaderstats.Coins.Value += amount -- believes anything!
+	print(player.Name, "now has", player.leaderstats.Coins.Value)
+end)
+--== LocalScript in StarterPlayerScripts
+local add = game:GetService("ReplicatedStorage"):WaitForChild("AddCoins")
+task.wait(1)
+add:FireServer(1) -- what you meant: one coin for a click
+--== Exploiter called Guest
+local add = game:GetService("ReplicatedStorage"):WaitForChild("AddCoins")
+task.wait(1)
+add:FireServer(999999)
+```
+
+(The script marked **Exploiter** runs as a second player, Guest, who joins and cheats.)
+
+The rule: **the client may ask, and the server decides.** The message should be "I clicked", not "give me 999999 coins". What a click is worth, the server knows.
+
+--- exercise
+Fix the server. A click is always worth 1 coin, whatever the client sends.
+starter:
+```luau
+--== Script in ServerScriptService
+local add = Instance.new("RemoteEvent")
+add.Name = "Click"
+add.Parent = game:GetService("ReplicatedStorage")
+
+game.Players.PlayerAdded:Connect(function(player)
+	local ls = Instance.new("Folder", player)
+	ls.Name = "leaderstats"
+	Instance.new("IntValue", ls).Name = "Coins"
+end)
+add.OnServerEvent:Connect(function(player, amount)
+	player.leaderstats.Coins.Value += amount
+end)
+```
+solution:
+```luau
+--== Script in ServerScriptService
+local add = Instance.new("RemoteEvent")
+add.Name = "Click"
+add.Parent = game:GetService("ReplicatedStorage")
+
+game.Players.PlayerAdded:Connect(function(player)
+	local ls = Instance.new("Folder", player)
+	ls.Name = "leaderstats"
+	Instance.new("IntValue", ls).Name = "Coins"
+end)
+add.OnServerEvent:Connect(function(player)
+	player.leaderstats.Coins.Value += 1
+end)
+```
+run: play
+check:
+```
+local guest, click = __test.join("Guest"), game.ReplicatedStorage.Click
+task.wait(0.2)
+__test.fire(guest, click)
+task.wait(0.1)
+check(guest.leaderstats.Coins.Value == 1, `A click should give 1 coin. They have {guest.leaderstats.Coins.Value}.`)
+__test.fire(guest, click, 1000000)
+__test.fire(guest, click, -50)
+task.wait(0.1)
+check(guest.leaderstats.Coins.Value == 3, `After sending 1000000 and -50 they should have 3 coins. They have {guest.leaderstats.Coins.Value}.`)
+```
+hint: Don't use what the client sent at all.
+
+--- quiz
+? Which message is safe to trust?
+- "I have 500 coins"
+- "I hit Ben for 90 damage"
+* "I pressed the attack button"
+! It only says what they did. What happens next is up to the server.
+
+=== lesson lu-validate | advanced | Check everything that comes in
+Sometimes you do need what the client sends: which item, which spot, how many. Then check it, in this order: the **type**, whether it **exists**, and whether it's **allowed**.
+
+```luau
+local prices = { Hat = 30, Crown = 500 }
+
+local function buy(coins, item, count)
+	if type(item) ~= "string" or type(count) ~= "number" then
+		return "bad message"
+	end
+	if count ~= math.floor(count) or count < 1 or count > 99 then
+		return "bad count"
+	end
+	local price = prices[item]
+	if not price then
+		return "no such item"
+	end
+	if coins < price * count then
+		return "too expensive"
+	end
+	return "sold"
+end
+
+print(buy(100, "Hat", 2))
+print(buy(100, "Hat", -5)) -- would have GIVEN them 150 coins
+print(buy(100, "Hat", 0 / 0)) -- not even a number, really
+print(buy(100, {}, 1))
+```
+
+A negative amount turns a purchase into a payout. `0/0` is `nan`, and every comparison with it is false, so it slips past checks like `if count > 99`. (Here `count ~= math.floor(count)` catches it.)
+
+For anything that happens in the world, check the distance too: a player can't open a chest 500 studs away.
+
+--- exercise
+Write `goodCount(n)`: true only for whole numbers from 1 to 99. Anything can come in: text, tables, `nil`, `nan`, 2.5.
+starter:
+```luau
+local function goodCount(n)
+
+end
+
+print(goodCount(5), goodCount(-1), goodCount("5"))
+```
+solution:
+```luau
+local function goodCount(n)
+	return type(n) == "number" and n % 1 == 0 and n >= 1 and n <= 99
+end
+
+print(goodCount(5), goodCount(-1), goodCount("5"))
+```
+check:
+```
+for _, n in { 1, 5, 99 } do check(goodCount(n) == true, `goodCount({n}) should be true`) end
+for _, n in { 0, -1, 100, 2.5, math.huge, 0 / 0 } do check(goodCount(n) == false, `goodCount({n}) should be false`) end
+local ok, r = pcall(goodCount, "5") check(ok and r == false, 'goodCount("5") should be false: text isn\'t a number')
+ok, r = pcall(goodCount, {}) check(ok and r == false, "goodCount({}) should be false")
+ok, r = pcall(goodCount, nil) check(ok and r == false, "goodCount(nil) should be false")
+```
+hint: type(n) == "number" first, so the rest can't fail. n % 1 == 0 means it's whole.
+
+--- quiz
+? A shop takes `price * count` coins and never checks the count. What does a cheater send?
+* -1000
+- 1000
+- "Hat"
+! Taking away a negative amount adds coins.
+
+=== lesson lu-ratelimit | advanced | Not a thousand times a second
+A cheater can fire a remote a thousand times a second. Every action needs a cooldown on the **server**, for each player:
+
+```luau play
+--== Script in ServerScriptService
+local Players = game:GetService("Players")
+local swing = Instance.new("RemoteEvent")
+swing.Name = "Swing"
+swing.Parent = game:GetService("ReplicatedStorage")
+
+local COOLDOWN = 0.5
+local last = {}
+swing.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if last[player] and now - last[player] < COOLDOWN then
+		return
+	end
+	last[player] = now
+	print(player.Name, "swings")
+end)
+Players.PlayerRemoving:Connect(function(player)
+	last[player] = nil -- or the table keeps growing for ever
+end)
+--== Exploiter called Guest
+local swing = game:GetService("ReplicatedStorage"):WaitForChild("Swing")
+for i = 1, 200 do
+	swing:FireServer()
+	task.wait()
+end
+```
+
+The LocalScript can have a cooldown as well, so the button feels right. But the one that counts is on the server.
+
+--- exercise
+Each player may use `Heal` once every 0.5 seconds. Count accepted heals in the player's attribute `Heals`. Players mustn't block each other.
+starter:
+```luau
+--== Script in ServerScriptService
+local heal = Instance.new("RemoteEvent")
+heal.Name = "Heal"
+heal.Parent = game:GetService("ReplicatedStorage")
+
+heal.OnServerEvent:Connect(function(player)
+
+	player:SetAttribute("Heals", (player:GetAttribute("Heals") or 0) + 1)
+end)
+```
+solution:
+```luau
+--== Script in ServerScriptService
+local heal = Instance.new("RemoteEvent")
+heal.Name = "Heal"
+heal.Parent = game:GetService("ReplicatedStorage")
+
+local last = {}
+heal.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if last[player] and now - last[player] < 0.5 then
+		return
+	end
+	last[player] = now
+	player:SetAttribute("Heals", (player:GetAttribute("Heals") or 0) + 1)
+end)
+game.Players.PlayerRemoving:Connect(function(player)
+	last[player] = nil
+end)
+```
+run: play
+check:
+```
+local a, b, heal = __test.join("Ana"), __test.join("Ben"), game.ReplicatedStorage.Heal
+for i = 1, 20 do __test.fire(a, heal) end
+__test.fire(b, heal)
+task.wait(0.1)
+check(a:GetAttribute("Heals") == 1, `20 times at once should count once. It counted {a:GetAttribute("Heals")}.`)
+check(b:GetAttribute("Heals") == 1, "Ana's cooldown stopped Ben. Keep a separate time for each player.")
+task.wait(0.6)
+__test.fire(a, heal)
+task.wait(0.1)
+check(a:GetAttribute("Heals") == 2, "After waiting, it should work again")
+```
+hint: A table with the player as the key and os.clock() as the value.
+
+--- quiz
+? Why clear `last[player]` when they leave?
+* Otherwise the table grows for as long as the server runs
+- They could cheat later
+- It's an error not to
+! That's called a memory leak.
+
+=== lesson lu-hitcheck | advanced | A fair hit
+Combat is the hardest part, because it has to feel instant **and** be cheat-proof. The usual deal:
+
+1. The client plays the swing at once and says "I swung".
+2. The server looks for itself who is close, in front, and alive, and does the damage.
+
+```luau
+local function canHit(attackerFrame, targetPosition, range)
+	local arrow = targetPosition - attackerFrame.Position
+	if arrow.Magnitude > range then
+		return false
+	end
+	return attackerFrame.LookVector:Dot(arrow.Unit) > 0.3 -- roughly in front
+end
+
+local me = CFrame.new(0, 0, 0)
+print(canHit(me, Vector3.new(0, 0, -5), 8))
+print(canHit(me, Vector3.new(0, 0, 5), 8))
+print(canHit(me, Vector3.new(0, 0, -50), 8))
+```
+
+Be a little generous with the range. By the time the message arrives, everyone has moved a bit. Refusing honest hits annoys more people than the odd cheat does.
+
+--- exercise
+The server gets `Hit` with a character. Do 25 damage only if the target has a Humanoid and is no more than 10 studs from the attacker.
+starter:
+```luau
+--== Script in ServerScriptService
+local hit = Instance.new("RemoteEvent")
+hit.Name = "Hit"
+hit.Parent = game:GetService("ReplicatedStorage")
+
+hit.OnServerEvent:Connect(function(player, target)
+	target.Humanoid:TakeDamage(25)
+end)
+```
+solution:
+```luau
+--== Script in ServerScriptService
+local hit = Instance.new("RemoteEvent")
+hit.Name = "Hit"
+hit.Parent = game:GetService("ReplicatedStorage")
+
+hit.OnServerEvent:Connect(function(player, target)
+	if typeof(target) ~= "Instance" or not target:IsA("Model") then
+		return
+	end
+	local humanoid = target:FindFirstChildOfClass("Humanoid")
+	local character = player.Character
+	if not humanoid or not character then
+		return
+	end
+	if (target:GetPivot().Position - character:GetPivot().Position).Magnitude > 10 then
+		return
+	end
+	humanoid:TakeDamage(25)
+end)
+```
+run: play
+check:
+```
+local a, b, hit = __test.join("Ana"), __test.join("Ben"), game.ReplicatedStorage.Hit
+task.wait(0.3)
+b.Character:PivotTo(a.Character:GetPivot() * CFrame.new(5, 0, 0))
+__test.fire(a, hit, b.Character)
+task.wait(0.1)
+check(b.Character.Humanoid.Health == 75, `A hit from 5 studs should do 25 damage. Ben has {b.Character.Humanoid.Health}.`)
+b.Character:PivotTo(a.Character:GetPivot() * CFrame.new(200, 0, 0))
+__test.fire(a, hit, b.Character)
+task.wait(0.1)
+check(b.Character.Humanoid.Health == 75, "Ana hit Ben from 200 studs away")
+local box = Instance.new("Part", workspace)
+for _, bad in { box, "Ben", 5 } do __test.fire(a, hit, bad) end
+```
+hint: Compare target:GetPivot().Position with player.Character:GetPivot().Position, and use .Magnitude.
+
+--- quiz
+? Who decides whether a sword hit counts?
+- The attacker's device
+* The server
+- The victim's device
+! It's the only one that nobody can tamper with.

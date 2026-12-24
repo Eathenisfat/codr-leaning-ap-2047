@@ -1,0 +1,775 @@
+=== unit Deeper Luau | Errors, classes, modules and types
+
+=== lesson lu-pcall | intermediate | Survive an error
+Some things can fail through no fault of yours: Roblox's data servers are down, or a player's name doesn't exist. `pcall` runs a function and catches the error, if there is one:
+
+```luau
+local ok, result = pcall(function()
+	return 10 + 5
+end)
+print(ok, result)
+
+ok, result = pcall(function()
+	local t = nil
+	return t.x
+end)
+print(ok, result) -- false, and the message
+print("Still running")
+```
+
+You can pass a function with its arguments straight in: `pcall(store.GetAsync, store, "key")`.
+
+Use it around things that **can** fail for outside reasons: data stores, web requests, `require` of something unknown. Don't wrap your own bugs in it. Those you want to see.
+
+--- exercise
+Write `retry(f)`: it calls `f` up to 3 times until it works, and returns the result. If all three fail, it returns `nil`.
+starter:
+```luau
+local tries = 0
+local function shaky()
+	tries += 1
+	if tries < 3 then
+		error("The server is busy")
+	end
+	return "saved"
+end
+
+local function retry(f)
+
+end
+
+print(retry(shaky))
+```
+solution:
+```luau
+local tries = 0
+local function shaky()
+	tries += 1
+	if tries < 3 then
+		error("The server is busy")
+	end
+	return "saved"
+end
+
+local function retry(f)
+	for i = 1, 3 do
+		local ok, result = pcall(f)
+		if ok then
+			return result
+		end
+	end
+	return nil
+end
+
+print(retry(shaky))
+```
+check:
+```
+local n = 0
+local r = retry(function() n += 1 error("no") end)
+check(r == nil and n == 3, `When it always fails, it should try 3 times and give nil. It tried {n} times.`)
+n = 0
+r = retry(function() n += 1 return "a" end)
+check(r == "a" and n == 1, "When it works the first time, it should stop there")
+```
+hint: A for loop from 1 to 3, with local ok, result = pcall(f) inside.
+
+--- quiz
+? What are the two values `pcall` gives when something goes wrong?
+* false and the message
+- nil and nil
+- The message and a line number
+! When it works, it's `true` and the results.
+
+=== lesson lu-error | intermediate | Make your own errors
+`error` stops the script with your message. `assert` does it if something isn't true:
+
+```luau
+local function setSpeed(n)
+	assert(type(n) == "number", "setSpeed needs a number")
+	if n < 0 then
+		error("Speed can't be negative", 2)
+	end
+	return n
+end
+print(setSpeed(16))
+print(pcall(setSpeed, "fast"))
+print(pcall(function()
+	setSpeed(-1)
+end))
+```
+
+The `2` blames the line that **called** the function. That's the one that's wrong.
+
+An error doesn't have to be text. With a table, whoever catches it can tell what kind it was:
+
+```luau
+local ok, problem = pcall(function()
+	error({ code = "NOT_ENOUGH", missing = 50 })
+end)
+print(ok, problem.code, problem.missing)
+```
+
+`xpcall` also takes a function that handles the error on the spot, while the list of calls is still there to look at:
+
+```luau
+xpcall(function()
+	error("Oops")
+end, function(message)
+	print("Caught:", message)
+	print(#debug.traceback() > 0)
+end)
+```
+
+--- exercise
+`give(player, amount)` should refuse bad amounts: with `assert`, stop with the message `Bad amount` when `amount` isn't a number, or isn't more than 0.
+starter:
+```luau
+local coins = { Ana = 10 }
+local function give(player, amount)
+
+	coins[player] += amount
+end
+
+give("Ana", 5)
+print(coins.Ana)
+```
+solution:
+```luau
+local coins = { Ana = 10 }
+local function give(player, amount)
+	assert(type(amount) == "number" and amount > 0, "Bad amount")
+	coins[player] += amount
+end
+
+give("Ana", 5)
+print(coins.Ana)
+```
+check:
+```
+check(coins.Ana == 15, "give should still work with good amounts")
+for _, bad in { -5, 0, "10" } do
+local ok, m = pcall(give, "Ana", bad)
+check(not ok and tostring(m):find("Bad amount"), `give("Ana", {bad}) should stop with "Bad amount"`)
+end
+check(coins.Ana == 15, "A bad amount changed the coins")
+```
+hint: type(amount) == "number" and amount > 0
+
+--- quiz
+? What does `assert(x, "message")` do when `x` is true?
+* Nothing. It carries on and gives back x
+- Prints the message
+- Stops
+! It only stops on `false` or `nil`.
+
+=== lesson lu-modules | intermediate | ModuleScripts
+A **ModuleScript** holds code that other scripts share. It ends with one `return`, usually a table:
+
+```luau
+--== ModuleScript in ReplicatedStorage called Prices
+local Prices = {}
+
+Prices.Sword = 100
+
+function Prices.withDiscount(price)
+	return price * 0.9
+end
+
+return Prices
+--== Script in ServerScriptService
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Prices = require(ReplicatedStorage.Prices)
+print(Prices.Sword)
+print(Prices.withDiscount(Prices.Sword))
+```
+
+In this course, a line starting with `--==` begins a new script and says where it lives. In Studio you'd make those with the + button in the Explorer.
+
+`require` runs the module **once** and remembers what it returned. Everyone who requires it gets the same table. But the server and each player have their own copy: change something on the server and the players' tables stay as they were.
+
+Modules in **ServerScriptService** or **ServerStorage** stay secret. Anything in **ReplicatedStorage** can be read by every player.
+
+--- exercise
+Finish the module, so it has a function `double` that gives back twice a number.
+starter:
+```luau
+--== ModuleScript in ReplicatedStorage called Maths
+local Maths = {}
+
+return Maths
+--== Script in ServerScriptService
+local Maths = require(game.ReplicatedStorage.Maths)
+print(Maths.double(21))
+```
+solution:
+```luau
+--== ModuleScript in ReplicatedStorage called Maths
+local Maths = {}
+
+function Maths.double(n)
+	return n * 2
+end
+
+return Maths
+--== Script in ServerScriptService
+local Maths = require(game.ReplicatedStorage.Maths)
+print(Maths.double(21))
+```
+output:
+```
+42
+```
+hint: function Maths.double(n) ... end, above the return.
+
+--- quiz
+? Two scripts require the same module. How many times does it run?
+* Once
+- Twice
+- Never
+! The second one gets the same result.
+
+=== lesson lu-metatables | advanced | Metatables
+A **metatable** is a table that says what another table should do in special situations. The most useful rule is `__index`: where to look when something is missing.
+
+```luau
+local defaults = { speed = 16, jump = 50 }
+local settings = setmetatable({ speed = 30 }, { __index = defaults })
+print(settings.speed) -- its own
+print(settings.jump)  -- from defaults
+```
+
+`__index` can also be a function, and `__newindex` is the rule for adding something new:
+
+```luau
+local locked = setmetatable({}, {
+	__index = function(t, key)
+		return "no " .. key
+	end,
+	__newindex = function(t, key, value)
+		print("Not allowed:", key)
+	end,
+})
+print(locked.sword)
+locked.sword = 5
+```
+
+`rawget` and `rawset` go around the rules, `getmetatable` gives you the rules, and `__metatable` hides them.
+
+--- exercise
+Make a `counts` table where anything that hasn't been counted yet is 0, so that `counts[word] += 1` works for new words.
+starter:
+```luau
+local counts = {}
+for _, word in ("a b a c a b"):split(" ") do
+	counts[word] += 1
+end
+print(counts.a, counts.b, counts.c)
+```
+solution:
+```luau
+local counts = setmetatable({}, {
+	__index = function()
+		return 0
+	end,
+})
+for _, word in ("a b a c a b"):split(" ") do
+	counts[word] += 1
+end
+print(counts.a, counts.b, counts.c)
+```
+output:
+```
+3 2 1
+```
+require: setmetatable :: Use a metatable with `__index`.
+hint: setmetatable({}, { __index = function() return 0 end })
+
+--- quiz
+? When is `__index` used?
+- Every time you read something
+* Only when the key isn't in the table
+- When you write
+! That's why your own values win over the defaults.
+
+=== lesson lu-classes | advanced | Your own kinds of things
+Put the shared functions in one table, and let every object look there with `__index`. That's a **class**:
+
+```luau
+local Pet = {}
+Pet.__index = Pet
+
+function Pet.new(name)
+	local self = setmetatable({}, Pet)
+	self.name = name
+	self.hunger = 0
+	return self
+end
+
+function Pet:play()
+	self.hunger += 10
+	print(self.name, "is now this hungry:", self.hunger)
+end
+
+local cat = Pet.new("Milo")
+local dog = Pet.new("Rex")
+cat:play()
+cat:play()
+dog:play()
+```
+
+The colon matters. `cat:play()` means `cat.play(cat)`: it passes the object along, and inside the function it's called `self`.
+
+--- exercise
+Add a method `feed` to Pet that sets `hunger` back to 0.
+starter:
+```luau
+local Pet = {}
+Pet.__index = Pet
+
+function Pet.new(name)
+	return setmetatable({ name = name, hunger = 50 }, Pet)
+end
+
+local cat = Pet.new("Milo")
+cat:feed()
+print(cat.hunger)
+```
+solution:
+```luau
+local Pet = {}
+Pet.__index = Pet
+
+function Pet.new(name)
+	return setmetatable({ name = name, hunger = 50 }, Pet)
+end
+
+function Pet:feed()
+	self.hunger = 0
+end
+
+local cat = Pet.new("Milo")
+cat:feed()
+print(cat.hunger)
+```
+output:
+```
+0
+```
+check:
+```
+local a, b = Pet.new("A"), Pet.new("B")
+a:feed()
+check(a.hunger == 0 and b.hunger == 50, "Feeding one pet shouldn't feed the others")
+```
+hint: function Pet:feed() ... end, using self.hunger
+
+--- quiz
+? `cat.play()` with a dot gives an error. Why?
+* self is nil, because nothing was passed
+- play doesn't exist
+- Dots are for numbers
+! The colon passes `cat` for you.
+
+=== lesson lu-inherit | advanced | One class based on another
+A `Dragon` is a `Pet` with extras. If something isn't in Dragon, look in Pet:
+
+```luau
+local Pet = {}
+Pet.__index = Pet
+function Pet.new(name)
+	return setmetatable({ name = name }, Pet)
+end
+function Pet:speak()
+	print(self.name, "makes a sound")
+end
+function Pet:walk()
+	print(self.name, "walks")
+end
+
+local Dragon = setmetatable({}, { __index = Pet })
+Dragon.__index = Dragon
+function Dragon.new(name)
+	local self = Pet.new(name)
+	return setmetatable(self, Dragon)
+end
+function Dragon:speak()
+	Pet.speak(self) -- the old version first
+	print("...and fire comes out")
+end
+
+local d = Dragon.new("Ember")
+d:speak()
+d:walk() -- comes from Pet
+```
+
+One level is usually fine. When it grows deeper than that, it's often simpler to give an object **parts**: a pet that *has* a weapon, rather than a pet that *is* a weapon carrier.
+
+--- exercise
+Make `Boss`, based on `Enemy`. Its `damage` gives twice what `Enemy`'s gives.
+starter:
+```luau
+local Enemy = {}
+Enemy.__index = Enemy
+function Enemy.new(power)
+	return setmetatable({ power = power }, Enemy)
+end
+function Enemy:damage()
+	return self.power
+end
+function Enemy:name()
+	return "enemy"
+end
+
+
+local boss = Boss.new(20)
+print(boss:damage(), boss:name())
+```
+solution:
+```luau
+local Enemy = {}
+Enemy.__index = Enemy
+function Enemy.new(power)
+	return setmetatable({ power = power }, Enemy)
+end
+function Enemy:damage()
+	return self.power
+end
+function Enemy:name()
+	return "enemy"
+end
+
+local Boss = setmetatable({}, { __index = Enemy })
+Boss.__index = Boss
+function Boss.new(power)
+	return setmetatable(Enemy.new(power), Boss)
+end
+function Boss:damage()
+	return Enemy.damage(self) * 2
+end
+
+local boss = Boss.new(20)
+print(boss:damage(), boss:name())
+```
+output:
+```
+40 enemy
+```
+hint: local Boss = setmetatable({}, { __index = Enemy }), and Boss.__index = Boss.
+
+--- quiz
+? How do you call Pet's `speak` from inside Dragon's?
+* Pet.speak(self)
+- self:speak()
+- Pet:speak()
+! `self:speak()` would call itself for ever.
+
+=== lesson lu-metamethods | advanced | Every other metamethod
+Luau has a rule for nearly every symbol:
+
+```luau
+local Money = {}
+Money.__index = Money
+local function money(n)
+	return setmetatable({ n = n }, Money)
+end
+Money.__add = function(a, b) return money(a.n + b.n) end
+Money.__eq = function(a, b) return a.n == b.n end
+Money.__lt = function(a, b) return a.n < b.n end
+Money.__le = function(a, b) return a.n <= b.n end
+Money.__tostring = function(a) return "$" .. a.n end
+Money.__len = function(a) return a.n end
+Money.__concat = function(a, b) return tostring(a) .. tostring(b) end
+
+print(money(5) + money(10))
+print(money(5) == money(5), money(5) < money(3), #money(7))
+print("You have " .. money(20))
+```
+
+The rest work the same way: `__sub`, `__mul`, `__div`, `__idiv`, `__mod`, `__pow` and `__unm` (a minus in front).
+
+`__call` lets you call a table like a function, and `__iter` decides how it's looped over:
+
+```luau
+local range = setmetatable({}, {
+	__call = function(self, last)
+		return setmetatable({}, {
+			__iter = function()
+				local i = 0
+				return function()
+					i += 1
+					return if i <= last then i else nil
+				end
+			end,
+		})
+	end,
+})
+for n in range(3) do
+	print(n)
+end
+```
+
+And `__mode` makes a table **weak**: with `"k"`, an entry goes away once nothing else uses its key. That's good for notes about players or parts, which you'd otherwise have to clean up yourself.
+
+--- exercise
+Make `Fraction`s that can be multiplied and printed: `half * third` should print `1/6`.
+starter:
+```luau
+local Fraction = {}
+local function fraction(top, bottom)
+	return setmetatable({ top = top, bottom = bottom }, Fraction)
+end
+
+local half, third = fraction(1, 2), fraction(1, 3)
+print(half * third)
+```
+solution:
+```luau
+local Fraction = {}
+local function fraction(top, bottom)
+	return setmetatable({ top = top, bottom = bottom }, Fraction)
+end
+Fraction.__mul = function(a, b)
+	return fraction(a.top * b.top, a.bottom * b.bottom)
+end
+Fraction.__tostring = function(f)
+	return `{f.top}/{f.bottom}`
+end
+
+local half, third = fraction(1, 2), fraction(1, 3)
+print(half * third)
+```
+output:
+```
+1/6
+```
+hint: Fraction.__mul and Fraction.__tostring
+
+--- quiz
+? Which metamethod does `#thing` use?
+* __len
+- __count
+- __index
+! And `..` uses `__concat`.
+
+=== lesson lu-types-notes | intermediate | Say what type it is
+You can write down what kind of value belongs where. Studio then underlines mistakes **before** you run anything:
+
+```luau
+local coins: number = 5
+local name: string = "Ana"
+
+local function heal(health: number, amount: number?): number
+	return math.min(health + (amount or 10), 100)
+end
+print(heal(50), heal(50, 80))
+```
+
+`number?` means "a number or nil". The type after the brackets is what the function gives back.
+
+Tables and unions:
+
+```luau
+local scores: { number } = { 1, 2, 3 }          -- a list of numbers
+local prices: { [string]: number } = { Hat = 5 } -- names to numbers
+local id: string | number = 5                    -- either one
+local size: "small" | "big" = "small"            -- only these two
+print(#scores, prices.Hat, id, size)
+```
+
+Types don't change how the code runs. Nothing gets converted, and nothing stops at run time. They're notes that Studio checks.
+
+Put `--!strict` on the first line of a script to have everything checked, or `--!nonstrict` for just the obvious.
+
+--- exercise
+Write the types: `name` is text, `level` is a number that may be missing, and the function gives back text.
+starter:
+```luau
+local function title(name, level)
+	return `{name} (level {level or 1})`
+end
+print(title("Ana"), title("Ben", 5))
+```
+solution:
+```luau
+local function title(name: string, level: number?): string
+	return `{name} (level {level or 1})`
+end
+print(title("Ana"), title("Ben", 5))
+```
+output:
+```
+Ana (level 1) Ben (level 5)
+```
+require: name\s*:\s*string :: Give `name` the type `string`.
+require: level\s*:\s*(number\?|number\s*\|\s*nil) :: `level` can be missing, so it's `number?`.
+require: \)\s*:\s*string :: Write what the function gives back, after the brackets.
+hint: (name: string, level: number?): string
+
+--- quiz
+? What happens if you run `local n: number = "hi"`?
+- An error
+* It runs. Only Studio complains
+- It becomes 0
+! Types are checked before running, not while running.
+
+=== lesson lu-types-own | advanced | Types of your own
+```luau
+type Pet = {
+	name: string,
+	power: number,
+	owner: Player?,
+}
+local cat: Pet = { name = "Milo", power = 5 }
+print(cat.name)
+```
+
+A type can have a **blank** in it that's filled in later. That's a generic:
+
+```luau
+type List<T> = { T }
+local function first<T>(list: List<T>): T?
+	return list[1]
+end
+local n = first({ 5, 6 })     -- Studio knows this is a number
+local s = first({ "a", "b" }) -- and this a string
+print(n, s)
+```
+
+More tools for bigger projects:
+
+```luau
+type Named = { name: string }
+type Priced = { price: number }
+type Item = Named & Priced         -- both at once
+type Callback = (player: string, amount: number) -> boolean
+
+local sword: Item = { name = "Sword", price = 100 }
+local settings = { speed = 16 }
+type Settings = typeof(settings)   -- take the type from a value
+
+local value: any = 5
+local certain = (value :: number) + 1 -- "trust me, it's a number"
+print(sword.name, certain)
+```
+
+In a ModuleScript, `export type Pet = ...` lets others use it as `Pets.Pet`.
+
+`any` switches checking off. `unknown` is its careful brother: you have to check what it is before you use it.
+
+--- exercise
+Define a type `Item` with a `name` (text), a `price` (number) and `rare`, which is a boolean that can be missing. Give `hat` that type.
+starter:
+```luau
+
+local hat = { name = "Hat", price = 50 }
+print(hat.name, hat.price)
+```
+solution:
+```luau
+type Item = {
+	name: string,
+	price: number,
+	rare: boolean?,
+}
+local hat: Item = { name = "Hat", price = 50 }
+print(hat.name, hat.price)
+```
+output:
+```
+Hat 50
+```
+require: type\s+Item\s*= :: Start with `type Item = {`.
+require: rare\s*:\s*boolean\? :: `rare` can be missing: `boolean?`.
+require: hat\s*:\s*Item :: Give `hat` the type `Item`.
+hint: local hat: Item = ...
+
+--- quiz
+? What does `A & B` mean for types?
+- One of the two
+* Both at once
+- Neither
+! `|` is one of them and `&` is both.
+
+=== lesson lu-attributes-fn | advanced | Faster code, old code
+`@native` in front of a function asks Roblox's servers to turn it into machine code. It helps with heavy maths: terrain generation, big loops over numbers.
+
+```luau
+@native
+local function sumOfSquares(n)
+	local total = 0
+	for i = 1, n do
+		total += i * i
+	end
+	return total
+end
+print(sumOfSquares(1000))
+```
+
+`--!native` at the top of a script does it for all of its functions. `@checked` and `@deprecated` exist too. The last one makes Studio strike through a function you'd rather nobody used any more.
+
+Measure before you make anything fast. Nearly always, one small part takes most of the time:
+
+```luau
+local start = os.clock()
+local parts = {}
+for i = 1, 20000 do
+	table.insert(parts, i)
+end
+print(`Took {math.round((os.clock() - start) * 1000)} ms` ~= nil)
+```
+
+What really costs time in Roblox is rarely the sums. It's making instances, changing properties 60 times a second, and going through the whole workspace over and over.
+
+--- exercise
+`slow` adds up a list by joining strings and converting back. Write `fast(list)`, which gives the same total simply by adding.
+starter:
+```luau
+local function slow(list)
+	local s = "0"
+	for _, n in list do
+		s = tostring(tonumber(s) + n)
+	end
+	return tonumber(s)
+end
+
+local function fast(list)
+
+end
+
+local list = { 5, 10, 15 }
+print(slow(list), fast(list))
+```
+solution:
+```luau
+local function slow(list)
+	local s = "0"
+	for _, n in list do
+		s = tostring(tonumber(s) + n)
+	end
+	return tonumber(s)
+end
+
+local function fast(list)
+	local total = 0
+	for _, n in list do
+		total += n
+	end
+	return total
+end
+
+local list = { 5, 10, 15 }
+print(slow(list), fast(list))
+```
+output:
+```
+30 30
+```
+hint: A total that starts at 0, and a loop.
+
+--- quiz
+? Where does `@native` help most?
+* Functions that do lots of maths
+- Functions that make parts
+- Functions that wait
+! Making parts is work for the engine, not for Luau.

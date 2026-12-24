@@ -1418,6 +1418,15 @@ local toolOf -- (character) the Tool it holds
 			fireIf(st, "Running", speed)
 		end
 	end
+	-- a script that waits for somebody to arrive isn't finished yet
+	hooks.walking = function()
+		for humanoid in npcs do
+			if state[humanoid].goal and state[humanoid].props.Health > 0 then
+				return true
+			end
+		end
+		return false
+	end
 	table.insert(hooks.frame, function(now, dt)
 		for humanoid, n in npcs do
 			local st = state[humanoid]

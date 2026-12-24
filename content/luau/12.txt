@@ -1,0 +1,833 @@
+=== unit Screens and input | Buttons, menus, keys and the camera
+
+=== lesson lu-localscript | beginner | Two kinds of scripts
+Everything a game does happens in one of two places:
+
+- **The server** is Roblox's computer. There's one, and it's in charge: coins, damage, saving.
+- **The client** is each player's own phone or computer. It shows the screen and hears the taps.
+
+A **Script** runs on the server. A **LocalScript** runs on a player's device, once for every player.
+
+```luau play
+--== Script in ServerScriptService
+print("Server here. LocalPlayer is", game.Players.LocalPlayer)
+--== LocalScript in StarterPlayerScripts
+local player = game.Players.LocalPlayer
+print("I'm on the device of", player.Name)
+```
+
+`Players.LocalPlayer` is "the player on this device". On the server there's no such thing, so there it's `nil`.
+
+Where scripts go:
+
+- **ServerScriptService**: Scripts.
+- **StarterPlayerScripts** (in StarterPlayer): LocalScripts that start once, when you join.
+- **StarterCharacterScripts**: LocalScripts that start again with every new body.
+- **StarterGui**: screens and their LocalScripts.
+
+--- exercise
+Make the LocalScript print `Hi, Player1`, using the name of the player whose device it is.
+starter:
+```luau
+--== LocalScript in StarterPlayerScripts
+local Players = game:GetService("Players")
+
+```
+solution:
+```luau
+--== LocalScript in StarterPlayerScripts
+local Players = game:GetService("Players")
+print("Hi, " .. Players.LocalPlayer.Name)
+```
+run: play
+contains:
+```
+Hi, Player1
+```
+require: LocalPlayer :: Use `Players.LocalPlayer`.
+hint: Players.LocalPlayer.Name
+
+--- quiz
+? Where must buttons and key presses be handled?
+- In a Script
+* In a LocalScript
+! They happen on the player's device.
+
+=== lesson lu-screengui | beginner | Put something on the screen
+Screens are made of GUI objects inside a `ScreenGui`. You can build them by hand in **StarterGui**, or with code:
+
+```luau play
+--== LocalScript in StarterPlayerScripts
+local player = game.Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Name = "Hud"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local label = Instance.new("TextLabel")
+label.Size = UDim2.fromScale(0.5, 0.1)
+label.Position = UDim2.fromScale(0.25, 0.2)
+label.Text = "Welcome!"
+label.TextScaled = true
+label.BackgroundColor3 = Color3.fromRGB(30, 60, 90)
+label.TextColor3 = Color3.new(1, 1, 1)
+label.Parent = gui
+```
+
+Whatever is in StarterGui gets copied into each player's **PlayerGui**. That copy is what you see, so that's the one to change.
+
+The main building blocks: `TextLabel` shows text, `TextButton` can be pressed, `ImageLabel` and `ImageButton` show pictures, `Frame` is a box for other things, `ScrollingFrame` scrolls, and `TextBox` is for typing.
+
+--- exercise
+Put a TextLabel named `Title` on the screen with the text `Lava Run`.
+starter:
+```luau
+--== LocalScript in StarterPlayerScripts
+local player = game.Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Parent = player:WaitForChild("PlayerGui")
+
+```
+solution:
+```luau
+--== LocalScript in StarterPlayerScripts
+local player = game.Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Text = "Lava Run"
+title.Size = UDim2.fromScale(0.6, 0.1)
+title.Position = UDim2.fromScale(0.2, 0.1)
+title.TextScaled = true
+title.Parent = gui
+```
+run: play
+check:
+```
+local t = __test.gui("Title")
+check(t and t:IsA("TextLabel"), "There's no TextLabel called Title on the screen")
+check(t.Text == "Lava Run", `It says "{t.Text}"`)
+check(t.AbsoluteSize.X > 0 and t.AbsoluteSize.Y > 0, "It has no size, so you can't see it. Set Size.")
+```
+hint: Name, Text, Size and Parent. Without a Size it can't be seen.
+
+--- quiz
+? You change a label in StarterGui while playing and nothing happens. Why?
+* You see the copy in PlayerGui, not the original
+- Labels can't change
+- StarterGui is slow
+! Change the one in `player.PlayerGui`.
+
+=== lesson lu-udim2 | beginner | Sizes that fit every screen
+A `UDim2` has two parts for each direction: **scale** (a share of the screen, 0 to 1) and **offset** (pixels):
+
+```luau
+print(UDim2.new(0.5, 10, 0, 50))   -- half as wide as the parent plus 10 pixels, 50 pixels high
+print(UDim2.fromScale(0.5, 0.5))   -- just shares
+print(UDim2.fromOffset(200, 50))   -- just pixels
+```
+
+`AnchorPoint` says which spot of the object sits at its Position. With 0.5, 0.5 that's its middle, so this is exactly in the centre of any screen:
+
+```luau play
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local box = Instance.new("Frame")
+box.AnchorPoint = Vector2.new(0.5, 0.5)
+box.Position = UDim2.fromScale(0.5, 0.5)
+box.Size = UDim2.new(0.6, 0, 0, 120)
+box.BackgroundColor3 = Color3.fromRGB(240, 180, 60)
+box.Parent = gui
+```
+
+More than half of all Roblox players are on a phone. Something 800 pixels wide looks fine on your computer and falls off the edge of theirs. Use scale for big things, and offset for text heights and gaps.
+
+--- exercise
+Put `bar` at the bottom of the screen in the middle: 80% of the width, 30 pixels high, with its bottom edge 20 pixels above the bottom.
+starter:
+```luau
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+gui.IgnoreGuiInset = true
+local bar = Instance.new("Frame")
+bar.Name = "Bar"
+bar.AnchorPoint = Vector2.new(0.5, 1)
+
+bar.Parent = gui
+```
+solution:
+```luau
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+gui.IgnoreGuiInset = true
+local bar = Instance.new("Frame")
+bar.Name = "Bar"
+bar.AnchorPoint = Vector2.new(0.5, 1)
+bar.Position = UDim2.new(0.5, 0, 1, -20)
+bar.Size = UDim2.new(0.8, 0, 0, 30)
+bar.Parent = gui
+```
+run: play
+check:
+```
+local b = __test.gui("Bar")
+check(b.Size == UDim2.new(0.8, 0, 0, 30), `The size should be 0.8 of the width and 30 pixels high. It's {b.Size}.`)
+check(b.AnchorPoint == Vector2.new(0.5, 1), "Keep the AnchorPoint at 0.5, 1: the middle of the bottom edge")
+check(b.Position == UDim2.new(0.5, 0, 1, -20), `The position should be half across, and all the way down minus 20 pixels. It's {b.Position}.`)
+```
+hint: UDim2.new(xScale, xOffset, yScale, yOffset). All the way down is a yScale of 1.
+
+--- quiz
+? What is `UDim2.new(1, -40, 0, 50)` wide?
+- 40 pixels
+* The whole width, minus 40 pixels
+- 1 pixel
+! Scale 1 is everything, and the offset takes 40 off.
+
+=== lesson lu-buttons | beginner | Buttons
+```luau play
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local button = Instance.new("TextButton")
+button.AnchorPoint = Vector2.new(0.5, 0.5)
+button.Position = UDim2.fromScale(0.5, 0.3)
+button.Size = UDim2.fromOffset(200, 60)
+button.Text = "Tap me"
+button.TextSize = 24
+button.Parent = gui
+Instance.new("UICorner", button).CornerRadius = UDim.new(0, 12)
+
+local taps = 0
+button.Activated:Connect(function()
+	taps += 1
+	button.Text = `{taps} taps`
+end)
+```
+
+Use `Activated`. It works with a mouse, a finger and a controller. You'll see `MouseButton1Click` in older scripts.
+
+To open and close a window, flip `Visible`: `frame.Visible = not frame.Visible`.
+
+--- exercise
+Make `toggle` open and close `shop`: every press flips whether it's visible.
+starter:
+```luau
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local toggle = Instance.new("TextButton")
+toggle.Name = "Toggle"
+toggle.Text = "Shop"
+toggle.Size = UDim2.fromOffset(120, 50)
+toggle.Position = UDim2.fromOffset(20, 200)
+toggle.Parent = gui
+
+local shop = Instance.new("Frame")
+shop.Name = "Shop"
+shop.Size = UDim2.fromScale(0.5, 0.5)
+shop.Position = UDim2.fromScale(0.4, 0.2)
+shop.Visible = false
+shop.Parent = gui
+
+```
+solution:
+```luau
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local toggle = Instance.new("TextButton")
+toggle.Name = "Toggle"
+toggle.Text = "Shop"
+toggle.Size = UDim2.fromOffset(120, 50)
+toggle.Position = UDim2.fromOffset(20, 200)
+toggle.Parent = gui
+
+local shop = Instance.new("Frame")
+shop.Name = "Shop"
+shop.Size = UDim2.fromScale(0.5, 0.5)
+shop.Position = UDim2.fromScale(0.4, 0.2)
+shop.Visible = false
+shop.Parent = gui
+
+toggle.Activated:Connect(function()
+	shop.Visible = not shop.Visible
+end)
+```
+run: play
+check:
+```
+local b, s = __test.gui("Toggle"), __test.gui("Shop")
+check(not s.Visible, "The shop should start closed")
+__test.press(b)
+check(s.Visible, "Pressing the button should open the shop")
+__test.press(b)
+check(not s.Visible, "Pressing it again should close it")
+```
+hint: shop.Visible = not shop.Visible
+
+--- quiz
+? Which event should you use for a button?
+* Activated
+- Touched
+- InputBegan
+! It covers every kind of device.
+
+=== lesson lu-layouts | intermediate | Let layouts do the work
+Don't work out the position of ten shop items by hand. Put a layout in the frame and it lines them up:
+
+```luau play
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local shop = Instance.new("ScrollingFrame")
+shop.AnchorPoint = Vector2.new(0.5, 0.5)
+shop.Position = UDim2.fromScale(0.5, 0.45)
+shop.Size = UDim2.fromScale(0.7, 0.5)
+shop.CanvasSize = UDim2.new()
+shop.AutomaticCanvasSize = Enum.AutomaticSize.Y
+shop.BackgroundColor3 = Color3.fromRGB(35, 40, 52)
+shop.Parent = gui
+
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0.5, -12, 0, 70)
+grid.CellPadding = UDim2.fromOffset(8, 8)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.Parent = shop
+
+for i, name in { "Sword", "Shield", "Bow", "Potion", "Boots", "Cape", "Crown", "Lamp" } do
+	local item = Instance.new("TextButton")
+	item.LayoutOrder = i
+	item.Text = name
+	item.TextSize = 20
+	item.Parent = shop
+end
+```
+
+The helpers you can put inside:
+
+- `UIListLayout` puts things in a row or column, `UIGridLayout` in a grid.
+- `UIPadding` keeps things away from the edge.
+- `UICorner` rounds corners, `UIStroke` draws an outline, `UIGradient` fades colours.
+- `UIAspectRatioConstraint` keeps the shape, and `UISizeConstraint` sets limits.
+
+--- exercise
+Fill the list: one TextLabel for every name in `names`, in that order (use `LayoutOrder`), each the full width and 30 pixels high.
+starter:
+```luau
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local list = Instance.new("Frame")
+list.Name = "List"
+list.Size = UDim2.fromScale(0.6, 0.6)
+list.Position = UDim2.fromScale(0.2, 0.15)
+list.Parent = gui
+local layout = Instance.new("UIListLayout")
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+local names = { "Zoe", "Adam", "Mia" }
+
+```
+solution:
+```luau
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local list = Instance.new("Frame")
+list.Name = "List"
+list.Size = UDim2.fromScale(0.6, 0.6)
+list.Position = UDim2.fromScale(0.2, 0.15)
+list.Parent = gui
+local layout = Instance.new("UIListLayout")
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+local names = { "Zoe", "Adam", "Mia" }
+for i, name in names do
+	local label = Instance.new("TextLabel")
+	label.LayoutOrder = i
+	label.Text = name
+	label.Size = UDim2.new(1, 0, 0, 30)
+	label.Parent = list
+end
+```
+run: play
+check:
+```
+local labels = {}
+for _, c in __test.gui("List"):GetChildren() do if c:IsA("TextLabel") then table.insert(labels, c) end end
+check(#labels == 3, `There should be 3 labels. There are {#labels}.`)
+table.sort(labels, function(a, b) return a.AbsolutePosition.Y < b.AbsolutePosition.Y end)
+for i, n in { "Zoe", "Adam", "Mia" } do check(labels[i].Text == n, `Number {i} from the top should be {n}. It's {labels[i].Text}.`) end
+check(labels[1].AbsoluteSize.Y == 30, "Each label should be 30 pixels high")
+```
+hint: UDim2.new(1, 0, 0, 30) is the full width and 30 pixels high. label.LayoutOrder = i
+
+--- quiz
+? Two items have the same position on screen. What's missing?
+* A UIListLayout or UIGridLayout
+- A UICorner
+- A second ScreenGui
+! Without a layout, everything starts at the top left.
+
+=== lesson lu-hud | intermediate | A screen that keeps up
+A HUD shows something that changes. Write a function that draws the current state, and call it whenever it changes:
+
+```luau play
+--== LocalScript in StarterPlayerScripts
+local player = game.Players.LocalPlayer
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+gui.ResetOnSpawn = false
+local back = Instance.new("Frame")
+back.AnchorPoint = Vector2.new(0.5, 0)
+back.Position = UDim2.new(0.5, 0, 0, 60)
+back.Size = UDim2.new(0.5, 0, 0, 20)
+back.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+back.Parent = gui
+local fill = Instance.new("Frame")
+fill.Size = UDim2.fromScale(1, 1)
+fill.BackgroundColor3 = Color3.fromRGB(90, 200, 90)
+fill.Parent = back
+
+local function follow(character)
+	local humanoid = character:WaitForChild("Humanoid")
+	local function show()
+		fill.Size = UDim2.fromScale(humanoid.Health / humanoid.MaxHealth, 1)
+	end
+	show()
+	humanoid.HealthChanged:Connect(show)
+end
+player.CharacterAdded:Connect(follow)
+if player.Character then
+	follow(player.Character)
+end
+
+task.wait(2)
+player.Character.Humanoid.Health = 35
+```
+
+Notice the pattern again: connect for the future, and also handle what's there already.
+
+--- exercise
+Show the player's coins: `label` should always say `Coins: ` and the value of `coins`, from the start and after every change.
+starter:
+```luau
+--== Script in ServerScriptService
+game.Players.PlayerAdded:Connect(function(player)
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Value = 5
+	coins.Parent = player
+end)
+--== LocalScript in StarterPlayerScripts
+local player = game.Players.LocalPlayer
+local coins = player:WaitForChild("Coins")
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+local label = Instance.new("TextLabel")
+label.Name = "CoinsLabel"
+label.Size = UDim2.fromOffset(160, 40)
+label.Position = UDim2.fromOffset(20, 120)
+label.Parent = gui
+
+```
+solution:
+```luau
+--== Script in ServerScriptService
+game.Players.PlayerAdded:Connect(function(player)
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Value = 5
+	coins.Parent = player
+end)
+--== LocalScript in StarterPlayerScripts
+local player = game.Players.LocalPlayer
+local coins = player:WaitForChild("Coins")
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+local label = Instance.new("TextLabel")
+label.Name = "CoinsLabel"
+label.Size = UDim2.fromOffset(160, 40)
+label.Position = UDim2.fromOffset(20, 120)
+label.Parent = gui
+
+local function show()
+	label.Text = `Coins: {coins.Value}`
+end
+coins.Changed:Connect(show)
+show()
+```
+run: play
+check:
+```
+local l, c = __test.gui("CoinsLabel"), __test.me().Coins
+check(l.Text == "Coins: 5", `At the start it should say "Coins: 5". It says "{l.Text}".`)
+c.Value = 42
+task.wait(0.1)
+check(l.Text == "Coins: 42", `After getting coins it should say "Coins: 42". It says "{l.Text}".`)
+```
+hint: A function that sets label.Text. Connect it to coins.Changed, and call it once yourself.
+
+--- quiz
+? Why call `show()` once by hand?
+* Changed only fires on the next change
+- To warm it up
+- Connect needs it
+! Without it, the label is wrong until something changes.
+
+=== lesson lu-input | intermediate | Keys and touches
+`UserInputService` hears everything the player presses:
+
+```luau play
+--== LocalScript in StarterPlayerScripts
+local UserInputService = game:GetService("UserInputService")
+
+UserInputService.InputBegan:Connect(function(input, used)
+	if used then
+		return -- typing in the chat, or pressing a button
+	end
+	if input.KeyCode == Enum.KeyCode.F then
+		print("F pressed")
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		print("Touched at", input.Position)
+	end
+end)
+```
+
+Always check that second value. Without it, your game reacts while someone is typing "hi friend" in the chat.
+
+`InputEnded` is for letting go, `InputChanged` for moving, and `UserInputService:IsKeyDown(Enum.KeyCode.W)` asks about right now.
+
+`UserInputService.TouchEnabled` tells you that it's probably a phone, which has no F key at all. The next lesson solves that.
+
+--- exercise
+Sprint: while **LeftShift** is held, the WalkSpeed is 32. When it's let go, it's 16 again.
+starter:
+```luau
+--== LocalScript in StarterPlayerScripts
+local UserInputService = game:GetService("UserInputService")
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+```
+solution:
+```luau
+--== LocalScript in StarterPlayerScripts
+local UserInputService = game:GetService("UserInputService")
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+UserInputService.InputBegan:Connect(function(input, used)
+	if not used and input.KeyCode == Enum.KeyCode.LeftShift then
+		humanoid.WalkSpeed = 32
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.LeftShift then
+		humanoid.WalkSpeed = 16
+	end
+end)
+```
+run: play
+check:
+```
+local h = __test.me().Character.Humanoid
+__test.key("LeftShift", true)
+check(h.WalkSpeed == 32, `Holding LeftShift should make the speed 32. It's {h.WalkSpeed}.`)
+__test.key("LeftShift", false)
+check(h.WalkSpeed == 16, `Letting go should make it 16 again. It's {h.WalkSpeed}.`)
+__test.key("E", true)
+check(h.WalkSpeed == 16, "Another key shouldn't make you sprint")
+```
+hint: InputBegan for pressing, InputEnded for letting go. Compare input.KeyCode with Enum.KeyCode.LeftShift.
+
+--- quiz
+? What does the second value of `InputBegan` say?
+* Something else already used the input, like the chat
+- Which player it was
+- How long it was held
+! Usually you do nothing when it's true.
+
+=== lesson lu-actions | intermediate | One action, every device
+`ContextActionService` joins a name, a function and some keys. With `true` in the middle it adds a button on phones, too:
+
+```luau play
+--== LocalScript in StarterPlayerScripts
+local ContextActionService = game:GetService("ContextActionService")
+local player = game.Players.LocalPlayer
+
+local function dash(name, state, input)
+	if state ~= Enum.UserInputState.Begin then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		root.AssemblyLinearVelocity += root.CFrame.LookVector * 80
+	end
+end
+
+ContextActionService:BindAction("Dash", dash, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
+ContextActionService:SetTitle("Dash", "Dash")
+ContextActionService:SetPosition("Dash", UDim2.new(1, -170, 0, 20))
+```
+
+The function hears about pressing (`Begin`) and letting go (`End`), so check the state.
+
+`UnbindAction("Dash")` takes it away again. That's the "context" part: a drive action when you get in a car, gone when you get out.
+
+--- exercise
+Bind an action named `Light` to the key **L**, with a phone button. Each press switches `lamp.Enabled` on or off.
+starter:
+```luau
+--== LocalScript in StarterPlayerScripts
+local ContextActionService = game:GetService("ContextActionService")
+local lamp = Instance.new("PointLight")
+lamp.Name = "Lamp"
+lamp.Enabled = false
+lamp.Parent = workspace:WaitForChild("Baseplate")
+
+```
+solution:
+```luau
+--== LocalScript in StarterPlayerScripts
+local ContextActionService = game:GetService("ContextActionService")
+local lamp = Instance.new("PointLight")
+lamp.Name = "Lamp"
+lamp.Enabled = false
+lamp.Parent = workspace:WaitForChild("Baseplate")
+
+ContextActionService:BindAction("Light", function(name, state)
+	if state == Enum.UserInputState.Begin then
+		lamp.Enabled = not lamp.Enabled
+	end
+end, true, Enum.KeyCode.L)
+```
+run: play
+require: BindAction\(\s*["']Light["'] :: Name the action `"Light"`.
+check:
+```
+local lamp = workspace.Baseplate.Lamp
+__test.key("L", true)
+check(lamp.Enabled, "Pressing L should switch the lamp on")
+__test.key("L", false)
+check(lamp.Enabled, "Letting go of L switched it off again. Only react when state is Begin.")
+__test.key("L", true)
+check(not lamp.Enabled, "Pressing L again should switch it off")
+```
+hint: BindAction("Light", function(name, state) ... end, true, Enum.KeyCode.L)
+
+--- quiz
+? What does `true` do in `BindAction("Dash", dash, true, ...)`?
+* Makes a button on touch screens
+- Turns the action on
+- Repeats it while held
+! With `false`, phone players couldn't use it.
+
+=== lesson lu-textbox | intermediate | Let players type
+```luau play
+--== LocalScript in StarterPlayerScripts
+local gui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+local box = Instance.new("TextBox")
+box.AnchorPoint = Vector2.new(0.5, 0)
+box.Position = UDim2.fromScale(0.5, 0.2)
+box.Size = UDim2.fromOffset(260, 50)
+box.PlaceholderText = "Name your pet"
+box.Text = ""
+box.TextSize = 22
+box.Parent = gui
+
+box.FocusLost:Connect(function(enterPressed)
+	if enterPressed and box.Text ~= "" then
+		print("Your pet is called", box.Text)
+	end
+end)
+```
+
+If **other** players will see the text, Roblox requires you to filter it on the server with `TextService:FilterStringAsync`. Games that skip this get taken down.
+
+```luau
+local TextService = game:GetService("TextService")
+local function filtered(text, fromUserId)
+	local ok, result = pcall(function()
+		return TextService:FilterStringAsync(text, fromUserId):GetNonChatStringForBroadcastAsync()
+	end)
+	return if ok then result else "" -- never show it unfiltered
+end
+print(filtered("Milo", 1))
+```
+
+--- exercise
+Clean up what a player typed. `clean(text)` takes the spaces off both ends and allows at most 15 characters. If nothing's left, it gives `"Pet"`.
+starter:
+```luau
+local function clean(text)
+
+end
+
+print(clean("  Milo  "), clean("   "), clean("A very long name for a cat"))
+```
+solution:
+```luau
+local function clean(text)
+	text = text:match("^%s*(.-)%s*$"):sub(1, 15)
+	return if text == "" then "Pet" else text
+end
+
+print(clean("  Milo  "), clean("   "), clean("A very long name for a cat"))
+```
+output:
+```
+Milo Pet A very long nam
+```
+hint: The pattern "^%s*(.-)%s*$" matches what's between the spaces. sub(1, 15) cuts it.
+
+--- quiz
+? When must text be filtered?
+- Always, even numbers
+* When other players can see it
+- Never, Roblox does it
+! It's a rule, and it's done on the server.
+
+=== lesson lu-camera | intermediate | The camera
+Every player has their own camera: `workspace.CurrentCamera`. Set its type to `Scriptable` and you're in charge:
+
+```luau play
+--== LocalScript in StarterPlayerScripts
+local RunService = game:GetService("RunService")
+local camera = workspace.CurrentCamera
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local root = character:WaitForChild("HumanoidRootPart")
+
+camera.CameraType = Enum.CameraType.Scriptable
+RunService.RenderStepped:Connect(function()
+	-- a side view, for a 2D platform game
+	local eye = root.Position + Vector3.new(0, 6, 35)
+	camera.CFrame = CFrame.lookAt(eye, root.Position + Vector3.new(0, 3, 0))
+end)
+```
+
+Camera work goes in `RenderStepped`, right before drawing. Anywhere else, it shakes.
+
+Give it back with `camera.CameraType = Enum.CameraType.Custom`. `FieldOfView` zooms: 70 is normal, 40 is a sniper scope, 90 feels fast.
+
+To go from a tap to the 3D world, make a ray with `camera:ViewportPointToRay(x, y)` and use it in a raycast.
+
+--- exercise
+Look straight down: put the camera 50 studs above 0, 0, 0, looking at 0, 0, 0. (For straight down, `CFrame.lookAt` needs an "up" direction: use `Vector3.new(0, 0, -1)` as the third value.)
+starter:
+```luau
+--== LocalScript in StarterPlayerScripts
+local camera = workspace.CurrentCamera
+
+```
+solution:
+```luau
+--== LocalScript in StarterPlayerScripts
+local camera = workspace.CurrentCamera
+camera.CameraType = Enum.CameraType.Scriptable
+camera.CFrame = CFrame.lookAt(Vector3.new(0, 50, 0), Vector3.zero, Vector3.new(0, 0, -1))
+```
+run: play
+check:
+```
+local c = workspace.CurrentCamera
+check(c.CameraType == Enum.CameraType.Scriptable, "The CameraType should be Scriptable, or the camera keeps following the player")
+check((c.CFrame.Position - Vector3.new(0, 50, 0)).Magnitude < 0.1, "The camera should be at 0, 50, 0")
+check(c.CFrame.LookVector.Y < -0.99, "The camera should look straight down")
+```
+hint: CFrame.lookAt(where it is, where it looks, up)
+
+--- quiz
+? Can a Script on the server move a player's camera?
+- Yes
+* No, only a LocalScript can
+! Every camera lives on its player's own device.
+
+=== lesson lu-worldgui | intermediate | Signs in the world
+Two more containers show GUIs in the 3D world. A `BillboardGui` floats and always faces you: names above heads, damage numbers. A `SurfaceGui` lies flat on a part, like a poster.
+
+```luau 3d
+local wall = Instance.new("Part")
+wall.Anchored = true
+wall.Size = Vector3.new(16, 8, 1)
+wall.Position = Vector3.new(0, 4, 0)
+wall.Parent = workspace
+
+local surface = Instance.new("SurfaceGui")
+surface.Face = Enum.NormalId.Back
+surface.Parent = wall
+local text = Instance.new("TextLabel")
+text.Size = UDim2.fromScale(1, 1)
+text.TextScaled = true
+text.Text = "SHOP"
+text.Parent = surface
+
+local billboard = Instance.new("BillboardGui")
+billboard.Size = UDim2.fromScale(6, 2)
+billboard.StudsOffset = Vector3.new(0, 6, 0)
+billboard.Parent = wall
+local label = text:Clone()
+label.Text = "Open!"
+label.BackgroundTransparency = 1
+label.TextColor3 = Color3.new(1, 1, 0)
+label.Parent = billboard
+```
+
+In a BillboardGui, scale means **studs** and offset means pixels. With studs, it gets smaller when you walk away.
+
+A Script on the server can make these too, and then everybody sees them.
+
+--- exercise
+Write `nameTag(part, text)`, which floats a `BillboardGui` with a TextLabel saying `text` above the part. The code calls it with `npc`.
+starter:
+```luau
+local npc = Instance.new("Part")
+npc.Anchored = true
+npc.Position = Vector3.new(0, 3, 0)
+npc.Parent = workspace
+
+local function nameTag(part, text)
+
+end
+
+nameTag(npc, "Bob")
+```
+solution:
+```luau
+local npc = Instance.new("Part")
+npc.Anchored = true
+npc.Position = Vector3.new(0, 3, 0)
+npc.Parent = workspace
+
+local function nameTag(part, text)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(6, 1.5)
+	gui.StudsOffset = Vector3.new(0, 3, 0)
+	gui.Parent = part
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = text
+	label.Parent = gui
+end
+
+nameTag(npc, "Bob")
+```
+run: 3d
+check:
+```
+local g = npc:FindFirstChildOfClass("BillboardGui")
+check(g, "There's no BillboardGui in the part")
+local l = g:FindFirstChildOfClass("TextLabel")
+check(l and l.Text == "Bob", "The BillboardGui needs a TextLabel that says Bob")
+check(g.Size ~= UDim2.new() and l.Size ~= UDim2.new(), "Give both the gui and the label a Size, or you won't see them")
+check(g.StudsOffset.Y > 0 or g.StudsOffsetWorldSpace.Y > 0, "Move it above the part with StudsOffset")
+```
+hint: BillboardGui: Size, StudsOffset, Parent = part. TextLabel: Size UDim2.fromScale(1, 1), Text, Parent = the gui.
+
+--- quiz
+? Which one always faces the player?
+* BillboardGui
+- SurfaceGui
+- ScreenGui
+! A SurfaceGui stays stuck to its part.

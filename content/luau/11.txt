@@ -1,0 +1,796 @@
+=== unit Players and characters | Coins, health, tools, teams and NPCs
+
+=== lesson lu-players | beginner | Players come and go
+`Players.PlayerAdded` fires when somebody joins, and `PlayerRemoving` when they leave:
+
+```luau play
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	print(player.Name, "joined. Their number is", player.UserId)
+end)
+Players.PlayerRemoving:Connect(function(player)
+	print(player.Name, "left")
+end)
+```
+
+A name can change, but a **UserId** never does. Save data under the UserId, not the name.
+
+Players can sometimes join before your script gets going. The safe way is a function for the join event **and** for everyone who's already there:
+
+```luau play
+local Players = game:GetService("Players")
+local function setup(player)
+	print("Welcome,", player.DisplayName)
+end
+Players.PlayerAdded:Connect(setup)
+for _, player in Players:GetPlayers() do
+	setup(player)
+end
+```
+
+--- exercise
+When a player joins, print `Hello, ` and their name, like `Hello, Player1`.
+starter:
+```luau
+local Players = game:GetService("Players")
+
+```
+solution:
+```luau
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	print("Hello, " .. player.Name)
+end)
+```
+run: play
+contains:
+```
+Hello, Player1
+```
+hint: Players.PlayerAdded:Connect(function(player) ... end)
+
+--- quiz
+? What should you use as the key when saving a player's data?
+- Their Name
+* Their UserId
+- Their DisplayName
+! Names can change.
+
+=== lesson lu-leaderstats | beginner | A leaderboard
+Roblox shows a leaderboard at the top right for any player who has a folder called exactly `leaderstats`. The values inside become its columns:
+
+```luau play
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	leaderstats.Parent = player
+
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Value = 0
+	coins.Parent = leaderstats
+
+	while player.Parent do
+		task.wait(1)
+		coins.Value += 1
+	end
+end)
+```
+
+`IntValue` holds whole numbers, `NumberValue` any number, and `StringValue` text. The name `leaderstats` has to be all small letters, or nothing appears.
+
+--- exercise
+Give every player a leaderboard with `Coins` (starting at 10) and `Level` (starting at 1).
+starter:
+```luau
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+
+end)
+```
+solution:
+```luau
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	leaderstats.Parent = player
+
+	for name, start in { Coins = 10, Level = 1 } do
+		local value = Instance.new("IntValue")
+		value.Name = name
+		value.Value = start
+		value.Parent = leaderstats
+	end
+end)
+```
+run: play
+check after 0.5:
+```
+local p = game:GetService("Players"):GetPlayers()[1]
+local ls = p:FindFirstChild("leaderstats")
+check(ls, "The player has nothing called leaderstats. Capitals matter.")
+local c, l = ls:FindFirstChild("Coins"), ls:FindFirstChild("Level")
+check(c and l, "leaderstats needs both Coins and Level")
+check(c.Value == 10, "Coins should start at 10")
+check(l.Value == 1, "Level should start at 1")
+```
+hint: Make the folder, then an IntValue for each, with its Name, Value and Parent.
+
+--- quiz
+? Nothing shows at the top right. What's the likeliest reason?
+* The folder is called Leaderstats, with a capital
+- IntValues don't show
+- You need a GUI
+! It has to be `leaderstats` exactly.
+
+=== lesson lu-coin | beginner | Coins to pick up
+Everything so far, in one: a touch event, a check for a player, the leaderboard, and `Destroy`.
+
+```luau play
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	leaderstats.Parent = player
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Parent = leaderstats
+end)
+
+for i = 1, 8 do
+	local coin = Instance.new("Part")
+	coin.Shape = Enum.PartType.Cylinder
+	coin.Size = Vector3.new(0.4, 3, 3)
+	coin.Color = Color3.fromRGB(255, 200, 0)
+	coin.Anchored = true
+	coin.CanCollide = false
+	coin.Position = Vector3.new(0, 3, -i * 6)
+	coin.Parent = workspace
+
+	coin.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if player and coin.Parent then
+			coin:Destroy()
+			player.leaderstats.Coins.Value += 1
+		end
+	end)
+end
+```
+
+`GetPlayerFromCharacter` goes from the body to the player. It gives `nil` for anything that isn't a player's character.
+
+--- exercise
+The gem is worth 25. When a player touches it, add 25 to their Coins and destroy the gem.
+starter:
+```luau
+local Players = game:GetService("Players")
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder", player)
+	leaderstats.Name = "leaderstats"
+	local coins = Instance.new("IntValue", leaderstats)
+	coins.Name = "Coins"
+end)
+
+local gem = Instance.new("Part")
+gem.Name = "Gem"
+gem.Anchored = true
+gem.CanCollide = false
+gem.Size = Vector3.new(20, 8, 20)
+gem.Position = Vector3.new(0, 4, 0)
+gem.Transparency = 0.5
+gem.Parent = workspace
+
+```
+solution:
+```luau
+local Players = game:GetService("Players")
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder", player)
+	leaderstats.Name = "leaderstats"
+	local coins = Instance.new("IntValue", leaderstats)
+	coins.Name = "Coins"
+end)
+
+local gem = Instance.new("Part")
+gem.Name = "Gem"
+gem.Anchored = true
+gem.CanCollide = false
+gem.Size = Vector3.new(20, 8, 20)
+gem.Position = Vector3.new(0, 4, 0)
+gem.Transparency = 0.5
+gem.Parent = workspace
+
+gem.Touched:Connect(function(hit)
+	local player = Players:GetPlayerFromCharacter(hit.Parent)
+	if player and gem.Parent then
+		gem:Destroy()
+		player.leaderstats.Coins.Value += 25
+	end
+end)
+```
+run: play
+check after 1.5:
+```
+local p = game:GetService("Players"):GetPlayers()[1]
+check(not workspace:FindFirstChild("Gem"), "The player is standing in the gem, but it's still there")
+check(p.leaderstats.Coins.Value == 25, `Coins should be 25. It's {p.leaderstats.Coins.Value}.`)
+```
+hint: Players:GetPlayerFromCharacter(hit.Parent), then player.leaderstats.Coins.Value += 25
+why: Two feet can touch at the same moment. Checking `gem.Parent` makes sure it only pays once.
+
+--- quiz
+? What does `GetPlayerFromCharacter` give for a falling crate?
+* nil
+- An error
+- The owner of the crate
+! Only characters of players count.
+
+=== lesson lu-humanoid | intermediate | The Humanoid
+The `Humanoid` is the part of a character that makes it alive: health, walking, jumping.
+
+```luau play
+local Players = game:GetService("Players")
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(character)
+		local humanoid = character:WaitForChild("Humanoid")
+		humanoid.WalkSpeed = 32   -- normal is 16
+		humanoid.JumpPower = 90   -- normal is 50
+		humanoid.MaxHealth = 200
+		humanoid.Health = 200
+
+		humanoid.HealthChanged:Connect(function(health)
+			print("Health:", health)
+		end)
+		humanoid.Died:Connect(function()
+			print(player.Name, "died")
+		end)
+		task.wait(3)
+		humanoid:TakeDamage(50)
+	end)
+end)
+```
+
+The **player** stays the whole visit. The **character** is made new after every death, so do character things inside `CharacterAdded`.
+
+`TakeDamage` respects a `ForceField`, the shimmer around players who just spawned. Setting `Health` directly doesn't.
+
+--- exercise
+Every time a player's character appears, give it a WalkSpeed of 50.
+starter:
+```luau
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+
+end)
+```
+solution:
+```luau
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(character)
+		character:WaitForChild("Humanoid").WalkSpeed = 50
+	end)
+end)
+```
+run: play
+check after 0.5:
+```
+local p = game:GetService("Players"):GetPlayers()[1]
+check(p.Character.Humanoid.WalkSpeed == 50, "The WalkSpeed isn't 50")
+p:LoadCharacter()
+task.wait(0.5)
+check(p.Character.Humanoid.WalkSpeed == 50, "It works the first time, but not after respawning. Use CharacterAdded.")
+```
+hint: player.CharacterAdded:Connect(function(character) ... end)
+
+--- quiz
+? A player dies and respawns. What is new?
+- The player
+* The character and its Humanoid
+- Both
+! That's why speed boosts vanish when you die.
+
+=== lesson lu-teleport | intermediate | Move a character
+Characters are models, so `PivotTo` moves them:
+
+```luau play
+local Players = game:GetService("Players")
+local pad = Instance.new("Part")
+pad.Anchored = true
+pad.Size = Vector3.new(8, 1, 8)
+pad.Position = Vector3.new(0, 0.5, -15)
+pad.Color = Color3.fromRGB(120, 80, 255)
+pad.Parent = workspace
+
+pad.Touched:Connect(function(hit)
+	local player = Players:GetPlayerFromCharacter(hit.Parent)
+	if player then
+		player.Character:PivotTo(CFrame.new(50, 10, 50))
+	end
+end)
+```
+
+The **HumanoidRootPart** is the invisible part in the middle of every character. Its `Position` is where the player is:
+
+```luau play
+local player = game.Players.PlayerAdded:Wait()
+local character = player.Character or player.CharacterAdded:Wait()
+local root = character:WaitForChild("HumanoidRootPart")
+for i = 1, 5 do
+	print(root.Position)
+	task.wait(1)
+end
+```
+
+`player.Character or player.CharacterAdded:Wait()` is worth learning by heart: use the character if it's there, or else wait for it.
+
+--- exercise
+Write `teleportAll(spot)`, which moves every player who has a character to the Vector3 `spot`.
+starter:
+```luau
+local Players = game:GetService("Players")
+
+local function teleportAll(spot)
+
+end
+
+task.wait(1)
+teleportAll(Vector3.new(0, 50, 100))
+```
+solution:
+```luau
+local Players = game:GetService("Players")
+
+local function teleportAll(spot)
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			player.Character:PivotTo(CFrame.new(spot))
+		end
+	end
+end
+
+task.wait(1)
+teleportAll(Vector3.new(0, 50, 100))
+```
+run: play
+check:
+```
+local at = Players:GetPlayers()[1].Character:GetPivot().Position
+check(math.abs(at.Z - 100) < 3 and at.Y > 20, `The player should be at 0, 50, 100. They're at {at}.`)
+```
+hint: CFrame.new(spot) turns a Vector3 into a CFrame.
+
+--- quiz
+? Which part says where a character is?
+* HumanoidRootPart
+- Head
+- Humanoid
+! The Humanoid isn't a part at all.
+
+=== lesson lu-tools | intermediate | Things to hold
+A `Tool` is something a player can hold. The part named `Handle` goes in their hand. Put it in **StarterPack** and everybody gets one:
+
+```luau play
+local tool = Instance.new("Tool")
+tool.Name = "Hammer"
+local handle = Instance.new("Part")
+handle.Name = "Handle"
+handle.Size = Vector3.new(1, 4, 1)
+handle.Parent = tool
+
+tool.Activated:Connect(function()
+	print("Bonk!")
+end)
+tool.Equipped:Connect(function()
+	print("In the hand")
+end)
+tool.Unequipped:Connect(function()
+	print("Put away")
+end)
+tool.Parent = game:GetService("StarterPack")
+```
+
+StarterPack is for everybody. To give a tool to one player, put it in their `Backpack`. The backpack is emptied on every respawn, so do that in `CharacterAdded`.
+
+When it's put away, a tool sits in `player.Backpack`. When it's in the hand, it's inside the character. So, to find out what somebody is holding: `character:FindFirstChildOfClass("Tool")`.
+
+--- exercise
+Whenever a player spawns, put a tool called `Sword`, with a Handle, into their `Backpack`.
+starter:
+```luau
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function()
+		local backpack = player:WaitForChild("Backpack")
+
+	end)
+end)
+```
+solution:
+```luau
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function()
+		local backpack = player:WaitForChild("Backpack")
+		local sword = Instance.new("Tool")
+		sword.Name = "Sword"
+		local handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Size = Vector3.new(0.5, 1, 4)
+		handle.Parent = sword
+		sword.Parent = backpack
+	end)
+end)
+```
+run: play
+check after 0.5:
+```
+local p = game:GetService("Players"):GetPlayers()[1]
+local t = p.Backpack:FindFirstChild("Sword") or p.Character:FindFirstChild("Sword")
+check(t and t:IsA("Tool"), "There's no Tool called Sword in the Backpack")
+check(t:FindFirstChild("Handle"), "The Sword needs a part called Handle")
+```
+hint: Instance.new("Tool"), and a Part named Handle inside it.
+
+--- quiz
+? Where is a tool while a player is holding it?
+- In the Backpack
+* In their character
+- In StarterPack
+! It moves over when they equip it.
+
+=== lesson lu-teams | intermediate | Teams
+```luau play
+local Teams = game:GetService("Teams")
+local Players = game:GetService("Players")
+
+local function makeTeam(name, color)
+	local team = Instance.new("Team")
+	team.Name = name
+	team.TeamColor = BrickColor.new(color)
+	team.AutoAssignable = false
+	team.Parent = Teams
+	return team
+end
+local red = makeTeam("Red", "Bright red")
+local blue = makeTeam("Blue", "Bright blue")
+
+Players.PlayerAdded:Connect(function(player)
+	-- the smaller team gets the new player
+	player.Team = if #red:GetPlayers() <= #blue:GetPlayers() then red else blue
+	print(player.Name, "is on", player.Team.Name)
+end)
+```
+
+With `AutoAssignable` left on, Roblox shares players out by itself.
+
+A `SpawnLocation` belongs to a team when its `TeamColor` matches and `Neutral` is off. Each team then starts at its own place.
+
+--- exercise
+Finish `sameTeam(a, b)`: true only when both players have a team and it's the same one. (Two players without a team are not teammates.)
+starter:
+```luau
+local function sameTeam(a, b)
+
+end
+
+print(sameTeam({ Team = "Red" }, { Team = "Red" }), sameTeam({}, {}))
+```
+solution:
+```luau
+local function sameTeam(a, b)
+	return a.Team ~= nil and a.Team == b.Team
+end
+
+print(sameTeam({ Team = "Red" }, { Team = "Red" }), sameTeam({}, {}))
+```
+output:
+```
+true false
+```
+check:
+```
+check(sameTeam({ Team = "Red" }, { Team = "Blue" }) == false, "Red and Blue aren't the same team")
+```
+hint: nil == nil is true, so check that there is a team first.
+
+--- quiz
+? How do you turn off friendly fire?
+* Check the teams before calling TakeDamage
+- Set Team.FriendlyFire = false
+- It's always off
+! Roblox leaves that to your script.
+
+=== lesson lu-npc | intermediate | Characters without a player
+An NPC is a model with a `Humanoid`. Roblox can make a body for you:
+
+```luau 3d
+local Players = game:GetService("Players")
+local npc = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+npc.Name = "Guard"
+npc:PivotTo(CFrame.new(0, 3, 0))
+npc.Parent = workspace
+
+local humanoid = npc:FindFirstChildOfClass("Humanoid")
+local corners = { Vector3.new(20, 0, 0), Vector3.new(20, 0, 20), Vector3.new(0, 0, 20), Vector3.new(0, 0, 0) }
+for lap = 1, 2 do
+	for _, corner in corners do
+		humanoid:MoveTo(corner)
+		humanoid.MoveToFinished:Wait()
+	end
+end
+```
+
+`MoveTo` walks in a straight line and gives up after 8 seconds. For long walks, call it again, or go in shorter steps.
+
+In Studio you can also put a ready-made one in with **Avatar → Rig Builder**.
+
+--- exercise
+Walk the NPC to 15, 0, 0, wait until it's there, and then print `Arrived`.
+starter:
+```luau
+local Players = game:GetService("Players")
+local npc = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+npc:PivotTo(CFrame.new(0, 3, 0))
+npc.Parent = workspace
+local humanoid = npc:FindFirstChildOfClass("Humanoid")
+
+```
+solution:
+```luau
+local Players = game:GetService("Players")
+local npc = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+npc:PivotTo(CFrame.new(0, 3, 0))
+npc.Parent = workspace
+local humanoid = npc:FindFirstChildOfClass("Humanoid")
+
+humanoid:MoveTo(Vector3.new(15, 0, 0))
+humanoid.MoveToFinished:Wait()
+print("Arrived")
+```
+run: 3d
+contains:
+```
+Arrived
+```
+check:
+```
+local at = npc:GetPivot().Position
+check(math.abs(at.X - 15) < 2, `The NPC should be at X = 15. It's at {math.round(at.X)}.`)
+```
+hint: humanoid:MoveTo(...), then humanoid.MoveToFinished:Wait()
+
+--- quiz
+? How long does one `MoveTo` last at most?
+- For ever
+* 8 seconds
+- 1 second
+! Then `MoveToFinished` fires with `false`.
+
+=== lesson lu-chase | intermediate | An enemy that chases you
+Find the nearest player, walk to them, and do it again and again:
+
+```luau play
+local Players = game:GetService("Players")
+local zombie = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+zombie.Name = "Zombie"
+zombie:PivotTo(CFrame.new(0, 3, -50))
+zombie.Parent = workspace
+local humanoid = zombie:FindFirstChildOfClass("Humanoid")
+humanoid.WalkSpeed = 10
+
+local function nearestPlayer(from, range)
+	local nearest, best = nil, range
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local target = character and character:FindFirstChildOfClass("Humanoid")
+		if target and target.Health > 0 then
+			local distance = (character:GetPivot().Position - from).Magnitude
+			if distance < best then
+				nearest, best = character, distance
+			end
+		end
+	end
+	return nearest, best
+end
+
+while humanoid.Health > 0 do
+	local target, distance = nearestPlayer(zombie:GetPivot().Position, 100)
+	if target then
+		humanoid:MoveTo(target:GetPivot().Position)
+		if distance < 4 then
+			target.Humanoid:TakeDamage(10)
+		end
+	end
+	task.wait(0.3)
+end
+```
+
+Deciding a few times a second is plenty. Sixty times would cost a lot and look the same.
+
+--- exercise
+Write `state(distance, health)` for an enemy: `"flee"` when health is below 20, otherwise `"attack"` closer than 5 studs, `"chase"` closer than 60, and `"idle"` beyond that.
+starter:
+```luau
+local function state(distance, health)
+
+end
+
+print(state(3, 100), state(30, 100), state(200, 100), state(3, 10))
+```
+solution:
+```luau
+local function state(distance, health)
+	if health < 20 then
+		return "flee"
+	elseif distance < 5 then
+		return "attack"
+	elseif distance < 60 then
+		return "chase"
+	end
+	return "idle"
+end
+
+print(state(3, 100), state(30, 100), state(200, 100), state(3, 10))
+```
+output:
+```
+attack chase idle flee
+```
+hint: Check the most important one first: flee.
+why: This is called a state machine. Nearly every enemy in every game is one.
+
+--- quiz
+? Why check the player's health before chasing?
+* So it doesn't chase the dead
+- Health is faster to find
+- To make it fair
+! Characters lie around for a few seconds after dying.
+
+=== lesson lu-pathfinding | advanced | Find a way around walls
+`MoveTo` walks straight into walls. `PathfindingService` works out a route:
+
+```luau 3d
+local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
+
+local wall = Instance.new("Part")
+wall.Anchored = true
+wall.Size = Vector3.new(30, 12, 2)
+wall.Position = Vector3.new(0, 6, 20)
+wall.Parent = workspace
+
+local npc = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+npc:PivotTo(CFrame.new(0, 3, 0))
+npc.Parent = workspace
+local humanoid = npc:FindFirstChildOfClass("Humanoid")
+
+local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentCanJump = true })
+path:ComputeAsync(npc:GetPivot().Position, Vector3.new(0, 0, 40))
+if path.Status == Enum.PathStatus.Success then
+	for _, waypoint in path:GetWaypoints() do
+		if waypoint.Action == Enum.PathWaypointAction.Jump then
+			humanoid.Jump = true
+		end
+		humanoid:MoveTo(waypoint.Position)
+		humanoid.MoveToFinished:Wait()
+	end
+	print("Made it")
+else
+	print("No way through")
+end
+```
+
+`ComputeAsync` can fail, so real games put a `pcall` around it. If the target moves, work out a new path every second or so.
+
+--- exercise
+Compute a path from `from` to `to`, and put its waypoints in `points`.
+starter:
+```luau
+local PathfindingService = game:GetService("PathfindingService")
+local from, to = Vector3.new(0, 1, 0), Vector3.new(30, 1, 30)
+local points = {}
+
+print(#points > 1)
+```
+solution:
+```luau
+local PathfindingService = game:GetService("PathfindingService")
+local from, to = Vector3.new(0, 1, 0), Vector3.new(30, 1, 30)
+local points = {}
+local path = PathfindingService:CreatePath()
+path:ComputeAsync(from, to)
+points = path:GetWaypoints()
+print(#points > 1)
+```
+run: 3d
+check:
+```
+check(#points > 1, "points is empty")
+check((points[#points].Position - to).Magnitude < 5, "The path doesn't end at `to`")
+```
+hint: CreatePath(), then path:ComputeAsync(from, to), then path:GetWaypoints()
+
+--- quiz
+? What does a waypoint tell you, besides its Position?
+* Whether to walk or jump there
+- How fast to go
+- Who made it
+! That's its `Action`.
+
+=== lesson lu-animation | intermediate | Animations
+You make animations in Studio's **Animation Editor** and publish them. That gives you an id. Playing one takes three things: an `Animation` with the id, the `Animator` inside the Humanoid, and the track you get from it.
+
+```luau
+local Players = game:GetService("Players")
+
+local function playOn(character, id)
+	local animator = character:WaitForChild("Humanoid"):WaitForChild("Animator")
+	local animation = Instance.new("Animation")
+	animation.AnimationId = "rbxassetid://" .. id
+	local track = animator:LoadAnimation(animation)
+	track.Looped = false
+	track.Priority = Enum.AnimationPriority.Action
+	track:Play()
+	return track
+end
+print("Call playOn(character, your animation's number)")
+```
+
+Good to know:
+
+- `track:Play(0.2)` blends in over 0.2 seconds, and `track:Stop()` ends it.
+- `track:AdjustSpeed(2)` plays twice as fast.
+- `track:GetMarkerReachedSignal("Hit")` fires at a marker you placed in the editor: the exact moment the sword lands.
+- An animation only works in games owned by whoever published it.
+
+Codr can't show Roblox's animations, because the files live on Roblox and only open in their engine. The code above is what you'd write. Try it in Studio.
+
+--- exercise
+Fill in the four lines that load and play the animation on `animator`. Put the track in `track`.
+starter:
+```luau
+local rig = game.Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+rig.Parent = workspace
+local humanoid = rig:FindFirstChildOfClass("Humanoid")
+local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
+local id = "rbxassetid://507766666"
+
+```
+solution:
+```luau
+local rig = game.Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+rig.Parent = workspace
+local humanoid = rig:FindFirstChildOfClass("Humanoid")
+local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
+local id = "rbxassetid://507766666"
+
+local animation = Instance.new("Animation")
+animation.AnimationId = id
+local track = animator:LoadAnimation(animation)
+track:Play()
+```
+run: 3d
+require: AnimationId\s*= :: Give the Animation its `AnimationId`.
+require: track\s*=\s*animator:LoadAnimation\( :: Load it with `animator:LoadAnimation(animation)`.
+require: track:Play\( :: Play the track.
+hint: Instance.new("Animation"), AnimationId, LoadAnimation, Play.
+
+--- quiz
+? What does `LoadAnimation` give you?
+- The animation's id
+* A track you can play and stop
+- true
+! One animation can have many tracks, one for each character.

@@ -1,0 +1,602 @@
+=== unit Saving and money | Data that stays, and Robux
+
+=== lesson lu-datastore | intermediate | Save something
+Without saving, everything is gone when a player leaves. A **data store** is a table on Roblox's servers. You save under a key and read it back later:
+
+```luau
+local DataStoreService = game:GetService("DataStoreService")
+local store = DataStoreService:GetDataStore("PlayerData")
+
+store:SetAsync("Player_1", { coins = 50, level = 3 })
+local data = store:GetAsync("Player_1")
+print(data.coins, data.level)
+print(store:GetAsync("Player_999")) -- nobody there: nil
+```
+
+Things to know:
+
+- It only works on the **server**.
+- Anything ending in `Async` talks to another computer. It takes a moment and **can fail**, so it always goes in a `pcall`.
+- You can save numbers, text, booleans, and tables of those. Parts, Vector3s and Color3s you have to take apart into numbers first.
+- In Studio, turn on **Game Settings → Security → Enable Studio Access to API Services**.
+
+In Codr, data is saved with your project, on your phone.
+
+--- exercise
+Save the number 250 under the key `"Best"`, read it back into `best`, and print it. Put both calls in a `pcall`.
+starter:
+```luau
+local store = game:GetService("DataStoreService"):GetDataStore("Scores")
+local best
+
+print(best)
+```
+solution:
+```luau
+local store = game:GetService("DataStoreService"):GetDataStore("Scores")
+local best
+local ok, message = pcall(function()
+	store:SetAsync("Best", 250)
+	best = store:GetAsync("Best")
+end)
+if not ok then
+	warn(message)
+end
+print(best)
+```
+output:
+```
+250
+```
+require: SetAsync :: Save it with `SetAsync`.
+require: GetAsync :: Read it back with `GetAsync`.
+require: pcall :: Data stores can fail, so use `pcall`.
+hint: pcall(function() store:SetAsync("Best", 250) best = store:GetAsync("Best") end)
+
+--- quiz
+? What does `GetAsync` give for a brand-new player?
+- 0
+* nil
+- An error
+! So you need a starting value for new players.
+
+=== lesson lu-save-player | intermediate | Load when they join, save when they leave
+```luau play
+--== Script in ServerScriptService
+local Players = game:GetService("Players")
+local store = game:GetService("DataStoreService"):GetDataStore("PlayerData")
+
+local function load(player)
+	local ls = Instance.new("Folder")
+	ls.Name = "leaderstats"
+	local coins = Instance.new("IntValue", ls)
+	coins.Name = "Coins"
+
+	local ok, data = pcall(store.GetAsync, store, "Player_" .. player.UserId)
+	if not ok then
+		player:Kick("Your data couldn't be loaded. Please join again.")
+		return
+	end
+	coins.Value = data and data.coins or 0
+	ls.Parent = player
+	player:SetAttribute("Loaded", true)
+end
+
+local function save(player)
+	if not player:GetAttribute("Loaded") then
+		return -- never save over good data with nothing
+	end
+	local data = { coins = player.leaderstats.Coins.Value }
+	local ok, message = pcall(store.SetAsync, store, "Player_" .. player.UserId, data)
+	if not ok then
+		warn("Not saved:", message)
+	end
+end
+
+Players.PlayerAdded:Connect(load)
+Players.PlayerRemoving:Connect(save)
+game:BindToClose(function() -- the server is shutting down
+	for _, player in Players:GetPlayers() do
+		save(player)
+	end
+end)
+```
+
+That `Loaded` check is the most important line. Imagine loading fails, the player starts with 0, and then leaves: without the check, you'd save that 0 over everything they had. This has really happened to big games.
+
+Also save every couple of minutes, in case the server crashes.
+
+--- exercise
+This game can wipe someone's data. Loading fails for `Ana` here. Fix `leave` so nothing gets saved for a player whose data didn't load.
+starter:
+```luau
+local saved = { Ana = 900, Ben = 20 }
+local session = {}
+
+local function join(name, loadingWorks)
+	if loadingWorks then
+		session[name] = { coins = saved[name], loaded = true }
+	else
+		session[name] = { coins = 0, loaded = false }
+	end
+end
+
+local function leave(name)
+	saved[name] = session[name].coins
+	session[name] = nil
+end
+
+join("Ana", false)
+leave("Ana")
+join("Ben", true)
+session.Ben.coins += 5
+leave("Ben")
+print(saved.Ana, saved.Ben)
+```
+solution:
+```luau
+local saved = { Ana = 900, Ben = 20 }
+local session = {}
+
+local function join(name, loadingWorks)
+	if loadingWorks then
+		session[name] = { coins = saved[name], loaded = true }
+	else
+		session[name] = { coins = 0, loaded = false }
+	end
+end
+
+local function leave(name)
+	if session[name].loaded then
+		saved[name] = session[name].coins
+	end
+	session[name] = nil
+end
+
+join("Ana", false)
+leave("Ana")
+join("Ben", true)
+session.Ben.coins += 5
+leave("Ben")
+print(saved.Ana, saved.Ben)
+```
+output:
+```
+900 25
+```
+hint: Only write to saved when session[name].loaded is true.
+
+--- quiz
+? What is `game:BindToClose` for?
+* Saving before the server shuts down
+- Closing the game for a player
+- Closing menus
+! You get about 30 seconds.
+
+=== lesson lu-updateasync | advanced | UpdateAsync, and growing your data
+`SetAsync` writes blindly. If two servers save at the same time, one of them loses. `UpdateAsync` hands you the current value and saves what you return:
+
+```luau
+local store = game:GetService("DataStoreService"):GetDataStore("Totals")
+local new = store:UpdateAsync("Visits", function(old)
+	return (old or 0) + 1
+end)
+print("Visits:", new)
+print(store:IncrementAsync("Visits", 5)) -- shortcut for adding
+store:RemoveAsync("Visits")
+```
+
+If the function returns `nil`, nothing is saved.
+
+Your game will grow, but the old saves stay old. A player from last year has no `pets` table. So fill in whatever's missing after loading:
+
+```luau
+local DEFAULTS = { coins = 0, level = 1, pets = {} }
+local function fillIn(data)
+	data = data or {}
+	for key, value in DEFAULTS do
+		if data[key] == nil then
+			data[key] = if type(value) == "table" then table.clone(value) else value
+		end
+	end
+	return data
+end
+print(fillIn({ coins = 900 }).level, #fillIn(nil).pets)
+```
+
+Roblox limits how often you may save: about 60 times a minute, plus 10 for each player. Saving on every coin runs into that quickly.
+
+--- exercise
+Save a high score that never goes down. `submit(score)` should only store `score` if it's higher than what's there. Use UpdateAsync.
+starter:
+```luau
+local store = game:GetService("DataStoreService"):GetDataStore("Best")
+
+local function submit(score)
+
+end
+
+submit(50)
+submit(120)
+submit(80)
+print(store:GetAsync("Score"))
+```
+solution:
+```luau
+local store = game:GetService("DataStoreService"):GetDataStore("Best")
+
+local function submit(score)
+	store:UpdateAsync("Score", function(old)
+		return math.max(old or 0, score)
+	end)
+end
+
+submit(50)
+submit(120)
+submit(80)
+print(store:GetAsync("Score"))
+```
+output:
+```
+120
+```
+require: UpdateAsync :: Use `UpdateAsync`.
+hint: Return math.max(old or 0, score). The first time, old is nil.
+
+--- quiz
+? Why is `UpdateAsync` safer than Get and then Set?
+* It works from the newest value, even if another server just saved
+- It's faster
+- It never fails
+! Between your Get and your Set, something could have changed.
+
+=== lesson lu-ordered | advanced | A leaderboard of all time
+An **ordered** data store holds only whole numbers, and can give them back sorted:
+
+```luau
+local store = game:GetService("DataStoreService"):GetOrderedDataStore("Wins")
+for name, wins in { Ana = 12, Ben = 40, Cho = 25 } do
+	store:SetAsync(name, wins)
+end
+
+local pages = store:GetSortedAsync(false, 10) -- false: highest first, 10 at a time
+for place, entry in pages:GetCurrentPage() do
+	print(place, entry.key, entry.value)
+end
+```
+
+In a real game the key is the UserId. Get the name with `Players:GetNameFromUserIdAsync(id)`, and remember it, because that's slow. Refresh the board once a minute, not every second.
+
+--- exercise
+Print the names of the best two, best one first.
+starter:
+```luau
+local store = game:GetService("DataStoreService"):GetOrderedDataStore("Laps")
+for name, laps in { Ana = 3, Ben = 9, Cho = 5, Dee = 7 } do
+	store:SetAsync(name, laps)
+end
+
+```
+solution:
+```luau
+local store = game:GetService("DataStoreService"):GetOrderedDataStore("Laps")
+for name, laps in { Ana = 3, Ben = 9, Cho = 5, Dee = 7 } do
+	store:SetAsync(name, laps)
+end
+
+for _, entry in store:GetSortedAsync(false, 2):GetCurrentPage() do
+	print(entry.key)
+end
+```
+output:
+```
+Ben
+Dee
+```
+require: GetSortedAsync :: Let `GetSortedAsync` do the sorting.
+hint: GetSortedAsync(false, 2):GetCurrentPage() gives a list of entries with key and value.
+
+--- quiz
+? What can you store in an ordered data store?
+- Anything
+* Whole numbers
+- Tables
+! Otherwise it couldn't put them in order.
+
+=== lesson lu-passes | intermediate | Game passes
+A **game pass** is bought once and lasts for ever: VIP, double coins. You create it on the website (**Creator Hub → your game → Monetization**) and get an id.
+
+```luau play
+--== Script in ServerScriptService
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local VIP = 1234567 -- your pass's id
+
+local function giveVip(player)
+	player:SetAttribute("Vip", true)
+	print(player.Name, "is a VIP")
+end
+
+Players.PlayerAdded:Connect(function(player)
+	local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, VIP)
+	if ok and owns then
+		giveVip(player)
+	end
+end)
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, bought)
+	if bought and id == VIP then
+		giveVip(player) -- straight away, without rejoining
+	end
+end)
+--== LocalScript in StarterPlayerScripts
+local MarketplaceService = game:GetService("MarketplaceService")
+task.wait(2)
+MarketplaceService:PromptGamePassPurchase(game.Players.LocalPlayer, 1234567)
+```
+
+Check in two places: when they join, and when they've just bought it.
+
+In Codr you get a pretend purchase window, and nothing costs anything.
+
+--- exercise
+With the attribute `Vip`, a player earns double. Finish `reward(player, amount)`, which returns how many coins they get.
+starter:
+```luau
+local vip, normal = Instance.new("Folder"), Instance.new("Folder")
+vip:SetAttribute("Vip", true)
+
+local function reward(player, amount)
+
+end
+
+print(reward(vip, 10), reward(normal, 10))
+```
+solution:
+```luau
+local vip, normal = Instance.new("Folder"), Instance.new("Folder")
+vip:SetAttribute("Vip", true)
+
+local function reward(player, amount)
+	return if player:GetAttribute("Vip") then amount * 2 else amount
+end
+
+print(reward(vip, 10), reward(normal, 10))
+```
+output:
+```
+20 10
+```
+hint: player:GetAttribute("Vip") is true or nil.
+
+--- quiz
+? How often can a player buy the same game pass?
+* Once
+- As often as they like
+! For things you buy again and again, there are developer products.
+
+=== lesson lu-products | advanced | Developer products
+A **developer product** can be bought again and again: 100 coins, a revive. Roblox tells you about every purchase through **one** function, `ProcessReceipt`:
+
+```luau play
+--== Script in ServerScriptService
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local products = {
+	[111] = function(player)
+		player:SetAttribute("Coins", (player:GetAttribute("Coins") or 0) + 100)
+		print("Now they have", player:GetAttribute("Coins"))
+	end,
+}
+
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local give = products[receipt.ProductId]
+	if not player or not give then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- Roblox tries again later
+	end
+	local ok = pcall(give, player)
+	if not ok then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+--== LocalScript in StarterPlayerScripts
+task.wait(2)
+game:GetService("MarketplaceService"):PromptProductPurchase(game.Players.LocalPlayer, 111)
+```
+
+Say `PurchaseGranted` only when the player really has it **and it's saved**. Once you say that, Roblox never mentions the purchase again. If you say `NotProcessedYet`, it comes back the next time they join, and if it's never granted, the player gets their Robux back.
+
+Because the same receipt can come twice, careful games save each `receipt.PurchaseId` and skip the ones they've already handled.
+
+> Some countries don't allow paid random items such as loot boxes. Roblox requires you to check `PolicyService` and to show the odds.
+
+--- exercise
+Finish `process(receipt)`: give the coins, return `"granted"`, and never give the same `PurchaseId` twice (a repeat still returns `"granted"`). An unknown product returns `"later"`.
+starter:
+```luau
+local coins = 0
+local amounts = { [1] = 100, [2] = 500 }
+local done = {}
+
+local function process(receipt)
+
+end
+
+print(process({ PurchaseId = "a", ProductId = 1 }))
+print(process({ PurchaseId = "a", ProductId = 1 }))
+print(process({ PurchaseId = "b", ProductId = 99 }))
+print(coins)
+```
+solution:
+```luau
+local coins = 0
+local amounts = { [1] = 100, [2] = 500 }
+local done = {}
+
+local function process(receipt)
+	if done[receipt.PurchaseId] then
+		return "granted"
+	end
+	local amount = amounts[receipt.ProductId]
+	if not amount then
+		return "later"
+	end
+	coins += amount
+	done[receipt.PurchaseId] = true
+	return "granted"
+end
+
+print(process({ PurchaseId = "a", ProductId = 1 }))
+print(process({ PurchaseId = "a", ProductId = 1 }))
+print(process({ PurchaseId = "b", ProductId = 99 }))
+print(coins)
+```
+output:
+```
+granted
+granted
+later
+100
+```
+hint: Check done first, then whether the product exists, then give the coins and set done.
+
+--- quiz
+? The player bought something, but saving failed. What do you return?
+* NotProcessedYet
+- PurchaseGranted
+- nothing
+! Then Roblox comes back to it, and the player isn't cheated.
+
+=== lesson lu-memorystore | advanced | Servers talking to each other
+A popular game runs on hundreds of servers. Two services connect them.
+
+`MessagingService` sends a message to all of them at once:
+
+```luau
+local MessagingService = game:GetService("MessagingService")
+MessagingService:SubscribeAsync("News", function(message)
+	print("News:", message.Data)
+end)
+MessagingService:PublishAsync("News", "Someone found the golden egg!")
+task.wait(0.5)
+```
+
+`MemoryStoreService` is a fast shared memory that forgets by itself. The last number says after how many seconds:
+
+```luau
+local MemoryStoreService = game:GetService("MemoryStoreService")
+local queue = MemoryStoreService:GetSortedMap("Players waiting")
+queue:SetAsync("Ana", 1200, 60) -- gone after a minute
+queue:SetAsync("Ben", 1250, 60)
+print(queue:GetAsync("Ana"))
+for _, item in queue:GetRangeAsync(Enum.SortDirection.Ascending, 10) do
+	print(item.key, item.value)
+end
+queue:UpdateAsync("Ana", function(old)
+	return (old or 0) + 5
+end, 60)
+```
+
+It has sorted maps, queues and hash maps. Use it for matchmaking, a shop that's the same on every server, or live events. For things that must never get lost, use data stores.
+
+`TeleportService:TeleportAsync(placeId, { player })` moves players between places, for example from a lobby to a match.
+
+--- exercise
+Put a server announcement together: subscribe to `Boss` and print `Boss: ` and the message. Then publish `Dragon`.
+starter:
+```luau
+local MessagingService = game:GetService("MessagingService")
+
+
+task.wait(0.5)
+```
+solution:
+```luau
+local MessagingService = game:GetService("MessagingService")
+
+MessagingService:SubscribeAsync("Boss", function(message)
+	print("Boss: " .. message.Data)
+end)
+MessagingService:PublishAsync("Boss", "Dragon")
+
+task.wait(0.5)
+```
+output:
+```
+Boss: Dragon
+```
+hint: The text is in message.Data. Subscribe before you publish.
+
+--- quiz
+? Where do a player's coins belong?
+* In a data store
+- In a memory store
+- In MessagingService
+! Memory stores forget.
+
+=== lesson lu-http | advanced | HttpService
+`HttpService` talks to websites, if you switch on **Allow HTTP Requests** in the game settings. And it turns tables into text and back, in a format called JSON:
+
+```luau
+local HttpService = game:GetService("HttpService")
+local text = HttpService:JSONEncode({ name = "Ana", coins = 50 })
+print(#text > 0)
+local back = HttpService:JSONDecode('{"name": "Ben", "pets": ["cat", "dog"]}')
+print(back.name, back.pets[2])
+print(#HttpService:GenerateGUID(false)) -- an id that's never been used before
+```
+
+Getting something from the web looks like this:
+
+```luau
+local HttpService = game:GetService("HttpService")
+local function getJson(url)
+	local ok, result = pcall(function()
+		return HttpService:JSONDecode(HttpService:GetAsync(url))
+	end)
+	if not ok then
+		warn("The website didn't answer:", result)
+		return nil
+	end
+	return result
+end
+print(type(getJson))
+```
+
+Only the server can do this. Never put a password or a secret key in a script that players can read. In **ReplicatedStorage**, they can.
+
+--- exercise
+Read the `level` out of the JSON in `saved`, add 1 to it, and turn it back into JSON in `text`.
+starter:
+```luau
+local HttpService = game:GetService("HttpService")
+local saved = '{"level": 4, "name": "Ana"}'
+local text = ""
+
+```
+solution:
+```luau
+local HttpService = game:GetService("HttpService")
+local saved = '{"level": 4, "name": "Ana"}'
+local text = ""
+
+local data = HttpService:JSONDecode(saved)
+data.level += 1
+text = HttpService:JSONEncode(data)
+```
+check:
+```
+local ok, d = pcall(function() return HttpService:JSONDecode(text) end)
+check(ok, "text isn't proper JSON yet")
+check(d.level == 5, "The level should be 5")
+check(d.name == "Ana", "The name got lost")
+```
+hint: JSONDecode, change it, JSONEncode.
+
+--- quiz
+? What is JSON?
+* A way to write tables as text
+- A Roblox service
+- A programming language
+! Nearly every website speaks it.
