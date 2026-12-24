@@ -72,6 +72,12 @@ fun checkedCode(ex: Exercise, code: String, language: String = "luau"): String {
     if (language == "cpp") return code + "\n#line 1 \"check\"\n" +
         "static void check(bool ok, const char* why) { if (!ok) { std::printf(\"\\1%s\\n\", why); std::fflush(stdout); std::_Exit(0); } }\n" +
         "extern \"C\" void codr_check() {\n${ex.check}\nstd::printf(\"\\1ok\\n\"); }\n"
+    if (language == "java") return code + "\nclass CodrCheck {\nstatic class Stop extends RuntimeException {}\n" +
+        "static void check(boolean ok, String why) { if (!ok) { System.out.println(\"\\1\" + why); throw new Stop(); } }\n" +
+        "static void run() throws Throwable {\n${ex.check}\nSystem.out.println(\"\\1ok\"); } }\n"
+    if (language == "csharp") return code + "\nstatic class CodrCheck {\nclass Stop : System.Exception;\n" +
+        "static void check(bool ok, string why) { if (!ok) { System.Console.WriteLine(\"\\u0001\" + why); throw new Stop(); } }\n" +
+        "public static void Run() {\n${ex.check}\nSystem.Console.WriteLine(\"\\u0001ok\"); } }\n"
     val check = CHECK + (ex.check ?: "") + " print('\\1ok')"
     // without a check nothing says when a game is done, so: after two seconds
     val after = ex.after ?: if (ex.check == null) 2 else null
@@ -91,6 +97,8 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
     val canRun = info.runnable
 
     LaunchedEffect(lessonId) { state.progress.setLastLesson(language, lessonId) }
+    // the compiled languages take a while to get going, so that starts while the lesson is being read
+    if (canRun) LaunchedEffect(language) { runCatching { state.runners.forLanguage(language)?.warmUp() } }
 
     // picks up where the learner left off (answers and a passed exercise are saved as they happen)
     val saved = remember(lessonId) { state.progress.lessonState(lessonId) }

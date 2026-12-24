@@ -35,7 +35,7 @@
   "language": "java",
   "name": "Java",
   "blurb": "Used for Android apps, Minecraft mods and big business software.",
-  "runnable": false,
+  "runnable": true,
   "order": 5,
   "lessons": 9
  },
@@ -51,7 +51,7 @@
   "language": "csharp",
   "name": "C#",
   "blurb": "Microsoft's language, used for Unity games and Windows apps.",
-  "runnable": false,
+  "runnable": true,
   "order": 7,
   "lessons": 8
  }

@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Compiles and runs C# on a computer the way the app does.  CODR_NET is the folder tools/csharp/build.sh was given.
+    run.py file.cs                (input comes from stdin)
+    run.py --jobs jobs.json       [{ id, code, input }] in, a line of JSON for each out: { id, ok, out, all }"""
+import json, os, subprocess, sys, threading
+
+W = os.environ.get("CODR_NET") or sys.exit("set CODR_NET to the folder tools/csharp/build.sh was given")
+
+
+class Net:
+    p = None
+
+    def start(self):
+        self.p = subprocess.Popen([W + "/host", W + "/net", W + "/hostout", "run"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def run(self, code, given="", limit=15):
+        if self.p is None or self.p.poll() is not None:
+            self.start()
+        p, code, given = self.p, code.encode(), given.encode()
+        p.stdin.write(b"%d %d\n" % (len(code), len(given)) + code + given)
+        p.stdin.flush()
+        stop = threading.Timer(limit, p.kill)
+        stop.start()
+        out, everything, ok, compiled, leaving = "", "", None, False, False
+        while ok is None:
+            head = p.stdout.readline()
+            if not head:
+                everything += "\n(the process ended: time limit, too much memory or the stack is full)"
+                break
+            kind, n = map(int, head.split())
+            text = p.stdout.read(n).decode()
+            if kind == 5:
+                ok = text[0] == "1"
+                leaving = text.endswith("x")
+            elif kind == 4:
+                compiled = True
+            else:
+                everything += text
+                out += text if kind == 0 else ""
+        stop.cancel()
+        if not ok or leaving:  # what the program left behind goes too
+            p.kill()
+            p.wait()
+        return {"ok": bool(ok), "compiled": compiled, "out": out, "all": everything}
+
+
+if __name__ == "__main__":
+    net = Net()
+    if sys.argv[1] == "--jobs":
+        for j in json.load(open(sys.argv[2])):
+            print(json.dumps({"id": j["id"], **net.run(j["code"], j.get("input", ""))}), flush=True)
+    else:
+        r = net.run(open(sys.argv[1]).read(), "" if sys.stdin.isatty() else sys.stdin.read())
+        print(r["all"], end="")
+        sys.exit(not r["ok"])
+    if net.p:
+        net.p.kill()

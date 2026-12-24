@@ -454,18 +454,32 @@ def check(ex, code, output):
     return problems
 
 
-CPP_CHECK = """
+CHECKS = {"cpp": """
 #line 1 "check"
 static void check(bool ok, const char* why) { if (!ok) { std::printf("\\1%s\\n", why); std::fflush(stdout); std::_Exit(0); } }
 extern "C" void codr_check() {
 %s
 std::printf("\\1ok\\n"); }
-"""
+""", "java": """
+class CodrCheck {
+static class Stop extends RuntimeException {}
+static void check(boolean ok, String why) { if (!ok) { System.out.println("\\1" + why); throw new Stop(); } }
+static void run() throws Throwable {
+%s
+System.out.println("\\1ok"); } }
+""", "csharp": """
+static class CodrCheck {
+class Stop : System.Exception;
+static void check(bool ok, string why) { if (!ok) { System.Console.WriteLine("\\u0001" + why); throw new Stop(); } }
+public static void Run() {
+%s
+System.Console.WriteLine("\\u0001ok"); } }
+"""}
 
 
 def compiled_check(lang, code, ex):
     """The learner's code with the check attached. The same as checkedCode in LessonScreen.kt."""
-    return code if "check" not in ex else code + CPP_CHECK % ex["check"]
+    return code if "check" not in ex else code + CHECKS[lang] % ex["check"]
 
 
 CPP_USES = re.findall(r'\["([\w.]+)", "([^"]+)"(?:, \[([^\]]*)\])?\]', open(os.path.join(ROOT, "tools/cpp/includes.js")).read())
@@ -473,9 +487,11 @@ CPP_USES = re.findall(r'\["([\w.]+)", "([^"]+)"(?:, \[([^\]]*)\])?\]', open(os.p
 
 def whole_program(lang, code, before=""):
     """Puts the statements of a short example into main, and adds what it needs at the top."""
-    if lang != "cpp" or re.search(r"\bmain\s*\(", code):
+    if re.search(r"\b[mM]ain\s*\(", code):
         return code
     code = before + "\n" + code if before else code
+    if lang != "cpp":
+        return whole_java(code) if lang == "java" else whole_csharp(code)
     top, body, depth, into = [], [], 0, None
     declares = re.compile(r"#|(template|struct|class|enum|using|namespace|concept|union|static_assert|inline|constexpr|consteval|constinit)\b"
                           r"|[\w:<>,&*\[\] ]+[ &*](operator.{1,3}|[\w:~]+)\([^;]*\)[^;=]*(\{.*|=.*)?$|[\w:]+::~?\w+\(.*\{")
@@ -503,13 +519,127 @@ def whole_program(lang, code, before=""):
     return "\n".join(sorted(set(includes)) + [""] * 2 * bool(includes)) + (top + "\n\n" if top else "") + "int main() {\n" + body + "\n}"
 
 
+TYPE = r"((public|private|internal|static|abstract|final|sealed|non-sealed|readonly|partial|ref|file|strictfp)\s+)*(class|interface|enum|record|@interface|struct|delegate)\b"
+
+
+def pieces(code):
+    """The parts of a program that stand on their own: a line, or lines up to the closing bracket, with what's above them."""
+    out, now, depth = [], [], 0
+    for line in code.split("\n"):
+        now.append(line)
+        bare = re.sub(r'"(\\.|[^"\\])*"|\'(\\.|[^\'\\])\'|//.*', "", line)
+        depth += len(re.findall(r"[{(\[]", bare)) - len(re.findall(r"[})\]]", bare))
+        text = bare.strip()
+        if depth == 0 and text and not text.startswith(("@", "///")) and (text.endswith((";", "}")) or text.startswith("//")):
+            out.append("\n".join(now))
+            now = []
+    if "".join(now).strip():
+        out.append("\n".join(now))
+    # else, catch and finally belong to what's before them
+    joined = []
+    for p in out:
+        first = re.sub(r"^(\s|//.*\n)*", "", p)
+        if joined and re.match(r"(else|catch|finally|while\s*\(.*\);)\b", first) or joined and first.startswith("."):
+            joined[-1] += "\n" + p
+        else:
+            joined.append(p)
+    return joined
+
+
+def first_line(piece):
+    return next((l for l in piece.split("\n") if l.strip() and not l.strip().startswith(("//", "@", "[", "*", "/*"))), "")
+
+
+JAVA_USES = {
+    "java.util": "List ArrayList LinkedList Map HashMap TreeMap LinkedHashMap EnumMap Set HashSet TreeSet LinkedHashSet EnumSet Queue Deque ArrayDeque PriorityQueue Arrays Collections "
+                 "Collection Iterator ListIterator Scanner Random Optional OptionalInt OptionalDouble Objects Comparator StringJoiner UUID BitSet Locale NoSuchElementException ConcurrentModificationException "
+                 "IntSummaryStatistics DoubleSummaryStatistics Base64 Formatter Currency Stack Vector Properties Timer TimerTask SequencedCollection SequencedMap NavigableMap SortedMap NavigableSet InputMismatchException HexFormat Calendar Date SplittableRandom Spliterator",
+    "java.util.stream": "Stream IntStream LongStream DoubleStream Collectors StreamSupport Collector",
+    "java.util.function": "Function BiFunction Supplier Consumer BiConsumer Predicate BiPredicate UnaryOperator BinaryOperator IntFunction IntPredicate IntUnaryOperator IntBinaryOperator ToIntFunction ToDoubleFunction IntConsumer IntSupplier BooleanSupplier DoubleUnaryOperator",
+    "java.io": "IOException File BufferedReader BufferedWriter InputStreamReader FileReader FileWriter PrintWriter UncheckedIOException InputStream OutputStream ByteArrayInputStream ByteArrayOutputStream Serializable Closeable StringReader StringWriter ObjectOutputStream ObjectInputStream FileNotFoundException DataInputStream DataOutputStream FileInputStream FileOutputStream",
+    "java.nio.file": "Files Path Paths StandardOpenOption NoSuchFileException StandardCopyOption FileVisitResult",
+    "java.util.concurrent": "ExecutorService Executors Future CompletableFuture TimeUnit ConcurrentHashMap CountDownLatch Callable ConcurrentLinkedQueue BlockingQueue ArrayBlockingQueue LinkedBlockingQueue ThreadLocalRandom ExecutionException Semaphore CyclicBarrier ScheduledExecutorService ForkJoinPool RecursiveTask CopyOnWriteArrayList Phaser Exchanger",
+    "java.util.concurrent.atomic": "AtomicInteger AtomicLong AtomicBoolean AtomicReference LongAdder",
+    "java.util.concurrent.locks": "ReentrantLock Lock Condition ReadWriteLock ReentrantReadWriteLock StampedLock",
+    "java.time": "LocalDate LocalTime LocalDateTime Duration Period Instant ZonedDateTime ZoneId DayOfWeek Month Year YearMonth OffsetDateTime ZoneOffset Clock",
+    "java.time.format": "DateTimeFormatter DateTimeParseException FormatStyle", "java.time.temporal": "ChronoUnit TemporalAdjusters ChronoField",
+    "java.math": "BigInteger BigDecimal RoundingMode MathContext", "java.util.regex": "Pattern Matcher PatternSyntaxException MatchResult", "java.text": "DecimalFormat NumberFormat SimpleDateFormat MessageFormat Normalizer Collator",
+    "java.nio.charset": "StandardCharsets Charset", "java.nio": "ByteBuffer IntBuffer CharBuffer ByteOrder",
+    "java.lang.reflect": "Method Field Constructor Modifier InvocationTargetException Proxy InvocationHandler", "java.lang.annotation": "Retention RetentionPolicy Target ElementType Documented Repeatable Inherited",
+}
+
+
+def java_imports(text, top):
+    """import lines for the library classes that [text] uses without one."""
+    bare = re.sub(r'"(\\.|[^"\\\n])*"|//.*', "", text)
+    used = set(re.findall(r"(?<![\w.])[A-Z]\w*", bare))
+    own = set(re.findall(r"\b(?:class|interface|enum|record)\s+(\w+)", bare))
+    have = " ".join(top)
+    out = []
+    for package, names in JAVA_USES.items():
+        if f"import {package}.*;" in have:
+            continue
+        out += [f"import {package}.{n};" for n in names.split() if n in used and n not in own and not re.search(rf"import [\w.]+\.{n};", have)]
+    return out
+
+
+def whole_java(code):
+    top, types, methods, body = [], [], [], []
+    for p in pieces(code):
+        line = first_line(p).strip()
+        if line.startswith(("import ", "package ")):
+            top.append(p.strip("\n"))
+        elif re.match(TYPE, line):
+            types.append(p.strip("\n"))
+        elif re.match(r"(?!return|else|new|throw)((public|private|protected|static|final|synchronized)\s+)*(<.*?>\s*)?[\w.<>,?\[\] ]+\s+\w+\([^;]*\)[^;=]*\{", line) and " new " not in line:
+            methods.append(p.strip("\n") if re.search(r"\bstatic\b", line) else p.strip("\n").replace(line, re.sub(r"^((public|private|protected)\s+)?", lambda m: m[0] + "static ", line), 1))
+        else:
+            body.append(p)
+    if not body and types and not methods and not any(re.search(r"\bpublic\b", first_line(t)) for t in types) and False:
+        return code
+    indent = lambda text, by: "\n".join(" " * by + l if l.strip() else "" for l in text.strip("\n").split("\n"))
+    if any(re.match(r"\s*public\b", first_line(t)) for t in types):
+        types = [re.sub(r"^public\s+", "", t, count=1, flags=re.M) for t in types]
+    top = sorted(set(top + java_imports(code, top)))
+    main = "public class Main {\n" + "".join(indent(m, 4) + "\n\n" for m in methods)
+    main += "    public static void main(String[] args) throws Exception {\n" + (indent("\n".join(body), 8) + "\n" if body else "") + "    }\n}"
+    return "\n\n".join(x for x in ["\n".join(top), main, *types] if x)
+
+
+CSHARP_USES = {
+    "System.Text": "StringBuilder Encoding Rune", "System.Text.Json": "JsonSerializer JsonSerializerOptions JsonDocument JsonElement JsonException", "System.Text.Json.Nodes": "JsonNode JsonObject JsonArray",
+    "System.Text.RegularExpressions": "Regex Match MatchCollection RegexOptions GeneratedRegex",
+    "System.Collections.Concurrent": "ConcurrentDictionary ConcurrentQueue ConcurrentBag BlockingCollection ConcurrentStack", "System.Collections.Immutable": "ImmutableArray ImmutableList ImmutableDictionary",
+    "System.Collections": "IEnumerable IEnumerator ArrayList Hashtable BitArray", "System.Diagnostics": "Stopwatch Debug", "System.Globalization": "CultureInfo NumberStyles DateTimeStyles", "System.Reflection": "BindingFlags PropertyInfo MethodInfo FieldInfo",
+    "System.Numerics": "BigInteger Complex Vector2 Vector3 INumber IAdditionOperators", "System.Runtime.CompilerServices": "CallerMemberName Unsafe CallerArgumentExpression InlineArray", "System.Runtime.InteropServices": "StructLayout LayoutKind MemoryMarshal Marshal CollectionsMarshal",
+    "System.Collections.Frozen": "FrozenDictionary FrozenSet", "System.Threading.Channels": "Channel", "System.Diagnostics.CodeAnalysis": "NotNull MaybeNull NotNullWhen SetsRequiredMembers", "System.Linq.Expressions": "Expression", "System.IO.Compression": "GZipStream ZipArchive CompressionMode",
+    "System.Security.Cryptography": "SHA256 RandomNumberGenerator Aes MD5 HMACSHA256", "System.Collections.ObjectModel": "ObservableCollection ReadOnlyCollection Collection", "System.Xml.Linq": "XElement XDocument XAttribute",
+}
+
+
+def whole_csharp(code):
+    """C# lets statements stand on their own, but they come after the usings and before the types."""
+    top, types, body = [], [], []
+    for p in pieces(code):
+        line = first_line(p).strip()
+        (top if re.match(r"(global )?using [\w.= <>]+;", line) else types if re.match(TYPE, line) else body).append(p.strip("\n"))
+    bare = re.sub(r'"(\\.|[^"\\\n])*"|//.*', "", code)
+    used, own = set(re.findall(r"(?<![\w.])[A-Z]\w*", bare)), set(re.findall(r"\b(?:class|interface|enum|record|struct)\s+(\w+)", bare))
+    top += [f"using {n};" for n, names in CSHARP_USES.items() if (used - own) & set(names.split()) and f"using {n};" not in top
+            and not (n == "System.Collections" and not re.search(r"\b(IEnumerable|IEnumerator)\b(?!<)|ArrayList|Hashtable|BitArray", bare))]
+    if top == [] and (not types or code.strip().startswith(body[0].strip() if body else "\0") and all(code.index(t) > code.index(b) for t in types for b in body)) and body:
+        return code
+    return "\n\n".join(x for x in ["\n".join(sorted(set(top))), "\n".join(body) or "return;", *types] if x)
+
+
 def run_compiled(lang, jobs):
     """Runs [{id, code, input}] with the app's own compiler, on several cores. Gives {id: result}."""
     results = {}
     def part(some):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump(some, f)
-        p = subprocess.run(["node", os.path.join(ROOT, "tools", lang, "run.mjs"), "--jobs", f.name], capture_output=True, text=True)
+        how = ["node", os.path.join(ROOT, "tools/cpp/run.mjs")] if lang == "cpp" else [sys.executable, os.path.join(ROOT, "tools", lang, "run.py")]
+        p = subprocess.run(how + ["--jobs", f.name], capture_output=True, text=True)
         os.unlink(f.name)
         if p.returncode:
             raise RuntimeError(p.stderr)
@@ -521,7 +651,7 @@ def run_compiled(lang, jobs):
     return results
 
 
-def verify_compiled(lang, lessons):
+def verify_compiled(lang, lessons, run=None):
     """verify_lesson for the compiled languages, all lessons in one go."""
     jobs, modes = [], {}
     for l in lessons:
@@ -535,7 +665,7 @@ def verify_compiled(lang, lessons):
             for which in ("solution", "starter"):
                 if which == "solution" or (ex["starter"] and ("output" in ex or "check" in ex)):
                     jobs.append({"id": f"{l['id']}#{which}", "code": compiled_check(lang, ex[which], ex), "input": ex.get("input", "")})
-    results = run_compiled(lang, jobs)
+    results = (run or (lambda j: run_compiled(lang, j)))(jobs)
     codes = {j["id"]: j["code"] for j in jobs}
     for l in lessons:
         probs, ex = [], l.get("exercise")
@@ -562,6 +692,18 @@ def verify_compiled(lang, lessons):
             if f"{l['id']}#starter" in results and not judge("starter", ex["starter"]):
                 probs.append("starter code already passes")
         yield l["id"], probs
+
+
+def verify_on(lang, only, run):
+    """Everything in a course's examples and exercises, run by something else (on_phone.py). Gives the exit code."""
+    lessons = json.load(open(os.path.join(OUT, lang + ".json"), encoding="utf-8"))["lessons"]
+    failures = 0
+    for lid, probs in verify_compiled(lang, [l for l in lessons if not only or any(l["id"].startswith(o) for o in only)], run):
+        if probs:
+            failures += 1
+            print(f"  FAIL {lid}: " + "\n    ".join(probs))
+    print(f"{lang}: {failures} of {len(lessons)} lessons failed")
+    return failures > 0
 
 
 def attempt(lang, ex, code):

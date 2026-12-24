@@ -108,6 +108,23 @@ The whole standard library is in a header compiled ahead of time, which makes a 
 missing returns stop the program with a message. Not like a computer: a thread runs to its end as soon as it's made
 (there's only one real one), so threads that wait for each other can't work, and there's no network.
 
+## Java and C#
+
+Both compile and run in a process of their own (`ProgramService`), which `ProcessRunner` ends when a program has to stop.
+
+- **Java**: the Eclipse compiler (Java 25) makes class files, D8 turns them into what Android runs (`javarun/`).
+  `assets/java/library.bin` is what programs compile against: `java.*` and `javax.*` as in Android 16
+  (`tools/java/build.sh`). The phone's own Android runs it, so on an older phone the newest library parts are missing;
+  a program that uses one says so. There's no `java.net.http`, Swing or JavaFX.
+- **C#**: Microsoft's Roslyn compiler (C# 15) on .NET 11 for Android, started by `cpp/dotnet/host.cpp`. The compiling and
+  running is in `tools/csharp/Host.cs`; `tools/csharp/build.sh` builds it and fetches .NET. `Console` is Codr's own
+  (`Console.cs`), because colours, the cursor and keys don't exist on a phone. Debug builds for the emulator need
+  `DOTNET_ABIS="arm64-v8a x86_64"` there first.
+
+`tools/java/run.py` and `tools/csharp/run.py` run a file on a computer the way the app does. `tools/on_phone.py` runs
+files or a whole course in the debug app on a phone or emulator. `build_content.py --verify` compiles and runs every
+example and solution of these three courses; set `CODR_JAVA` and `CODR_NET` to the folders given to the build scripts.
+
 ## Publishing to Roblox
 
 Roblox doesn't let apps create games or log in with your password. You need an existing experience,
@@ -122,4 +139,5 @@ Jolt Physics: MIT. rbx-dom (property data): MIT. Roblox creator-docs: text CC BY
 reference come from there, shortened. rbx_mesh (mesh format): MIT/Apache.
 Clang, LLD, libc++ and compiler-rt: Apache 2.0 with LLVM exceptions; built for WebAssembly by YoWASP (ISC). wasi-libc: MIT/Apache.
 browser_wasi_shim: MIT/Apache.
+Eclipse compiler for Java: EPL 2.0. D8/R8: BSD. .NET runtime and Roslyn: MIT.
 Chaquopy: MIT. Codr is not affiliated with Roblox.

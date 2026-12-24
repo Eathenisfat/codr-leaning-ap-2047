@@ -33,5 +33,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Java and C# programs run in processes of their own, so that they can be stopped -->
+        <service
+            android:name=".javarun.JavaService"
+            android:exported="false"
+            android:process=":java" />
+        <service
+            android:name=".csharp.CSharpService"
+            android:exported="false"
+            android:process=":csharp" />
     </application>
 </manifest>

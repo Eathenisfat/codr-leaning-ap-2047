@@ -10,3 +10,6 @@ local.properties
 !debug.keystore
 !signing/codr.keystore
 __pycache__/
+# .NET for the emulator: DOTNET_ABIS in tools/csharp/build.sh
+app/src/main/jniLibs/x86_64/
+app/src/main/assets/dotnet/x86_64.bin

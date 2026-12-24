@@ -19,3 +19,7 @@ target_include_directories(codrluau PRIVATE
     ${L}/Common/include ${L}/Ast/include ${L}/Bytecode/include
     ${L}/Compiler/include ${L}/VM/include ${L}/VM/src)
 target_link_libraries(codrluau log)
+
+# starts .NET for C#
+add_library(codrnet SHARED dotnet/host.cpp)
+target_link_libraries(codrnet dl)

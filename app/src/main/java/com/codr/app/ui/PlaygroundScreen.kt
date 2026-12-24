@@ -52,6 +52,8 @@ private val starterCode = mapOf(
     "python" to "# Python playground\nnames = [\"Ada\", \"Linus\", \"Grace\"]\nfor name in names:\n    print(f\"Hello, {name}!\")\n",
     "javascript" to "// JavaScript playground\nconst nums = [3, 1, 2];\nconsole.log(nums.sort());\n",
     "cpp" to "// C++ playground\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> scores = {3, 9, 4};\n    int total = 0;\n    for (int s : scores) total += s;\n    std::cout << \"Total: \" << total << \"\\n\";\n}\n",
+    "java" to "// Java playground\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> scores = List.of(3, 9, 4);\n        int total = 0;\n        for (int s : scores) total += s;\n        System.out.println(\"Total: \" + total);\n    }\n}\n",
+    "csharp" to "// C# playground\nint[] scores = [3, 9, 4];\nint total = 0;\nforeach (int s in scores) total += s;\nConsole.WriteLine($\"Total: {total}\");\n",
     "html" to "<style>\n  body { font-family: sans-serif; padding: 16px; }\n  h1 { color: #e0501f; }\n</style>\n<h1>Hello!</h1>\n<p>Edit me and press Preview.</p>\n",
 )
 
@@ -97,6 +99,8 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
     var running by remember { mutableStateOf(false) }
     var preview by remember(language) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    androidx.compose.runtime.LaunchedEffect(language) { runCatching { state.runners.forLanguage(language)?.warmUp() } }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar("Playground", onBack = { state.back() })

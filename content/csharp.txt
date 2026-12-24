@@ -1,7 +1,7 @@
 @language csharp
 @name C#
 @order 7
-@runnable no
+@runnable yes
 @blurb Microsoft's language, used for Unity games and Windows apps.
 
 === placement
@@ -88,7 +88,7 @@ class Program
 
 You'll notice C# style puts opening braces `{` on their own line, and method names start with a capital letter.
 
-> Codr can't run C# on your phone, so these lessons are reading and quizzes. On a computer, install the .NET SDK and run `dotnet new console`, or use Unity.
+> Codr has Microsoft's own C# compiler and .NET 11 in it, so everything here runs on your phone.
 
 --- quiz
 ? What does `Console.Write("A"); Console.WriteLine("B");` print?
@@ -116,6 +116,11 @@ var level = 4;         // the compiler infers int
 ```
 
 **String interpolation** is the easiest way to build text:
+
+```csharp before
+int coins = 10;
+string name = "Kim";
+```
 
 ```csharp
 Console.WriteLine($"{name} has {coins} coins");
@@ -268,6 +273,10 @@ stock["plums"] = 9;
 
 **LINQ** is C#'s set of query methods, similar to JavaScript's map/filter:
 
+```csharp before
+var scores = new List<int> { 88, 42, 92, 71 };
+```
+
 ```csharp
 var high = scores.Where(s => s > 70).OrderBy(s => s).ToList(); // 71, 88, 92
 double avg = scores.Average();
@@ -301,7 +310,7 @@ new List<int> { 1, 2, 3, 4 }.Where(n => n % 2 == 0).Sum()
 === lesson cs-unity | intermediate | C# in Unity
 In Unity, scripts are classes that inherit from `MonoBehaviour` and get attached to game objects.
 
-```csharp
+```csharp part
 using UnityEngine;
 
 public class Spinner : MonoBehaviour
@@ -349,7 +358,7 @@ Physics events like `OnCollisionEnter(Collision other)` work like Roblox's `Touc
 === lesson cs-async | advanced | async and await
 Loading files or web data takes time. `async` methods can `await` that work without freezing the app:
 
-```csharp
+```csharp part
 using System.Net.Http;
 using System.Threading.Tasks;
 

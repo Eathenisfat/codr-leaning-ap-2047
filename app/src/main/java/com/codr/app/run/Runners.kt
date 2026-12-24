@@ -350,6 +350,8 @@ class Runners(private val context: Context) {
             "python" -> PythonRunner(context)
             "javascript" -> JsRunner(context)
             "cpp" -> CompilerRunner(context, "cpp", "C++")
+            "java" -> ProcessRunner(context.applicationContext, com.codr.app.javarun.JavaService::class.java, "Java")
+            "csharp" -> ProcessRunner(context.applicationContext, com.codr.app.csharp.CSharpService::class.java, "C#")
             else -> return null
         }
     }

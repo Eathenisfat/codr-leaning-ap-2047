@@ -78,6 +78,11 @@ android {
         }
     }
 
+    packaging {
+        // .NET opens its native libraries by file name, so they have to be files on the phone
+        jniLibs.useLegacyPackaging = true
+    }
+
     androidResources {
         // Course JSON and the Luau runtime must be readable as plain assets.
         noCompress += listOf("json", "luau", "bin")
@@ -110,6 +115,11 @@ dependencies {
     // Claude (Explain button, Ask Bit, the workspace assistant)
     implementation("com.anthropic:anthropic-java:3.26.0")
     // optional public tunnel for a claude.ai connector (SSH reverse tunnel)
+    // compile Java on the phone: Eclipse's compiler, and D8 to turn the result into something Android runs
+    implementation("org.eclipse.jdt:ecj:3.47.0")
+    implementation("com.android.tools:r8:9.6.3")
+    // .NET reaches Android's encryption through this (from Microsoft's runtime package, see tools/csharp/build.sh)
+    implementation(files("libs/libSystem.Security.Cryptography.Native.Android.jar"))
     implementation("com.github.mwiede:jsch:2.28.9")
 
     testImplementation("junit:junit:4.13.2")

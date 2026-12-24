@@ -1,7 +1,7 @@
 @language java
 @name Java
 @order 5
-@runnable no
+@runnable yes
 @blurb Used for Android apps, Minecraft mods and big business software.
 
 === placement
@@ -83,7 +83,7 @@ That's a lot of words for one line of output, so here's what they mean:
 
 Java is **compiled**: you run `javac Main.java` to turn it into bytecode, then `java Main` runs it on the Java Virtual Machine.
 
-> Codr can't run Java on your phone, so these lessons are reading and quizzes. To try the code, install a JDK on a computer, or use an online Java compiler.
+> Codr has a real Java compiler in it, so everything here runs on your phone.
 
 --- quiz
 ? What must a file containing `public class Game` be called?
