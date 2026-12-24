@@ -4192,73 +4192,6 @@ local function clean(s)
 	return (string.gsub(tostring(s), "[\t\n\r]", " "))
 end
 
-local function serializeGui(player)
-	local lines = {}
-	local pg = player and player:FindFirstChildOfClass("PlayerGui")
-	if not pg then
-		return ""
-	end
-	local function walk(inst, parentId)
-		local st = state[inst]
-		local cls = st.cls
-		if isA(cls, "ScreenGui") then
-			if not st.props.Enabled then
-				return
-			end
-			local id = guiId(inst)
-			table.insert(lines, table.concat({ id, "ScreenGui", parentId, 1, st.props.DisplayOrder }, "\t"))
-			for _, c in st.children do
-				walk(c, id)
-			end
-		elseif isA(cls, "GuiObject") then
-			local p = st.props
-			local id = guiId(inst)
-			local pos, size, ap, bg = p.Position, p.Size, p.AnchorPoint, p.BackgroundColor3
-			local isText = p.Text ~= nil
-			local tc = p.TextColor3 or c3(0, 0, 0)
-			local layout = ""
-			for _, c in st.children do
-				if state[c].cls.name == "UIListLayout" then
-					local lp = state[c].props
-					layout = (lp.FillDirection == Enum.FillDirection.Horizontal and "H" or "V") .. ":" .. num(lp.Padding[2])
-				end
-			end
-			local corner = 0
-			for _, c in st.children do
-				if state[c].cls.name == "UICorner" then
-					corner = 8
-				end
-			end
-			table.insert(lines, table.concat({
-				id,
-				cls.name,
-				parentId,
-				p.Visible and 1 or 0,
-				p.ZIndex,
-				num(pos[1]) .. "," .. num(pos[2]) .. "," .. num(pos[3]) .. "," .. num(pos[4]),
-				num(size[1]) .. "," .. num(size[2]) .. "," .. num(size[3]) .. "," .. num(size[4]),
-				num(ap[1]) .. "," .. num(ap[2]),
-				num(bg[1]) .. "," .. num(bg[2]) .. "," .. num(bg[3]) .. "," .. num(p.BackgroundTransparency),
-				num(tc[1]) .. "," .. num(tc[2]) .. "," .. num(tc[3]),
-				num(p.TextSize or 14),
-				(p.TextScaled and 1 or 0),
-				clean(isText and p.Text or ""),
-				(isA(cls, "TextButton") or isA(cls, "ImageButton")) and 1 or 0,
-				layout,
-				corner,
-				p.LayoutOrder,
-			}, "\t"))
-			for _, c in st.children do
-				walk(c, id)
-			end
-		end
-	end
-	for _, c in state[pg].children do
-		walk(c, 0)
-	end
-	return table.concat(lines, "\n")
-end
-
 local lastLeaderstats = nil
 local function updateLeaderstats(player)
 	local folder = player and player:FindFirstChild("leaderstats")
@@ -4361,14 +4294,6 @@ local function handleEvents()
 				fireIf(state[p], "TriggerEnded", localPlayer)
 				fireIf(state[promptService], "PromptTriggered", p, localPlayer)
 			end
-		elseif kind == "gui" then
-			local g = guiById[id]
-			if g then
-				fireIf(state[g], "MouseButton1Down")
-				fireIf(state[g], "MouseButton1Up")
-				fireIf(state[g], "MouseButton1Click")
-				fireIf(state[g], "Activated")
-			end
 		end
 	end
 end
@@ -4427,7 +4352,7 @@ onCharacterAdded = function(player, model, humanoid)
 	local pg = player:FindFirstChildOfClass("PlayerGui")
 	if pg then
 		for _, g in pg:GetChildren() do
-			if state[g].cls.name == "ScreenGui" and state[g].props.ResetOnSpawn then
+			if not firstSpawn and isA(state[g].cls, "LayerCollector") and g.ResetOnSpawn then
 				g:Destroy()
 			end
 		end
@@ -4439,6 +4364,9 @@ onCharacterAdded = function(player, model, humanoid)
 				runLocalScriptsIn(copy)
 			end
 		end
+	end
+	if firstSpawn then
+		runHooks(hooks.firstSpawn, player)
 	end
 	firstSpawn = false
 end
@@ -4482,7 +4410,7 @@ function __codr_run(main)
 	end
 	local last = CLOCK()
 	local lastFrame = last
-	local lastUi, lastGuiText = 0, nil
+	local lastUi = 0
 	while true do
 		-- play mode keeps going until you press Stop
 		local listening = IS_PLAY or (IS3D and HASPROJECT) or heartbeatConns > 0 or (IS3D and touchListeners > 0)
@@ -4513,11 +4441,6 @@ function __codr_run(main)
 			lastUi = now
 			updateLeaderstats(localPlayer)
 			updatePrompts(localPlayer)
-			local text = serializeGui(localPlayer)
-			if text ~= lastGuiText then
-				lastGuiText = text
-				GUI("gui", text)
-			end
 		end
 		if IS_PLAY and charState then
 			local info = CHAR("poll") -- fell, moveX, moveZ, on ground, floor part, climbing, vy, swimming, jumped, seat, jump held
