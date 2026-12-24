@@ -55,6 +55,7 @@ Course file format (one file per language, or a folder of files read in name ord
     ```luau
     print("hi")
     ```
+    fix: old => new    (instead of a solution: the starter with this changed; \\n is a line end. Can be used more than once)
     code:              (instead of starter and solution: the solution, where the lines from `--< note` to
                         `-->` are missing from the starter; the note stays behind as a comment)
     output:            (exact output, or use "contains:" for partial)
@@ -78,7 +79,9 @@ Course file format (one file per language, or a folder of files read in name ord
     --- quiz
     (same question format as placement, without the [level])
 
-Usage: build_content.py [--verify] [lesson-id-start ...]
+content/hunts/<language>.txt holds the bug hunts: "=== hunt id | level | title", what somebody noticed, and an exercise.
+
+Usage: build_content.py [--verify] [@language ...] [lesson-id-start ...]
   --verify  also runs every exercise solution and checks it passes.
 """
 import concurrent.futures
@@ -241,7 +244,9 @@ def parse_exercise(lines):
             else:
                 ex[key] = code
             continue
-        if s.startswith("require:"):
+        if s.startswith("fix:"):
+            ex.setdefault("fixes", []).append(lines[i][lines[i].index("fix:") + 5:])
+        elif s.startswith("require:"):
             body = s[len("require:"):].strip()
             if "::" not in body:
                 raise ParseError("require needs 'regex :: message'")
@@ -262,6 +267,15 @@ def parse_exercise(lines):
             prompt.append(lines[i])
         i += 1
     ex["prompt"] = parse_body(prompt)
+    for fix in ex.pop("fixes", []):
+        # (an arrow can be part of the code itself, so it's the one that makes the old text fit)
+        code = ex.get("solution", ex["starter"])
+        fix = fix.replace("\t", "    ").replace("\\t", "    ")
+        cuts = [(fix[:m.start()], fix[m.end():]) for m in re.finditer(" => ", fix)]
+        fits = [(old, new) for old, new in ((a.replace("\\n", "\n"), b.replace("\\n", "\n")) for a, b in cuts) if code.count(old) == 1]
+        if not fits:
+            raise ParseError(f"fix: isn't in the starter exactly once: {fix}")
+        ex["solution"] = code.replace(*fits[-1])
     if "solution" not in ex:
         raise ParseError("exercise needs a solution")
     ex.setdefault("starter", "")
@@ -306,9 +320,10 @@ def merge_scripts(base, new):
 
 
 def parse_course(path):
+    hunts = os.path.join(SRC, "hunts", os.path.basename(path).removesuffix(".txt") + ".txt")
     files = [os.path.join(path, f) for f in sorted(os.listdir(path)) if f.endswith(".txt")] if os.path.isdir(path) else [path]
-    lines = "\n".join(open(f, encoding="utf-8").read() for f in files).split("\n")
-    course = {"lessons": [], "placement": []}
+    lines = "\n".join(open(f, encoding="utf-8").read() for f in files + [hunts] * os.path.exists(hunts)).split("\n")
+    course = {"lessons": [], "placement": [], "hunts": []}
     sections = []  # (header, lines)
     cur = None
     for line in lines:
@@ -332,7 +347,7 @@ def parse_course(path):
                 title, _, about = header[5:].partition("|")
                 course.setdefault("units", []).append({"title": title.strip(), "about": about.strip()})
                 continue
-            m = re.match(r"lesson\s+([\w-]+)\s*\|\s*(\w+)\s*\|\s*(.+)", header)
+            m = re.match(r"(?:lesson|hunt)\s+([\w-]+)\s*\|\s*(\w+)\s*\|\s*(.+)", header)
             if not m:
                 raise ParseError(f"bad header: {header}")
             lid, level, title = m.groups()
@@ -363,12 +378,15 @@ def parse_course(path):
                 lesson["quiz"] = parse_questions(parts["quiz"], False)
             if "exercise" not in lesson and "quiz" not in lesson:
                 raise ParseError("lesson needs an exercise or a quiz")
+            if header.startswith("hunt "):
+                course["hunts"].append(lesson)
+                continue
             if "units" in course:
                 lesson["unit"] = len(course["units"]) - 1
             course["lessons"].append(lesson)
         except ParseError as e:
             raise ParseError(f"{os.path.basename(path)} [{header}]: {e}") from None
-    ids = [l["id"] for l in course["lessons"]]
+    ids = [l["id"] for l in course["lessons"] + course["hunts"]]
     if len(ids) != len(set(ids)):
         raise ParseError(f"{path}: duplicate lesson ids")
     return course
@@ -421,19 +439,19 @@ def run_luau(code, mode, limit):
     return "".join(printed), "".join(everything), mark
 
 
-def run_solution(lang, code):
+def run_solution(lang, code, typed=""):
     with tempfile.TemporaryDirectory() as d:
         if lang == "luau":
             return run_luau(code, None, 20)[1]
         if lang == "python":
             p = os.path.join(d, "s.py")
             open(p, "w").write(code)
-            r = subprocess.run([sys.executable, "-I", p], capture_output=True, text=True, timeout=20, cwd=d)
+            r = subprocess.run([sys.executable, "-I", p], input=typed, capture_output=True, text=True, timeout=20, cwd=d)
             return r.stdout + r.stderr
         if lang == "javascript":
             p = os.path.join(d, "s.js")
             open(p, "w").write(code)
-            r = subprocess.run(["node", p], capture_output=True, text=True, timeout=20, cwd=d)
+            r = subprocess.run(["node", p], input=typed, capture_output=True, text=True, timeout=20, cwd=d)
             return r.stdout + r.stderr
         if lang == "html":
             return ""
@@ -710,7 +728,7 @@ def verify_on(lang, only, run):
 def attempt(lang, ex, code):
     """What the app's Check button would say about this code."""
     if lang != "luau" or ("check" not in ex and "run" not in ex):
-        return check(ex, code, run_solution(lang, code))
+        return check(ex, code, run_solution(lang, code, ex.get("input", "")))
     printed, everything, mark = run_luau(in_world(ex.get("world"), with_check(code, ex)), ex.get("run"), 14)
     probs = check(ex, code, printed)
     if mark != "ok":
@@ -724,7 +742,7 @@ def verify_lesson(lang, l):
     if ex:
         probs = attempt(lang, ex, ex["solution"])
         # starter code should not already pass
-        if not probs and ex.get("starter") and ("output" in ex or "check" in ex) and not attempt(lang, ex, ex["starter"]):
+        if not probs and ex.get("starter") and ("output" in ex or "check" in ex or l["id"].startswith("hunt-")) and not attempt(lang, ex, ex["starter"]):
             probs.append("starter code already passes")
     if lang == "luau":
         for b in l["body"] + (ex["prompt"] if ex else []):
@@ -739,18 +757,19 @@ def verify_lesson(lang, l):
 
 
 def main():
-    only = [a for a in sys.argv[1:] if not a.startswith("-")]
+    only = [a for a in sys.argv[1:] if a[0] not in "-@"]
+    langs = [a[1:] for a in sys.argv[1:] if a[0] == "@"]
     verify = "--verify" in sys.argv
     os.makedirs(OUT, exist_ok=True)
     index = []
     failures = 0
     for name in sorted(os.listdir(SRC)):
-        if not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
+        if name == "hunts" or not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
             continue
         course = parse_course(os.path.join(SRC, name))
         lang = course["language"]
         if lang in COMPILED and course["runnable"]:
-            for l in course["lessons"]:
+            for l in course["lessons"] + course["hunts"]:
                 before = ""
                 for b in l["body"] + l.get("exercise", {}).get("prompt", []):
                     if b["t"] == "code" and b["lang"] == lang + " before":
@@ -769,11 +788,12 @@ def main():
             "runnable": course["runnable"],
             "order": int(course.get("order", "99")),
             "lessons": len(course["lessons"]),
+            "hunts": len(course["hunts"]),
         })
         counts = {lv: sum(1 for l in course["lessons"] if l["level"] == lv) for lv in LEVELS}
         print(f"{lang:12} {len(course['lessons']):3} lessons {counts} placement={len(course['placement'])}")
-        if verify and course["runnable"]:
-            todo = [l for l in course["lessons"] if not only or any(l["id"].startswith(o) for o in only)]
+        if verify and course["runnable"] and (not langs or lang in langs):
+            todo = [l for l in course["lessons"] + course["hunts"] if not only or any(l["id"].startswith(o) for o in only)]
             if lang in COMPILED:
                 for lid, probs in verify_compiled(lang, todo):
                     if probs:

@@ -1,0 +1,128 @@
+=== hunt hunt-ht-1 | beginner | The whole page is a heading
+"Everything after the title is huge and bold."
+--- exercise
+Fix the page.
+starter:
+```html
+<h1>My zoo<h1>
+<p>We have lions.</p>
+```
+fix: My zoo<h1> => My zoo</h1>
+require: <h1>\s*My zoo\s*</h1> :: The heading still doesn't end.
+hint: What ends a heading?
+why: The closing tag needs its slash. Without it, the browser thinks a second heading starts.
+
+=== hunt hunt-ht-2 | beginner | No cat
+"Where my cat should be there's a broken picture."
+--- exercise
+The picture is at `cat.png`.
+starter:
+```html
+<img scr="cat.png" alt="A sleeping cat">
+```
+fix: scr= => src=
+require: <img[^>]*\bsrc="cat\.png" :: The picture still has no source.
+hint: Read the attributes letter by letter.
+why: Browsers ignore attributes they don't know, without an error. This one happens to everybody.
+
+=== hunt hunt-ht-3 | beginner | The link to nowhere
+"My link opens an error page on my own site."
+--- exercise
+The link should go to the website example.com.
+starter:
+```html
+<a href="example.com">Visit us</a>
+```
+fix: "example.com" => "https://example.com"
+require: href="https?://example\.com/?" :: The browser still looks for a page on your own site.
+hint: How does the browser know it's another website, and not a file of yours?
+why: Without `https://` an address is a file next to your page.
+
+=== hunt hunt-ht-4 | beginner | Red refuses
+"The warning should be red. It stays black."
+--- exercise
+starter:
+```html
+<style>
+  warning { color: red; }
+</style>
+<p class="warning">Wet floor</p>
+```
+fix: warning { => .warning {
+require: \.warning\s*\{ :: The rule still doesn't find the class.
+hint: How do you write "the class warning" in CSS?
+why: A dot means a class, a # an id. Without either, CSS looks for a tag called `<warning>`.
+
+=== hunt hunt-ht-5 | intermediate | Half the style is gone
+"The box is blue, but it isn't rounded and the text isn't white."
+--- exercise
+starter:
+```html
+<style>
+  .box {
+    background: royalblue
+    color: white;
+    border-radius: 12px;
+    padding: 16px;
+  }
+</style>
+<div class="box">Hello</div>
+```
+fix: royalblue => royalblue;
+require: background:\s*royalblue\s*; :: One line still runs into the next.
+hint: Every line in a rule ends with the same character.
+why: Without the semicolon, `royalblue color: white` is one value that makes no sense, so the browser drops it.
+
+=== hunt hunt-ht-6 | intermediate | Clicking the label does nothing
+"On other sites I can tap the words next to a checkbox. Not on mine."
+--- exercise
+starter:
+```html
+<input type="checkbox" id="news">
+<label for="newsletter">Send me news</label>
+```
+fix: for="newsletter" => for="news"
+require: (id="(\w+)".*for="\2")|(for="(\w+)".*id="\4")|<label>\s*<input :: The label still doesn't belong to the checkbox.
+hint: How does a label know which box it belongs to?
+why: `for` has to be the box's `id`. It also helps people who use a screen reader.
+
+=== hunt hunt-ht-7 | intermediate | Wider than wide
+"The card is 100% wide, but it sticks out on the right."
+--- exercise
+Keep the width and the padding, and make them fit together.
+starter:
+```html
+<style>
+  .card {
+    width: 100%;
+    padding: 20px;
+    border: 2px solid black;
+  }
+</style>
+<div class="card">Too wide</div>
+```
+fix:     width: 100%; =>     box-sizing: border-box;\n    width: 100%;
+require: box-sizing:\s*border-box :: The padding and border still come on top of the 100%.
+hint: There's a property that says what width includes.
+why: Normally `width` is only the inside, and padding and border are added to it. `box-sizing: border-box` counts everything.
+
+=== hunt hunt-ht-8 | intermediate | Phones see ants
+"On a computer the page is fine. On a phone everything is tiny."
+--- exercise
+Add the missing line to the head.
+starter:
+```html
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>My page</title>
+  </head>
+  <body>
+    <p>Hello phone</p>
+  </body>
+</html>
+```
+fix: <title> => <meta name="viewport" content="width=device-width, initial-scale=1">\n    <title>
+require: <meta[^>]*name="viewport"[^>]*width=device-width :: The phone still thinks it's a computer.
+hint: A meta tag called viewport.
+why: Without it, phones pretend to be about 980 pixels wide and shrink the page to fit.

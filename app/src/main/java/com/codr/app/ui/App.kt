@@ -39,6 +39,10 @@ sealed interface Screen {
     data class Course(val language: String) : Screen
     data class Lesson(val language: String, val lessonId: String) : Screen
     data class Placement(val language: String) : Screen
+    data class Hunts(val language: String) : Screen
+    data class Hunt(val language: String, val id: String) : Screen
+    data object Review : Screen
+    data class Map(val language: String) : Screen
     data class Playground(val language: String? = null, val code: String? = null) : Screen
     data class Workspace(val projectId: String? = null, val code: String? = null, val start: String? = null, val title: String? = null) : Screen
     data object RobloxApi : Screen
@@ -131,6 +135,10 @@ fun CodrApp(state: AppState) {
                         Screen.Home -> HomeScreen(state)
                         is Screen.Course -> CourseScreen(state, screen.language)
                         is Screen.Lesson -> LessonScreen(state, screen.language, screen.lessonId)
+                        is Screen.Hunts -> HuntsScreen(state, screen.language)
+                        is Screen.Hunt -> HuntScreen(state, screen.language, screen.id)
+                        Screen.Review -> ReviewScreen(state)
+                        is Screen.Map -> MapScreen(state, screen.language)
                         is Screen.Placement -> PlacementScreen(state, screen.language)
                         is Screen.Playground -> PlaygroundScreen(state, screen.language, screen.code)
                         is Screen.Workspace -> WorkspaceScreen(state, screen.projectId, screen.code, screen.start, screen.title)

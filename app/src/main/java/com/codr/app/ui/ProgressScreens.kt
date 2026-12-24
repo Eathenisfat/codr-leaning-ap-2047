@@ -160,7 +160,7 @@ fun ProfileScreen(state: AppState) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile("Total XP", "${p.xp}", extra.xp, Modifier.weight(1f))
-            StatTile("Lessons", "${p.completed.size}", extra.teal, Modifier.weight(1f))
+            StatTile("Lessons", "${p.lessonsDone}", extra.teal, Modifier.weight(1f))
         }
 
         ChunkyCard(Modifier.fillMaxWidth()) {

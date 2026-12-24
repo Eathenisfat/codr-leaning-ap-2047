@@ -86,6 +86,7 @@ fun HomeScreen(state: AppState) {
         Spacer(Modifier.height(14.dp))
 
         ContinueCard(state)
+        PracticeCards(state)
 
         SectionLabel(if (p.recent.isEmpty()) "Pick a language" else "Languages")
         for (info in ordered) CourseRow(state, info)
@@ -256,5 +257,17 @@ private fun CourseRow(state: AppState, info: CourseInfo) {
                 Text(if (done == 0) info.blurb else "$done of ${info.lessonCount} lessons", style = MaterialTheme.typography.bodySmall, color = extra.muted)
             }
         }
+    }
+}
+
+/** Shown once there's something to review. */
+@Composable
+private fun PracticeCards(state: AppState) {
+    if (state.progress.completed.isEmpty()) return
+    val due = dueNow(state).size
+    val hunting = state.progress.recent.firstOrNull() ?: "luau"
+    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SmallCard("Review", if (due == 0) "Nothing today" else "$due to go over", extra.level, Modifier.weight(1f)) { state.go(Screen.Review) }
+        SmallCard("Bug hunts", "Find what's wrong", extra.error, Modifier.weight(1f)) { state.go(Screen.Hunts(hunting)) }
     }
 }

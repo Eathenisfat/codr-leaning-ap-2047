@@ -5,7 +5,8 @@
   "blurb": "Roblox's own language, and everything you need to build a game with it",
   "runnable": true,
   "order": 1,
-  "lessons": 184
+  "lessons": 184,
+  "hunts": 8
  },
  {
   "language": "python",
@@ -13,7 +14,8 @@
   "blurb": "Readable and used everywhere: automation, data, AI, websites, games.",
   "runnable": true,
   "order": 2,
-  "lessons": 14
+  "lessons": 14,
+  "hunts": 8
  },
  {
   "language": "javascript",
@@ -21,7 +23,8 @@
   "blurb": "The language of the web. Runs in every browser, and on servers with Node.js.",
   "runnable": true,
   "order": 3,
-  "lessons": 12
+  "lessons": 12,
+  "hunts": 8
  },
  {
   "language": "html",
@@ -29,7 +32,8 @@
   "blurb": "Build web pages: HTML for the content, CSS for how it looks.",
   "runnable": true,
   "order": 4,
-  "lessons": 10
+  "lessons": 10,
+  "hunts": 8
  },
  {
   "language": "java",
@@ -37,7 +41,8 @@
   "blurb": "Used for Android apps, Minecraft mods and big business software.",
   "runnable": true,
   "order": 5,
-  "lessons": 58
+  "lessons": 58,
+  "hunts": 8
  },
  {
   "language": "cpp",
@@ -45,7 +50,8 @@
   "blurb": "Fast and powerful. Used for game engines, Unreal Engine and performance-heavy apps.",
   "runnable": true,
   "order": 6,
-  "lessons": 99
+  "lessons": 99,
+  "hunts": 8
  },
  {
   "language": "csharp",
@@ -53,6 +59,7 @@
   "blurb": "Microsoft's language, used for Unity games and Windows apps.",
   "runnable": true,
   "order": 7,
-  "lessons": 56
+  "lessons": 56,
+  "hunts": 8
  }
 ]

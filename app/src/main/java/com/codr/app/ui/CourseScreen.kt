@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -143,8 +144,15 @@ fun CourseScreen(state: AppState, language: String) {
                 }
             }
 
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val found = course.hunts.count { p.isDone(it.id) }
+                SmallCard("Bug hunts", "$found of ${course.hunts.size} found", extra.error, Modifier.weight(1f)) { state.go(Screen.Hunts(language)) }
+                SmallCard("What you know", "${(mastery(state, course) * 100).toInt()}%", extra.success, Modifier.weight(1f)) { state.go(Screen.Map(language)) }
+            }
+
             if (info.runnable) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
                 Row {
                     TextButton(onClick = { state.go(Screen.Playground(language)) }) { Text(if (language == "luau") "Playground" else "Open ${info.name} playground") }
                     if (language == "luau") {

@@ -37,6 +37,24 @@ class Progress(context: Context) {
     var placementVersion by mutableIntStateOf(0)
         private set
 
+    /** What's known of the questions and exercises of finished lessons, see [Review]. */
+    var cards by mutableStateOf(parseCards(prefs.getString("cards", "") ?: ""))
+        private set
+
+    fun remember(answers: Map<String, Boolean>) {
+        cards = cards + answers.map { (k, right) -> k to Review.next(cards[k], right) }
+        prefs.edit().putString("cards", cards.entries.joinToString(";") { "${it.key}=${it.value.box},${it.value.due}" }).apply()
+    }
+
+    /** Lessons only: a bug hunt is also remembered in [completed]. */
+    val lessonsDone get() = completed.count { !it.startsWith("hunt-") }
+
+    fun completeHunt(id: String) {
+        completed = completed + id
+        prefs.edit().putStringSet("completed", completed).apply()
+        markActiveToday()
+    }
+
     fun isDone(lessonId: String) = lessonId in completed
 
     // ---- XP and levels ------------------------------------------------------------------------
@@ -193,6 +211,7 @@ class Progress(context: Context) {
         xp = prefs.getInt("xp", 0)
         xpByDay = parseDays(prefs.getString("xpByDay", "") ?: "")
         dailyGoal = prefs.getInt("dailyGoal", 30)
+        cards = parseCards(prefs.getString("cards", "") ?: "")
         placementVersion++
     }
 
@@ -204,6 +223,12 @@ class Progress(context: Context) {
     companion object {
         fun xpForLevel(level: Int) = 25 * (level - 1) * (level - 1)
         fun levelFor(xp: Int): Int = (kotlin.math.sqrt(xp / 25.0).toInt() + 1).coerceAtLeast(1)
+
+        private fun parseCards(s: String): Map<String, Card> = s.split(';').mapNotNull {
+            val (k, v) = it.split('=').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
+            val (box, due) = v.split(',').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
+            k to Card(box.toIntOrNull()?.coerceIn(0, Review.TOP) ?: return@mapNotNull null, due.toLongOrNull() ?: return@mapNotNull null)
+        }.toMap()
 
         private fun parseDays(s: String): Map<String, Int> = s.split(';').mapNotNull {
             val (k, v) = it.split('=').takeIf { p -> p.size == 2 } ?: return@mapNotNull null

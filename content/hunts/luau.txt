@@ -1,0 +1,214 @@
+=== hunt hunt-lu-1 | beginner | The missing first item
+"The shop never shows the sword, and it says nil at the end."
+--- exercise
+starter:
+```luau
+local items = {"Sword", "Shield", "Potion"}
+for i = 1, #items do
+	print(i, items[i + 1])
+end
+```
+fix: items[i + 1] => items[i]
+output:
+```
+1 Sword
+2 Shield
+3 Potion
+```
+hint: At which number does a table start in Luau?
+why: Luau starts counting at 1, so item 1 is `items[1]`. This happens a lot to people who come from other languages.
+
+=== hunt hunt-lu-2 | beginner | The lonely brick
+"I made a brick with a script, but there's nothing in the Workspace."
+--- exercise
+starter:
+```luau
+local brick = Instance.new("Part")
+brick.Name = "Brick"
+brick.Anchored = true
+brick.Position = Vector3.new(0, 5, 0)
+```
+fix: brick.Position = Vector3.new(0, 5, 0) => brick.Position = Vector3.new(0, 5, 0)\nbrick.Parent = workspace
+run: 3d
+check:
+```
+check(workspace:FindFirstChild("Brick"), "There's still no Brick in the Workspace")
+```
+hint: Where does the brick live?
+why: `Instance.new` makes it, but without a `Parent` it isn't anywhere in the game.
+
+=== hunt hunt-lu-3 | beginner | Lava you can bathe in
+"I stand in the lava for ages and nothing happens. The output says something about Humanoid."
+--- exercise
+```luau world
+local lava = Instance.new("Part")
+lava.Name = "Lava"
+lava.Anchored = true
+lava.Size = Vector3.new(60, 1, 60)
+lava.Position = Vector3.new(0, 0.5, 0)
+lava.Parent = workspace
+```
+starter:
+```luau
+local lava = workspace.Lava
+
+lava.Touched:Connect(function(hit)
+	local humanoid = hit:FindFirstChild("Humanoid")
+	if humanoid then
+		humanoid.Health = 0
+	end
+end)
+```
+fix: hit:FindFirstChild => hit.Parent:FindFirstChild
+run: play
+check after 1:
+```
+local h = game.Players.LocalPlayer.Character:FindFirstChild("Humanoid")
+if h then for i = 1, 30 do h.Jump = true task.wait(0.1) if h.Health <= 0 then break end end end
+check(not h or h.Health <= 0, "The player touched the lava and is still fine")
+```
+hint: hit is the foot that touched the lava. Is the Humanoid inside the foot?
+why: `hit` is a body part. The Humanoid is in the character, one step up: `hit.Parent`.
+
+=== hunt hunt-lu-4 | intermediate | The frozen game
+"As soon as I add my day timer, everything stops."
+--- exercise
+starter:
+```luau
+local hour = 0
+
+task.spawn(function()
+	while true do
+		hour = (hour + 1) % 24
+	end
+end)
+
+task.wait(0.3)
+print(if hour > 0 then "time goes by" else "stuck")
+os.exit()
+```
+fix: hour = (hour + 1) % 24 => hour = (hour + 1) % 24\n\t\ttask.wait(0.05)
+contains:
+```
+time goes by
+```
+hint: When does the rest of the game get a turn?
+why: Only one script runs at a time. A loop without `task.wait` never lets the others go, and Roblox freezes until it stops the script.
+
+=== hunt hunt-lu-5 | intermediate | One hit, twenty coins
+"The coin should give 1 coin. Sometimes I get twenty."
+--- exercise
+Each of the coin's touches in this program is one foot, arm or leg of the same player.
+starter:
+```luau
+local coins = 0
+local taken = false
+
+local function touched()
+	if taken then return end
+	coins += 1
+	task.wait(0.1)
+	taken = true
+end
+
+for i = 1, 5 do
+	task.spawn(touched)
+end
+task.wait(0.3)
+print(coins)
+```
+fix: 	coins += 1\n	task.wait(0.1)\n	taken = true => 	taken = true\n	coins += 1\n	task.wait(0.1)
+output:
+```
+1
+```
+hint: What happens during the wait, before taken is true?
+why: While the first touch waits, the others come in and `taken` is still false. Close the door first, then do the slow things.
+
+=== hunt hunt-lu-6 | intermediate | Everyone is poor
+"New players start with 100 coins. But when Zoe spends some, everybody loses them."
+--- exercise
+starter:
+```luau
+local default = { coins = 100 }
+local data = {}
+
+local function join(name)
+	data[name] = default
+end
+
+join("Zoe")
+join("Max")
+data.Zoe.coins -= 30
+print(data.Zoe.coins, data.Max.coins)
+```
+fix: data[name] = default => data[name] = table.clone(default)
+output:
+```
+70 100
+```
+hint: How many tables with coins are there?
+why: Both players got the same table. `table.clone` makes a new one for each.
+
+=== hunt hunt-lu-7 | intermediate | The colon
+"attempt to index number with 'hp'. But I gave it a number, like it wants!"
+--- exercise
+starter:
+```luau
+local Enemy = {}
+Enemy.__index = Enemy
+
+function Enemy.new()
+	return setmetatable({ hp = 100 }, Enemy)
+end
+
+function Enemy:hit(damage)
+	self.hp -= damage
+end
+
+local e = Enemy.new()
+e.hit(30)
+print(e.hp)
+```
+fix: e.hit(30) => e:hit(30)
+output:
+```
+70
+```
+hint: Compare how hit is defined with how it's called.
+why: `e:hit(30)` is short for `e.hit(e, 30)`. With a dot, 30 ended up in `self`.
+
+=== hunt hunt-lu-8 | advanced | The generous shop
+"Somebody has a billion coins. The shop's RemoteEvent believes everything it's told."
+--- exercise
+The server gets a price from the player's own phone. Make it use the price list, whatever the player says. Things that aren't on the list can't be bought.
+starter:
+```luau
+local prices = { Sword = 50, Hat = 20 }
+local wallet = { Zoe = 60 }
+
+local function onBuy(player, item, price)
+	if wallet[player] >= price then
+		wallet[player] -= price
+		return true
+	end
+	return false
+end
+
+print(onBuy("Zoe", "Sword", 50), wallet.Zoe)
+print(onBuy("Zoe", "Hat", -1000000), wallet.Zoe)
+```
+fix: player, item, price) => player, item)\n	local price = prices[item]\n	if not price then return false end
+output:
+```
+true 10
+false 10
+```
+check:
+```
+check(onBuy("Zoe", "Dragon", 0) == false, "A dragon isn't on the list, so it can't be bought")
+wallet.Zoe = 25
+check(onBuy("Zoe", "Hat", 0) == true and wallet.Zoe == 5, "A hat costs 20, even if the player says it's free")
+```
+hint: The server already knows what things cost.
+why: Exploiters can send any numbers they like through a RemoteEvent. The server may only believe what it has checked itself. Paying a price of -1000000 *gives* you a million.

@@ -172,6 +172,10 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
                     val exerciseRight = if (lesson.exercise != null && exerciseFails == 0) 1 else 0
                     val accuracy = if (items == 0) 100 else ((right + exerciseRight) * 100 / items)
                     val xp = if (alreadyDone) 5 else 15 + if (accuracy == 100) 5 else 0
+                    if (!alreadyDone) state.progress.remember(lesson.reviewItems.associate { k ->
+                        val part = k.substringAfterLast('/')
+                        "$language/$k" to if (part == "x") exerciseFails == 0 else answers[part.drop(1).toInt()] == lesson.quiz[part.drop(1).toInt()].answer
+                    })
                     state.progress.complete(lessonId, language)
                     state.progress.addXp(xp)
                     state.replace(Screen.LessonDone(language, lessonId, xp, accuracy, next?.id))
@@ -196,7 +200,7 @@ fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exercise, onFail: () -> Unit, onPass: () -> Unit) {
+fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exercise, onFail: () -> Unit, onPass: () -> Unit) {
     val draftKey = "ex_$lessonId"
     val todo = remember(lessonId) { LessonScripts.changed(ex.starter, ex.solution) }
     val code = remember(lessonId) { EditedCode(state.progress.draft(draftKey) ?: ex.starter, todo.firstOrNull() ?: 0) }

@@ -1,0 +1,151 @@
+=== hunt hunt-js-1 | beginner | The wrong winner
+"Highest score should come first. Somehow 9 beats 100."
+--- exercise
+starter:
+```javascript
+const scores = [9, 100, 25, 80];
+scores.sort().reverse();
+console.log(scores.join(", "));
+```
+fix: scores.sort().reverse() => scores.sort((a, b) => b - a)
+output:
+```
+100, 80, 25, 9
+```
+hint: Without help, sort compares its items as text.
+why: As text, "9" comes after "100". For numbers, give sort a function that compares.
+
+=== hunt hunt-js-2 | beginner | 1 + 1 = 11
+"I have 1 coin and pick up 1 more. The game says 11."
+--- exercise
+starter:
+```javascript
+const saved = "1";
+let coins = saved;
+coins = coins + 1;
+console.log(coins);
+```
+fix: let coins = saved; => let coins = Number(saved);
+output:
+```
+2
+```
+hint: What type is saved?
+why: Things from storage and input boxes are text. `+` with text glues.
+
+=== hunt hunt-js-3 | beginner | Always undefined
+"double(5) should be 10."
+--- exercise
+starter:
+```javascript
+const double = (n) => { n * 2 };
+console.log(double(5));
+```
+fix: { n * 2 } => n * 2
+output:
+```
+10
+```
+hint: What's different about an arrow function with braces?
+why: With braces you have to write `return` yourself.
+
+=== hunt hunt-js-4 | intermediate | Zero lives
+"When a player has 0 lives left, the screen shows 3 again."
+--- exercise
+starter:
+```javascript
+function show(lives) {
+  const n = lives || 3;
+  return `Lives: ${n}`;
+}
+console.log(show(2), show(0), show(undefined));
+```
+fix: lives || 3 => lives ?? 3
+output:
+```
+Lives: 2 Lives: 0 Lives: 3
+```
+hint: Which values does || jump over?
+why: `||` skips everything that counts as false, 0 as well. `??` only skips null and undefined.
+
+=== hunt hunt-js-5 | intermediate | The copy that isn't
+"I gave the clone a new name, and now the hero is called Clone too."
+--- exercise
+starter:
+```javascript
+const hero = { name: "Hero", hp: 100 };
+const clone = hero;
+clone.name = "Clone";
+console.log(hero.name, clone.name);
+```
+fix: const clone = hero; => const clone = { ...hero };
+output:
+```
+Hero Clone
+```
+hint: How many objects are there?
+why: A variable holds the way to an object. `{ ...hero }` makes a new one.
+
+=== hunt hunt-js-6 | intermediate | 3, 3, 3
+"The countdown should say 0, 1, 2."
+--- exercise
+starter:
+```javascript
+for (var i = 0; i < 3; i++) {
+  setTimeout(() => console.log(i), 10);
+}
+```
+fix: var i => let i
+output:
+```
+0
+1
+2
+```
+hint: How many i's does var make?
+why: There's only one `var i` for the whole loop, and it's 3 when the timers run. `let` makes a new one for every round.
+
+=== hunt hunt-js-7 | intermediate | A promise in the box
+"It prints Promise { ... } instead of the weather."
+--- exercise
+starter:
+```javascript
+async function weather() {
+  return "sunny";
+}
+
+async function main() {
+  const w = weather();
+  console.log("It's " + w);
+}
+main();
+```
+fix: const w = weather(); => const w = await weather();
+output:
+```
+It's sunny
+```
+hint: An async function always gives a promise.
+why: `await` waits for the promise and takes the value out.
+
+=== hunt hunt-js-8 | advanced | Who am I?
+"The dog knows its name. But not when I hand its bark to someone else."
+--- exercise
+starter:
+```javascript
+class Dog {
+  constructor(name) { this.name = name; }
+  bark() { return `${this?.name} says woof`; }
+}
+
+const rex = new Dog("Rex");
+const makeNoise = rex.bark;
+console.log(makeNoise());
+```
+fix: rex.bark; => () => rex.bark();
+output:
+```
+Rex says woof
+```
+hint: this is whatever stands before the dot when you call it. What stands before makeNoise()?
+why: Taken off its object, a method loses its `this`. Wrap it in an arrow function, or use `rex.bark.bind(rex)`.

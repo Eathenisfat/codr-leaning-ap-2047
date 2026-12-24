@@ -65,7 +65,16 @@ data class Lesson(
     val exercise: Exercise?,
     val quiz: List<Question>,
     val unit: Int = -1,
-)
+) {
+    /** What there is to review of it: its questions, or else its exercise if that's a short one. */
+    val reviewItems: List<String> by lazy {
+        when {
+            quiz.isNotEmpty() -> quiz.indices.map { "$id/q$it" }
+            exercise != null && exercise.solution.lines().size <= 40 -> listOf("$id/x")
+            else -> emptyList()
+        }
+    }
+}
 
 class CourseUnit(val title: String, val about: String, val lessons: List<Lesson>)
 
@@ -75,6 +84,7 @@ data class CourseInfo(
     val blurb: String,
     val runnable: Boolean,
     val lessonCount: Int,
+    val huntCount: Int = 0,
 )
 
 data class Course(
@@ -82,6 +92,8 @@ data class Course(
     val lessons: List<Lesson>,
     val placement: List<Question>,
     private val unitNames: List<Pair<String, String>> = emptyList(),
+    /** Programs with a mistake in them to find. */
+    val hunts: List<Lesson> = emptyList(),
 ) {
     /** Named units, or one for each level. */
     val units: List<CourseUnit> by lazy {
@@ -106,6 +118,7 @@ class CourseRepository(private val context: Context) {
                 blurb = o.optString("blurb"),
                 runnable = o.getBoolean("runnable"),
                 lessonCount = o.getInt("lessons"),
+                huntCount = o.optInt("hunts"),
             )
         }
     }
@@ -120,6 +133,7 @@ class CourseRepository(private val context: Context) {
             lessons = o.getJSONArray("lessons").map { parseLesson(it) },
             placement = o.getJSONArray("placement").map { parseQuestion(it) },
             unitNames = o.optJSONArray("units")?.map { it.getString("title") to it.optString("about") } ?: emptyList(),
+            hunts = o.optJSONArray("hunts")?.map { parseLesson(it) } ?: emptyList(),
         )
     }
 

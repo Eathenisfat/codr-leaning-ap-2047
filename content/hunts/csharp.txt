@@ -1,0 +1,175 @@
+=== hunt hunt-cs-1 | beginner | The average is always round
+"7 and 8 should average 7.5."
+--- exercise
+starter:
+```csharp
+int[] marks = [7, 8];
+int sum = 0;
+foreach (int m in marks) sum += m;
+double average = sum / marks.Length;
+Console.WriteLine(average);
+```
+fix: sum / marks.Length => (double)sum / marks.Length
+output:
+```
+7.5
+```
+hint: What's 15 / 2 when both are ints?
+why: The division happens before the result goes into the double.
+
+=== hunt hunt-cs-2 | beginner | The words that won't change
+"I replace cat with dog, and it's still a cat."
+--- exercise
+starter:
+```csharp
+string pet = "my cat";
+pet.Replace("cat", "dog");
+Console.WriteLine(pet);
+```
+fix: pet.Replace => pet = pet.Replace
+output:
+```
+my dog
+```
+hint: Can a string change?
+why: Strings never change. `Replace` gives you a new one, and you have to keep it.
+
+=== hunt hunt-cs-3 | beginner | Off the edge
+"It prints all my colours, and then: Index was outside the bounds of the array."
+--- exercise
+starter:
+```csharp
+string[] colours = ["red", "green", "blue"];
+for (int i = 0; i <= colours.Length; i++)
+{
+    Console.WriteLine(colours[i]);
+}
+```
+fix: i <= colours => i < colours
+output:
+```
+red
+green
+blue
+```
+hint: What's the number of the last colour?
+why: Three items have the numbers 0 to 2.
+
+=== hunt hunt-cs-4 | intermediate | The point that stays put
+"I move the point, and it doesn't move."
+--- exercise
+starter:
+```csharp
+var p = new Point { X = 1 };
+MoveRight(ref p);
+Console.WriteLine(p.X);
+
+void MoveRight(ref Point point)
+{
+    var copy = point;
+    copy.X += 10;
+}
+
+struct Point { public int X; }
+```
+fix:     copy.X += 10; =>     copy.X += 10;\n    point = copy;
+output:
+```
+11
+```
+hint: Point is a struct. What does var copy = point; do then?
+why: Assigning a struct copies it. Either put the copy back, or change `point.X` directly.
+
+=== hunt hunt-cs-5 | intermediate | The cat that barks quietly
+"My Dog has its own Sound, but the list of animals doesn't use it."
+--- exercise
+starter:
+```csharp
+Animal[] all = [new Dog()];
+foreach (var a in all) Console.WriteLine(a.Sound());
+
+class Animal
+{
+    public string Sound() => "...";
+}
+
+class Dog : Animal
+{
+    public new string Sound() => "Woof!";
+}
+```
+fix:     public string Sound() => "..."; =>     public virtual string Sound() => "...";
+fix: public new string => public override string
+output:
+```
+Woof!
+```
+hint: Two words are needed: one in the parent, one in the child.
+why: `new` makes a second method that hides the first. Only `virtual` and `override` really replace it.
+
+=== hunt hunt-cs-6 | intermediate | Collection was modified
+"Removing the empty names crashes my program."
+--- exercise
+starter:
+```csharp
+List<string> names = ["Mia", "", "Leo", ""];
+foreach (var n in names)
+{
+    if (n == "") names.Remove(n);
+}
+Console.WriteLine(string.Join(",", names));
+```
+fix: foreach (var n in names)\n{\n    if (n == "") names.Remove(n);\n} => names.RemoveAll(n => n == "");
+output:
+```
+Mia,Leo
+```
+hint: There's a list method that removes everything that fits a rule.
+why: A list can't change while `foreach` is going through it.
+
+=== hunt hunt-cs-7 | intermediate | Finished before it started
+"It says Done, and then nothing has been saved."
+--- exercise
+starter:
+```csharp
+#pragma warning disable CS4014
+bool saved = false;
+Save();
+Console.WriteLine(saved ? "Done, saved" : "Done, but nothing was saved");
+
+async Task Save()
+{
+    await Task.Delay(50);
+    saved = true;
+}
+```
+fix: \nSave(); => \nawait Save();
+output:
+```
+Done, saved
+```
+hint: Does the program wait for Save?
+why: Without `await` the task starts, and the program goes straight on. The compiler warns about it, but somebody switched that warning off.
+
+=== hunt hunt-cs-8 | advanced | All the same number
+"Three buttons, and every one says 3."
+--- exercise
+starter:
+```csharp
+List<Action> buttons = [];
+for (int i = 0; i < 3; i++)
+{
+    buttons.Add(() => Console.WriteLine($"Button {i}"));
+}
+foreach (var press in buttons) press();
+```
+fix:     buttons.Add =>     int number = i;\n    buttons.Add
+fix: {i} => {number}
+output:
+```
+Button 0
+Button 1
+Button 2
+```
+hint: When do the lambdas look at i?
+why: They all share the one i, which is 3 when they run. A variable made inside the loop is new in every round.

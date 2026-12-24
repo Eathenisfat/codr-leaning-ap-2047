@@ -1,0 +1,216 @@
+=== hunt hunt-cp-1 | beginner | A ghost at the end
+"I print my three numbers, and then it crashes."
+--- exercise
+starter:
+```cpp
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> nums = {4, 8, 15};
+    for (std::size_t i = 0; i <= nums.size(); i++) {
+        std::cout << nums[i] << "\n";
+    }
+}
+```
+fix: i <= nums.size() => i < nums.size()
+output:
+```
+4
+8
+15
+```
+hint: What's the number of the last item?
+why: Three items have the numbers 0, 1 and 2. Outside Codr this may not crash, and print some random number instead.
+
+=== hunt hunt-cp-2 | beginner | 0% every time
+"3 of 4 answers right, and it says I got 0%."
+--- exercise
+starter:
+```cpp
+#include <iostream>
+
+int main() {
+    int right = 3, total = 4;
+    int percent = right / total * 100;
+    std::cout << percent << "%\n";
+}
+```
+fix: right / total * 100 => right * 100 / total
+output:
+```
+75%
+```
+hint: What's 3 / 4 with whole numbers?
+why: The division goes first, and 3 / 4 is 0. Multiply first, or use a double.
+
+=== hunt hunt-cp-3 | beginner | The unchanged score
+"addBonus works, I checked it. But the score stays the same."
+--- exercise
+starter:
+```cpp
+#include <iostream>
+
+void addBonus(int score) {
+    score += 50;
+}
+
+int main() {
+    int score = 100;
+    addBonus(score);
+    std::cout << score << "\n";
+}
+```
+fix: (int score) => (int& score)
+output:
+```
+150
+```
+hint: Whose score does the function change?
+why: A function gets a copy, unless the parameter is a reference with `&`.
+
+=== hunt hunt-cp-4 | beginner | The skipped name
+"It asks for my age, then for my full name, and doesn't wait for the name."
+--- exercise
+starter:
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    int age;
+    std::string name;
+    std::cin >> age;
+    std::getline(std::cin, name);
+    std::cout << name << " is " << age << "\n";
+}
+```
+fix: std::cin >> age; => std::cin >> age;\n    std::cin.ignore();
+input:
+```
+12
+Kim Lee
+```
+output:
+```
+Kim Lee is 12
+```
+hint: After reading 12, what's still left on that line?
+why: `>>` leaves the line end where it is, and `getline` reads up to it: an empty line. `std::cin >> std::ws` is another way to skip it.
+
+=== hunt hunt-cp-5 | intermediate | The wizard forgot her spell
+"I put a Wizard in the list of characters, and she says the same as everybody else."
+--- exercise
+starter:
+```cpp
+#include <iostream>
+#include <memory>
+#include <vector>
+
+struct Character {
+    virtual ~Character() = default;
+    std::string speak() const { return "..."; }
+};
+
+struct Wizard : Character {
+    std::string speak() const { return "Abracadabra!"; }
+};
+
+int main() {
+    std::vector<std::unique_ptr<Character>> all;
+    all.push_back(std::make_unique<Wizard>());
+    for (const auto& c : all) std::cout << c->speak() << "\n";
+}
+```
+fix:     std::string speak() const { return "..."; } =>     virtual std::string speak() const { return "..."; }
+output:
+```
+Abracadabra!
+```
+hint: What must the parent say, so that its children can replace a function?
+why: Without `virtual`, C++ looks only at the type of the pointer. If the Wizard writes `override`, the compiler tells you about this mistake.
+
+=== hunt hunt-cp-6 | intermediate | The bad seed
+"Remove all negative numbers, I said. One is still there."
+--- exercise
+starter:
+```cpp
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> v = {5, -1, -2, 7};
+    for (std::size_t i = 0; i < v.size(); i++) {
+        if (v[i] < 0) v.erase(v.begin() + i);
+    }
+    for (int x : v) std::cout << x << " ";
+    std::cout << "\n";
+}
+```
+fix: i < v.size(); i++) => i < v.size();)
+fix: v.erase(v.begin() + i); => v.erase(v.begin() + i);\n        else i++;
+output:
+```
+5 7 
+```
+hint: After erasing number 1, which one is number 1 then?
+why: The rest moves up, and i++ jumps over one. `std::erase_if(v, [](int x) { return x < 0; });` does it all.
+
+=== hunt hunt-cp-7 | intermediate | The stubborn map
+"I only asked whether Zoe has a score. Now she's on the list!"
+--- exercise
+starter:
+```cpp
+#include <iostream>
+#include <map>
+#include <string>
+
+int main() {
+    std::map<std::string, int> scores = {{"Ana", 5}};
+    if (scores["Zoe"] == 0) std::cout << "no score\n";
+    std::cout << scores.size() << " player\n";
+}
+```
+fix: scores["Zoe"] == 0 => !scores.contains("Zoe")
+output:
+```
+no score
+1 player
+```
+hint: What does [ ] do with a key that isn't there?
+why: `[ ]` on a map makes the key when it's missing. Ask with `contains` or `find`.
+
+=== hunt hunt-cp-8 | advanced | Half a dragon
+"I store a Dragon as an Animal, and its fire is gone."
+--- exercise
+Make `describe` work for the real animal, whatever it is.
+starter:
+```cpp
+#include <iostream>
+#include <string>
+
+struct Animal {
+    virtual ~Animal() = default;
+    virtual std::string sound() const { return "?"; }
+};
+
+struct Dragon : Animal {
+    std::string sound() const override { return "ROAR"; }
+};
+
+void describe(Animal a) {
+    std::cout << a.sound() << "\n";
+}
+
+int main() {
+    Dragon d;
+    describe(d);
+}
+```
+fix: describe(Animal a) => describe(const Animal& a)
+output:
+```
+ROAR
+```
+hint: Does the whole dragon fit in a variable of the type Animal?
+why: Copying it into an `Animal` cuts off everything that makes it a Dragon. It's called slicing. A reference has no copy, so nothing gets cut.

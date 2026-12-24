@@ -1,0 +1,214 @@
+=== hunt hunt-ja-1 | beginner | The password is right!
+"I type the right password and it says wrong."
+--- exercise
+starter:
+```java
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        String password = "tiger";
+        String typed = new Scanner(System.in).nextLine();
+        if (typed == password) {
+            System.out.println("Welcome");
+        } else {
+            System.out.println("Wrong");
+        }
+    }
+}
+```
+fix: typed == password => typed.equals(password)
+input:
+```
+tiger
+```
+output:
+```
+Welcome
+```
+hint: What does == compare when both sides are objects?
+why: `==` asks if it's the same object. `equals` compares the text.
+
+=== hunt hunt-ja-2 | beginner | Half a pizza
+"3 pizzas for 2 people should be 1.5 each."
+--- exercise
+starter:
+```java
+public class Main {
+    public static void main(String[] args) {
+        int pizzas = 3, people = 2;
+        double each = pizzas / people;
+        System.out.println(each);
+    }
+}
+```
+fix: pizzas / people => (double) pizzas / people
+output:
+```
+1.5
+```
+hint: What's 3 / 2 before it goes into the double?
+why: Two ints give an int. The `double` on the left comes too late.
+
+=== hunt hunt-ja-3 | beginner | Every day is Sunday
+"Whatever day I choose, it goes on to the end."
+--- exercise
+starter:
+```java
+public class Main {
+    static String kind(int day) {
+        String s = "";
+        switch (day) {
+            case 6:
+                s = "Saturday";
+            case 7:
+                s = "Sunday";
+            default:
+                s = "a workday";
+        }
+        return s;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(kind(6) + ", " + kind(7) + ", " + kind(1));
+    }
+}
+```
+fix: s = "Saturday"; => s = "Saturday";\n                break;
+fix: s = "Sunday"; => s = "Sunday";\n                break;
+output:
+```
+Saturday, Sunday, a workday
+```
+hint: What stops a case?
+why: Without `break` it runs on into the next case. The newer `case 6 -> ...` doesn't have this trap.
+
+=== hunt hunt-ja-4 | intermediate | The nameless cat
+"I named her Luna. She says her name is null."
+--- exercise
+starter:
+```java
+public class Main {
+    static class Cat {
+        String name;
+
+        Cat(String name) {
+            name = name;
+        }
+    }
+
+    public static void main(String[] args) {
+        System.out.println(new Cat("Luna").name);
+    }
+}
+```
+fix:             name = name; =>             this.name = name;
+output:
+```
+Luna
+```
+hint: There are two things called name. Which one does each side mean?
+why: Inside the constructor, `name` is the parameter, so it was given to itself. `this.name` is the cat's.
+
+=== hunt hunt-ja-5 | intermediate | Remove number 2
+"I want the number 2 gone from the list, and it removes the 3."
+--- exercise
+starter:
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<Integer> nums = new ArrayList<>(List.of(1, 2, 3));
+        nums.remove(2);
+        System.out.println(nums);
+    }
+}
+```
+fix: nums.remove(2) => nums.remove(Integer.valueOf(2))
+output:
+```
+[1, 3]
+```
+hint: There are two removes: one for a place, one for a thing.
+why: With an `int`, `remove` takes out the item at that place. `Integer.valueOf(2)` is an object, so it looks for the value.
+
+=== hunt hunt-ja-6 | intermediate | The lost point
+"I put a point in the set, and it says it isn't there."
+--- exercise
+starter:
+```java
+import java.util.*;
+
+public class Main {
+    static class Point {
+        final int x, y;
+        Point(int x, int y) { this.x = x; this.y = y; }
+
+        @Override public boolean equals(Object o) {
+            return o instanceof Point p && p.x == x && p.y == y;
+        }
+    }
+
+    public static void main(String[] args) {
+        Set<Point> seen = new HashSet<>();
+        seen.add(new Point(1, 2));
+        System.out.println(seen.contains(new Point(1, 2)));
+    }
+}
+```
+fix: p.y == y;\n        } => p.y == y;\n        }\n\n        @Override public int hashCode() { return Objects.hash(x, y); }
+output:
+```
+true
+```
+hint: Before a HashSet asks equals, it looks at something else.
+why: Two equal objects must have the same `hashCode`, or a HashSet searches in the wrong place. A `record` gets both right by itself.
+
+=== hunt hunt-ja-7 | intermediate | Shouting doesn't work
+"I turn the text into capitals, and it stays small."
+--- exercise
+starter:
+```java
+public class Main {
+    public static void main(String[] args) {
+        String text = "  look out ";
+        text.trim();
+        text.toUpperCase();
+        System.out.println(text + "!");
+    }
+}
+```
+fix: text.trim(); => text = text.trim();
+fix: text.toUpperCase(); => text = text.toUpperCase();
+output:
+```
+LOOK OUT!
+```
+hint: Can a String change?
+why: A String never changes. These methods give you a new one, and it was thrown away.
+
+=== hunt hunt-ja-8 | advanced | Who took the item?
+"When I remove something from my list, the whole program dies."
+--- exercise
+starter:
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<String> cart = new ArrayList<>(List.of("milk", "bad egg", "bread", "jam"));
+        for (String item : cart) {
+            if (item.startsWith("bad")) cart.remove(item);
+        }
+        System.out.println(cart);
+    }
+}
+```
+fix:         for (String item : cart) {\n            if (item.startsWith("bad")) cart.remove(item);\n        } =>         cart.removeIf(item -> item.startsWith("bad"));
+output:
+```
+[milk, bread, jam]
+```
+hint: Look at the name of the exception. What's being changed while it's being used?
+why: A for-each loop doesn't allow changes to its list. `removeIf` does it safely, and so does the iterator's own `remove`.

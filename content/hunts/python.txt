@@ -1,0 +1,171 @@
+=== hunt hunt-py-1 | beginner | One gift short
+"There are five kids at the party, and Emma keeps going home without a present."
+--- exercise
+starter:
+```python
+kids = ["Ali", "Ben", "Cleo", "Dan", "Emma"]
+for i in range(len(kids) - 1):
+    print("A gift for", kids[i])
+```
+fix: range(len(kids) - 1) => range(len(kids))
+output:
+```
+A gift for Ali
+A gift for Ben
+A gift for Cleo
+A gift for Dan
+A gift for Emma
+```
+hint: Which numbers does range(4) give?
+why: `range(n)` already stops before n, so taking 1 off leaves out the last one. Better still: `for kid in kids`, and there's nothing to count.
+
+=== hunt hunt-py-2 | beginner | Free snacks
+"I bought a drink of 2 and a snack of 3. The till says 23."
+--- exercise
+starter:
+```python
+drink = input()
+snack = input()
+total = drink + snack
+print("Total:", total)
+```
+fix: drink + snack => int(drink) + int(snack)
+input:
+```
+2
+3
+```
+output:
+```
+Total: 5
+```
+hint: What type does input() give you?
+why: `input()` always gives text, and `+` glues text together.
+
+=== hunt hunt-py-3 | beginner | Everybody gets in
+"The door should only open for Mia and Leo. It opens for anyone!"
+--- exercise
+starter:
+```python
+def may_enter(name):
+    if name == "Mia" or "Leo":
+        return True
+    return False
+
+print(may_enter("Mia"), may_enter("Leo"), may_enter("Burglar"))
+```
+fix: name == "Mia" or "Leo" => name == "Mia" or name == "Leo"
+output:
+```
+True True False
+```
+hint: Python reads it as (name == "Mia") or ("Leo"). Is "Leo" true?
+why: Text that isn't empty counts as true, so the second half was always true. `name in ("Mia", "Leo")` also works.
+
+=== hunt hunt-py-4 | intermediate | The shared shopping bag
+"Two people went shopping. Now Ben's bag has Ana's apples in it."
+--- exercise
+starter:
+```python
+def buy(item, bag=[]):
+    bag.append(item)
+    return bag
+
+ana = buy("apples")
+ben = buy("bread")
+print(ana)
+print(ben)
+```
+fix: bag=[] => bag=None
+fix:     bag.append => \n    if bag is None:\n        bag = []\n    bag.append
+output:
+```
+['apples']
+['bread']
+```
+hint: How often is the empty list in the first line made?
+why: A default value is made once, when the function is defined. Every call without a bag shared that one list.
+
+=== hunt hunt-py-5 | intermediate | Rotten survivors
+"I throw out all the rotten fruit, but there's always some left in the box."
+--- exercise
+starter:
+```python
+box = ["rotten", "rotten", "apple", "rotten", "pear"]
+for fruit in box:
+    if fruit == "rotten":
+        box.remove(fruit)
+print(box)
+```
+fix: in box: => in box[:]:
+output:
+```
+['apple', 'pear']
+```
+hint: After removing the first one, what's at the place the loop looks at next?
+why: When you remove something, the rest moves up, and the loop jumps over one. Loop over a copy, or make a new list: `[f for f in box if f != "rotten"]`.
+
+=== hunt hunt-py-6 | intermediate | The board that copies itself
+"I put one X on the board and got three."
+--- exercise
+starter:
+```python
+board = [["."] * 3] * 3
+board[0][1] = "X"
+for row in board:
+    print("".join(row))
+```
+fix: [["."] * 3] * 3 => [["."] * 3 for _ in range(3)]
+output:
+```
+.X.
+...
+...
+```
+hint: Are there really three rows, or one row three times?
+why: `* 3` puts the same list in there three times. The `for` form makes a new one each time.
+
+=== hunt hunt-py-7 | intermediate | Nothing to report
+"The function finds the best score, I can see it. But my program says None."
+--- exercise
+starter:
+```python
+def best(scores):
+    top = 0
+    for s in scores:
+        if s > top:
+            top = s
+    if top > 100:
+        return "a new record"
+
+print(best([40, 95, 70]))
+```
+fix:         return "a new record" =>         return "a new record"\n    return top
+output:
+```
+95
+```
+hint: What does the function give back when the last if isn't true?
+why: A function that ends without `return` gives None.
+
+=== hunt hunt-py-8 | advanced | Buttons that all say 3
+"Three buttons, and every one says it's number 3."
+--- exercise
+starter:
+```python
+buttons = []
+for n in range(1, 4):
+    buttons.append(lambda: print("Button", n))
+
+for press in buttons:
+    press()
+```
+fix: lambda: print => lambda n=n: print
+output:
+```
+Button 1
+Button 2
+Button 3
+```
+hint: When does the lambda look at n? And what is n by then?
+why: The lambda remembers the variable, not its value. By the time it runs, the loop is over and n is 3. `n=n` keeps the value of that moment.
