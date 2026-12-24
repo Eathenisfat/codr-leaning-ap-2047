@@ -1,0 +1,1027 @@
+=== unit Generics, lambdas and LINQ | Flexible code
+
+=== lesson cs-generics | intermediate | Generics
+`List<string>` is a list of strings. The part in `< >` is a **type parameter**, and your own classes and methods can have them:
+
+```csharp
+var b = new Box<string>("apple");
+Console.WriteLine(b.Value.Length + " " + Last([1, 2, 3]) + " " + Max("pear", "fig"));
+Console.WriteLine(Sum([1.5, 2.5]) + " " + Sum([1, 2]));
+
+T Last<T>(List<T> list) => list[^1];
+T Max<T>(T a, T b) where T : IComparable<T> => a.CompareTo(b) > 0 ? a : b;
+T Sum<T>(T[] all) where T : INumber<T>
+{
+    T total = T.Zero;
+    foreach (T x in all) total += x;
+    return total;
+}
+
+class Box<T>(T value)
+{
+    public T Value { get; set; } = value;
+}
+```
+
+`where` says what the type must be able to do:
+
+- `where T : IComparable<T>`: has that interface. `where T : Enemy`: is built on that class.
+- `class` a class, `struct` a struct, `new()` can be made with `new T()`, `notnull` never null.
+
+`default(T)`, or just `default`, is the zero of a type: 0, false or null.
+
+--- exercise
+Write a generic method `Swap`, which trades two variables of any type.
+code:
+```csharp
+string a = "left", b = "right";
+Swap(ref a, ref b);
+int x = 1, y = 2;
+Swap(ref x, ref y);
+Console.WriteLine($"{a} {b} {x} {y}");
+
+//< void Swap<T>(ref T a, ref T b)
+void Swap<T>(ref T a, ref T b) => (a, b) = (b, a);
+//>
+```
+output:
+```
+right left 2 1
+```
+hint: (a, b) = (b, a); trades two in one go. With a third variable is fine too.
+
+=== lesson cs-lambdas | intermediate | Lambdas and delegates
+A lambda is a small method without a name, that you can pass on:
+
+```csharp
+Func<int, int> twice = n => n * 2;               // takes an int, gives an int
+Func<int, int, int> add = (a, b) => a + b;       // the last type is the result
+Action<string> show = s =>                       // gives nothing
+{
+    string line = $"[{s}]";
+    Console.WriteLine(line);
+};
+Predicate<int> isBig = n => n > 100;
+show($"{twice(21)} {add(1, 2)} {isBig(5)}");
+
+int calls = 0;
+Action count = () => calls++;                    // may use and change variables outside
+count(); count();
+Console.WriteLine(calls);
+
+List<string> names = ["Mira", "Al", "Zoe"];
+names.Sort((a, b) => a.Length - b.Length);
+names.ForEach(Console.WriteLine);                // an existing method fits too
+```
+
+A **delegate** is the type of a method. `Func`, `Action` and `Predicate` are ready-made ones. Your own:
+
+```csharp
+Rule r = (hp, damage) => hp - damage;
+r += (hp, damage) => hp / 2;                     // now it calls both, and gives the last result
+Console.WriteLine(r(100, 30));
+
+delegate int Rule(int hp, int damage);
+```
+
+--- exercise
+Write `Repeat(times, action)`, which calls `action` with 0, 1, 2 and so on.
+code:
+```csharp
+Repeat(3, i => Console.WriteLine($"round {i}"));
+
+//< void Repeat(int times, Action<int> action)
+void Repeat(int times, Action<int> action)
+{
+    for (int i = 0; i < times; i++) action(i);
+}
+//>
+```
+output:
+```
+round 0
+round 1
+round 2
+```
+hint: Call it like a normal method: action(i);
+
+=== lesson cs-events | intermediate | Events
+With an **event**, an object tells others that something happened, without knowing who's listening:
+
+```csharp
+var button = new Button("Start");
+button.Clicked += (sender, e) => Console.WriteLine($"{((Button)sender!).Name} at {e.X}");
+button.Clicked += OnClick;
+button.Press(5);
+button.Clicked -= OnClick;                       // stop listening
+button.Press(7);
+
+void OnClick(object? sender, ClickArgs e) => Console.WriteLine("second listener");
+
+class ClickArgs(int x) : EventArgs { public int X => x; }
+
+class Button(string name)
+{
+    public string Name => name;
+    public event EventHandler<ClickArgs>? Clicked;
+    public void Press(int x) => Clicked?.Invoke(this, new ClickArgs(x));
+}
+```
+
+- `+=` starts listening, `-=` stops.
+- Only the class itself can set it off, with `Invoke`. The `?.` is for when nobody listens.
+
+It's the same idea as `Touched:Connect` in Roblox.
+
+--- exercise
+Set off `Died` when the health gets to 0.
+code:
+```csharp
+var e = new Enemy();
+e.Died += () => Console.WriteLine("drop 5 coins");
+e.Hit(6);
+e.Hit(6);
+
+class Enemy
+{
+    private int hp = 10;
+    public event Action? Died;
+
+    public void Hit(int damage)
+    {
+        hp -= damage;
+//< if it's dead, tell the listeners
+        if (hp <= 0) Died?.Invoke();
+//>
+    }
+}
+```
+output:
+```
+drop 5 coins
+```
+hint: Died?.Invoke();
+
+=== lesson cs-linq | intermediate | LINQ: questions about lists
+LINQ sends the items of a list through a row of steps:
+
+```csharp
+int[] nums = [5, 2, 8, 1, 9, 4];
+var result = nums
+    .Where(n => n % 2 == 0)
+    .Select(n => n * 10)
+    .OrderBy(n => n)
+    .ToList();
+Console.WriteLine(string.Join(",", result));
+
+Console.WriteLine($"{nums.Sum()} {nums.Average():F2} {nums.Min()} {nums.Max()} {nums.Count(n => n > 4)}");
+Console.WriteLine($"{nums.Any(n => n > 8)} {nums.All(n => n > 0)} {nums.First(n => n > 5)} {nums.FirstOrDefault(n => n > 50)}");
+Console.WriteLine(string.Join(",", nums.Skip(1).Take(3)) + " " + string.Join(",", nums.Distinct().Reverse()));
+Console.WriteLine(string.Join(",", Enumerable.Range(1, 5).Select(n => n * n)));
+```
+
+- `Where` keeps some, `Select` changes each, `OrderBy` and `OrderByDescending` sort. For a second order, add `ThenBy`.
+- `First` crashes when there's nothing, `FirstOrDefault` gives null or 0. `Single` wants exactly one.
+- Nothing happens until someone asks for the result, with `foreach`, `ToList`, `Sum` and so on. The original never changes.
+
+There's also a form that looks like a database question. It does the same:
+
+```csharp
+string[] names = ["zoey", "al", "mira"];
+var longNames = from n in names
+                where n.Length > 3
+                orderby n
+                select n.ToUpper();
+Console.WriteLine(string.Join(" ", longNames));
+```
+
+--- exercise
+Get the names longer than three letters, in capitals, sorted.
+code:
+```csharp
+string[] names = ["zoey", "al", "mira", "bo", "adam"];
+//< var result = names...
+var result = names.Where(n => n.Length > 3).Select(n => n.ToUpper()).Order();
+//>
+Console.WriteLine(string.Join(" ", result));
+```
+output:
+```
+ADAM MIRA ZOEY
+```
+require: Where|where :: Use Where to pick the names.
+hint: Where, Select, then OrderBy(n => n) or Order().
+
+=== lesson cs-linq-groups | advanced | Grouping and joining
+```csharp
+Pet[] pets = [new("Tom", "cat", 3), new("Rex", "dog", 5), new("Kit", "cat", 9)];
+
+foreach (var g in pets.GroupBy(p => p.Kind)) Console.WriteLine($"{g.Key}: {g.Count()}, oldest {g.MaxBy(p => p.Age)!.Name}");
+
+Dictionary<string, int> ages = pets.ToDictionary(p => p.Name, p => p.Age);
+ILookup<bool, string> old = pets.ToLookup(p => p.Age > 4, p => p.Name);
+Console.WriteLine($"{ages["Rex"]} {string.Join("+", old[true])}");
+
+(string Kind, string Food)[] food = [("cat", "fish"), ("dog", "bones")];
+var eats = pets.Join(food, p => p.Kind, f => f.Kind, (p, f) => $"{p.Name}:{f.Food}");
+Console.WriteLine(string.Join(" ", eats));
+
+int[][] rows = [[1, 2], [3]];
+Console.WriteLine(string.Join(",", rows.SelectMany(r => r)) + " " + new[] { 1, 2, 3, 4 }.Aggregate((a, b) => a * b));
+Console.WriteLine(string.Join(" ", "abc".Zip([1, 2, 3], (c, n) => $"{c}{n}")) + " " + Enumerable.Range(1, 5).Chunk(2).Count());
+Console.WriteLine(string.Join(",", new[] { 1, 2, 3 }.Union([3, 4])) + " " + string.Join(",", new[] { 1, 2, 3 }.Intersect([2, 3, 9])) + " " + string.Join(",", new[] { 1, 2 }.Except([2])));
+foreach (var (i, p) in pets.Index()) Console.Write($"{i}{p.Name} ");
+Console.WriteLine(string.Join(",", pets.CountBy(p => p.Kind)));
+
+record Pet(string Name, string Kind, int Age);
+```
+
+--- exercise
+Print how many words start with each letter, sorted by letter, like `a3 b2 c1`.
+code:
+```csharp
+string[] words = ["ant", "bee", "ape", "cat", "bat", "axe"];
+//< var parts = words.GroupBy...
+var parts = words.GroupBy(w => w[0]).OrderBy(g => g.Key).Select(g => $"{g.Key}{g.Count()}");
+//>
+Console.WriteLine(string.Join(" ", parts));
+```
+output:
+```
+a3 b2 c1
+```
+hint: GroupBy the first letter. Each group has a Key and can be counted.
+
+=== lesson cs-yield | advanced | yield: making a sequence
+A method with `yield return` gives its values one at a time, only when asked. In between, it waits where it was:
+
+```csharp
+foreach (int n in Fibonacci().TakeWhile(n => n < 50)) Console.Write($"{n} ");
+Console.WriteLine();
+foreach (string s in new Team()) Console.Write(s + " ");
+Console.WriteLine();
+
+IEnumerable<int> Fibonacci()
+{
+    int a = 0, b = 1;
+    while (true)
+    {
+        yield return a;
+        (a, b) = (b, a + b);
+    }
+}
+
+class Team : IEnumerable<string>
+{
+    public IEnumerator<string> GetEnumerator()
+    {
+        yield return "Mia";
+        yield return "Leo";
+    }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+```
+
+`yield break` ends it. Unity's coroutines are the same trick: `yield return new WaitForSeconds(2)` pauses the method for two seconds.
+
+--- exercise
+Write `Countdown(from)`, which gives from, from - 1, and so on down to 1.
+code:
+```csharp
+Console.WriteLine(string.Join(" ", Countdown(4)));
+
+//< IEnumerable<int> Countdown(int from)
+IEnumerable<int> Countdown(int from)
+{
+    for (int i = from; i > 0; i--) yield return i;
+}
+//>
+```
+output:
+```
+4 3 2 1
+```
+require: yield return :: Use yield return.
+hint: A normal for loop, with yield return i; in it.
+
+=== unit When things go wrong | Exceptions and cleaning up
+
+=== lesson cs-exceptions | intermediate | try, catch and finally
+```csharp
+try
+{
+    Console.WriteLine(int.Parse("12") / 4);
+    Console.WriteLine(int.Parse("abc"));
+    Console.WriteLine("never here");
+}
+catch (FormatException)
+{
+    Console.WriteLine("not a number");
+}
+catch (Exception e) when (e.Message.Length > 0)        // with a condition
+{
+    Console.WriteLine($"{e.GetType().Name}: {e.Message}");
+}
+finally
+{
+    Console.WriteLine("always");
+}
+```
+
+Throw one yourself, or make your own kind:
+
+```csharp
+try { Buy(10, 30); }
+catch (NotEnoughGoldException e) { Console.WriteLine($"{e.Message} ({e.Missing})"); }
+
+void Buy(int gold, int price)
+{
+    ArgumentOutOfRangeException.ThrowIfNegative(price);
+    if (gold < price) throw new NotEnoughGoldException(price - gold);
+}
+
+class NotEnoughGoldException(int missing) : Exception($"you need {missing} more gold")
+{
+    public int Missing => missing;
+}
+```
+
+If nobody catches it, the program ends, and shows where it happened:
+
+```csharp error
+throw new InvalidOperationException("nobody home");
+```
+
+`throw;` alone in a catch passes the same one on. Put the special kinds above the general ones. For wrong input, `TryParse` is better than catching.
+
+--- exercise
+Write `SafeDivide`, which returns 0 when b is 0, by catching the `DivideByZeroException`.
+code:
+```csharp
+Console.WriteLine($"{SafeDivide(10, 2)} {SafeDivide(1, 0)}");
+
+int SafeDivide(int a, int b)
+{
+//< try and catch
+    try
+    {
+        return a / b;
+    }
+    catch (DivideByZeroException)
+    {
+        return 0;
+    }
+//>
+}
+```
+output:
+```
+5 0
+```
+require: catch :: Use try and catch.
+hint: return works inside try and inside catch.
+
+=== lesson cs-using | intermediate | using, and IDisposable
+Files, connections and such must be closed. They implement `IDisposable`, and `using` closes them whatever happens:
+
+```csharp
+using (var d = new Door())
+{
+    Console.WriteLine("walking through");
+}
+Walk();
+
+void Walk()
+{
+    using var d = new Door();              // until the end of the method
+    Console.WriteLine("again");
+}
+
+class Door : IDisposable
+{
+    public Door() => Console.WriteLine("open");
+    public void Dispose() => Console.WriteLine("closed");
+}
+```
+
+Memory you don't have to clean up. .NET has a **garbage collector**, which finds objects nobody can reach any more. `Dispose` is for everything else.
+
+--- quiz
+? When does `using var f = File.OpenText(...)` close the file?
+* At the end of the block it's in, also after an error
+- When the program ends
+- When you call Close
+! That's the whole point of using.
+
+=== unit The library | Files, time, data and more
+
+=== lesson cs-files | intermediate | Files and folders
+```csharp
+string dir = Path.Combine(Path.GetTempPath(), "game");
+Directory.CreateDirectory(dir);
+string file = Path.Combine(dir, "scores.txt");
+
+File.WriteAllLines(file, ["Mia 30", "Leo 50"]);
+File.AppendAllText(file, "Ada 40\n");
+int total = 0;
+foreach (string line in File.ReadLines(file)) total += int.Parse(line.Split(' ')[1]);
+Console.WriteLine($"{total} {File.Exists(file)} {new FileInfo(file).Length} {Path.GetFileName(file)} {Path.GetExtension(file)}");
+
+using (var w = new StreamWriter(file)) w.WriteLine("line by line");
+using (var r = new StreamReader(file)) Console.WriteLine(r.ReadLine());
+
+File.Copy(file, Path.Combine(dir, "copy.txt"), overwrite: true);
+Console.WriteLine(string.Join(" ", Directory.GetFiles(dir).Select(Path.GetFileName).Order()));
+Directory.Delete(dir, recursive: true);
+Console.WriteLine(Directory.Exists(dir));
+```
+
+- `File.ReadAllText` takes everything at once, `ReadLines` goes line by line, also through huge files.
+- Bytes: `File.ReadAllBytes`, `FileStream`, `BinaryReader` and `BinaryWriter`.
+- Always join with `Path.Combine`, because not every system uses the same slash.
+
+> On a phone, an app may only write in its own folders. `Path.GetTempPath()` works in Codr.
+
+--- exercise
+Write the numbers 1 to 5 to `file`, one per line. The rest adds them up.
+code:
+```csharp
+string file = Path.GetTempFileName();
+//< write the file
+File.WriteAllLines(file, Enumerable.Range(1, 5).Select(n => n.ToString()));
+//>
+Console.WriteLine(File.ReadLines(file).Sum(int.Parse));
+File.Delete(file);
+```
+output:
+```
+15
+```
+hint: File.WriteAllLines wants texts. A StreamWriter in a using, with a loop, is just as good.
+
+=== lesson cs-json | intermediate | JSON
+JSON is the text form in which programs send each other data. Turning objects into it and back takes one line each:
+
+```csharp
+var p = new Player("Mia", 30, ["sword", "map"]);
+string json = JsonSerializer.Serialize(p);
+Console.WriteLine(json);
+Player back = JsonSerializer.Deserialize<Player>(json)!;
+Console.WriteLine($"{back.Name} {back.Items.Count}");
+
+var options = new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+Console.WriteLine(JsonSerializer.Serialize(new { Level = 3, Done = true }, options));
+
+JsonNode n = JsonNode.Parse("""{ "user": { "name": "Kim", "tags": ["a", "b"] } }""")!;
+Console.WriteLine($"{n["user"]!["name"]} {n["user"]!["tags"]![1]}");
+
+record Player(string Name, int Score, List<string> Items);
+```
+
+It saves public properties. `[JsonIgnore]` leaves one out, `[JsonPropertyName("x")]` gives it another name.
+
+For XML there's `XDocument`.
+
+--- exercise
+Read the JSON into a `Config` and print the volume.
+code:
+```csharp
+using System.Text.Json;
+
+string json = """{ "Volume": 7, "Music": true }""";
+//< Config c = ...
+Config c = JsonSerializer.Deserialize<Config>(json)!;
+//>
+Console.WriteLine($"{c.Volume} {c.Music}");
+
+record Config(int Volume, bool Music);
+```
+output:
+```
+7 True
+```
+hint: JsonSerializer.Deserialize<Config>(json)!
+
+=== lesson cs-math-lib | beginner | Math and random numbers
+```csharp
+Console.WriteLine($"{Math.Sqrt(81)} {Math.Pow(2, 10)} {Math.Abs(-5)} {Math.Cbrt(27)} {Math.Sign(-3)}");
+Console.WriteLine($"{Math.Floor(2.7)} {Math.Ceiling(2.1)} {Math.Round(2.567, 1)} {Math.Truncate(-2.7)}");
+Console.WriteLine($"{Math.Max(3, 9)} {Math.Min(3, 9)} {Math.Clamp(15, 0, 10)}");
+Console.WriteLine($"{Math.Sin(Math.PI / 2)} {Math.Log10(1000)} {Math.Atan2(1, 1) * 180 / Math.PI}");
+Console.WriteLine($"{Math.Round(2.5)} {Math.Round(3.5)} {Math.Round(2.5, MidpointRounding.AwayFromZero)}");
+Console.WriteLine($"{BigInteger.Pow(2, 100)} {6 & 3} {6 | 3} {6 ^ 3} {~5} {1 << 4} {BitOperations.PopCount(7)}");
+```
+
+`Math.Round` rounds a half to the nearest **even** number, unless you say otherwise. `^` isn't power, that's `Math.Pow`. `MathF` does the same with floats.
+
+Random numbers:
+
+```csharp
+int die = Random.Shared.Next(1, 7);               // 1 up to 6: the 7 is left out
+double part = Random.Shared.NextDouble();         // 0 up to 1
+Console.WriteLine($"{die is >= 1 and <= 6} {part < 1}");
+
+var r = new Random(42);                           // a fixed seed: the same every time
+int[] cards = [1, 2, 3, 4, 5];
+r.Shuffle(cards);
+Console.WriteLine($"{cards.Sum()} {r.GetItems(cards, 2).Length}");
+```
+
+For passwords and keys use `RandomNumberGenerator`.
+
+--- exercise
+Roll a die 1000 times with `r` and count the sixes.
+code:
+```csharp
+var r = new Random(7);
+int sixes = 0;
+//< a loop of 1000 rolls
+for (int i = 0; i < 1000; i++)
+{
+    if (r.Next(1, 7) == 6) sixes++;
+}
+//>
+Console.WriteLine(sixes is > 120 and < 215 ? "fair die" : "something's off");
+```
+output:
+```
+fair die
+```
+hint: r.Next(1, 7) gives 1 to 6.
+
+=== lesson cs-time | intermediate | Dates and times
+```csharp
+var d = new DateTime(2026, 2, 28, 18, 30, 0);
+Console.WriteLine($"{d.AddDays(2):yyyy-MM-dd} {d.DayOfWeek} {d:HH:mm} {d:d MMMM yyyy} {DateTime.IsLeapYear(2028)}");
+TimeSpan left = new DateTime(2026, 12, 25) - d;
+Console.WriteLine($"{left.Days} days, {left.TotalHours} hours");
+
+TimeSpan film = TimeSpan.FromMinutes(105);
+Console.WriteLine($"{film} {film.Hours}h{film.Minutes} {film > TimeSpan.FromHours(1)}");
+Console.WriteLine(DateTime.Parse("2026-01-05") < d);
+
+DateOnly birthday = new(2010, 5, 20);                 // just a date, just a time
+TimeOnly bed = new(22, 0);
+Console.WriteLine($"{birthday.AddYears(18):yyyy} {bed.AddHours(3):HH:mm}");
+
+var clock = Stopwatch.StartNew();                     // for measuring
+Thread.Sleep(20);
+Console.WriteLine(clock.ElapsedMilliseconds >= 19);
+```
+
+`DateTime.Now` is the time here, `DateTime.UtcNow` the one all computers agree on. `DateTimeOffset` also remembers the time zone, so it's the best to store. `TimeZoneInfo` converts.
+
+--- exercise
+Which day of the week is it 100 days after 1 January 2026?
+code:
+```csharp
+var start = new DateTime(2026, 1, 1);
+//< DayOfWeek day = ...
+DayOfWeek day = start.AddDays(100).DayOfWeek;
+//>
+Console.WriteLine(day);
+```
+output:
+```
+Saturday
+```
+hint: AddDays, then DayOfWeek.
+
+=== lesson cs-regex | intermediate | Patterns with regex
+A **regular expression** describes what text looks like:
+
+```csharp
+Console.WriteLine(Regex.IsMatch("2026-01-15", @"^\d{4}-\d\d-\d\d$"));
+
+foreach (Match m in Regex.Matches("ana@mail.com, ben@work.com", @"(?<who>\w+)@(\w+)\.com"))
+    Console.WriteLine($"{m.Groups["who"].Value} at {m.Groups[1].Value} from {m.Index}");
+
+Console.WriteLine(Regex.Replace("a1b22c", @"\d+", "#") + " " + Regex.Split("x, y;z", @"[,;]\s*").Length);
+Console.WriteLine(Regex.Replace("Kim Lee", @"(\w+) (\w+)", "$2, $1"));
+Console.WriteLine(Regex.Replace("3 cats", @"\d+", m => (int.Parse(m.Value) * 2).ToString()));
+```
+
+- `\d` a digit, `\w` a letter, digit or _, `\s` a space, `.` anything, `[abc]` one of these, `[^abc]` none of these.
+- `*` any number, `+` at least one, `?` maybe, `{2,4}` two to four.
+- `^` start, `$` end, `( )` a group, `a|b` one or the other.
+
+Write them with `@`, so backslashes stay as they are. Groups with a name are counted after those without.
+
+--- exercise
+Check whether `code` is two capital letters, a dash and three digits.
+code:
+```csharp
+using System.Text.RegularExpressions;
+
+string code = "KX-042";
+//< bool ok = ...
+bool ok = Regex.IsMatch(code, @"^[A-Z]{2}-\d{3}$");
+//>
+Console.WriteLine(ok);
+```
+output:
+```
+True
+```
+require: Regex :: Use Regex.IsMatch.
+hint: [A-Z]{2} is two capital letters. Don't forget ^ and $, or it also finds it in the middle of something longer.
+
+=== lesson cs-text-bytes | advanced | Bytes, text and secrets
+Text becomes bytes through an **encoding**, nearly always UTF-8:
+
+```csharp
+byte[] bytes = Encoding.UTF8.GetBytes("é!");
+Console.WriteLine($"{bytes.Length} {Convert.ToHexString(bytes)} {Encoding.UTF8.GetString(bytes)}");
+Console.WriteLine(Convert.ToBase64String("hello"u8) + " " + Encoding.UTF8.GetString(Convert.FromBase64String("aGk=")));
+Console.WriteLine($"{Convert.ToString(10, 2)} {Convert.ToInt32("ff", 16)} {Guid.NewGuid().ToString().Length}");
+
+Console.WriteLine(Convert.ToHexString(SHA256.HashData("password"u8))[..16]);      // a fingerprint
+Console.WriteLine(RandomNumberGenerator.GetBytes(16).Length);
+
+using var memory = new MemoryStream();
+using (var zip = new GZipStream(memory, CompressionMode.Compress, leaveOpen: true)) zip.Write(new byte[10_000]);
+Console.WriteLine(memory.Length < 200);
+```
+
+A hash can't be turned back. Never store passwords as they are, and not with a plain hash either: use `Rfc2898DeriveBytes.Pbkdf2`, which is slow on purpose.
+
+--- quiz
+? Why can `"é".Length` be 1 while it takes 2 bytes?
+* Length counts characters, and UTF-8 needs 2 bytes for é
+- It's a bug
+- é is two letters
+! Only plain English letters fit in one byte.
+
+=== unit Doing two things at once | async, tasks and threads
+
+=== lesson cs-async | advanced | async and await
+Some work means waiting: for the internet, a file, a timer. With `await` a method pauses there, and the rest of the program goes on:
+
+```csharp
+Console.WriteLine("start");
+Task<int> job = CountSlowly();           // it begins, and we go on
+Console.WriteLine("meanwhile");
+int result = await job;                  // now wait for it
+Console.WriteLine(result);
+
+int[] all = await Task.WhenAll(Square(2), Square(3), Square(4));     // three at once
+Console.WriteLine(all.Sum());
+
+async Task<int> CountSlowly()
+{
+    await Task.Delay(50);
+    return 42;
+}
+
+async Task<int> Square(int n)
+{
+    await Task.Delay(20);
+    return n * n;
+}
+```
+
+- `Task<int>` is a promise of an int. `Task` alone gives nothing back.
+- `await` only works in an `async` method, and in the loose code at the top.
+- Errors come out at the `await`, so `try` and `catch` work as usual.
+- Never use `async void`, except for events. Don't use `.Result` or `.Wait()` either, they can block everything.
+
+Getting something from the internet looks like this:
+
+```csharp part
+using var client = new HttpClient();
+string page = await client.GetStringAsync("https://example.com");
+```
+
+--- exercise
+Start both downloads at the same time, and print the sum of their sizes.
+code:
+```csharp
+//< start both, then wait for both
+int[] sizes = await Task.WhenAll(Download("a", 30), Download("b", 12));
+//>
+Console.WriteLine(sizes[0] + sizes[1]);
+
+async Task<int> Download(string name, int size)
+{
+    await Task.Delay(30);
+    return size;
+}
+```
+output:
+```
+42
+```
+require: WhenAll :: Use Task.WhenAll.
+hint: int[] sizes = await Task.WhenAll(..., ...);
+why: One after the other would take twice as long. Together they wait at the same time.
+
+=== lesson cs-async-more | advanced | Cancelling, timeouts and streams
+```csharp
+using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+try
+{
+    await Task.Delay(10_000, cts.Token);
+}
+catch (OperationCanceledException)
+{
+    Console.WriteLine("took too long");
+}
+
+await foreach (int n in Ticks(3)) Console.Write($"tick{n} ");         // values that come over time
+Console.WriteLine();
+
+Task first = await Task.WhenAny(Task.Delay(10), Task.Delay(500));
+Console.WriteLine(first.IsCompletedSuccessfully);
+
+var channel = Channel.CreateUnbounded<string>();                      // from one task to another
+_ = Task.Run(async () =>
+{
+    await channel.Writer.WriteAsync("hello");
+    channel.Writer.Complete();
+});
+await foreach (string s in channel.Reader.ReadAllAsync()) Console.WriteLine(s);
+
+async IAsyncEnumerable<int> Ticks(int count)
+{
+    for (int i = 1; i <= count; i++)
+    {
+        await Task.Delay(10);
+        yield return i;
+    }
+}
+```
+
+Methods that take long usually accept a `CancellationToken`. Pass yours on to everything you call.
+
+--- quiz
+? What does cancelling a token do?
+* It asks the work to stop, which then throws an OperationCanceledException
+- It kills the thread
+- It ends the program
+! The work has to look at the token. Library methods do.
+
+=== lesson cs-threads | advanced | Threads and locks
+`await` is for waiting. For heavy **calculating**, put the work on other cores:
+
+```csharp
+long sum = await Task.Run(() => Enumerable.Range(1, 1000).Sum(n => (long)n));
+Console.WriteLine(sum);
+
+int[] squares = new int[5];
+Parallel.For(0, 5, i => squares[i] = i * i);
+Console.WriteLine(string.Join(",", squares));
+Console.WriteLine(Enumerable.Range(1, 100).AsParallel().Where(n => n % 7 == 0).Count());
+
+var t = new Thread(() => Console.WriteLine("on my own thread"));
+t.Start();
+t.Join();
+```
+
+If two threads change the same thing at the same time, updates get lost. A `lock` lets one in at a time:
+
+```csharp
+int total = 0, hits = 0;
+Lock gate = new();
+Parallel.For(0, 1000, i =>
+{
+    lock (gate) { total += i; }
+    Interlocked.Increment(ref hits);            // for a single number this is enough
+});
+Console.WriteLine($"{total} {hits}");
+
+var seen = new ConcurrentDictionary<int, int>();
+Parallel.For(0, 100, i => seen.AddOrUpdate(i % 3, 1, (_, old) => old + 1));
+Console.WriteLine(seen[0]);
+
+var two = new SemaphoreSlim(2);                 // at most two at once, and it can be awaited
+await two.WaitAsync();
+two.Release();
+Console.WriteLine(two.CurrentCount);
+```
+
+Inside a `lock` you can't `await`. Two locks taken in different orders can freeze both threads: a **deadlock**.
+
+--- exercise
+Make `count` safe.
+starter:
+```csharp
+int count = 0;
+Parallel.For(0, 100_000, i => count++);
+Console.WriteLine(count);
+```
+solution:
+```csharp
+int count = 0;
+Parallel.For(0, 100_000, i => Interlocked.Increment(ref count));
+Console.WriteLine(count);
+```
+output:
+```
+100000
+```
+require: Interlocked|lock :: Use Interlocked.Increment or a lock.
+hint: Interlocked.Increment(ref count) instead of count++
+
+=== unit Deeper | Attributes, speed and Unity
+
+=== lesson cs-attributes | advanced | Attributes and reflection
+An **attribute** is a label on code, in square brackets. With **reflection**, a program looks at itself while running and finds them:
+
+```csharp
+var tests = new MyTests();
+foreach (MethodInfo m in typeof(MyTests).GetMethods())
+{
+    if (m.GetCustomAttribute<TestAttribute>() is { } t)
+    {
+        Console.Write(t.Name + ": ");
+        m.Invoke(tests, null);
+    }
+}
+foreach (var p in typeof(Item).GetProperties()) Console.Write($"{p.Name}={p.GetValue(new Item("apple", 2))} ");
+Console.WriteLine();
+
+[AttributeUsage(AttributeTargets.Method)]
+class TestAttribute(string name) : Attribute { public string Name => name; }
+
+class MyTests
+{
+    [Test("adding")] public void Add() => Console.WriteLine(1 + 1);
+    public void Helper() { }
+}
+
+record Item(string Name, int Price);
+```
+
+That's how test tools, JSON and Unity's `[SerializeField]` work. Useful ones:
+
+- `[Obsolete("use X")]` warns whoever uses it.
+- `[CallerMemberName]` fills in the name of the calling method.
+- `[Conditional("DEBUG")]` leaves calls out of the finished program.
+
+`dynamic` turns off type checking for a variable, and everything is looked up while running. `nameof(x)` gives the name of something as text, and stays right when you rename it.
+
+```csharp
+string userName = "Kim";
+Console.WriteLine($"{nameof(userName)} = {userName}");
+```
+
+--- quiz
+? How does a test tool know which methods are tests?
+* It looks for the attribute by reflection
+- Their names start with Test
+- The compiler makes a list
+! It goes through the methods and calls those with the label.
+
+=== lesson cs-span | advanced | Span, ref and unsafe
+Cutting a piece from an array or string makes a copy. A `Span` is a window on the original, without copying:
+
+```csharp
+int[] nums = [1, 2, 3, 4, 5];
+Span<int> middle = nums.AsSpan(1, 3);
+middle[0] = 99;
+Console.WriteLine($"{nums[1]} {middle.Length}");
+
+ReadOnlySpan<char> date = "2026-01-15";
+Console.WriteLine(int.Parse(date[..4]) + int.Parse(date[5..7]));
+
+Span<byte> small = stackalloc byte[16];            // no garbage at all
+small.Fill(1);
+Console.WriteLine(small.ToArray().Sum(b => b));
+
+ref int biggest = ref Find(nums);                  // a second name for a place in the array
+biggest = 0;
+Console.WriteLine(nums[1]);
+
+ref int Find(int[] a)
+{
+    int at = 0;
+    for (int i = 1; i < a.Length; i++) if (a[i] > a[at]) at = i;
+    return ref a[at];
+}
+```
+
+This matters in games: less garbage means fewer little pauses. A span can't be kept in a class or across an `await`. `Memory<T>` can.
+
+With `unsafe`, C# even has pointers like C++. You need them for talking to other systems, together with `[DllImport]` or `[LibraryImport]`:
+
+```csharp
+unsafe
+{
+    int x = 5;
+    int* p = &x;
+    *p = 7;
+    Console.WriteLine(x);
+}
+```
+
+--- quiz
+? You change an item of a span made with `AsSpan`. What happens to the array?
+* It changes too, it's the same memory
+- Nothing
+- It crashes
+! A span is only a window.
+
+=== lesson cs-debugging | intermediate | Finding mistakes
+Habits that save hours:
+
+- Read the error from the top: what went wrong, then the first line that's in your own code.
+- Print values on the way, or use a **debugger**, which stops at a line and shows all variables.
+- Take warnings about `null` seriously. They're right most of the time.
+- Write small **tests**. In real projects that's done with xUnit or NUnit:
+
+```csharp part
+[Fact]
+public void AddsUp()
+{
+    Assert.Equal(5, Calculator.Add(2, 3));
+}
+```
+
+`Debug.Assert(x > 0)` checks something that must be true, and disappears from the finished program.
+
+Parts of a program can be switched with `#if`:
+
+```csharp
+#define CHEATS
+
+#if CHEATS
+Console.WriteLine("cheats on");
+#else
+Console.WriteLine("fair play");
+#endif
+#region Just a label for folding code
+Console.WriteLine("done");
+#endregion
+```
+
+Mistakes everybody makes once: whole-number division, `=` instead of `==`, `<= Length`, changing a list in its own `foreach`, forgetting `await`, and changing a copy of a struct.
+
+--- quiz
+? You call an async method but forget the `await`. What happens?
+* The program goes on without waiting, and errors get lost
+- It doesn't compile
+- Nothing runs
+! The compiler warns about it. It's CS4014.
+
+=== lesson cs-unity | intermediate | C# in Unity
+In Unity, scripts are classes built on `MonoBehaviour`, and you attach them to objects in the game:
+
+```csharp part
+using UnityEngine;
+
+public class Player : MonoBehaviour
+{
+    [SerializeField] private float speed = 5f;     // you can change it in the Inspector
+    public GameObject coinEffect;
+    private Rigidbody body;
+
+    void Awake() => body = GetComponent<Rigidbody>();
+
+    void Start() => Debug.Log("ready");
+
+    void Update()                                  // every frame
+    {
+        float x = Input.GetAxis("Horizontal");
+        transform.Translate(x * speed * Time.deltaTime, 0, 0);
+    }
+
+    void FixedUpdate()                             // every physics step
+    {
+        if (Input.GetKey(KeyCode.Space)) body.AddForce(Vector3.up * 10);
+    }
+
+    void OnTriggerEnter(Collider other)
+    {
+        if (!other.CompareTag("Coin")) return;
+        Instantiate(coinEffect, other.transform.position, Quaternion.identity);
+        Destroy(other.gameObject);
+    }
+}
+```
+
+- `Awake` and `Start` run once, `Update` every frame. Multiply movement by `Time.deltaTime`, so it's the same on fast and slow computers.
+- `GetComponent` gets another part of the same object.
+- `OnTriggerEnter` and `OnCollisionEnter` are Unity's `Touched`.
+
+A **coroutine** can wait in the middle:
+
+```csharp part
+IEnumerator Blink()
+{
+    for (int i = 0; i < 5; i++)
+    {
+        GetComponent<Renderer>().enabled = i % 2 == 0;
+        yield return new WaitForSeconds(0.2f);
+    }
+}
+// started with: StartCoroutine(Blink());
+```
+
+> Unity isn't in Codr, so these two are for reading. Everything else in this course works in Unity too, except for the newest parts of C#: Unity is a few versions behind.
+
+--- quiz
+? Why multiply by `Time.deltaTime` in Update?
+* So the speed doesn't depend on the frame rate
+- To slow everything down
+- It's required to compile
+! deltaTime is the time in seconds since the last frame.

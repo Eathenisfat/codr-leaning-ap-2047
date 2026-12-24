@@ -50,7 +50,7 @@ class ScreenshotTest {
     @Test fun coursePython() = shot("course_python", Screen.Course("python"))
     @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun lesson() = shot("lesson", Screen.Lesson("luau", "lu-properties"))
     @Test @Config(qualifiers = "w400dp-h2400dp-night-xhdpi") fun lessonDark() = shot("lesson_dark", Screen.Lesson("python", "py-lists"))
-    @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun quizLesson() = shot("lesson_java", Screen.Lesson("java", "java-control"))
+    @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun quizLesson() = shot("lesson_java", Screen.Lesson("java", "java-files"))
     @Test fun api() = shot("api", Screen.RobloxApi)
     @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun apiPage() = shot("api_part", Screen.ApiPage("class", "Humanoid", "MoveTo"))
     @Test @Config(qualifiers = "w400dp-h1600dp-night-xhdpi") fun apiExample() = shot("api_example", Screen.ApiPage("class", "ParticleEmitter"))

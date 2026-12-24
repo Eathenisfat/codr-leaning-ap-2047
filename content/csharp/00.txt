@@ -1,0 +1,65 @@
+@language csharp
+@name C#
+@order 7
+@runnable yes
+@blurb Microsoft's language, used for Unity games and Windows apps.
+
+=== placement
+? [beginner] Which line prints a line of text in C#?
+* Console.WriteLine("Hi");
+- print("Hi");
+- cout << "Hi";
+- System.out.println("Hi");
+! Console.WriteLine writes a line.
+
+? [beginner] How do you put a variable inside a string in C#?
+* $"Score: {score}"
+- "Score: ${score}"
+- f"Score: {score}"
+- "Score: " + {score}
+! The $ prefix makes an interpolated string.
+
+? [beginner] What type is `var x = "hi";`?
+* string
+- var
+- object
+- char
+! var picks the type from the value.
+
+? [intermediate] What is a property in C#?
+* A field-like member with get/set accessors
+- A private method
+- A namespace
+! public int Health { get; set; }
+
+? [intermediate] Which collection grows as you add items?
+- int[]
+* List<int>
+- const int
+! List<T> is resizable.
+
+? [intermediate] In Unity, which method runs once per frame?
+- Start
+* Update
+- Awake
+- Frame
+! Update is called every frame.
+
+? [advanced] What does LINQ's `.Where(x => x > 5)` do?
+* Keeps items greater than 5
+- Finds the index of 5
+- Sorts the items
+! Where filters.
+
+? [advanced] What does `async Task` let a method do?
+* Use await to wait without blocking the thread
+- Run on the GPU
+- Never return
+! async methods can await other tasks.
+
+? [advanced] What's the difference between a struct and a class in C#?
+* Structs are value types (copied), classes are reference types
+- Structs can't have methods
+- There's no difference
+! Assigning a struct copies it.
+

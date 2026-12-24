@@ -1,0 +1,904 @@
+=== unit First steps | Printing, comments and what a program looks like
+
+=== lesson cs-hello | beginner | Your first program
+C# (say "see sharp") is Microsoft's language for apps, websites and games. Unity, which many games are made with, uses it.
+
+```csharp
+Console.WriteLine("Hello, C#!");
+Console.WriteLine("Second line");
+```
+
+- `Console.WriteLine` prints a line. Text goes in double quotes.
+- Every instruction ends with a semicolon.
+- They run from top to bottom.
+
+In older code you'll see a frame around it, which does the same:
+
+```csharp
+using System;
+
+class Program
+{
+    static void Main(string[] args)
+    {
+        Console.WriteLine("Hello, C#!");
+    }
+}
+```
+
+> The Try it button really compiles your code, with Microsoft's own compiler, and runs it with .NET on your phone. The first run takes longest.
+
+--- exercise
+Print exactly `Ready, player one`
+code:
+```csharp
+//< print the message here
+Console.WriteLine("Ready, player one");
+//>
+```
+output:
+```
+Ready, player one
+```
+hint: Console.WriteLine("..."); with a capital C, W and L.
+why: C# cares about capitals: `console.writeline` doesn't exist.
+
+=== lesson cs-print | beginner | Text with values in it
+Put a `$` in front of the quotes, and `{ }` in the text becomes a value:
+
+```csharp
+int lives = 3;
+Console.WriteLine($"Lives: {lives}");
+Console.WriteLine($"{lives} + 2 = {lives + 2}");
+Console.WriteLine("Glued: " + lives + " lives");
+Console.Write("no new line ");
+Console.WriteLine("here it ends");
+Console.WriteLine("Two\nlines, a tab\tand a \"quote\"");
+```
+
+The `$` form is called an **interpolated string**, and it's what you'll use most. In text, `\n` is a new line, `\t` a tab, `\"` a quote and `\\` one backslash.
+
+--- exercise
+Print `Level 4, 90 coins`, using both variables in one interpolated string.
+code:
+```csharp
+int level = 4;
+int coins = 90;
+//< one WriteLine
+Console.WriteLine($"Level {level}, {coins} coins");
+//>
+```
+output:
+```
+Level 4, 90 coins
+```
+require: \$"[^"]*\{level\} :: Use $"..." with {level} inside.
+hint: Don't forget the $ before the first quote.
+
+--- quiz
+? What does `Console.WriteLine("{coins}")` print, without the $?
+* {coins}
+- The number of coins
+- An error
+! Without the $ it's just text.
+
+=== lesson cs-comments | beginner | Comments and error messages
+The compiler skips comments. They're notes for people:
+
+```csharp
+// to the end of the line
+Console.WriteLine(1);   // also after code
+/* from here
+   to here */
+Console.WriteLine(2);
+```
+
+`///` above a method makes documentation that the editor shows.
+
+If the compiler can't understand something, nothing runs, and it tells you where:
+
+```csharp error
+Console.WriteLine("Hi")
+int x = "text";
+```
+
+Fix the **first** error, then try again. Every error has a number, like CS1002, that you can look up. A **warning** lets the program run, but it's usually right.
+
+--- exercise
+This has two mistakes. Find them with the help of the messages.
+starter:
+```csharp
+Console.WriteLine("Fixed")
+Console.WritLine("it");
+```
+solution:
+```csharp
+Console.WriteLine("Fixed");
+Console.WriteLine("it");
+```
+output:
+```
+Fixed
+it
+```
+hint: One line misses its semicolon, the other a letter.
+
+=== unit Values and variables | Numbers, text, true and false
+
+=== lesson cs-variables | beginner | Variables
+A variable is a named box for a value. You say what kind of value goes in, its **type**:
+
+```csharp
+int coins = 10;
+Console.WriteLine(coins);
+
+coins = 25;             // a new value, no type this time
+coins = coins + 5;
+Console.WriteLine(coins);
+
+var speed = 12.5;       // var works out the type: double
+Console.WriteLine(speed);
+```
+
+The type never changes afterwards, also not with `var`. You can't read a variable that has no value yet:
+
+```csharp error
+int lives;
+Console.WriteLine(lives);
+```
+
+--- exercise
+Make an `int` called `lives` that's 3. Take one away and print it.
+code:
+```csharp
+//< make lives, then change it
+int lives = 3;
+lives = lives - 1;
+//>
+Console.WriteLine(lives);
+```
+output:
+```
+2
+```
+require: lives\s*(=|-=|--) :: Change the variable lives.
+hint: lives = lives - 1; works out the right side first, then stores it.
+why: `=` doesn't mean "is equal to". It means "put this in that box".
+
+=== lesson cs-types | beginner | The basic types
+```csharp
+int level = 7;              // whole number, up to about 2 billion
+long stars = 200_000_000_000;
+double speed = 12.5;        // number with a decimal point
+decimal price = 19.99m;     // exact decimals, for money
+float x = 1.5f;             // smaller double, used a lot in Unity
+bool alive = true;
+char grade = 'A';           // one character, single quotes
+string name = "Kim";        // text, double quotes
+
+Console.WriteLine($"{name} {level} {speed} {price} {alive} {grade} {x + stars}");
+Console.WriteLine(0.1 + 0.2);
+Console.WriteLine(0.1m + 0.2m);
+```
+
+A `double` isn't exact, a `decimal` is. The endings `m` and `f` say which one you mean.
+
+There are also `byte`, `short`, `uint`, `ulong` and more, and `Int128` and `BigInteger` for huge numbers. `int.MaxValue` is the biggest int.
+
+--- exercise
+Make the three variables that the last line prints: `height` 1.75, `team` B (one character) and `nick` Zed.
+code:
+```csharp
+//< three variables
+double height = 1.75;
+char team = 'B';
+string nick = "Zed";
+//>
+Console.WriteLine($"{nick} {team} {height}");
+```
+output:
+```
+Zed B 1.75
+```
+hint: Single quotes for one character, double quotes for text.
+
+--- quiz
+? Which type is right for money?
+* decimal
+- double
+- float
+! The others can't store 0.10 exactly, and the cents start to be off.
+
+=== lesson cs-math | beginner | Doing sums
+`+` `-` `*` `/` do what you'd expect, and `*` and `/` go first. The surprise is division:
+
+```csharp
+Console.WriteLine(7 / 2);        // 3: two ints give an int
+Console.WriteLine(7.0 / 2);      // 3.5
+Console.WriteLine(7 % 2);        // 1: what's left over
+Console.WriteLine((2 + 3) * 4);
+
+int score = 10;
+score += 5;       // also -=  *=  /=  %=
+score++;          // one more
+score--;          // one less
+Console.WriteLine(score);
+```
+
+`%` is the **remainder**. `n % 2 == 0` means n is even.
+
+An int that gets too big starts again at the other end, silently. With `checked` you get an error instead:
+
+```csharp error
+int big = int.MaxValue;
+Console.WriteLine(unchecked(big + 1));
+Console.WriteLine(checked(big + 1));
+```
+
+--- exercise
+Turn 135 minutes into hours and minutes.
+code:
+```csharp
+int total = 135;
+//< work out hours and minutes
+int hours = total / 60;
+int minutes = total % 60;
+//>
+Console.WriteLine($"{hours}h {minutes}m");
+```
+output:
+```
+2h 15m
+```
+require: % :: Use % to get what's left after the full hours.
+hint: / gives the full hours, % gives the rest.
+
+=== lesson cs-convert | beginner | From one type to another
+Going to a bigger type happens by itself. If something could get lost, you have to say it with a **cast**:
+
+```csharp
+double d = 5;
+int whole = (int)7.9;                 // 7: cut off, not rounded
+Console.WriteLine($"{d} {whole} {Math.Round(7.9)}");
+
+int won = 3, played = 4;
+Console.WriteLine((double)won / played);
+```
+
+From text, use `Parse`, or better `TryParse`, which doesn't crash on wrong input:
+
+```csharp
+int n = int.Parse("42") + 1;
+string s = n.ToString();
+Console.WriteLine(s + s.Length);
+
+if (int.TryParse("12x", out int value)) Console.WriteLine(value);
+else Console.WriteLine("not a number");
+```
+
+`out int value` makes a variable that the method fills in.
+
+--- exercise
+Print the average of a and b with its decimals: 7.5
+starter:
+```csharp
+int a = 7, b = 8;
+Console.WriteLine((a + b) / 2);
+```
+solution:
+```csharp
+int a = 7, b = 8;
+Console.WriteLine((a + b) / 2.0);
+```
+output:
+```
+7.5
+```
+hint: One side of the / has to be a double.
+
+=== lesson cs-input | beginner | Asking for input
+`Console.ReadLine()` waits for a line, and gives it as text:
+
+```csharp
+Console.Write("Your name? ");
+string name = Console.ReadLine() ?? "";
+Console.Write("How old are you? ");
+int age = int.Parse(Console.ReadLine() ?? "0");
+Console.WriteLine($"Hi {name}, next year you'll be {age + 1}");
+```
+
+In Codr, type the answers in the input box before you run.
+
+`ReadLine` gives `null` when there's no more input. `?? ""` means "or an empty text if it's null".
+
+--- exercise
+Read two whole numbers, each on its own line, and print their sum.
+code:
+```csharp
+//< read a and b
+int a = int.Parse(Console.ReadLine()!);
+int b = int.Parse(Console.ReadLine()!);
+//>
+Console.WriteLine(a + b);
+```
+input:
+```
+12
+30
+```
+output:
+```
+42
+```
+hint: int a = int.Parse(Console.ReadLine()!); The ! says you're sure it isn't null.
+
+=== lesson cs-const | beginner | Constants, and null
+`const` is for a value that never changes. Its name starts with a capital:
+
+```csharp
+const double TaxRate = 0.2;
+double price = 50;
+Console.WriteLine(price + price * TaxRate);
+```
+
+`null` means "nothing". Normally a type can't be null. Add a `?` to allow it, and C# reminds you to check:
+
+```csharp
+int? age = null;
+Console.WriteLine(age.HasValue);
+Console.WriteLine(age ?? 18);              // the right side if the left is null
+
+string? nick = null;
+Console.WriteLine(nick?.Length ?? 0);      // ?. stops when it's null
+nick ??= "nobody";                         // only fill it if it's null
+Console.WriteLine(nick);
+```
+
+Using something that's null after all stops the program with the famous `NullReferenceException`:
+
+```csharp error
+string? text = null;
+Console.WriteLine(text!.Length);
+```
+
+--- exercise
+Print the length of `title`, or 0 if it's null, in one line.
+code:
+```csharp
+string? title = Console.ReadLine();
+//< int length = ...
+int length = title?.Length ?? 0;
+//>
+Console.WriteLine(length);
+```
+input:
+```
+Tetris
+```
+output:
+```
+6
+```
+require: \?\. :: Use ?. so that it doesn't crash on null.
+hint: title?.Length is null when title is. Then ?? takes over.
+
+=== unit Decisions and loops | What runs, and how often
+
+=== lesson cs-if | beginner | if and else
+```csharp
+int hp = 40;
+if (hp <= 0)
+{
+    Console.WriteLine("Dead");
+}
+else if (hp < 50)
+{
+    Console.WriteLine("Hurt");
+}
+else
+{
+    Console.WriteLine("Fine");
+}
+```
+
+They're tried from top to bottom, and only the first that fits runs. C# people put the braces on their own lines.
+
+Compare with `==` `!=` `<` `>` `<=` `>=`. Combine with `&&` (and), `||` (or), `!` (not). `==` works for text too.
+
+```csharp
+int level = 12;
+bool hasKey = false;
+if (level >= 10 && !hasKey) Console.WriteLine("Find the key");
+int coins = 1;
+Console.WriteLine(coins + (coins == 1 ? " coin" : " coins"));      // choose a value
+if (level is > 10 and < 20) Console.WriteLine("between");          // a pattern
+```
+
+--- exercise
+Print `Gold` from 100 points up, `Silver` from 50 up, and `Bronze` below that.
+code:
+```csharp
+int points = int.Parse(Console.ReadLine()!);
+//< if, else if, else
+if (points >= 100)
+{
+    Console.WriteLine("Gold");
+}
+else if (points >= 50)
+{
+    Console.WriteLine("Silver");
+}
+else
+{
+    Console.WriteLine("Bronze");
+}
+//>
+```
+input:
+```
+50
+```
+output:
+```
+Silver
+```
+hint: Use >= so that exactly 50 counts as Silver.
+why: The order matters. Starting with `points >= 50` would give Silver to someone with 200.
+
+=== lesson cs-switch | beginner | switch
+A **switch expression** picks a value:
+
+```csharp
+string day = "SAT";
+string kind = day switch
+{
+    "SAT" or "SUN" => "weekend",
+    "FRI" => "almost",
+    _ => "workday",
+};
+Console.WriteLine(kind);
+
+int temp = 31;
+Console.WriteLine(temp switch
+{
+    < 0 => "ice",
+    >= 0 and < 15 => "cold",
+    < 30 => "nice",
+    _ => "hot",
+});
+```
+
+`_` catches everything else. The older **switch statement** runs code instead:
+
+```csharp
+int n = 2;
+switch (n)
+{
+    case 1:
+        Console.WriteLine("one");
+        break;
+    case 2:
+    case 3:
+        Console.WriteLine("two or three");
+        break;
+    default:
+        Console.WriteLine("other");
+        break;
+}
+```
+
+Every case has to end, with `break` or `return`. C# won't let you fall through by accident.
+
+--- exercise
+Set `days` with a switch expression: 30 for months 4, 6, 9 and 11, 28 for month 2, and otherwise 31.
+code:
+```csharp
+int month = 6;
+//< int days = month switch ...
+int days = month switch
+{
+    4 or 6 or 9 or 11 => 30,
+    2 => 28,
+    _ => 31,
+};
+//>
+Console.WriteLine(days);
+```
+output:
+```
+30
+```
+require: switch :: Use a switch.
+hint: Join the months with or.
+
+=== lesson cs-while | beginner | while
+`while` repeats as long as the condition is true:
+
+```csharp
+int fuel = 3;
+while (fuel > 0)
+{
+    Console.WriteLine($"Flying, fuel {fuel}");
+    fuel--;
+}
+Console.WriteLine("Landed");
+
+int n = 100;
+do
+{
+    Console.WriteLine("once");       // the check comes after
+} while (n < 10);
+```
+
+If the condition never gets false, it runs forever. In Codr you can press Stop.
+
+Reading until there's no more input is a common one:
+
+```csharp
+string? line;
+int count = 0;
+while ((line = Console.ReadLine()) != null) count++;
+Console.WriteLine(count);
+```
+
+--- exercise
+Money doubles every year. Starting with 1, count how many years it takes to reach at least 1000.
+code:
+```csharp
+int money = 1, years = 0;
+//< while there isn't enough money
+while (money < 1000)
+{
+    money *= 2;
+    years++;
+}
+//>
+Console.WriteLine(years);
+```
+output:
+```
+10
+```
+require: while :: Use a while loop.
+hint: Two things change every round: the money and the years.
+
+=== lesson cs-for | beginner | for and foreach
+`for` puts the counting in one line. `foreach` goes through everything in a list or text:
+
+```csharp
+for (int i = 0; i < 5; i++) Console.Write($"{i} ");
+Console.WriteLine();
+for (int i = 10; i > 0; i -= 3) Console.Write($"{i} ");
+Console.WriteLine();
+foreach (char c in "abc") Console.Write($"[{c}]");
+Console.WriteLine();
+
+for (int i = 1; i <= 10; i++)
+{
+    if (i % 2 == 0) continue;      // on to the next round
+    if (i > 7) break;              // out of the loop
+    Console.Write($"{i} ");
+}
+Console.WriteLine();
+```
+
+--- exercise
+Draw stairs of 4 steps with `#`, using a loop inside a loop.
+code:
+```csharp
+for (int row = 1; row <= 4; row++)
+{
+//< print as many # as the number of the row
+    for (int i = 0; i < row; i++) Console.Write("#");
+//>
+    Console.WriteLine();
+}
+```
+output:
+```
+#
+##
+###
+####
+```
+hint: The inner loop's limit is row. Use Write, not WriteLine.
+
+--- quiz
+? How many rounds does `for (int i = 0; i < 10; i += 2)` make?
+* 5
+- 10
+- 6
+! i is 0, 2, 4, 6 and 8.
+
+=== unit Methods | Give code a name and use it again
+
+=== lesson cs-methods | beginner | Methods
+A method is a piece of code with a name. It can take values and give one back:
+
+```csharp
+Greet("Mia");
+Console.WriteLine(Add(2, 3) + Twice(4));
+
+int Add(int a, int b)
+{
+    return a + b;
+}
+
+void Greet(string name) => Console.WriteLine($"Hi {name}");
+int Twice(int n) => n * 2;
+```
+
+- The type in front is what comes back. `void` means nothing does.
+- `=>` is a short form for a method with just one expression.
+- Their names start with a capital. They can stand below the code that uses them.
+
+--- exercise
+Write `Area`, which takes a width and a height (ints) and returns the area.
+code:
+```csharp
+Console.WriteLine(Area(4, 6) + Area(1, 1));
+
+//< int Area(...)
+int Area(int width, int height)
+{
+    return width * height;
+}
+//>
+```
+output:
+```
+25
+```
+hint: int Area(int width, int height) { return ...; }
+
+=== lesson cs-parameters | beginner | Default values, names and params
+```csharp
+Hit("Goblin");
+Hit("Dragon", 25);
+Hit(damage: 3, who: "Rat");            // by name, in any order
+Console.WriteLine(Sum() + Sum(1, 2, 3));
+
+void Hit(string who, int damage = 10) => Console.WriteLine($"{who} loses {damage}");
+
+int Sum(params int[] nums)             // any number of values
+{
+    int total = 0;
+    foreach (int n in nums) total += n;
+    return total;
+}
+```
+
+A method gets a **copy** of a number. To change the caller's variable, both sides say `ref`. To give back something extra, use `out`:
+
+```csharp
+int points = 5;
+Bonus(ref points);
+Divide(17, 5, out int whole, out int rest);
+Console.WriteLine($"{points} {whole} {rest}");
+
+void Bonus(ref int score) => score += 100;
+void Divide(int a, int b, out int whole, out int rest) { whole = a / b; rest = a % b; }
+```
+
+Nicer for several results is a **tuple**:
+
+```csharp
+var (low, high) = MinMax([3, 9, 1]);
+Console.WriteLine($"{low} to {high}");
+var both = MinMax([5]);
+Console.WriteLine(both.max);
+
+(int min, int max) MinMax(int[] a) => (a.Min(), a.Max());
+```
+
+--- exercise
+Write `Split`, which returns hours and minutes as a tuple.
+code:
+```csharp
+var (h, m) = Split(135);
+Console.WriteLine($"{h}:{m}");
+
+//< (int, int) Split(int total)
+(int, int) Split(int total) => (total / 60, total % 60);
+//>
+```
+output:
+```
+2:15
+```
+hint: return (total / 60, total % 60);
+
+=== lesson cs-recursion | intermediate | Methods that call themselves
+A method may call itself on a smaller piece of the problem. It needs a case where it stops:
+
+```csharp
+Console.WriteLine(Factorial(5));
+
+int Factorial(int n)
+{
+    if (n <= 1) return 1;
+    return n * Factorial(n - 1);
+}
+```
+
+Without the stop, the memory for calls fills up, and the program ends with a stack overflow:
+
+```csharp error
+Console.WriteLine(Forever(1));
+
+int Forever(int n) => Forever(n + 1) + 1;
+```
+
+--- exercise
+Write `SumTo(n)` with recursion: the sum of 1 to n.
+code:
+```csharp
+Console.WriteLine($"{SumTo(10)} {SumTo(1)} {SumTo(0)}");
+
+//< int SumTo(int n)
+int SumTo(int n)
+{
+    if (n == 0) return 0;
+    return n + SumTo(n - 1);
+}
+//>
+```
+output:
+```
+55 1 0
+```
+hint: The sum to 10 is 10 plus the sum to 9.
+
+=== unit Text | Everything about strings
+
+=== lesson cs-strings | beginner | Working with text
+```csharp
+string name = "Luna the cat";
+Console.WriteLine($"{name.Length} {name[0]} {name[^1]} {name.IndexOf("the")}");
+Console.WriteLine(name.Substring(5, 3) + "|" + name[..4] + "|" + name[9..]);
+Console.WriteLine(name.ToUpper() + name.Contains("cat") + name.StartsWith("Lu"));
+Console.WriteLine(name.Replace("cat", "dog").Insert(0, ">> ").Remove(0, 3));
+Console.WriteLine("[" + "  hi ".Trim() + "]" + "7".PadLeft(3, '0') + "ab".PadRight(4, '.'));
+Console.WriteLine(name == "Luna the cat");
+```
+
+Characters are numbered from **0**, and `^1` is the last one. `[a..b]` takes from a up to, not including, b.
+
+A string never changes. These methods give you a **new** one, so do something with it: `name = name.Trim();`
+
+--- exercise
+Print only the part of the email address before the `@`.
+code:
+```csharp
+string email = "robin@example.com";
+//< find the @ and cut there
+string user = email[..email.IndexOf('@')];
+//>
+Console.WriteLine(user);
+```
+output:
+```
+robin
+```
+hint: The position of the @ is also the number of characters before it. Substring(0, n) works too.
+
+--- quiz
+? What does `"hello".ToUpper();` alone on a line do?
+* Nothing useful, the new text is thrown away
+- It changes hello to HELLO
+! Strings never change. Store the result.
+
+=== lesson cs-split | beginner | Splitting and joining
+```csharp
+string[] parts = "red, green,blue".Split(',', StringSplitOptions.TrimEntries);
+Console.WriteLine(parts.Length + parts[1]);
+Console.WriteLine(string.Join(" / ", parts));
+Console.WriteLine(string.IsNullOrWhiteSpace("  ") + " " + string.Compare("a", "b") + " " + new string('=', 5));
+Console.WriteLine("Yes".Equals("YES", StringComparison.OrdinalIgnoreCase));
+
+int digits = 0;
+foreach (char c in "Room 42!") if (char.IsDigit(c)) digits++;
+Console.WriteLine($"{digits} {char.ToUpper('q')} {(int)'A'} {(char)('A' + 1)} {char.IsLetter('x')}");
+```
+
+Other forms of text:
+
+```csharp
+string path = @"C:\games\new";             // @: backslashes are normal
+string page = """
+    <p class="big">
+      Quotes are fine here
+    </p>
+    """;                                   // raw: everything as it is
+Console.WriteLine(path);
+Console.WriteLine(page);
+```
+
+--- exercise
+Count the words in the sentence. There are two spaces somewhere.
+code:
+```csharp
+string text = "the quick  brown fox";
+//< int count = ...
+int count = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+//>
+Console.WriteLine(count);
+```
+output:
+```
+4
+```
+hint: StringSplitOptions.RemoveEmptyEntries skips the empty piece between the two spaces.
+
+=== lesson cs-format | intermediate | Neat output
+After a value in `{ }`, a comma sets the width and a colon the form:
+
+```csharp
+double pi = 3.14159;
+Console.WriteLine($"[{42,6}] [{42,-6}] [{42:D6}]");
+Console.WriteLine($"{pi:F2} {1234567.5:N1} {0.256:P0} {255:X} {5:B8} {12345.678:E2}");
+Console.WriteLine($"{1.5:0.00} {1.5:0.##} {7:000}");
+Console.WriteLine($"{{braces}} {(pi > 3 ? "big" : "small")}");
+Console.WriteLine(string.Format("{0} and {1}", "older", "style"));
+```
+
+`F2` two decimals, `N` with separators, `P` percent, `X` hexadecimal, `D6` filled with zeros, `C` money.
+
+How numbers look depends on the country set on the phone. For files and such, use a fixed form:
+
+```csharp
+Console.WriteLine(1234.5.ToString("N2", CultureInfo.GetCultureInfo("de-DE")));
+Console.WriteLine(1234.5.ToString(CultureInfo.InvariantCulture));
+```
+
+--- exercise
+Print the price with exactly two decimals, right-aligned in 8 places: `[    4.50]`.
+code:
+```csharp
+double price = 4.5;
+//< one WriteLine
+Console.WriteLine($"[{price,8:F2}]");
+//>
+```
+output:
+```
+[    4.50]
+```
+hint: {price,8:F2}
+
+=== lesson cs-builder | intermediate | StringBuilder
+Because strings never change, `text += "x"` in a loop makes a new, longer string each round. For many pieces use a `StringBuilder`:
+
+```csharp
+var sb = new StringBuilder();
+for (int i = 1; i <= 5; i++) sb.Append(i).Append(", ");
+sb.Length -= 2;                       // drop the last comma
+sb.Insert(0, "[").Append(']').Replace("3", "three");
+sb.AppendLine().AppendLine("next line").Append($"{sb.Length} characters");
+Console.WriteLine(sb.ToString());
+```
+
+It's in `System.Text`.
+
+--- exercise
+Write `Reverse`, which returns the text backwards, with a StringBuilder.
+code:
+```csharp
+using System.Text;
+
+Console.WriteLine(Reverse("stressed"));
+
+string Reverse(string text)
+{
+    var sb = new StringBuilder();
+//< from the last letter to the first
+    for (int i = text.Length - 1; i >= 0; i--) sb.Append(text[i]);
+//>
+    return sb.ToString();
+}
+```
+output:
+```
+desserts
+```
+hint: The last letter is text[text.Length - 1].

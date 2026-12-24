@@ -11,9 +11,9 @@ Not published anywhere; build it yourself and sideload the APK.
 | Python | 14 | Yes: Python 3.13 through Chaquopy |
 | JavaScript | 12 | Yes: the phone's built-in JavaScript engine (Android System WebView), in a worker that can be stopped |
 | HTML & CSS | 10 | Yes: live preview |
-| Java | 9 | No, reading and quizzes |
-| C++ | 9 | No, reading and quizzes |
-| C# | 8 | No, reading and quizzes |
+| Java | 58 | Yes: Java 25, compiled on the phone |
+| C++ | 99 | Yes: C++23 with Clang 22, compiled on the phone |
+| C# | 56 | Yes: C# 15 on .NET 11, compiled on the phone |
 
 - Beginner, intermediate and advanced lessons per language, each with an exercise that gets checked and/or a short quiz
 - The Luau course covers the whole language, every library function and Roblox from the first lesson, and ends with
@@ -114,16 +114,19 @@ Both compile and run in a process of their own (`ProgramService`), which `Proces
 
 - **Java**: the Eclipse compiler (Java 25) makes class files, D8 turns them into what Android runs (`javarun/`).
   `assets/java/library.bin` is what programs compile against: `java.*` and `javax.*` as in Android 16
-  (`tools/java/build.sh`). The phone's own Android runs it, so on an older phone the newest library parts are missing;
-  a program that uses one says so. There's no `java.net.http`, Swing or JavaFX.
+  (`tools/java/build.sh`). The phone's own Android runs it, and older ones don't have the newest library parts:
+  `JavaBuild.Patch` sends calls to those to stand-ins in `Newer.java`, as far as they're in there. For the rest the
+  program stops and says why. There's no `java.net.http`, Swing or JavaFX.
 - **C#**: Microsoft's Roslyn compiler (C# 15) on .NET 11 for Android, started by `cpp/dotnet/host.cpp`. The compiling and
-  running is in `tools/csharp/Host.cs`; `tools/csharp/build.sh` builds it and fetches .NET. `Console` is Codr's own
+  running is in `tools/csharp/Host.cs`; `tools/csharp/build.sh` builds it, fetches .NET and translates the compiler to machine code ahead of time,
+  so that the first run doesn't take as long. `Console` is Codr's own
   (`Console.cs`), because colours, the cursor and keys don't exist on a phone. Debug builds for the emulator need
   `DOTNET_ABIS="arm64-v8a x86_64"` there first.
 
 `tools/java/run.py` and `tools/csharp/run.py` run a file on a computer the way the app does. `tools/on_phone.py` runs
 files or a whole course in the debug app on a phone or emulator. `build_content.py --verify` compiles and runs every
 example and solution of these three courses; set `CODR_JAVA` and `CODR_NET` to the folders given to the build scripts.
+With `CODR_NEWER=1`, Java runs with the stand-ins everywhere, as it would on an old phone.
 
 ## Publishing to Roblox
 

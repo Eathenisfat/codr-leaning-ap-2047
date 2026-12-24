@@ -6,7 +6,7 @@ import json, os, re, subprocess, sys, tempfile
 
 W = os.environ.get("CODR_JAVA") or sys.exit("set CODR_JAVA to the folder tools/java/build.sh was given")
 LIBRARY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/src/main/assets/java/library.bin")
-JAVA = ["java", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-Xmx400m", "-cp", f"{W}/classes:{W}/ecj.jar:{W}/r8.jar", "Run", LIBRARY]
+JAVA = ["java", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-Xmx400m", "-cp", f"{W}/classes:{W}/ecj.jar:{W}/r8.jar:{W}/asm.jar:{W}/asm-commons.jar:{W}/asm-tree.jar", "Run", LIBRARY]
 
 
 def run(jobs):

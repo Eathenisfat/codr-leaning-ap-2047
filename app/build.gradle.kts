@@ -21,8 +21,8 @@ android {
         applicationId = "com.codr.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
 
         ndk {
             // Phones are arm64; x86_64 is for the Android emulator on a computer.
@@ -125,6 +125,7 @@ dependencies {
     // compile Java on the phone: Eclipse's compiler, and D8 to turn the result into something Android runs
     implementation("org.eclipse.jdt:ecj:3.47.0")
     implementation("com.android.tools:r8:9.6.3")
+    implementation("org.ow2.asm:asm-commons:9.8")
     // .NET reaches Android's encryption through this (from Microsoft's runtime package, see tools/csharp/build.sh)
     implementation(files("libs/libSystem.Security.Cryptography.Native.Android.jar"))
     implementation("com.github.mwiede:jsch:2.28.9")

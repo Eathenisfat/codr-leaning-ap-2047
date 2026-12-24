@@ -11,6 +11,14 @@ import com.android.tools.r8.DiagnosticsHandler;
 import com.android.tools.r8.ProgramResource;
 import com.android.tools.r8.origin.Origin;
 
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.ClassRemapper;
+import org.objectweb.asm.commons.Remapper;
 import org.eclipse.jdt.core.compiler.CategorizedProblem;
 import org.eclipse.jdt.core.compiler.CharOperation;
 import org.eclipse.jdt.internal.compiler.ClassFile;
@@ -154,7 +162,7 @@ public final class JavaBuild {
         if (errors.length() > 0) return result;
         result.classes = new TreeMap<>();
         for (Map.Entry<String, byte[]> c : classes.entrySet()) {
-            byte[] bytes = Patch.io(Patch.exits(c.getValue()));
+            byte[] bytes = Patch.all(c.getValue());
             result.classes.put(c.getKey().replace('/', '.'), bytes);
             try {
                 ClassFileReader reader = ClassFileReader.read(bytes, c.getKey());
@@ -218,72 +226,89 @@ public final class JavaBuild {
         return out;
     }
 
-    /** Small changes to a class file, made in its table of constants. */
+    /** Small changes to a program's class files, so that they fit a phone. */
     static final class Patch {
-        /** Sends System.exit to JavaLaunch.exit: the real one would end the process before the output has been read. */
-        static byte[] exits(byte[] c) {
-            try {
-                return swap(c, "java/lang/System", "exit", "com/codr/app/javarun/JavaLaunch");
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
+        static final String HERE = "com/codr/app/javarun/";
+        /** For trying it out on a computer: use Newer also where the library has the method. */
+        static final boolean ALWAYS = System.getenv("CODR_NEWER") != null;
+        private static final Map<String, List<java.lang.reflect.Method>> newer = new HashMap<>();
+        private static final Map<String, Boolean> known = new HashMap<>();
+
+        static {
+            for (java.lang.reflect.Method m : Newer.class.getDeclaredMethods()) {
+                if (!java.lang.reflect.Modifier.isPublic(m.getModifiers())) continue;
+                List<java.lang.reflect.Method> same = newer.get(m.getName());
+                if (same == null) newer.put(m.getName(), same = new ArrayList<>());
+                same.add(m);
             }
         }
 
-        /** Names JavaLaunch's IO instead of java.lang.IO. */
-        static byte[] io(byte[] c) {
-            byte[] from = "..java/lang/IO".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-            from[0] = 0;
-            from[1] = 12;
-            byte[] to = "com/codr/app/javarun/IO".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-            for (int i = 10; i + from.length < c.length; i++) {
-                if (c[i - 1] != 1 || !java.util.Arrays.equals(from, java.util.Arrays.copyOfRange(c, i, i + from.length))) continue;
-                ByteArrayOutputStream all = new ByteArrayOutputStream();
-                all.write(c, 0, i);
-                all.write(0); all.write(to.length);
-                all.write(to, 0, to.length);
-                all.write(c, i + from.length, c.length - i - from.length);
-                return all.toByteArray();
-            }
-            return c;
-        }
-
-        private static byte[] swap(byte[] c, String owner, String method, String to) throws IOException {
-            DataInputStream in = new DataInputStream(new java.io.ByteArrayInputStream(c));
-            in.readInt(); in.readInt();
-            int n = in.readUnsignedShort(), end;
-            String[] text = new String[n];
-            int[] tag = new int[n], a = new int[n], d = new int[n], at = new int[n];
-            for (int i = 1; i < n; i++) {
-                at[i] = c.length - in.available();
-                tag[i] = in.readUnsignedByte();
-                switch (tag[i]) {
-                    case 1: text[i] = in.readUTF(); break;
-                    case 3: case 4: in.readInt(); break;
-                    case 5: case 6: in.readLong(); i++; break;
-                    case 7: case 8: case 16: case 19: case 20: a[i] = in.readUnsignedShort(); break;
-                    case 15: in.readUnsignedByte(); in.readUnsignedShort(); break;
-                    default: a[i] = in.readUnsignedShort(); d[i] = in.readUnsignedShort();
+        static byte[] all(byte[] c) {
+            ClassWriter to = new ClassWriter(0);
+            new ClassReader(c).accept(new ClassRemapper(Opcodes.ASM9, to, new Remapper() {
+                @Override public String map(String name) {
+                    // java.lang.IO is JavaLaunch's
+                    if (name.equals("java/lang/IO")) return HERE + "IO";
+                    if (name.equals("java/util/HexFormat") && (ALWAYS || find(name) == null)) return HERE + "HexFormat";
+                    return name;
                 }
+            }) {
+                @Override public MethodVisitor visitMethod(int access, String name, String sign, String generic, String[] errors) {
+                    return new MethodVisitor(Opcodes.ASM9, super.visitMethod(access, name, sign, generic, errors)) {
+                        @Override public void visitMethodInsn(int op, String owner, String name, String sign, boolean isInterface) {
+                            String s = op == Opcodes.INVOKESPECIAL ? null : there(op == Opcodes.INVOKESTATIC, owner, name, sign);
+                            if (s == null) super.visitMethodInsn(op, owner, name, sign, isInterface);
+                            else super.visitMethodInsn(Opcodes.INVOKESTATIC, s, name, now, false);
+                        }
+
+                        @Override public void visitInvokeDynamicInsn(String name, String sign, Handle how, Object... with) {
+                            for (int i = 0; i < with.length; i++) {
+                                if (!(with[i] instanceof Handle)) continue;
+                                Handle h = (Handle) with[i];
+                                if (h.getTag() == Opcodes.H_NEWINVOKESPECIAL || h.getTag() == Opcodes.H_INVOKESPECIAL || h.getTag() < Opcodes.H_INVOKEVIRTUAL) continue;
+                                String s = there(h.getTag() == Opcodes.H_INVOKESTATIC, h.getOwner(), h.getName(), h.getDesc());
+                                if (s != null) with[i] = new Handle(Opcodes.H_INVOKESTATIC, s, h.getName(), now, false);
+                            }
+                            super.visitInvokeDynamicInsn(name, sign, how, with);
+                        }
+                    };
+                }
+            }, 0);
+            return to.toByteArray();
+        }
+
+        private static String now;
+
+        /** The class to call instead, with the method's new description in now. Or null, when it's fine as it is. */
+        private static String there(boolean isStatic, String owner, String name, String sign) {
+            // the real one would end the process before the output has been read
+            if (owner.equals("java/lang/System") && name.equals("exit")) { now = sign; return HERE + "JavaLaunch"; }
+            List<java.lang.reflect.Method> some = owner.startsWith("java/") ? newer.get(name) : null;
+            if (some == null) return null;
+            Class<?> from = find(owner);
+            if (from == null) return null;
+            for (java.lang.reflect.Method m : some) {
+                String s = Type.getMethodDescriptor(m);
+                Class<?>[] takes = m.getParameterTypes();
+                if (!isStatic) {
+                    if (takes.length == 0 || !takes[0].isAssignableFrom(from) || !("(" + s.substring(1 + Type.getDescriptor(takes[0]).length())).equals(sign)) continue;
+                    takes = java.util.Arrays.copyOfRange(takes, 1, takes.length);
+                } else if (!s.equals(sign)) continue;
+                String key = owner + name + sign;
+                Boolean has = known.get(key);
+                if (has == null) {
+                    try { from.getMethod(name, takes); has = true; } catch (NoSuchMethodException | LinkageError e) { has = false; }
+                    known.put(key, has);
+                }
+                if (has && !ALWAYS) return null;
+                now = s;
+                return HERE + "Newer";
             }
-            end = c.length - in.available();
-            byte[] out = c.clone();
-            boolean found = false;
-            for (int i = 1; i < n; i++) {
-                if (tag[i] != 10 || !owner.equals(text[a[a[i]]]) || !method.equals(text[a[d[i]]])) continue;
-                found = true;
-                out[at[i] + 1] = (byte) ((n + 1) >> 8);
-                out[at[i] + 2] = (byte) (n + 1);
-            }
-            if (!found) return c;
-            ByteArrayOutputStream all = new ByteArrayOutputStream();
-            java.io.DataOutputStream w = new java.io.DataOutputStream(all);
-            w.write(out, 0, 8);
-            w.writeShort(n + 2);
-            w.write(out, 10, end - 10);
-            w.writeByte(1); w.writeUTF(to);      // n: the name
-            w.writeByte(7); w.writeShort(n);     // n + 1: the class
-            w.write(out, end, out.length - end);
-            return all.toByteArray();
+            return null;
+        }
+
+        private static Class<?> find(String name) {
+            try { return Class.forName(name.replace('/', '.'), false, Patch.class.getClassLoader()); } catch (ClassNotFoundException | LinkageError e) { return null; }
         }
     }
 }

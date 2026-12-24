@@ -214,7 +214,8 @@ public static unsafe class Host
             Say(Started, "");
             bool ok = true;
             int left = 0;
-            using var pump = new Timer(_ => { output.Send(); errors.Send(); }, null, 50, 50);
+            // (a last tick of the program before can still come when this one has only just begun)
+            using var pump = new Timer(_ => { output?.Send(); errors?.Send(); }, null, 50, 50);
             var room = new Room();
             var main = new Thread(() =>
             {

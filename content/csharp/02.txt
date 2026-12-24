@@ -1,0 +1,779 @@
+=== unit Lists of things | Arrays, lists and dictionaries
+
+=== lesson cs-arrays | beginner | Arrays
+An array is a row of values of one type. Its size is fixed when it's made:
+
+```csharp
+int[] nums = [30, 10, 20];
+Console.WriteLine($"{nums[0]} {nums[^1]} {nums.Length}");
+nums[1] = 99;
+foreach (int n in nums) Console.Write($"{n} ");
+Console.WriteLine();
+
+string?[] names = new string?[3];        // three empty places
+Console.WriteLine(names[0] == null);
+
+int[] a = { 3, 1, 2 };                   // the older way to write it
+Array.Sort(a);
+Array.Reverse(a);
+Console.WriteLine(string.Join(",", a) + " " + Array.IndexOf(a, 1) + " " + string.Join(",", a[1..]));
+```
+
+Going past the end is an error:
+
+```csharp error
+int[] b = [1, 2, 3];
+Console.WriteLine(b[3]);
+```
+
+A grid has two numbers. There are also arrays of arrays, where rows can have different lengths:
+
+```csharp
+int[,] grid = new int[3, 4];
+grid[1, 2] = 7;
+for (int row = 0; row < grid.GetLength(0); row++)
+{
+    for (int col = 0; col < grid.GetLength(1); col++) Console.Write(grid[row, col] + " ");
+    Console.WriteLine();
+}
+int[][] rows = [[1], [2, 3]];
+Console.WriteLine(rows[1][1]);
+```
+
+--- exercise
+Write `Max`, which returns the biggest number in an array, with your own loop.
+code:
+```csharp
+Console.WriteLine($"{Max([4, 19, 7])} {Max([-5, -2, -9])}");
+
+int Max(int[] nums)
+{
+//< go through nums
+    int best = nums[0];
+    foreach (int n in nums)
+    {
+        if (n > best) best = n;
+    }
+    return best;
+//>
+}
+```
+output:
+```
+19 -2
+```
+hint: Start with the first number, not with 0.
+
+=== lesson cs-list | beginner | List: an array that grows
+```csharp
+List<string> names = ["Mia", "Leo"];
+names.Add("Ada");
+names.Insert(0, "Zed");
+names.AddRange(["Bo", "Cy"]);
+Console.WriteLine($"{names.Count} {names[0]} {names.IndexOf("Leo")} {names.Contains("Bo")}");
+
+names.Remove("Zed");
+names.RemoveAt(0);
+names.Sort();
+Console.WriteLine(string.Join(", ", names));
+
+List<int> scores = [70, 12, 55, 49];
+scores.RemoveAll(s => s < 50);
+Console.WriteLine($"{scores.Count} {scores.Sum()} {scores.Find(s => s > 60)} {scores.Exists(s => s == 55)}");
+scores.Clear();
+```
+
+What goes in stands between `< >`. A list has `Count`, an array has `Length`.
+
+Don't add or remove inside a `foreach` over the same list. Use `RemoveAll`.
+
+--- exercise
+Read numbers until there are no more lines, and print them in reverse order on one line.
+code:
+```csharp
+List<int> nums = [];
+//< fill the list
+string? line;
+while ((line = Console.ReadLine()) != null) nums.Add(int.Parse(line));
+//>
+for (int i = nums.Count - 1; i >= 0; i--) Console.Write(nums[i] + " ");
+Console.WriteLine();
+```
+input:
+```
+3
+1
+4
+```
+output:
+```
+4 1 3 
+```
+hint: Console.ReadLine() gives null at the end.
+
+=== lesson cs-dictionary | beginner | Dictionary: look things up by name
+A dictionary stores pairs of a key and a value. Each key exists once:
+
+```csharp
+Dictionary<string, int> ages = new() { ["Ben"] = 27, ["Ana"] = 31 };
+ages["Cem"] = 19;
+ages["Ben"]++;
+Console.WriteLine($"{ages["Ben"]} {ages.Count} {ages.ContainsKey("Zoe")} {ages.GetValueOrDefault("Zoe", -1)}");
+
+if (ages.TryGetValue("Ana", out int age)) Console.WriteLine($"Ana is {age}");
+ages.Remove("Ana");
+foreach (var (name, a) in ages.OrderBy(p => p.Key)) Console.WriteLine($"{name}: {a}");
+```
+
+Reading a key that isn't there is an error:
+
+```csharp error
+var d = new Dictionary<string, int>();
+Console.WriteLine(d["nope"]);
+```
+
+A `SortedDictionary` keeps its keys in order.
+
+--- exercise
+Count how often each letter is in the word.
+code:
+```csharp
+string word = "banana";
+SortedDictionary<char, int> count = [];
+foreach (char c in word)
+{
+//< one line
+    count[c] = count.GetValueOrDefault(c) + 1;
+//>
+}
+foreach (var (letter, n) in count) Console.Write($"{letter}{n} ");
+Console.WriteLine();
+```
+output:
+```
+a3 b1 n2 
+```
+hint: count.GetValueOrDefault(c) is 0 when the letter is new. An if with ContainsKey works too.
+
+=== lesson cs-set-queue | intermediate | HashSet, Queue, Stack and more
+```csharp
+HashSet<int> seen = [];
+foreach (int n in new[] { 5, 2, 5, 9 }) if (!seen.Add(n)) Console.WriteLine($"{n} again");
+HashSet<int> a = [1, 2, 3, 4];
+a.IntersectWith([3, 4, 5]);                    // also UnionWith, ExceptWith
+Console.WriteLine(string.Join(",", a));
+
+Queue<string> line = new(["Ana", "Ben"]);      // first in, first out
+line.Enqueue("Cem");
+Console.WriteLine($"{line.Dequeue()} {line.Peek()} {line.Count}");
+
+Stack<string> undo = new();                    // last in, first out
+undo.Push("draw line");
+undo.Push("draw circle");
+Console.WriteLine(undo.Pop() + ", " + undo.Peek());
+
+PriorityQueue<string, int> todo = new();       // lowest number first
+todo.Enqueue("sleep", 5);
+todo.Enqueue("eat", 1);
+Console.WriteLine(todo.Dequeue());
+
+LinkedList<int> l = new([1, 3]);
+l.AddAfter(l.First!, 2);
+SortedSet<int> s = [5, 1, 3];
+Console.WriteLine($"{string.Join("", l)} {s.Min} {s.Max}");
+```
+
+- `ImmutableList` and its family never change. Changing gives a new one.
+- `ObservableCollection` tells others when it changes, handy for screens.
+- `FrozenDictionary` is slow to build, and very fast to read.
+
+--- exercise
+Check whether the brackets are in balance, using a stack.
+code:
+```csharp
+Console.WriteLine($"{Balanced("a(b[c]d)")} {Balanced("(]")} {Balanced("((")} {Balanced(")")}");
+
+bool Balanced(string s)
+{
+    Stack<char> open = new();
+    foreach (char c in s)
+    {
+//< push the closing bracket you expect, or compare with it
+        if (c == '(') open.Push(')');
+        else if (c == '[') open.Push(']');
+        else if (c is ')' or ']')
+        {
+            if (open.Count == 0 || open.Pop() != c) return false;
+        }
+//>
+    }
+    return open.Count == 0;
+}
+```
+output:
+```
+True False False False
+```
+hint: When you see (, push a ). When you see a closing one, it has to be the same as what you pop.
+
+=== unit Classes and objects | Your own types
+
+=== lesson cs-classes | beginner | Classes and objects
+A class describes a kind of thing. With `new` you make one, an **object**:
+
+```csharp
+var mia = new Player("Mia");
+Player leo = new("Leo") { Lives = 5 };
+mia.Add(10);
+Console.WriteLine($"{mia.Name} {mia.Score}, {leo.Name} {leo.Lives}");
+
+class Player
+{
+    public string Name { get; }
+    public int Score { get; private set; }
+    public int Lives { get; set; } = 3;
+
+    public Player(string name)
+    {
+        Name = name;
+    }
+
+    public void Add(int points)
+    {
+        Score += points;
+    }
+}
+```
+
+- `Player(string name)` is the **constructor**. It runs on `new`.
+- `Name`, `Score` and `Lives` are **properties**. `get` means it can be read, `set` that it can be changed. `private set` keeps the changing to the class itself.
+- `public` can be used from outside. Without it, only the class can.
+- Classes stand below the loose code.
+
+--- exercise
+Make the class `Dog` with a `Name`, a constructor, and a method `Bark` that returns, for example, `Rex says woof`.
+code:
+```csharp
+Console.WriteLine(new Dog("Rex").Bark());
+
+//< class Dog
+class Dog
+{
+    public string Name { get; }
+
+    public Dog(string name)
+    {
+        Name = name;
+    }
+
+    public string Bark() => $"{Name} says woof";
+}
+//>
+```
+check:
+```csharp
+check(new Dog("Rex").Bark() == "Rex says woof", "new Dog(\"Rex\").Bark() should be: Rex says woof");
+check(new Dog("Bo").Bark() == "Bo says woof", "Use the dog's own name.");
+```
+hint: Bark returns the text, it doesn't print it. And it has to be public.
+
+=== lesson cs-properties | intermediate | Properties with rules
+A property looks like a variable from outside, but runs code. So it can protect its value:
+
+```csharp
+var h = new Health();
+h.Hp -= 30;
+h.Hp += 500;
+Console.WriteLine($"{h.Hp} {h.IsFull}");
+
+class Health
+{
+    private int hp = 100;
+
+    public int Hp
+    {
+        get => hp;
+        set => hp = Math.Clamp(value, 0, 100);        // value is what's being stored
+    }
+
+    public bool IsFull => hp == 100;                  // worked out each time
+}
+```
+
+Newer C# can leave out the extra variable, with the word `field`:
+
+```csharp
+var t = new Tank { Fuel = 999 };
+Console.WriteLine(t.Fuel);
+
+class Tank
+{
+    public int Fuel { get; set => field = Math.Min(value, 50); }
+}
+```
+
+- `init` instead of `set` allows a value only while making the object.
+- `required` means whoever makes the object must fill it in.
+- `readonly` is for plain variables in a class that are only set in the constructor.
+
+--- exercise
+`Name` must never be empty: when someone sets it to an empty text, keep the old one.
+code:
+```csharp
+var p = new Pet { Name = "Tom" };
+p.Name = "";
+Console.WriteLine(p.Name);
+
+class Pet
+{
+    private string name = "?";
+
+    public string Name
+    {
+        get => name;
+//< the set
+        set
+        {
+            if (value != "") name = value;
+        }
+//>
+    }
+}
+```
+check:
+```csharp
+var p = new Pet { Name = "Tom" };
+check(p.Name == "Tom", "Setting it to Tom should work.");
+p.Name = "";
+check(p.Name == "Tom", "An empty name shouldn't replace the old one.");
+p.Name = "Kit";
+check(p.Name == "Kit", "Another name should be fine.");
+```
+hint: set { if (value != "") name = value; }
+
+=== lesson cs-static | intermediate | static, and shorter constructors
+A `static` member belongs to the class, and is shared by all objects:
+
+```csharp
+_ = new Ticket();
+var t = new Ticket();
+Console.WriteLine($"{t.Number} of {Ticket.Made}, {Tools.Twice(21)}");
+
+class Ticket
+{
+    public static int Made { get; private set; }
+    public int Number { get; } = ++Made;
+}
+
+static class Tools                       // only static things, no objects
+{
+    public static int Twice(int n) => n * 2;
+}
+```
+
+If a constructor only passes values on, write them behind the class name. That's a **primary constructor**:
+
+```csharp
+Console.WriteLine(new Circle(2).Area.ToString("F1"));
+
+class Circle(double radius)
+{
+    public Circle() : this(1) { }        // a second one, that uses the first
+    public double Area => Math.PI * radius * radius;
+}
+```
+
+--- quiz
+? 50 enemies are made from a class with `static int Alive`. How many `Alive` variables are there?
+* 1
+- 50
+! Static members belong to the class.
+
+=== lesson cs-records | intermediate | Records
+For bundles of data, a `record` gives you a constructor, comparing by value and nice printing, in one line:
+
+```csharp
+var a = new Point(3, 4);
+var b = a with { Y = 10 };               // a copy with a change
+Console.WriteLine($"{a} {b.Y} {a == new Point(3, 4)} {a.Length}");
+var (x, y) = a;                          // take it apart
+Console.WriteLine(x + y);
+
+record Point(int X, int Y)
+{
+    public double Length => Math.Sqrt(X * X + Y * Y);
+}
+```
+
+With a normal class, `==` asks if it's the same object. With a record it compares what's inside.
+
+--- exercise
+Make a record `Item` with a string `Name` and an int `Price`, and a method `Total(int count)`.
+code:
+```csharp
+var apple = new Item("apple", 2);
+Console.WriteLine($"{apple.Name} {apple.Total(5)}");
+
+//< record Item
+record Item(string Name, int Price)
+{
+    public int Total(int count) => Price * count;
+}
+//>
+```
+check:
+```csharp
+check(new Item("apple", 2).Total(5) == 10, "5 apples of 2 should be 10.");
+check(new Item("a", 1) == new Item("a", 1), "Make it a record, so equal items are equal.");
+```
+hint: record Item(string Name, int Price) { ... }
+
+=== lesson cs-structs | intermediate | Values and references
+A variable of a **class** type holds the way to an object. Copy it, and both lead to the same one. A **struct** is the value itself, so you get a real copy:
+
+```csharp
+var a = new Box { N = 1 };
+var b = a;
+b.N = 99;
+Console.WriteLine(a.N);        // 99: the same box
+
+var c = new Dot { N = 1 };
+var d = c;
+d.N = 99;
+Console.WriteLine(c.N);        // 1: two dots
+
+class Box { public int N; }
+struct Dot { public int N; }
+```
+
+`int`, `double`, `bool`, `DateTime` and Unity's `Vector3` are structs. `string`, arrays and lists are classes.
+
+Use a struct for small things that are just a value. Best make them unchangeable: `readonly record struct Point(int X, int Y);`
+
+Putting a struct in an `object` variable packs it in a box, called **boxing**. It costs time in busy loops.
+
+--- quiz
+? `Vector3` is a struct. What does `transform.position.x = 5;` try to do in Unity?
+* Change a copy, so the compiler refuses
+- Move the object
+- Crash
+! position gives you a copy. Make a new Vector3 and assign the whole thing.
+
+=== lesson cs-enums | beginner | Enums
+An `enum` is a type with a fixed list of names:
+
+```csharp
+State s = State.Walking;
+Console.WriteLine($"{s} {(int)s} {s == State.Idle}");
+Console.WriteLine(Enum.Parse<State>("Jumping") + " " + Enum.GetValues<State>().Length);
+Console.WriteLine(s switch { State.Idle => "zzz", State.Walking => "tap tap", _ => "boing" });
+
+Access mine = Access.Read | Access.Write;              // several at once
+Console.WriteLine($"{mine} {mine.HasFlag(Access.Delete)}");
+
+enum State { Idle, Walking, Jumping }
+
+[Flags]
+enum Access { None = 0, Read = 1, Write = 2, Delete = 4 }
+```
+
+--- exercise
+Make the enum `Light` with Red, Yellow and Green, and complete `Next`: Red, Green, Yellow, Red...
+code:
+```csharp
+Console.WriteLine($"{Next(Light.Red)} {Next(Light.Green)} {Next(Light.Yellow)}");
+
+Light Next(Light l) => l switch
+{
+//< three cases
+    Light.Red => Light.Green,
+    Light.Green => Light.Yellow,
+    _ => Light.Red,
+//>
+};
+
+//< the enum
+enum Light { Red, Yellow, Green }
+//>
+```
+output:
+```
+Green Yellow Red
+```
+hint: Light.Red => Light.Green,
+
+=== lesson cs-operators | intermediate | ToString, equality, operators and indexers
+Every class has a `ToString`, and you can `override` it. Operators can be yours too:
+
+```csharp
+var a = new Vec(1, 2);
+Console.WriteLine($"{a + new Vec(3, 4)} {a * 3} {-a} {a == new Vec(1, 2)}");
+int sum = (int)a;
+Console.WriteLine(sum);
+
+var week = new Week();
+week["mon"] = 5;
+Console.WriteLine(week["mon"] + week["tue"]);
+
+readonly record struct Vec(int X, int Y)
+{
+    public static Vec operator +(Vec a, Vec b) => new(a.X + b.X, a.Y + b.Y);
+    public static Vec operator *(Vec a, int n) => new(a.X * n, a.Y * n);
+    public static Vec operator -(Vec a) => new(-a.X, -a.Y);
+    public static explicit operator int(Vec v) => v.X + v.Y;
+    public override string ToString() => $"({X}, {Y})";
+}
+
+class Week
+{
+    private readonly Dictionary<string, int> hours = [];
+    public int this[string day]                          // an indexer, for the [ ]
+    {
+        get => hours.GetValueOrDefault(day);
+        set => hours[day] = value;
+    }
+}
+```
+
+In a normal class, equality takes `Equals`, `GetHashCode`, `==` and `!=` together. A record does that for you.
+
+--- exercise
+Give `Money` a `+` and a `ToString` like `3.05`.
+code:
+```csharp
+Console.WriteLine(new Money(250) + new Money(55));
+
+record Money(int Cents)
+{
+//< operator + and ToString
+    public static Money operator +(Money a, Money b) => new(a.Cents + b.Cents);
+    public override string ToString() => $"{Cents / 100}.{Cents % 100:00}";
+//>
+}
+```
+output:
+```
+3.05
+```
+hint: {Cents % 100:00} always prints two digits.
+
+=== unit Inheritance | Classes built on other classes
+
+=== lesson cs-inherit | intermediate | Inheritance
+A class can build on another. It gets everything that class has:
+
+```csharp
+Character c = new Wizard("Merl", 50);        // a Wizard is a Character
+Console.WriteLine(c.Describe());             // the Wizard's version
+
+class Character(string name)
+{
+    protected string Name => name;           // for this class and those built on it
+    public virtual string Describe() => $"I'm {Name}";
+}
+
+class Wizard(string name, int mana) : Character(name)
+{
+    public override string Describe() => base.Describe() + $" with {mana} mana";
+}
+```
+
+- Only a `virtual` method can be replaced, and the new one says `override`.
+- `base` is the parent.
+- The version that runs depends on the **object**, not on the type of the variable.
+- A `sealed` class can't be built on.
+
+`abstract` means unfinished: no objects of it, and its abstract methods have to be written by the others:
+
+```csharp
+Shape[] all = [new Square(2), new Circle(1)];
+foreach (var s in all) Console.WriteLine($"{s.GetType().Name} {s.Area():F1}");
+
+abstract class Shape { public abstract double Area(); }
+class Square(double side) : Shape { public override double Area() => side * side; }
+class Circle(double r) : Shape { public override double Area() => Math.PI * r * r; }
+```
+
+--- exercise
+Make `Boss`, an Enemy with a shield. Its `Strength()` is the normal strength plus the shield.
+code:
+```csharp
+Enemy e = new Boss(100, 40);
+Console.WriteLine(e.Strength());
+
+class Enemy(int hp)
+{
+    public virtual int Strength() => hp;
+}
+
+//< class Boss
+class Boss(int hp, int shield) : Enemy(hp)
+{
+    public override int Strength() => base.Strength() + shield;
+}
+//>
+```
+check:
+```csharp
+Enemy e = new Boss(100, 40);
+check(e.Strength() == 140, "A Boss of 100 with a shield of 40 has strength 140. Did you write override?");
+check(new Enemy(7).Strength() == 7, "Leave Enemy as it was.");
+```
+hint: class Boss(int hp, int shield) : Enemy(hp)
+
+=== lesson cs-interfaces | intermediate | Interfaces
+An **interface** is a list of what a class can do. A class can have one parent, but many interfaces:
+
+```csharp
+IPet[] pets = [new Cat(), new Robot()];
+foreach (var p in pets) Console.WriteLine(p.Greet());
+
+List<Item> items = [new("b", 5), new("a", 2)];
+items.Sort();
+Console.WriteLine(items[0].Name);
+
+interface IPet
+{
+    string Name { get; }
+    string Sound();
+    string Greet() => $"{Name}: {Sound()}";        // may have a body
+}
+
+class Cat : IPet
+{
+    public string Name => "Tom";
+    public string Sound() => "meow";
+}
+
+class Robot : IPet
+{
+    public string Name => "R2";
+    public string Sound() => "beep";
+}
+
+record Item(string Name, int Price) : IComparable<Item>
+{
+    public int CompareTo(Item? other) => Price.CompareTo(other?.Price);
+}
+```
+
+Their names start with an I. The library is full of them: `IComparable` for sorting, `IEnumerable` for foreach, `IDisposable` for cleaning up, `IEquatable` for comparing.
+
+--- exercise
+Write the class `Drum`, which implements `IPlayable`: `Play` returns "boom".
+code:
+```csharp
+IPlayable p = new Drum();
+Console.WriteLine(p.Play() + p.Play());
+
+interface IPlayable { string Play(); }
+
+//< class Drum
+class Drum : IPlayable
+{
+    public string Play() => "boom";
+}
+//>
+```
+output:
+```
+boomboom
+```
+hint: class Drum : IPlayable, with a public method Play.
+
+=== lesson cs-patterns | intermediate | Patterns
+`is` and `switch` can look at the type and the insides of something at once:
+
+```csharp
+Console.WriteLine(Describe(500) + ", " + Describe("hey") + ", " + Describe(new Rect(2, 2)));
+Console.WriteLine(Describe(new Rect(2, 3)) + ", " + Describe(null) + ", " + Describe(new[] { 1, 2, 3 }));
+
+object o = "hello";
+if (o is string s && s.Length > 3) Console.WriteLine(s.ToUpper());
+if (o is not int) Console.WriteLine("not an int");
+string? text = o as string;                       // null if it isn't one
+Console.WriteLine(text is { Length: > 3 and < 10 });
+
+string Describe(object? x) => x switch
+{
+    null => "nothing",
+    int n when n > 100 => "a big number",
+    int n => $"the number {n}",
+    string { Length: 0 } => "empty text",
+    string t => $"text {t}",
+    Rect(var w, var h) when w == h => $"a square of {w}",
+    Rect { W: var w } => $"a rectangle, {w} wide",
+    int[] and [var first, .., var last] => $"from {first} to {last}",
+    _ => "no idea",
+};
+
+record Rect(double W, double H);
+```
+
+The first one that fits wins. `[first, .., last]` is a list pattern, and `..` stands for whatever is between.
+
+--- exercise
+Work out the value of an expression: a `Num` is its value, an `Add` the sum of its two sides.
+code:
+```csharp
+Console.WriteLine(Eval(new Add(new Num(1), new Add(new Num(2), new Num(3)))));
+
+int Eval(Expr e) => e switch
+{
+//< two cases
+    Num(var value) => value,
+    Add(var left, var right) => Eval(left) + Eval(right),
+//>
+    _ => throw new ArgumentException("unknown"),
+};
+
+abstract record Expr;
+record Num(int Value) : Expr;
+record Add(Expr Left, Expr Right) : Expr;
+```
+output:
+```
+6
+```
+hint: For an Add, call Eval on both sides.
+
+=== lesson cs-extensions | intermediate | Extension methods, partial and namespaces
+You can add methods to a type that isn't yours. The first parameter gets `this`:
+
+```csharp
+Console.WriteLine("hello world".Shout() + 7.IsOdd());
+
+static class Extras
+{
+    public static string Shout(this string s) => s.ToUpper() + "!";
+    public static bool IsOdd(this int n) => n % 2 != 0;
+}
+```
+
+All of LINQ, in a later lesson, is built this way. Newer C# has a second form that can do properties too:
+
+```csharp
+Console.WriteLine("a b c".WordCount);
+
+static class More
+{
+    extension(string s)
+    {
+        public int WordCount => s.Split(' ').Length;
+    }
+}
+```
+
+In bigger projects:
+
+- A `namespace` groups classes, and `using` lets you leave out its name. `namespace Game.World;` at the top of a file counts for the whole file.
+- `partial class` spreads one class over several files.
+- `internal` means: anyone in this project, but not others.
+- Every project has a `.csproj` file. `dotnet new`, `dotnet run` and `dotnet add package` do the work on a computer.
+
+--- quiz
+? How does the compiler find the method in `"hi".Shout()`?
+* It looks for a static method with `this string` as its first parameter
+- string has a method Shout
+- It guesses
+! To the compiler it's the same as Extras.Shout("hi").

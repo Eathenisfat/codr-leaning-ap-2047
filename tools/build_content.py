@@ -607,11 +607,11 @@ def whole_java(code):
 
 
 CSHARP_USES = {
-    "System.Text": "StringBuilder Encoding Rune", "System.Text.Json": "JsonSerializer JsonSerializerOptions JsonDocument JsonElement JsonException", "System.Text.Json.Nodes": "JsonNode JsonObject JsonArray",
+    "System.Text": "StringBuilder Encoding Rune", "System.Text.Json": "JsonSerializer JsonSerializerOptions JsonDocument JsonElement JsonException JsonNamingPolicy", "System.Text.Json.Nodes": "JsonNode JsonObject JsonArray",
     "System.Text.RegularExpressions": "Regex Match MatchCollection RegexOptions GeneratedRegex",
     "System.Collections.Concurrent": "ConcurrentDictionary ConcurrentQueue ConcurrentBag BlockingCollection ConcurrentStack", "System.Collections.Immutable": "ImmutableArray ImmutableList ImmutableDictionary",
-    "System.Collections": "IEnumerable IEnumerator ArrayList Hashtable BitArray", "System.Diagnostics": "Stopwatch Debug", "System.Globalization": "CultureInfo NumberStyles DateTimeStyles", "System.Reflection": "BindingFlags PropertyInfo MethodInfo FieldInfo",
-    "System.Numerics": "BigInteger Complex Vector2 Vector3 INumber IAdditionOperators", "System.Runtime.CompilerServices": "CallerMemberName Unsafe CallerArgumentExpression InlineArray", "System.Runtime.InteropServices": "StructLayout LayoutKind MemoryMarshal Marshal CollectionsMarshal",
+    "System.Collections": "IEnumerable IEnumerator ArrayList Hashtable BitArray", "System.Diagnostics": "Stopwatch Debug", "System.Globalization": "CultureInfo NumberStyles DateTimeStyles", "System.Reflection": "BindingFlags PropertyInfo MethodInfo FieldInfo TargetInvocationException",
+    "System.Numerics": "BigInteger BitOperations Complex Vector2 Vector3 INumber IAdditionOperators", "System.Runtime.CompilerServices": "CallerMemberName Unsafe CallerArgumentExpression InlineArray", "System.Runtime.InteropServices": "StructLayout LayoutKind MemoryMarshal Marshal CollectionsMarshal",
     "System.Collections.Frozen": "FrozenDictionary FrozenSet", "System.Threading.Channels": "Channel", "System.Diagnostics.CodeAnalysis": "NotNull MaybeNull NotNullWhen SetsRequiredMembers", "System.Linq.Expressions": "Expression", "System.IO.Compression": "GZipStream ZipArchive CompressionMode",
     "System.Security.Cryptography": "SHA256 RandomNumberGenerator Aes MD5 HMACSHA256", "System.Collections.ObjectModel": "ObservableCollection ReadOnlyCollection Collection", "System.Xml.Linq": "XElement XDocument XAttribute",
 }
@@ -623,7 +623,8 @@ def whole_csharp(code):
     for p in pieces(code):
         line = first_line(p).strip()
         (top if re.match(r"(global )?using [\w.= <>]+;", line) else types if re.match(TYPE, line) else body).append(p.strip("\n"))
-    bare = re.sub(r'"(\\.|[^"\\\n])*"|//.*', "", code)
+    # (what's in the braces of $"..." is code)
+    bare = re.sub(r'\$?"(\\.|[^"\\\n])*"|//.*', lambda m: " ".join(re.findall(r"\{([^{}]+)", m[0])) if m[0][0] == "$" else "", code)
     used, own = set(re.findall(r"(?<![\w.])[A-Z]\w*", bare)), set(re.findall(r"\b(?:class|interface|enum|record|struct)\s+(\w+)", bare))
     top += [f"using {n};" for n, names in CSHARP_USES.items() if (used - own) & set(names.split()) and f"using {n};" not in top
             and not (n == "System.Collections" and not re.search(r"\b(IEnumerable|IEnumerator)\b(?!<)|ArrayList|Hashtable|BitArray", bare))]
