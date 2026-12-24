@@ -90,14 +90,6 @@ fun ProjectsScreen(state: AppState) {
             loading = false
             result.onSuccess { (name, place, s) ->
                 val p = s.import(name, place)
-                val notes = buildList {
-                    if (place.hadTerrain) add("terrain")
-                    val skipped = place.skippedClasses.entries.sortedByDescending { it.value }.take(6).joinToString { "${it.key} ×${it.value}" }
-                    if (skipped.isNotEmpty()) add(skipped)
-                }
-                if (notes.isNotEmpty()) {
-                    message = "Opened. Codr can't show some things from this place: ${notes.joinToString("; ")}. Meshes show as blocks."
-                }
                 version++
                 state.go(Screen.Workspace(p.id))
             }.onFailure { e ->
@@ -120,7 +112,7 @@ fun ProjectsScreen(state: AppState) {
                 if (loading) CircularProgressIndicator(Modifier.padding(top = 6.dp))
             }
             Text(
-                "Open .rbxl or .rbxlx files saved from Roblox Studio (File → Save to File). Codr loads the parts, scripts, GUIs and values; meshes appear as blocks and terrain isn't shown.",
+                "Open .rbxl or .rbxlx files saved from Roblox Studio (File → Save to File). Meshes, pictures and sounds from Roblox also need your API key in Settings.",
                 style = MaterialTheme.typography.bodySmall,
                 color = extra.muted,
             )

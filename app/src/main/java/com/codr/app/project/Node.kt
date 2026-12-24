@@ -22,6 +22,13 @@ sealed interface PropValue {
     data class Vec2(val x: Double, val y: Double) : PropValue
     /** Points at another node in the same tree by its id. */
     data class Ref(val id: Int) : PropValue
+    /** NumberSequence "ns" (time, value, envelope), ColorSequence "cs" (time, r, g, b), NumberRange "nr", Rect "rect", PhysicalProperties "phys". */
+    data class Seq(val kind: String, val v: List<Double>) : PropValue
+    data class Font(val family: String, val weight: Int, val style: Int) : PropValue
+    data class NamedEnum(val type: String, val v: Int) : PropValue
+    /** Saved bytes, in base64 (terrain). */
+    data class Bin(val base64: String) : PropValue
+    data class Attributes(val v: Map<String, PropValue>) : PropValue
 }
 
 /**
@@ -87,6 +94,11 @@ class Node(
             is PropValue.UDim -> JSONArray().put("u").num(v.s).num(v.o)
             is PropValue.Vec2 -> JSONArray().put("v2").num(v.x).num(v.y)
             is PropValue.Ref -> JSONArray().put("r").put(v.id)
+            is PropValue.Seq -> JSONArray().put("q").put(v.kind).apply { v.v.forEach { num(it) } }
+            is PropValue.Font -> JSONArray().put("f").put(v.family).put(v.weight).put(v.style)
+            is PropValue.NamedEnum -> JSONArray().put("ne").put(v.type).put(v.v)
+            is PropValue.Bin -> JSONArray().put("bin").put(v.base64)
+            is PropValue.Attributes -> JSONArray().put("at").put(JSONObject().apply { for ((k, x) in v.v) put(k, propToJson(x)) })
         }
 
         private fun propFromJson(a: JSONArray): PropValue? {
@@ -108,6 +120,11 @@ class Node(
                 "u" -> PropValue.UDim(d(1), d(2))
                 "v2" -> PropValue.Vec2(d(1), d(2))
                 "r" -> PropValue.Ref(a.getInt(1))
+                "q" -> PropValue.Seq(a.getString(1), List(a.length() - 2) { d(it + 2) })
+                "f" -> PropValue.Font(a.getString(1), a.getInt(2), a.getInt(3))
+                "ne" -> PropValue.NamedEnum(a.getString(1), a.getInt(2))
+                "bin" -> PropValue.Bin(a.getString(1))
+                "at" -> a.getJSONObject(1).let { o -> PropValue.Attributes(o.keys().asSequence().mapNotNull { k -> propFromJson(o.getJSONArray(k))?.let { k to it } }.toMap()) }
                 else -> null
             }
         }
@@ -122,13 +139,13 @@ fun assignIds(roots: List<Node>) {
 
 /**
  * Writes the tree as a Luau chunk the runtime loads (shim.luau `__codr_load`):
- *   return function(V, C, CF, E, U2, U, V2, R) return { node, node, ... } end
+ *   return function(V, C, CF, E, U2, U, V2, R, X) return { node, node, ... } end
  * Compiling Luau is much faster than parsing JSON in Luau, which matters for big places.
  */
 object LuauTreeWriter {
     fun write(roots: List<Node>): String {
         val sb = StringBuilder(4096)
-        sb.append("return function(V, C, CF, E, U2, U, V2, R) return {\n")
+        sb.append("return function(V, C, CF, E, U2, U, V2, R, X) return {\n")
         for (r in roots) {
             node(sb, r)
             sb.append(",\n")
@@ -185,6 +202,15 @@ object LuauTreeWriter {
             is PropValue.UDim -> sb.append("U(").append(num(v.s)).append(',').append(num(v.o)).append(')')
             is PropValue.Vec2 -> sb.append("V2(").append(num(v.x)).append(',').append(num(v.y)).append(')')
             is PropValue.Ref -> sb.append("R(").append(v.id).append(')')
+            is PropValue.Seq -> { sb.append("X(").append(str(v.kind)); for (x in v.v) sb.append(',').append(num(x)); sb.append(')') }
+            is PropValue.Font -> sb.append("X(\"font\",").append(str(v.family)).append(',').append(v.weight).append(',').append(v.style).append(')')
+            is PropValue.NamedEnum -> sb.append("X(\"enum\",").append(str(v.type)).append(',').append(v.v).append(')')
+            is PropValue.Bin -> sb.append(str(v.base64))
+            is PropValue.Attributes -> {
+                sb.append('{')
+                for ((k, x) in v.v) { sb.append('[').append(str(k)).append("]="); value(sb, x); sb.append(',') }
+                sb.append('}')
+            }
         }
     }
 

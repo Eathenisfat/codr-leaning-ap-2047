@@ -23,7 +23,28 @@ class PlaceFormatException(message: String) : Exception(message)
  * The result of opening a place: the services Codr understands, plus what it had to skip
  * (so the app can tell the learner honestly what's missing).
  */
-class LoadedPlace(val roots: List<Node>, val skippedClasses: Map<String, Int>, val hadTerrain: Boolean)
+class LoadedPlace(val roots: List<Node>, val skippedClasses: Map<String, Int>)
+
+/** Things in a project that Codr keeps (and exports again) but can't draw or run, with how many there are. */
+fun unseenThings(roots: List<Node>): Map<String, Int> {
+    val out = HashMap<String, Int>()
+    for (r in roots) r.walk { n -> UNSEEN[n.className]?.let { out[it] = (out[it] ?: 0) + 1 } }
+    return out
+}
+
+fun unseenNote(roots: List<Node>): String? {
+    val list = unseenThings(roots).entries.sortedByDescending { it.value }.take(8)
+    if (list.isEmpty()) return null
+    return "Codr can't show some of this place: " + list.joinToString { if (it.value > 1) "${it.key} (${it.value})" else it.key } + ". They're still in your project, and in the file you export."
+}
+
+private val UNSEEN = mapOf(
+    "UnionOperation" to "unions, which show as blocks", "IntersectOperation" to "unions, which show as blocks", "PartOperation" to "unions, which show as blocks",
+    "Clouds" to "clouds", "BloomEffect" to "bloom", "BlurEffect" to "blur", "DepthOfFieldEffect" to "depth of field", "SunRaysEffect" to "sun rays",
+    "SurfaceAppearance" to "detailed surface textures", "MaterialVariant" to "custom materials", "Shirt" to "clothes", "Pants" to "clothes", "ShirtGraphic" to "clothes",
+    "WrapLayer" to "layered clothing", "VideoFrame" to "videos", "ViewportFrame" to "3D views inside the screen", "Dialog" to "old-style dialogs",
+    "AudioPlayer" to "the new audio nodes", "AudioEmitter" to "the new audio nodes", "Bone" to "skinned mesh bones", "EditableMesh" to "editable meshes",
+)
 
 /**
  * Reads Roblox place and model files (.rbxl, .rbxlx, .rbxm, .rbxmx) into Codr's instance tree.
@@ -43,7 +64,6 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
     private class Raw(val node: Node, val ref: String, var parent: String?, val isService: Boolean = false)
 
     private val skipped = HashMap<String, Int>()
-    private var terrain = false
 
     /** Builds the tree, keeps the services Codr supports and turns references into node ids. */
     private fun tidy(items: List<Raw>): LoadedPlace {
@@ -74,24 +94,23 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
             for ((k, v) in n.props.entries.toList()) {
                 if (v is PropValue.Str && v.v.startsWith(REF_MARK)) {
                     val id = idOf[v.v.substring(1)]
-                    if (id != null) n.props[k] = PropValue.Ref(id) else n.props.remove(k)
+                    if (id != null && id != 0) n.props[k] = PropValue.Ref(id) else n.props.remove(k)
                 }
             }
         }
-        return LoadedPlace(kept, HashMap(skipped), terrain)
+        return LoadedPlace(kept, HashMap(skipped))
     }
 
     private fun count(cls: String) {
         skipped[cls] = (skipped[cls] ?: 0) + 1
     }
 
-    /** Drops things Codr can't show or use (Camera, Terrain, meshes' internals...). */
+    /** Drops what only Studio uses. */
     private fun prune(n: Node): Node {
         val it = n.children.iterator()
         while (it.hasNext()) {
             val c = it.next()
             if (c.className in DROP) {
-                if (c.className == "Terrain") terrain = true
                 it.remove()
                 if (c.className != "Camera") count(c.className)
             } else prune(c)
@@ -101,9 +120,15 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
 
     // ---- XML (.rbxlx) ----------------------------------------------------------------------
 
+    private val sharedXml = HashMap<String, String>()
+
     private fun readXml(bytes: ByteArray): List<Raw> {
         val f = DocumentBuilderFactory.newInstance()
         val doc = f.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
+        sharedXml.clear()
+        for (group in doc.documentElement.childElements()) {
+            if (group.tagName == "SharedStrings") for (s in group.childElements()) sharedXml[s.getAttribute("md5")] = s.textContent
+        }
         val out = ArrayList<Raw>()
         fun visit(item: Element, parent: String?) {
             val cls = item.getAttribute("class")
@@ -135,15 +160,27 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
     }
 
     private fun Element.num(tag: String): Double =
-        childElements().firstOrNull { it.tagName == tag }?.textContent?.trim()?.toDoubleOrNull() ?: 0.0
+        childElements().firstOrNull { it.tagName == tag }?.textContent?.let { number(it.trim()) } ?: 0.0
 
     private fun xmlProp(node: Node, e: Element) {
         val name = e.getAttribute("name")
         val text = e.textContent ?: ""
         val value: PropValue? = when (e.tagName) {
-            "string", "ProtectedString", "Content" -> PropValue.Str(text)
+            "string", "ProtectedString" -> PropValue.Str(text)
+            "Content", "ContentId" -> PropValue.Str(e.childElements().firstOrNull()?.takeIf { it.tagName == "url" || it.tagName == "uri" }?.textContent?.trim() ?: "")
+            "NumberSequence" -> numbers(text)?.let { PropValue.Seq("ns", it) }
+            "ColorSequence" -> numbers(text)?.let { n -> PropValue.Seq("cs", n.chunked(5).flatMap { it.take(4) }) }
+            "NumberRange" -> numbers(text)?.let { PropValue.Seq("nr", it) }
+            "Rect2D" -> e.childElements().flatMap { listOf(it.num("X"), it.num("Y")) }.takeIf { it.size == 4 }?.let { PropValue.Seq("rect", it) }
+            "PhysicalProperties" -> if (e.childElements().firstOrNull()?.textContent?.trim() == "true") {
+                PropValue.Seq("phys", listOf(e.num("Density"), e.num("Friction"), e.num("Elasticity"), e.num("FrictionWeight"), e.num("ElasticityWeight")))
+            } else null
+            "Font" -> {
+                val c = e.childElements().associateBy { it.tagName }
+                PropValue.Font(c["Family"]?.textContent?.trim() ?: "", c["Weight"]?.textContent?.trim()?.toIntOrNull() ?: 400, if (c["Style"]?.textContent?.trim() == "Italic") 1 else 0)
+            }
             "bool" -> PropValue.Bool(text.trim() == "true")
-            "int", "int64", "float", "double" -> text.trim().toDoubleOrNull()?.let { PropValue.Num(it) }
+            "int", "int64", "float", "double" -> number(text.trim())?.let { PropValue.Num(it) }
             "token" -> text.trim().toIntOrNull()?.let { PropValue.EnumNum(it) }
             "BrickColor" -> text.trim().toIntOrNull()?.let { PropValue.Num(it.toDouble()) }
             "Vector3" -> PropValue.Vec3(e.num("X"), e.num("Y"), e.num("Z"))
@@ -161,13 +198,30 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
             "UDim2" -> PropValue.UDim2(e.num("XS"), e.num("XO"), e.num("YS"), e.num("YO"))
             "UDim" -> PropValue.UDim(e.num("S"), e.num("O"))
             "Ref" -> text.trim().takeIf { it.isNotEmpty() && it != "null" }?.let { PropValue.Str(REF_MARK + it) }
-            "BinaryString" -> if (name == "Tags") {
-                val decoded = runCatching { java.util.Base64.getMimeDecoder().decode(text.trim()) }.getOrNull()
-                decoded?.let { PropValue.Str(String(it, Charsets.UTF_8)) }
-            } else null
+            "BinaryString", "SharedString" -> {
+                val body = if (e.tagName == "SharedString") sharedXml[text.trim()] ?: "" else text
+                runCatching { java.util.Base64.getMimeDecoder().decode(body.trim()) }.getOrNull()?.let { blob(node.className, name, it) }
+            }
             else -> null
         }
         if (value != null) setProp(node, name, value)
+    }
+
+    private fun number(s: String): Double? = when (s) {
+        "INF" -> Double.POSITIVE_INFINITY
+        "-INF" -> Double.NEGATIVE_INFINITY
+        "NAN", "-NAN" -> Double.NaN
+        else -> s.toDoubleOrNull()
+    }
+
+    private fun numbers(s: String): List<Double>? = s.trim().split(Regex("\\s+")).map { number(it) ?: return null }
+
+    /** Properties that are saved as raw bytes. */
+    private fun blob(cls: String, saved: String, b: ByteArray): PropValue? = when (SavedProps.fromFile(cls, saved)?.type) {
+        "Tags" -> if (b.isEmpty()) null else PropValue.Str(String(b, Charsets.UTF_8))
+        "Attributes" -> runCatching { AttributeBlob.read(b) }.getOrNull()
+        "BinaryString", "MaterialColors" -> if (b.size < 3) null else PropValue.Bin(java.util.Base64.getEncoder().encodeToString(b))
+        else -> null
     }
 
     private fun argb(v: Long) = PropValue.Color(((v shr 16) and 255) / 255.0, ((v shr 8) and 255) / 255.0, (v and 255) / 255.0)
@@ -189,7 +243,7 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
         val nodes = HashMap<Int, Node>()
         val order = ArrayList<Int>()
         val parents = HashMap<Int, Int>()
-        val sharedStrings = ArrayList<String>()
+        val sharedStrings = ArrayList<ByteArray>()
         val serviceRefs = HashSet<Int>()
 
         while (pos + 16 <= bytes.size) {
@@ -210,7 +264,7 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
                     val n = r.u32()
                     repeat(n) {
                         r.skip(16)
-                        sharedStrings.add(r.string())
+                        sharedStrings.add(r.blob())
                     }
                 }
                 "INST" -> {
@@ -232,8 +286,9 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
                     val prop = r.string()
                     val type = r.u8()
                     val refs = classRefs[id] ?: continue
-                    if (!wanted(prop)) continue
-                    val values = runCatching { readValues(r, type, refs.size, prop, sharedStrings) }.getOrNull() ?: continue
+                    val cls = classNames[id]!!
+                    if (!wanted(cls, prop)) continue
+                    val values = runCatching { readValues(r, type, refs.size, cls, prop, sharedStrings) }.getOrNull() ?: continue
                     for (i in refs.indices) values[i]?.let { setProp(nodes[refs[i]]!!, prop, it) }
                 }
                 "PRNT" -> {
@@ -263,10 +318,11 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
         else Lz4.decompressBlock(src, size)
     }
 
-    private fun readValues(r: Reader, type: Int, n: Int, prop: String, shared: List<String>): Array<PropValue?> {
+    private fun readValues(r: Reader, type: Int, n: Int, cls: String, prop: String, shared: List<ByteArray>): Array<PropValue?> {
         val out = arrayOfNulls<PropValue>(n)
         when (type) {
-            0x01, 0x1D -> for (i in 0 until n) out[i] = PropValue.Str(r.string())
+            0x01, 0x1D -> if (SavedProps.fromFile(cls, prop)?.type in BLOBS) for (i in 0 until n) out[i] = blob(cls, prop, r.blob())
+            else for (i in 0 until n) out[i] = PropValue.Str(r.string())
             0x02 -> for (i in 0 until n) out[i] = PropValue.Bool(r.u8() != 0)
             0x03 -> r.interleavedInt32(n).forEachIndexed { i, v -> out[i] = PropValue.Num(v.toDouble()) }
             0x04 -> r.interleavedFloat(n).forEachIndexed { i, v -> out[i] = PropValue.Num(v.toDouble()) }
@@ -293,13 +349,18 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
                 val x = r.interleavedFloat(n); val y = r.interleavedFloat(n); val z = r.interleavedFloat(n)
                 for (i in 0 until n) out[i] = PropValue.Vec3(x[i].toDouble(), y[i].toDouble(), z[i].toDouble())
             }
-            0x10 -> {
+            0x10, 0x1E -> {
+                if (type == 0x1E) r.u8() // the inner type, always a CFrame
                 val rots = Array(n) {
                     val id = r.u8()
                     if (id == 0) DoubleArray(9) { r.f32le().toDouble() } else rotationForId(id)
                 }
                 val x = r.interleavedFloat(n); val y = r.interleavedFloat(n); val z = r.interleavedFloat(n)
                 for (i in 0 until n) out[i] = PropValue.CFrame(x[i].toDouble(), y[i].toDouble(), z[i].toDouble(), rots[i])
+                if (type == 0x1E) {
+                    r.u8()
+                    for (i in 0 until n) if (r.u8() == 0) out[i] = null
+                }
             }
             0x12 -> r.interleavedU32(n).forEachIndexed { i, v -> out[i] = PropValue.EnumNum(v.toInt()) }
             0x13 -> r.referents(n).forEachIndexed { i, v -> if (v >= 0) out[i] = PropValue.Ref(v) }
@@ -309,21 +370,36 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
                     (rr[i].toInt() and 255) / 255.0, (gg[i].toInt() and 255) / 255.0, (bb[i].toInt() and 255) / 255.0)
             }
             0x1B -> r.interleavedInt64(n).forEachIndexed { i, v -> out[i] = PropValue.Num(v.toDouble()) }
-            0x1C -> r.interleavedU32(n).forEachIndexed { i, v -> shared.getOrNull(v.toInt())?.let { out[i] = PropValue.Str(it) } }
+            0x1C -> r.interleavedU32(n).forEachIndexed { i, v -> shared.getOrNull(v.toInt())?.let { out[i] = blob(cls, prop, it) } }
+            0x15 -> for (i in 0 until n) out[i] = PropValue.Seq("ns", List(r.u32() * 3) { r.f32le().toDouble() })
+            0x16 -> for (i in 0 until n) out[i] = PropValue.Seq("cs", List(r.u32()) { List(4) { r.f32le().toDouble() }.also { r.f32le() } }.flatten())
+            0x17 -> for (i in 0 until n) out[i] = PropValue.Seq("nr", List(2) { r.f32le().toDouble() })
+            0x18 -> List(4) { r.interleavedFloat(n) }.let { c -> for (i in 0 until n) out[i] = PropValue.Seq("rect", c.map { it[i].toDouble() }) }
+            0x19 -> for (i in 0 until n) {
+                val flags = r.u8()
+                if (flags and 1 != 0) out[i] = PropValue.Seq("phys", List(5) { r.f32le().toDouble() })
+                if (flags and 2 != 0) r.f32le()
+            }
+            0x20 -> for (i in 0 until n) {
+                val family = r.string()
+                out[i] = PropValue.Font(family, r.u16(), r.u8())
+                r.string()
+            }
+            0x22 -> {
+                val kinds = r.interleavedInt32(n)
+                val uris = List(r.u32()) { r.string() }
+                var next = 0
+                for (i in 0 until n) out[i] = PropValue.Str(if (kinds[i] == 1) uris.getOrElse(next++) { "" } else "")
+            }
             else -> throw PlaceFormatException("type $type")
         }
         return out
     }
 
-    /** Fixed rotations used by the binary format; angles from the spec, applied Y then X then Z. */
-    private fun rotationForId(id: Int): DoubleArray {
-        val deg = ROTATION_IDS[id] ?: return doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
-        return fromOrientation(Math.toRadians(deg[0]), Math.toRadians(deg[1]), Math.toRadians(deg[2]))
-    }
 
     // ---- property handling -----------------------------------------------------------------
 
-    private fun wanted(prop: String) = prop in KEEP || prop in RENAME || prop in SPECIAL
+    private fun wanted(cls: String, prop: String) = prop in SPECIAL || SavedProps.fromFile(cls, prop) != null
 
 
     private fun setProp(node: Node, rawName: String, v: PropValue) {
@@ -339,28 +415,35 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
                 node.props["Disabled"] = PropValue.Bool(!((v as? PropValue.Bool)?.v ?: true)); return
             }
         }
-        if (!wanted(rawName)) return
-        val name = RENAME[rawName] ?: rawName
-        node.props[name] = v
+        val prop = SavedProps.fromFile(node.className, rawName) ?: return
+        // the usual ones always stay, so they can be edited; the rest only when they say something
+        if (prop.name !in KEEP && SavedProps.isDefault(node.className, prop.name, v)) return
+        // both the old and the new spelling can be there; an empty one never wins
+        if (v is PropValue.Str && v.v.isEmpty() && node.props[prop.name] != null) return
+        node.props[prop.name] = v
     }
 
-    private fun brickColor(n: Int): PropValue.Color? = BRICK[n]?.let { PropValue.Color(it[0] / 255.0, it[1] / 255.0, it[2] / 255.0) }
-
     companion object {
+        internal fun brickColor(n: Int): PropValue.Color? = BRICK[n]?.let { PropValue.Color(it[0] / 255.0, it[1] / 255.0, it[2] / 255.0) }
+
+        /** Fixed rotations used by the binary format; angles from the spec, applied Y then X then Z. */
+        internal fun rotationForId(id: Int): DoubleArray {
+            val deg = ROTATION_IDS[id] ?: return doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+            return fromOrientation(Math.toRadians(deg[0]), Math.toRadians(deg[1]), Math.toRadians(deg[2]))
+        }
+
+        private val BLOBS = setOf("Tags", "Attributes", "BinaryString", "MaterialColors")
         val SERVICES = setOf(
             "Workspace", "Lighting", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage",
             "StarterGui", "StarterPack", "StarterPlayer", "Teams", "SoundService",
         )
-        private val DROP = setOf("Camera", "Terrain", "Sky", "Atmosphere", "Clouds", "BloomEffect", "SunRaysEffect",
-            "ColorCorrectionEffect", "DepthOfFieldEffect", "BlurEffect", "Weld", "WeldConstraint", "Motor6D",
-            "SurfaceAppearance", "Texture", "Decal", "SpecialMesh", "Attachment", "PackageLink", "ParticleEmitter",
-            "Beam", "Trail", "PointLight", "SpotLight", "SurfaceLight", "Fire", "Smoke", "Sparkles")
+        private val DROP = setOf("Camera", "PackageLink")
         /** Properties handled specially in setProp. */
         private val SPECIAL = setOf("Name", "Source", "BrickColor", "Enabled")
 
         /** Marks a string that is really a reference to another instance, until ids are assigned. */
         private const val REF_MARK = "\u0001"
-        private val RENAME = mapOf("size" to "Size", "Color3uint8" to "Color", "shape" to "Shape", "formFactorRaw" to "FormFactor")
+        /** Kept even at their default, so the properties window offers them. */
         private val KEEP = setOf(
             "CFrame", "Size", "Color", "Transparency", "Anchored", "CanCollide", "CanTouch", "Locked", "Material",
             "Shape", "Disabled", "Value", "PrimaryPart", "Neutral", "Duration", "Tags", "Reflectance",
@@ -419,7 +502,7 @@ class PlaceReader(private val zstd: (ByteArray, Int) -> ByteArray? = { s, n -> N
 }
 
 /** Little helpers for the binary format's encodings. */
-private class Reader(private val b: ByteArray) {
+internal class Reader(private val b: ByteArray) {
     var p = 0
 
     fun u8(): Int = b[p++].toInt() and 255
@@ -429,7 +512,13 @@ private class Reader(private val b: ByteArray) {
         p += 4
         return v
     }
+    fun u16(): Int = u8() or (u8() shl 8)
     fun skip(n: Int) { p += n }
+    fun blob(): ByteArray {
+        val n = u32()
+        if (n < 0 || p + n > b.size) throw PlaceFormatException("bad string")
+        return bytes(n)
+    }
     fun bytes(n: Int): ByteArray = b.copyOfRange(p, p + n).also { p += n }
     fun string(): String {
         val n = u32()

@@ -145,9 +145,10 @@ fun CourseScreen(state: AppState, language: String) {
             if (info.runnable) {
                 Spacer(Modifier.height(10.dp))
                 Row {
-                    TextButton(onClick = { state.go(Screen.Playground(language)) }) { Text("Open ${info.name} playground") }
+                    TextButton(onClick = { state.go(Screen.Playground(language)) }) { Text(if (language == "luau") "Playground" else "Open ${info.name} playground") }
                     if (language == "luau") {
                         TextButton(onClick = { state.go(Screen.Workspace()) }) { Text("3D Workspace") }
+                        TextButton(onClick = { state.go(Screen.RobloxApi) }) { Text("Reference") }
                     }
                 }
             }

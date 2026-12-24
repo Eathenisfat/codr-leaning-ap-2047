@@ -34,7 +34,10 @@ object RbxlxWriter {
 
     private fun ref() = "RBX" + String.format(Locale.US, "%032X", nextRef++)
 
+    private fun whole(d: Double) = d.toLong().toString()
+
     private fun num(d: Double): String {
+        if (!d.isFinite()) return if (d.isNaN()) "NAN" else if (d > 0) "INF" else "-INF"
         if (d == d.roundToInt().toDouble() && abs(d) < 1e9) return d.roundToInt().toString()
         return String.format(Locale.US, "%.6f", d).trimEnd('0').trimEnd('.')
     }
@@ -132,9 +135,10 @@ object RbxlxWriter {
 
     private fun propXml(className: String, name: String, v: PropValue, refOf: (Int) -> String?): String? {
         fun t(type: String, n: String, body: String) = "<$type name=\"$n\">$body</$type>"
+        val saved = com.codr.app.project.SavedProps.byName(className, name)?.saved?.get(0) ?: name
         return when {
-            name == "Size" && v is PropValue.Vec3 -> t("Vector3", "size", "<X>${num(v.x)}</X><Y>${num(v.y)}</Y><Z>${num(v.z)}</Z>")
-            name == "Color" && v is PropValue.Color -> {
+            saved == "size" && v is PropValue.Vec3 -> t("Vector3", "size", "<X>${num(v.x)}</X><Y>${num(v.y)}</Y><Z>${num(v.z)}</Z>")
+            saved == "Color3uint8" && v is PropValue.Color -> {
                 val c = (0xFF shl 24) or ((v.r * 255).roundToInt().coerceIn(0, 255) shl 16) or
                     ((v.g * 255).roundToInt().coerceIn(0, 255) shl 8) or (v.b * 255).roundToInt().coerceIn(0, 255)
                 t("Color3uint8", "Color3uint8", c.toUInt().toString())
@@ -159,7 +163,35 @@ object RbxlxWriter {
                 is PropValue.Num -> if (className == "IntValue") t("int64", name, v.v.toLong().toString()) else t("double", name, num(v.v))
                 else -> null
             }
+            v is PropValue.Attributes -> t("BinaryString", "AttributesSerialize", java.util.Base64.getEncoder().encodeToString(com.codr.app.project.AttributeBlob.write(v)))
+            v is PropValue.Bin -> t("BinaryString", name, v.base64)
+            v is PropValue.Font -> t("Font", name, "<Family><url>${esc(v.family)}</url></Family><Weight>${v.weight}</Weight><Style>${if (v.style == 1) "Italic" else "Normal"}</Style>")
+            v is PropValue.Seq -> when (v.kind) {
+                "ns" -> t("NumberSequence", name, v.v.joinToString(" ") { num(it) } + " ")
+                "cs" -> t("ColorSequence", name, v.v.chunked(4).joinToString(" ") { k -> k.joinToString(" ") { num(it) } + " 0" } + " ")
+                "nr" -> t("NumberRange", name, v.v.joinToString(" ") { num(it) } + " ")
+                "rect" -> t("Rect2D", name, "<min><X>${num(v.v[0])}</X><Y>${num(v.v[1])}</Y></min><max><X>${num(v.v[2])}</X><Y>${num(v.v[3])}</Y></max>")
+                else -> t("PhysicalProperties", name, "<CustomPhysics>true</CustomPhysics>" + listOf("Density", "Friction", "Elasticity", "FrictionWeight", "ElasticityWeight")
+                    .mapIndexed { i, n -> "<$n>${num(v.v[i])}</$n>" }.joinToString(""))
+            }
             else -> {
+                val known = com.codr.app.project.SavedProps.byName(className, name)
+                if (known != null && name !in PROP_TYPES) {
+                    val saved = known.saved[0]
+                    return when (v) {
+                        is PropValue.Bool -> t("bool", saved, v.v.toString())
+                        is PropValue.EnumNum -> t("token", saved, v.v.toString())
+                        is PropValue.Num -> when (known.type) {
+                            "Int32", "BrickColor" -> t("int", saved, whole(v.v))
+                            "Int64" -> t("int64", saved, whole(v.v))
+                            "Enum" -> t("token", saved, whole(v.v))
+                            "Float64" -> t("double", saved, num(v.v))
+                            else -> t("float", saved, num(v.v))
+                        }
+                        is PropValue.Str -> if (known.type == "ContentId") t("Content", saved, "<url>${esc(v.v)}</url>") else t("string", saved, esc(v.v))
+                        else -> null
+                    }
+                }
                 val type = PROP_TYPES[name] ?: return null
                 when (v) {
                     is PropValue.Bool -> t(type, name, v.v.toString())
@@ -186,7 +218,7 @@ object RbxlxWriter {
             sb.append("<Item class=\"${esc(n.className)}\" referent=\"${refs[n.id]}\"><Properties>")
             sb.append("<string name=\"Name\">${esc(n.name)}</string>")
             n.source?.let { sb.append("<ProtectedString name=\"Source\">${cdata(it)}</ProtectedString>") }
-            if (n.className == "Part" || n.className == "SpawnLocation") {
+            if ((n.className == "Part" || n.className == "SpawnLocation") && "TopSurface" !in n.props && "BottomSurface" !in n.props) {
                 sb.append("<token name=\"TopSurface\">0</token><token name=\"BottomSurface\">0</token>")
             }
             for ((k, v) in n.props) propXml(n.className, k, v) { refs[it] }?.let { sb.append(it) }

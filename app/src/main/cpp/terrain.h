@@ -60,6 +60,7 @@ private:
     Voxel get(int x, int y, int z) const;
     void set(int x, int y, int z, Voxel v);
     void recolor();
+    bool load(const std::vector<uint8_t>& grid);
     template <class F> void fill(const float lo[3], const float hi[3], int mat, F coverage);
     void build(int chunk, std::vector<float>& out) const;
 };

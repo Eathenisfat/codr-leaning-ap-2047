@@ -1296,6 +1296,40 @@ local toolOf -- (character) the Tool it holds
 			end },
 		},
 	})
+	-- terrain saved in a place file, as base64
+	local GRID_ORDER = { 1280, 800, 816, 848, 1296, 528, 896, 1552, 1328, 912, 1344, 788, 1360, 804, 1376, 880, 1536, 1284, 1392, 820, 836 }
+	function hooks.terrain(name, text)
+		local value = {}
+		for i, c in { string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", 1, 64) } do
+			value[c] = i - 1
+		end
+		local size = #text // 4 * 3 - #string.match(text, "=*$")
+		local bytes = buffer.create(size + 8)
+		local at = 0
+		for i = 1, #text, 4 do
+			local a, b, c, d = string.byte(text, i, i + 3)
+			local v = value[a] * 262144 + value[b] * 4096 + (value[c] or 0) * 64 + (value[d] or 0)
+			buffer.writeu8(bytes, at, v // 65536)
+			buffer.writeu8(bytes, at + 1, v // 256 % 256)
+			buffer.writeu8(bytes, at + 2, v % 256)
+			at += 3
+		end
+		if name == "MaterialColors" then
+			if size == 69 then
+				for i, m in GRID_ORDER do
+					CHAR("terraincolor", m, buffer.readu8(bytes, i * 3 + 3) / 255, buffer.readu8(bytes, i * 3 + 4) / 255, buffer.readu8(bytes, i * 3 + 5) / 255)
+				end
+			end
+			return
+		end
+		local packed = table.create(size // 6 + 1)
+		for i = 0, size - 1, 6 do
+			packed[i // 6 + 1] = buffer.readu32(bytes, i) + buffer.readu16(bytes, i + 4) * 4294967296
+		end
+		if CHAR("terrainload", size, packed)[1] == 0 then
+			OUT(2, "Codr couldn't read this place's terrain. Everything else is loaded.")
+		end
+	end
 	table.insert(hooks.prop, function(inst, st, k)
 		if inst == terrain then
 			if k == "WaterColor" then

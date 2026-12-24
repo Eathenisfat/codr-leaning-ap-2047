@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.layout
@@ -196,12 +197,14 @@ private enum class ExportKind { PROJECT, SNAPSHOT }
 
 /** Opens the most recent project, or makes one from [initialCode] (e.g. from the playground). */
 @Composable
-fun WorkspaceScreen(state: AppState, projectId: String?, initialCode: String?) {
+fun WorkspaceScreen(state: AppState, projectId: String?, initialCode: String?, start: String? = null, title: String? = null) {
     val context = LocalContext.current
     val store = state.projects
     val project = remember(projectId, initialCode) {
         when {
             projectId != null -> state.openProject(projectId)
+            // examples are only kept once you change something
+            initialCode != null && start != null -> Project.blank(title ?: "Example", initialCode).also { state.rememberProject(it) }
             initialCode != null -> Project.blank("Playground script", initialCode).also { store.saveNow(it); state.rememberProject(it) }
             else -> state.progress.lastProject()?.let { state.openProject(it) }
                 ?: store.list().firstOrNull()?.let { state.openProject(it.id) }
@@ -215,14 +218,14 @@ fun WorkspaceScreen(state: AppState, projectId: String?, initialCode: String?) {
         }
         return
     }
-    ProjectWorkspace(state, project)
+    ProjectWorkspace(state, project, start)
 }
 
 fun loadExample(context: android.content.Context, file: String) =
     context.assets.open("luau/examples/$file.luau").bufferedReader().use { it.readText() }
 
 @Composable
-private fun ProjectWorkspace(state: AppState, project: Project) {
+private fun ProjectWorkspace(state: AppState, project: Project, start: String?) {
     val context = LocalContext.current
     val store = state.projects
     val scene = remember { Scene() }
@@ -267,9 +270,12 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
     }
 
     LaunchedEffect(project.id) {
-        state.progress.setLastProject(project.id)
+        if (start == null) state.progress.setLastProject(project.id)
         state.workspaceTools.currentProjectId = project.id
     }
+    // said once for each project, until something else in it can't be shown
+    val notes = remember { context.getSharedPreferences("unseen", android.content.Context.MODE_PRIVATE) }
+    var note by remember { mutableStateOf(com.codr.app.project.unseenNote(project.roots)?.takeIf { it != notes.getString(project.id, null) }) }
     var askBit by remember { mutableStateOf(false) }
 
     fun run(play: Boolean) {
@@ -339,10 +345,19 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
         hud = Hud()
     }
 
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (start != null && !started) {
+            started = true
+            run(start == "play")
+        }
+    }
+    val firstSources = remember { project.scripts().associate { it.id to it.source } }
+
     DisposableEffect(project.id) {
         onDispose {
             luau.stop()
-            store.flush(project)
+            if (start == null || version > 0 || project.scripts().any { it.source != firstSources[it.id] }) store.flush(project)
             sounds.close()
             renderer.paused = true
             scene.close()
@@ -369,6 +384,7 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("All projects") }, onClick = { menu = false; state.go(Screen.Projects) })
+                    DropdownMenuItem(text = { Text("Roblox reference") }, onClick = { menu = false; state.go(Screen.RobloxApi) })
                     DropdownMenuItem(text = { Text("Rename project") }, onClick = { menu = false; renaming = true })
                     DropdownMenuItem(text = { Text("Save as Roblox place file") }, onClick = { menu = false; exportDialog = "save" })
                     DropdownMenuItem(text = { Text("Publish to Roblox") }, onClick = { menu = false; publishStatus = null; exportDialog = "publish" })
@@ -467,6 +483,15 @@ private fun ProjectWorkspace(state: AppState, project: Project) {
         }
         if (playing) return@Column
 
+        if (note != null) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(note!!, style = MaterialTheme.typography.bodySmall, color = extra.warn, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    notes.edit().putString(project.id, note).apply()
+                    note = null
+                }) { Text("Got it") }
+            }
+        }
         PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.padding(top = 4.dp)) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Explorer") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(openScript?.name ?: "Script", maxLines = 1) })

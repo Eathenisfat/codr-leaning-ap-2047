@@ -40,7 +40,9 @@ sealed interface Screen {
     data class Lesson(val language: String, val lessonId: String) : Screen
     data class Placement(val language: String) : Screen
     data class Playground(val language: String? = null, val code: String? = null) : Screen
-    data class Workspace(val projectId: String? = null, val code: String? = null) : Screen
+    data class Workspace(val projectId: String? = null, val code: String? = null, val start: String? = null, val title: String? = null) : Screen
+    data object RobloxApi : Screen
+    data class ApiPage(val kind: String, val name: String, val member: String? = null) : Screen
     data object Projects : Screen
     data object Settings : Screen
     data object Profile : Screen
@@ -50,6 +52,7 @@ sealed interface Screen {
 class AppState(context: Context) {
     val appContext: Context = context.applicationContext
     val courses = CourseRepository(appContext)
+    val robloxApi = com.codr.app.data.RobloxApi(appContext)
     val progress = Progress(appContext)
     val runners = Runners(appContext)
     val projects = com.codr.app.project.ProjectStore(appContext)
@@ -130,7 +133,9 @@ fun CodrApp(state: AppState) {
                         is Screen.Lesson -> LessonScreen(state, screen.language, screen.lessonId)
                         is Screen.Placement -> PlacementScreen(state, screen.language)
                         is Screen.Playground -> PlaygroundScreen(state, screen.language, screen.code)
-                        is Screen.Workspace -> WorkspaceScreen(state, screen.projectId, screen.code)
+                        is Screen.Workspace -> WorkspaceScreen(state, screen.projectId, screen.code, screen.start, screen.title)
+                        Screen.RobloxApi -> ApiScreen(state)
+                        is Screen.ApiPage -> ApiPageScreen(state, screen.kind, screen.name, screen.member)
                         Screen.Projects -> com.codr.app.workspace.ProjectsScreen(state)
                         Screen.Settings -> SettingsScreen(state)
                         Screen.Profile -> ProfileScreen(state)

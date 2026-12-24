@@ -137,17 +137,19 @@ class CourseRepository(private val context: Context) {
         )
     }
 
-    private fun parseBlocks(arr: JSONArray): List<Block> = arr.map { b ->
-        when (b.getString("t")) {
-            "p" -> Block.Paragraph(b.getString("text"))
-            "h" -> Block.Heading(b.getString("text"))
-            "code" -> Block.Code(b.optString("lang"), b.getString("text"))
-            "tip" -> Block.Tip(b.getString("text"))
-            "list" -> {
-                val items = b.getJSONArray("items")
-                Block.Bullets(b.optBoolean("ordered"), (0 until items.length()).map { items.getString(it) })
+    companion object {
+        fun parseBlocks(arr: JSONArray): List<Block> = arr.map { b ->
+            when (b.getString("t")) {
+                "p" -> Block.Paragraph(b.getString("text"))
+                "h" -> Block.Heading(b.getString("text"))
+                "code" -> Block.Code(b.optString("lang"), b.getString("text"))
+                "tip" -> Block.Tip(b.getString("text"))
+                "list" -> {
+                    val items = b.getJSONArray("items")
+                    Block.Bullets(b.optBoolean("ordered"), (0 until items.length()).map { items.getString(it) })
+                }
+                else -> Block.Paragraph(b.optString("text"))
             }
-            else -> Block.Paragraph(b.optString("text"))
         }
     }
 }

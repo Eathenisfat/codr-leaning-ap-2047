@@ -301,12 +301,92 @@ def reference(dump, docs):
     return entries
 
 
+SKIP_SAVED = {"UniqueId", "HistoryId", "SourceAssetId", "Capabilities", "Sandboxed", "SerializedOverrides", "NextSelection", "PhysicsGrid"}
+SAVED_TYPES = {"Bool", "Float32", "Float64", "Int32", "Int64", "String", "Ref", "Vector2", "Vector3", "Color3", "Color3uint8", "BrickColor", "CFrame",
+               "OptionalCFrame", "UDim", "UDim2", "Rect", "NumberRange", "NumberSequence", "ColorSequence", "PhysicalProperties", "Font", "Content", "ContentId",
+               "Enum", "Tags", "Attributes", "MaterialColors", "BinaryString"}
+
+
+def simple(v):
+    """A default value as numbers, or None when it's not worth comparing."""
+    (t, x), = v.items()
+    if "None" in str(x):  # infinity has no JSON form
+        return None
+    if t == "Bool":
+        return "b1" if x else "b0"
+    if t in ("Float32", "Float64", "Int32", "Int64", "Enum"):
+        return f"n{x}" if isinstance(x, (int, float)) else None
+    if t in ("String", "ContentId"):
+        return "s" + x if not re.search(r"[\t\n\r]", x) else None
+    if t in ("Vector3", "Vector2", "Color3"):
+        return "v" + ",".join(str(n) for n in x)
+    if t == "Color3uint8":
+        return "v" + ",".join(str(n / 255) for n in x)
+    if t == "UDim2":
+        return "v" + ",".join(str(n) for pair in x for n in pair)
+    if t == "UDim":
+        return "v" + ",".join(str(n) for n in x)
+    return None
+
+
+def saved_table(classes):
+    """How place files spell each property: the name in the file, the name scripts use, its type and its default."""
+    out = []
+    for c in sorted(classes):
+        d = classes[c]
+        out.append(f"C\t{c}\t{d.get('Superclass') or ''}")
+        for name in sorted(d["Properties"]):
+            q = d["Properties"][name]
+            can = q["Kind"].get("Canonical")
+            if not can or name in SKIP_SAVED:
+                continue
+            t = next(iter(q["DataType"].values())) if "Value" in q["DataType"] else "Enum"
+            ser = can["Serialization"]
+            saved = [name]
+            if ser == "DoesNotSerialize" or t not in SAVED_TYPES or (t == "BinaryString" and name != "SmoothGrid"):
+                continue
+            if t == "Content":
+                continue  # written through the older property of the same thing, below
+            if isinstance(ser, dict) and "SerializesAs" in ser:
+                saved = [ser["SerializesAs"], name] if ser["SerializesAs"] != name else [name]
+            if isinstance(ser, dict) and "Migrate" in ser and ser["Migrate"]["Migration"] == "ContentIdToContent":
+                to = ser["Migrate"]["To"]
+                saved.append(to if isinstance(to, str) else to[0])
+            out.append(f"P\t{name}\t{t}\t{','.join(dict.fromkeys(saved))}")
+        for name, v in sorted(d.get("DefaultProperties", {}).items()):
+            x = simple(v)
+            if x is not None and name not in SKIP_SAVED:
+                out.append(f"D\t{name}\t{x}")
+    return "\n".join(out) + "\n"
+
+
+def examples():
+    """Hand-written, runnable examples: '--== Name' (then 'play' when it needs a player)."""
+    out = {}
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_examples.luau"), encoding="utf-8").read()
+    for part in re.split(r"^--== ", text, flags=re.M)[1:]:
+        head, code = part.split("\n", 1)
+        words = head.split()
+        out[words[0]] = {"code": code.strip(), "play": "play" in words[1:]}
+    return out
+
+
 def main():
     dump = json.load(open(sys.argv[1]))
     dom = json.load(open(sys.argv[2]))
     with open(os.path.join(ASSETS, "luau/api.luau"), "w", encoding="utf-8") as f:
         f.write(runtime(dump, dom["Classes"], sys.argv[3]))
+    res = os.path.join(os.path.dirname(ASSETS), "resources")
+    os.makedirs(res, exist_ok=True)
+    with open(os.path.join(res, "roblox_properties.txt"), "w", encoding="utf-8") as f:
+        f.write(saved_table(dom["Classes"]))
     entries = reference(dump, sys.argv[3])
+    ex = examples()
+    for e in entries:
+        if e["n"] in ex and e["k"] != "enum":
+            e["ex"] = ex.pop(e["n"])
+    if ex:
+        sys.exit(f"api_examples.luau has examples for unknown pages: {sorted(ex)}")
     unknown = SUPPORTED - {c["Name"] for c in dump["Classes"]}
     if unknown:
         sys.exit(f"api_supported.txt names classes Roblox doesn't have: {sorted(unknown)}")

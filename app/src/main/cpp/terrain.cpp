@@ -261,6 +261,95 @@ template <class F> void Terrain::fill(const float lo[3], const float hi[3], int 
             }
 }
 
+// Roblox's saved terrain. Layout from rbx-dom's docs/smooth-grid.md (pull request 444, MIT): chunks of 32^3 voxels,
+// each a position relative to the last one and runs of [material and flags, fullness?, repeats?, water?].
+bool Terrain::load(const std::vector<uint8_t>& b) {
+    static const int GRID[] = {1792, 2048, 1280, 800, 816, 848, 1296, 528, 896, 1552, 1328, 912, 1344, 788, 1360, 804, 1376, 880, 1536, 1284, 1392, 820, 836};
+    constexpr int SIDE = 32;
+    if (b.size() < 2 || b[0] != 1 || b[1] != 5)
+        return b.empty();
+    int kindFor[64] = {};
+    for (int i = 0; i < 23; i++)
+        kindFor[i] = std::max(kindOf(GRID[i]), 0);
+    for (int i = 23; i < 64; i++)
+        kindFor[i] = kindOf(1360); // something newer than us: ground
+    // Descriptions differ on the byte order of positions. The wrong one gives chunks millions of studs away.
+    for (bool big : {true, false}) {
+        std::unordered_map<int, Chunk> made;
+        int64_t at[3] = {0, 0, 0};
+        size_t p = 2;
+        bool ok = true;
+        while (ok && p < b.size()) {
+            if (p + 12 > b.size()) {
+                ok = false;
+                break;
+            }
+            for (int axis = 0; axis < 3; axis++) {
+                uint32_t v = 0;
+                for (int k = 0; k < 4; k++)
+                    v |= (uint32_t)b[p + k * 3 + axis] << (big ? 24 - 8 * k : 8 * k);
+                at[axis] += (int32_t)v;
+                ok &= std::llabs(at[axis]) <= 65536;
+            }
+            p += 12;
+            for (int i = 0; ok && i < SIDE * SIDE * SIDE;) {
+                if (p >= b.size()) {
+                    ok = false;
+                    break;
+                }
+                uint8_t flags = b[p++];
+                if (p + ((flags >> 6) & 1) + (flags >> 7) > b.size()) {
+                    ok = false;
+                    break;
+                }
+                Voxel v{(uint8_t)kindFor[flags & 63], 255};
+                if (flags & 64)
+                    v.full = b[p++];
+                int run = 1;
+                if (flags & 128) {
+                    int more = b[p++];
+                    if (more)
+                        run += more;
+                    else if (p < b.size()) {
+                        uint8_t water = b[p++];
+                        // ours hold one thing each: keep whichever there is more of
+                        if (water > v.full || v.mat == 0)
+                            v = {1, water};
+                    } else
+                        ok = false;
+                }
+                if (v.mat == 0 || v.full == 0)
+                    v = {};
+                for (; run-- && i < SIDE * SIDE * SIDE; i++) {
+                    int64_t x = at[0] * SIDE + i % SIDE, y = at[1] * SIDE + i / (SIDE * SIDE), z = at[2] * SIDE + i / SIDE % SIDE;
+                    if (v.mat == 0 || std::llabs(x) >= 8000 || std::llabs(y) >= 8000 || std::llabs(z) >= 8000)
+                        continue;
+                    int cx = down((int)x), cy = down((int)y), cz = down((int)z);
+                    made[key(cx, cy, cz)].v[((x - cx * N) * N + (y - cy * N)) * N + (z - cz * N)] = v;
+                    wet |= v.mat == 1;
+                }
+            }
+        }
+        if (!ok)
+            continue;
+        version++;
+        for (auto& [k, c] : made) {
+            chunks[k] = c;
+            int cx = ((k >> 20) & 1023) - 512, cy = ((k >> 10) & 1023) - 512, cz = (k & 1023) - 512;
+            for (int i = -1; i <= 1; i++)
+                for (int j = -1; j <= 1; j++)
+                    for (int l = -1; l <= 1; l++) {
+                        int n = key(cx + i, cy + j, cz + l);
+                        dirty.insert(n);
+                        stale.insert(n);
+                        meshVersion[n] = version;
+                    }
+        }
+        return true;
+    }
+    return false;
+}
+
 std::vector<double> Terrain::command(const std::string& name, const std::vector<double>& a) {
     // how much of a voxel centred at l is between -h and h
     auto cover = [](float l, float h) { return std::clamp(std::min(l + CELL / 2, h) - std::max(l - CELL / 2, -h), 0.0f, CELL) / CELL; };
@@ -368,6 +457,14 @@ std::vector<double> Terrain::command(const std::string& name, const std::vector<
                     int mat = kindOf((int)a[i]);
                     set((int)a[0] + x, (int)a[1] + y, (int)a[2] + z, {(uint8_t)std::max(mat, 0), (uint8_t)std::lround(std::clamp(a[i + 1], 0.0, 1.0) * 255)});
                 }
+    } else if (name == "load" && n >= 1) { // a place file's SmoothGrid: how many bytes, then six bytes per number
+        size_t size = (size_t)std::max(a[0], 0.0);
+        if (n < 1 + (size + 5) / 6)
+            return {0};
+        std::vector<uint8_t> bytes(size);
+        for (size_t i = 0; i < size; i++)
+            bytes[i] = (uint8_t)((uint64_t)a[1 + i / 6] >> (8 * (i % 6)));
+        return {load(bytes) ? 1.0 : 0.0};
     } else if (name == "color" && n >= 4) {
         int mat = kindOf((int)a[0]);
         if (mat > 0) {

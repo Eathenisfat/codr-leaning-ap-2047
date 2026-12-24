@@ -4072,6 +4072,21 @@ end
 local function applyProps(inst, props, pendingRefs)
 	local st = state[inst]
 	for name, value in props do
+		if name == "Attributes" then
+			for k, v in value do
+				if type(v) == "table" and rawget(v, "__enum") then
+					v = v.__type and Enum[v.__type]:FromValue(v.__enum)
+				end
+				st.attributes[k] = v
+			end
+			continue
+		end
+		if name == "SmoothGrid" or name == "MaterialColors" then
+			if hooks.terrain then
+				hooks.terrain(name, value)
+			end
+			continue
+		end
 		if name == "Tags" then
 			for tag in string.gmatch(value, "[^%z]+") do
 				addTag(inst, tag)
@@ -4092,6 +4107,9 @@ local function applyProps(inst, props, pendingRefs)
 				continue
 			end
 			value = item
+		end
+		if def.kind == "Content" and type(value) == "string" then
+			value = Content.fromUri(value)
 		end
 		if def.kind == "BrickColor" and type(value) == "number" then
 			value = BrickColor.new(value)
@@ -4137,6 +4155,34 @@ function __codr_load(builder)
 		v2,
 		function(id)
 			return { __ref = id }
+		end,
+		-- the rarer types, by name
+		function(kind, ...)
+			local a = { ... }
+			if kind == "enum" then
+				return { __type = a[1], __enum = a[2] }
+			elseif kind == "ns" then
+				local keys = {}
+				for i = 1, #a, 3 do
+					table.insert(keys, NumberSequenceKeypoint.new(a[i], a[i + 1], a[i + 2]))
+				end
+				return NumberSequence.new(keys)
+			elseif kind == "cs" then
+				local keys = {}
+				for i = 1, #a, 4 do
+					table.insert(keys, ColorSequenceKeypoint.new(a[i], c3(a[i + 1], a[i + 2], a[i + 3])))
+				end
+				return ColorSequence.new(keys)
+			elseif kind == "nr" then
+				return NumberRange.new(a[1], a[2])
+			elseif kind == "rect" then
+				return Rect.new(a[1], a[2], a[3], a[4])
+			elseif kind == "phys" then
+				return PhysicalProperties.new(a[1], a[2], a[3], a[4], a[5])
+			elseif kind == "font" then
+				return Font.new(a[1], Enum.FontWeight:FromValue(a[2]) or Enum.FontWeight.Regular, Enum.FontStyle:FromValue(a[3]) or Enum.FontStyle.Normal)
+			end
+			return nil
 		end
 	)
 	local byId, pendingRefs = {}, {}
@@ -4153,7 +4199,10 @@ function __codr_load(builder)
 		for _, child in node.k or {} do
 			-- containers that already exist (StarterPlayerScripts...) are filled, not duplicated
 			local existing = service:FindFirstChild(child.n)
-			if existing and (child.c == "StarterPlayerScripts" or child.c == "StarterCharacterScripts") and state[existing].cls.name == child.c then
+			if existing and (child.c == "StarterPlayerScripts" or child.c == "StarterCharacterScripts" or child.c == "Terrain" or child.c == "Camera") and state[existing].cls.name == child.c then
+				if child.p and child.c ~= "Camera" then
+					applyProps(existing, child.p, pendingRefs)
+				end
 				byId[child.i] = existing
 				for _, grandchild in child.k or {} do
 					setParent(buildNode(grandchild, byId, pendingRefs), existing)

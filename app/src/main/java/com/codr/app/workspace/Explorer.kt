@@ -256,7 +256,7 @@ private fun PropertiesDialog(n: Node, onDone: () -> Unit) {
         text = {
             Column(Modifier.height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (n.props.isEmpty()) Text("No properties to edit here.", color = extra.muted)
-                for (key in n.props.keys.toList()) {
+                for (key in n.props.keys.filter { n.props[it] !is PropValue.Bin }) {
                     PropEditor(key, n.props[key]!!) { n.props[key] = it }
                     HorizontalDivider()
                 }
