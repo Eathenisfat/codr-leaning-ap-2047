@@ -44,7 +44,7 @@ public static unsafe class Host
     }
 
     /// <summary>Console.Out or Console.Error: gathers text, and sends it after 50 ms or 4000 characters.</summary>
-    sealed class TextPipe(int kind) : TextWriter(CultureInfo.InvariantCulture)
+    sealed class TextPipe(int kind) : TextWriter
     {
         readonly StringBuilder held = new();
         long last;

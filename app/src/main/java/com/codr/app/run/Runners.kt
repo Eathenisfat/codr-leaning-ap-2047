@@ -191,6 +191,21 @@ class JsRunner(private val context: Context) : CodeRunner {
                 val wv = WebView(context.applicationContext)
                 wv.settings.javaScriptEnabled = true
                 wv.addJavascriptInterface(Bridge(), "CodrHost")
+                wv.webViewClient = object : WebViewClient() {
+                    // Android can end the page to get memory back. Without this the whole app would go with it.
+                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                        view.destroy()
+                        webView = null
+                        val starting = ready
+                        ready = null
+                        starting?.completeExceptionally(IllegalStateException("closed"))
+                        current?.let {
+                            it.sink(OutKind.ERROR, "Android closed the JavaScript engine, probably because memory ran out. Press Run to start it again.\n")
+                            it.done.complete(false)
+                        }
+                        return true
+                    }
+                }
                 val html = context.assets.open("js/host.html").bufferedReader().use { it.readText() }
                 wv.loadDataWithBaseURL("https://codr.invalid/", html, "text/html", "utf-8", null)
                 webView = wv
@@ -200,11 +215,17 @@ class JsRunner(private val context: Context) : CodeRunner {
     }
 
     override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean {
-        warmUp()
         val job = Job(onOutput)
+        try {
+            warmUp()
+        } catch (e: IllegalStateException) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            onOutput(OutKind.ERROR, "Android closed the JavaScript engine, probably because memory ran out. Try again.\n")
+            return false
+        }
         current = job
         withContext(Dispatchers.Main) {
-            webView!!.evaluateJavascript("runCode(${JSONObject.quote(code)}, 10000)", null)
+            webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, 10000)", null)
         }
         // the page enforces the 10 s limit itself; this is a safety net
         val ok = withTimeoutOrNull(15_000) { job.done.await() }

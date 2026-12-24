@@ -17,13 +17,16 @@ import java.io.File
  * Reads jobs.json from the app's own files, [{ id, code, input }], and writes a line to results.jsonl for each.
  */
 class JobsActivity : Activity() {
+    private companion object { lateinit var runner: com.codr.app.run.CodeRunner }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val dir = filesDir
         val jobs = JSONArray(File(dir, "jobs.json").readText())
         val results = File(dir, "results.jsonl").apply { writeText("") }
         com.codr.app.run.Patience.times = intent.getIntExtra("patience", 1)
-        val runner = Runners(applicationContext).forLanguage(intent.getStringExtra("language")!!)!!
+        // kept, or it could be cleaned up while everything is waiting for it
+        runner = Runners(applicationContext).forLanguage(intent.getStringExtra("language")!!)!!
         MainScope().launch {
             val t0 = System.currentTimeMillis()
             runner.warmUp()
