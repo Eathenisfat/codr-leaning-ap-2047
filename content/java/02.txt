@@ -1,0 +1,1049 @@
+=== unit Lists of things | Arrays, ArrayList and maps
+
+=== lesson java-arrays | beginner | Arrays
+An array is a row of values of one type. Its size is fixed when it's made:
+
+```java
+int[] nums = {30, 10, 20};
+System.out.println(nums[0] + " " + nums.length);
+nums[1] = 99;
+
+for (int n : nums) System.out.print(n + " ");
+System.out.println();
+
+String[] names = new String[3];      // three empty places: null
+int[] zeros = new int[5];            // numbers start at 0
+System.out.println(names[0] + " " + zeros[4]);
+```
+
+Counting starts at 0, so the last place is `length - 1`. Going further is an error:
+
+```java error
+int[] a = {1, 2, 3};
+System.out.println(a[3]);
+```
+
+`Arrays` helps with the usual jobs:
+
+```java
+import java.util.Arrays;
+
+int[] a = {3, 1, 2};
+Arrays.sort(a);
+System.out.println(Arrays.toString(a) + " " + Arrays.binarySearch(a, 3) + " " + Arrays.equals(a, new int[] {1, 2, 3}));
+int[] longer = Arrays.copyOf(a, 5);
+int[] part = Arrays.copyOfRange(a, 1, 3);
+Arrays.fill(a, 7);
+System.out.println(Arrays.toString(longer) + Arrays.toString(part) + Arrays.stream(a).sum());
+```
+
+--- exercise
+Write `max`, which returns the biggest number in an array.
+code:
+```java
+public class Main {
+//< static int max(int[] nums)
+    static int max(int[] nums) {
+        int best = nums[0];
+        for (int n : nums) {
+            if (n > best) best = n;
+        }
+        return best;
+    }
+//>
+
+    public static void main(String[] args) {
+        System.out.println(max(new int[] {4, 19, 7}));
+    }
+}
+```
+check:
+```java
+check(Main.max(new int[] {4, 19, 7}) == 19, "The biggest of 4, 19, 7 is 19.");
+check(Main.max(new int[] {-5, -2, -9}) == -2, "It should work with only negative numbers. Don't start at 0.");
+check(Main.max(new int[] {8}) == 8, "One number is its own maximum.");
+```
+hint: Start with the first number, then replace it whenever you see a bigger one.
+
+=== lesson java-grid | beginner | Grids
+A grid is an array of rows:
+
+```java
+int[][] grid = new int[3][4];        // 3 rows, 4 columns
+grid[1][2] = 7;
+for (int[] row : grid) {
+    for (int cell : row) System.out.print(cell + " ");
+    System.out.println();
+}
+
+char[][] map = {
+    "#####".toCharArray(),
+    "#..@#".toCharArray(),
+};
+System.out.println(map[1][3] + " " + grid.length + " " + grid[0].length);
+System.out.println(java.util.Arrays.deepToString(new int[][] {{1}, {2, 3}}));
+```
+
+Row first, then column. Rows may have different lengths.
+
+--- exercise
+Count the coins (`o`) in the map.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        String[] map = {
+            "#o..#",
+            "#.oo#",
+            "o...#",
+        };
+        int coins = 0;
+//< two loops
+        for (String row : map) {
+            for (char c : row.toCharArray()) {
+                if (c == 'o') coins++;
+            }
+        }
+//>
+        System.out.println(coins);
+    }
+}
+```
+output:
+```
+4
+```
+hint: The outer loop goes over the rows, the inner one over the characters.
+
+=== lesson java-arraylist | beginner | ArrayList: a list that grows
+```java
+import java.util.ArrayList;
+import java.util.List;
+
+List<String> names = new ArrayList<>();
+names.add("Mia");
+names.add("Leo");
+names.add(0, "Ada");                 // at the front
+System.out.println(names + " " + names.size() + " " + names.get(1));
+
+names.set(1, "Mira");
+names.remove("Leo");
+names.remove(0);
+System.out.println(names + " " + names.contains("Mira") + " " + names.indexOf("Zed") + " " + names.isEmpty());
+
+for (String n : names) System.out.println(n);
+```
+
+What goes in stands between `< >`. That has to be a class, so for numbers it's `List<Integer>`. Java turns `int` into `Integer` and back by itself, which is called **boxing**.
+
+`List.of(1, 2, 3)` makes a list that can't change. `new ArrayList<>(List.of(1, 2, 3))` makes one that can.
+
+```java error
+import java.util.List;
+
+List<Integer> fixed = List.of(1, 2, 3);
+fixed.add(4);
+```
+
+Don't add or remove in a `for (x : list)` loop, you'd get a `ConcurrentModificationException`. Use `list.removeIf(...)`:
+
+```java
+import java.util.*;
+
+List<Integer> scores = new ArrayList<>(List.of(70, 12, 55, 49));
+scores.removeIf(s -> s < 50);
+Collections.sort(scores);
+System.out.println(scores + " " + Collections.max(scores));
+```
+
+--- exercise
+Read numbers until there are no more, and print them in reverse order on one line.
+code:
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        List<Integer> nums = new ArrayList<>();
+//< fill the list
+        while (in.hasNextInt()) nums.add(in.nextInt());
+//>
+        for (int i = nums.size() - 1; i >= 0; i--) System.out.print(nums.get(i) + " ");
+        System.out.println();
+    }
+}
+```
+input:
+```
+3 1 4 1 5
+```
+output:
+```
+5 1 4 1 3 
+```
+hint: in.hasNextInt() is true as long as there's another number.
+
+--- quiz
+? How do you get the first item of an ArrayList called `list`?
+* list.get(0)
+- list[0]
+- list.first
+! Square brackets only work on arrays.
+
+=== lesson java-hashmap | beginner | HashMap: look things up by name
+A map stores pairs of a key and a value. Each key exists once:
+
+```java
+import java.util.*;
+
+Map<String, Integer> ages = new HashMap<>();
+ages.put("Ben", 27);
+ages.put("Ana", 31);
+ages.put("Ben", 28);                      // replaces the old one
+System.out.println(ages.get("Ben") + " " + ages.get("Zoe") + " " + ages.getOrDefault("Zoe", 0));
+System.out.println(ages.containsKey("Ana") + " " + ages.size() + " " + ages.remove("Ana"));
+
+for (Map.Entry<String, Integer> e : new TreeMap<>(ages).entrySet()) {
+    System.out.println(e.getKey() + " is " + e.getValue());
+}
+```
+
+`get` gives `null` when the key isn't there. Handy extras:
+
+```java
+import java.util.*;
+
+Map<String, Integer> count = new TreeMap<>();
+for (String w : "the cat and the dog".split(" ")) count.merge(w, 1, Integer::sum);
+System.out.println(count);
+
+Map<Integer, List<String>> byLength = new TreeMap<>();
+for (String w : count.keySet()) byLength.computeIfAbsent(w.length(), k -> new ArrayList<>()).add(w);
+System.out.println(byLength);
+count.putIfAbsent("fish", 5);
+count.replaceAll((k, v) -> v * 10);
+System.out.println(count.values());
+```
+
+- `HashMap`: fastest, no order.
+- `LinkedHashMap`: the order you put things in.
+- `TreeMap`: always sorted by key.
+
+--- exercise
+Count how often each letter is in the word. Use a `TreeMap`, so they come out sorted.
+code:
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        String word = "banana";
+        Map<Character, Integer> count = new TreeMap<>();
+//< count the letters
+        for (char c : word.toCharArray()) count.merge(c, 1, Integer::sum);
+//>
+        System.out.println(count);
+    }
+}
+```
+output:
+```
+{a=3, b=1, n=2}
+```
+hint: count.put(c, count.getOrDefault(c, 0) + 1) works, and so does merge.
+
+=== lesson java-set-queue | intermediate | Set, Queue and Deque
+A `Set` holds each thing once:
+
+```java
+import java.util.*;
+
+Set<Integer> seen = new HashSet<>();
+for (int n : new int[] {5, 2, 5, 9}) if (!seen.add(n)) System.out.println(n + " again");
+
+Set<Integer> a = new TreeSet<>(List.of(1, 2, 3, 4)), b = Set.of(3, 4, 5);
+a.retainAll(b);                    // only what's in both
+System.out.println(a);
+
+TreeSet<Integer> t = new TreeSet<>(List.of(10, 20, 30));
+System.out.println(t.first() + " " + t.ceiling(15) + " " + t.lower(20) + " " + t.headSet(30) + t.descendingSet());
+```
+
+A `Queue` is a line of people, first in, first out. A `Deque` ("deck") works at both ends, and is also Java's stack:
+
+```java
+import java.util.*;
+
+Queue<String> line = new ArrayDeque<>();
+line.add("Ana");
+line.add("Ben");
+System.out.println(line.peek() + " " + line.poll() + " " + line);
+
+Deque<String> undo = new ArrayDeque<>();
+undo.push("draw line");
+undo.push("draw circle");
+System.out.println(undo.pop() + " " + undo.peek());
+
+PriorityQueue<Integer> pq = new PriorityQueue<>(List.of(30, 10, 20));   // smallest first
+System.out.println(pq.poll() + " " + pq.poll());
+```
+
+`poll` and `peek` give `null` when it's empty, `remove` and `element` throw an error. There's an old class called `Stack`, but `ArrayDeque` is better.
+
+--- exercise
+Check whether the brackets are in balance, using a stack.
+code:
+```java
+import java.util.*;
+
+public class Main {
+    static boolean balanced(String s) {
+        Deque<Character> open = new ArrayDeque<>();
+        for (char c : s.toCharArray()) {
+//< push the closing bracket you expect, or compare with it
+            if (c == '(') open.push(')');
+            else if (c == '[') open.push(']');
+            else if (c == ')' || c == ']') {
+                if (open.isEmpty() || open.pop() != c) return false;
+            }
+//>
+        }
+        return open.isEmpty();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(balanced("a(b[c]d)") + " " + balanced("(]"));
+    }
+}
+```
+check:
+```java
+check(Main.balanced("a(b[c]d)"), "a(b[c]d) is fine.");
+check(!Main.balanced("(]"), "( can't be closed by ].");
+check(!Main.balanced("(("), "Everything has to be closed at the end.");
+check(!Main.balanced(")"), "A closing bracket needs an open one before it.");
+```
+hint: When you see (, push a ). When you see a closing one, it has to be the same as what you pop.
+
+=== unit Classes and objects | Your own types
+
+=== lesson java-classes | beginner | Classes and objects
+A class describes a kind of thing. With `new` you make one, an **object**:
+
+```java
+class Player {
+    String name;
+    int score = 0;
+
+    Player(String name) {
+        this.name = name;
+    }
+
+    void add(int points) {
+        score += points;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Player mia = new Player("Mia");
+        Player leo = new Player("Leo");
+        mia.add(10);
+        System.out.println(mia.name + " " + mia.score + ", " + leo.name + " " + leo.score);
+    }
+}
+```
+
+- `name` and `score` are **fields**. Every object has its own.
+- `Player(String name)` is the **constructor**. It runs on `new`, and has no return type.
+- `this` is the object itself. `this.name = name` puts the parameter into the field with the same name.
+- `add` has no `static`, because it works on one particular player.
+
+--- exercise
+Make the class `Dog` with a `name`, a constructor, and a method `bark` that returns, for example, `Rex says woof`.
+code:
+```java
+//< class Dog
+class Dog {
+    String name;
+
+    Dog(String name) {
+        this.name = name;
+    }
+
+    String bark() {
+        return name + " says woof";
+    }
+}
+//>
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(new Dog("Rex").bark());
+    }
+}
+```
+check:
+```java
+check(new Dog("Rex").bark().equals("Rex says woof"), "new Dog(\"Rex\").bark() should be: Rex says woof");
+check(new Dog("Bo").bark().equals("Bo says woof"), "Use the dog's own name.");
+```
+hint: bark returns the text, it doesn't print it.
+
+--- quiz
+? What does `static` on a method mean?
+* It belongs to the class, so you need no object to call it
+- It can't change
+- It's faster
+! That's why main is static: at the start, there are no objects yet.
+
+=== lesson java-private | beginner | private, getters and setters
+Fields are normally `private`, so nobody can break the rules by accident. Methods are the doors:
+
+```java
+class Account {
+    private int balance;
+
+    int getBalance() { return balance; }
+
+    boolean withdraw(int amount) {
+        if (amount <= 0 || amount > balance) return false;
+        balance -= amount;
+        return true;
+    }
+
+    void deposit(int amount) {
+        if (amount > 0) balance += amount;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Account a = new Account();
+        a.deposit(100);
+        System.out.println(a.withdraw(500) + " " + a.withdraw(30) + " " + a.getBalance());
+    }
+}
+```
+
+From another class, `a.balance = 1000000` is an error:
+
+```java error
+class Safe { private int gold = 5; }
+
+public class Main {
+    public static void main(String[] args) {
+        new Safe().gold = 1000;
+    }
+}
+```
+
+There are four levels: `private` (this class), nothing (this package), `protected` (also classes built on it) and `public` (everyone).
+
+--- exercise
+Health must stay between 0 and 100. Write `damage` and `heal`.
+code:
+```java
+class Health {
+    private int hp = 100;
+
+    int get() { return hp; }
+
+//< void damage(int n) and void heal(int n)
+    void damage(int n) { hp = Math.max(0, hp - n); }
+    void heal(int n) { hp = Math.min(100, hp + n); }
+//>
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Health h = new Health();
+        h.damage(30);
+        System.out.println(h.get());
+    }
+}
+```
+check:
+```java
+Health h = new Health();
+h.damage(30);
+check(h.get() == 70, "100 minus 30 should be 70.");
+h.heal(500);
+check(h.get() == 100, "Healing shouldn't go over 100.");
+h.damage(1000);
+check(h.get() == 0, "Damage shouldn't go below 0.");
+```
+hint: Math.max(0, hp - n) is never below 0.
+
+=== lesson java-static | intermediate | static, and starting up
+A `static` field is shared by all objects of the class:
+
+```java
+class Ticket {
+    private static int made = 0;
+    final int number;
+
+    Ticket() { number = ++made; }
+
+    static int count() { return made; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        new Ticket();
+        Ticket t = new Ticket();
+        System.out.println(t.number + " of " + Ticket.count());
+    }
+}
+```
+
+A `final` field gets its value once, in the constructor at the latest.
+
+Constructors can call each other with `this(...)`. Loose blocks run too: a `static { }` block once, when the class is first used, and a plain `{ }` for each object:
+
+```java
+class Box {
+    static { System.out.println("class loaded"); }
+    { System.out.println("new box"); }
+    final int size;
+    Box() { this(10); }
+    Box(int size) { this.size = size; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(new Box().size + new Box(5).size);
+    }
+}
+```
+
+--- quiz
+? 50 enemies are made from a class with `static int alive`. How many `alive` variables are there?
+* 1
+- 50
+! Static fields belong to the class.
+
+=== lesson java-null | beginner | null
+A variable for an object can point to nothing: `null`. Calling a method on it is Java's most famous error:
+
+```java error
+String name = null;
+System.out.println(name.length());
+```
+
+The message says exactly what was null. Check first if it can happen: `if (name != null && name.length() > 3)`.
+
+`Objects` has helpers, and `Optional` says in its type that there may be nothing:
+
+```java
+import java.util.*;
+
+static Optional<String> find(List<String> names, char first) {
+    for (String n : names) if (n.charAt(0) == first) return Optional.of(n);
+    return Optional.empty();
+}
+
+List<String> names = List.of("Ana", "Ben");
+System.out.println(find(names, 'B').orElse("nobody") + " " + find(names, 'Z').orElse("nobody"));
+find(names, 'A').ifPresent(n -> System.out.println("found " + n));
+System.out.println(find(names, 'A').map(String::length).orElse(0) + " " + find(names, 'Q').isPresent());
+System.out.println(Objects.requireNonNullElse(null, "default") + " " + Objects.equals(null, "x"));
+```
+
+--- exercise
+`shout` crashes when the text is null. Make it return an empty string in that case.
+code:
+```java
+public class Main {
+    static String shout(String text) {
+//< deal with null first
+        if (text == null) return "";
+//>
+        return text.toUpperCase() + "!";
+    }
+
+    public static void main(String[] args) {
+        System.out.println(shout("hey") + "[" + shout(null) + "]");
+    }
+}
+```
+output:
+```
+HEY![]
+```
+hint: if (text == null) return "";
+
+=== lesson java-object | intermediate | toString, equals and hashCode
+Every class has a few methods from the start, from `Object`. Usually you want your own version:
+
+```java
+import java.util.*;
+
+class Point {
+    final int x, y;
+    Point(int x, int y) { this.x = x; this.y = y; }
+
+    @Override public String toString() { return "(" + x + ", " + y + ")"; }
+
+    @Override public boolean equals(Object o) {
+        return o instanceof Point p && p.x == x && p.y == y;
+    }
+
+    @Override public int hashCode() { return Objects.hash(x, y); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Point a = new Point(1, 2), b = new Point(1, 2);
+        System.out.println(a + " " + a.equals(b) + " " + (a == b));
+        System.out.println(new HashSet<>(List.of(a)).contains(b));
+    }
+}
+```
+
+- `toString` is what gets printed. Without it you see something like `Point@1b6d3586`.
+- `equals` decides when two objects count as the same.
+- `hashCode` must be equal for equal objects, or `HashMap` and `HashSet` won't find them. Always write the two together.
+
+`@Override` makes the compiler check that you really replace an existing method.
+
+--- exercise
+Give `Card` a `toString` like `7 of hearts`.
+code:
+```java
+class Card {
+    private final int value;
+    private final String suit;
+
+    Card(int value, String suit) {
+        this.value = value;
+        this.suit = suit;
+    }
+
+//< toString
+    @Override
+    public String toString() {
+        return value + " of " + suit;
+    }
+//>
+}
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(new Card(7, "hearts"));
+    }
+}
+```
+output:
+```
+7 of hearts
+```
+hint: It has to be public, and return a String.
+
+=== lesson java-records | intermediate | Records
+For simple bundles of data, a `record` writes all of that for you:
+
+```java
+import java.util.List;
+
+record Point(int x, int y) {
+    Point {                                   // checks, without repeating the parameters
+        if (x < 0) throw new IllegalArgumentException("x is negative");
+    }
+    double length() { return Math.sqrt(x * x + y * y); }
+    static Point origin() { return new Point(0, 0); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Point p = new Point(3, 4);
+        System.out.println(p + " " + p.x() + " " + p.length() + " " + p.equals(new Point(3, 4)));
+        System.out.println(Point.origin());
+    }
+}
+```
+
+You get the constructor, a method per value (`p.x()`, not `p.x`), `equals`, `hashCode` and `toString`. The values can't change. For a changed one, make a new record.
+
+--- exercise
+Make a record `Item` with a String `name` and an int `price`, and a method `total(int count)`.
+code:
+```java
+//< record Item
+record Item(String name, int price) {
+    int total(int count) { return price * count; }
+}
+//>
+
+public class Main {
+    public static void main(String[] args) {
+        Item apple = new Item("apple", 2);
+        System.out.println(apple.name() + " " + apple.total(5));
+    }
+}
+```
+check:
+```java
+check(new Item("apple", 2).total(5) == 10, "5 apples of 2 should be 10.");
+check(new Item("a", 1).equals(new Item("a", 1)), "Make it a record, so equal items are equal.");
+```
+hint: record Item(String name, int price) { ... }
+
+=== lesson java-enums | intermediate | Enums
+An `enum` is a type with a fixed list of values. In Java they're real objects, so they can have fields and methods:
+
+```java
+import java.util.*;
+
+enum Planet {
+    EARTH(9.8), MOON(1.6), MARS(3.7);
+
+    final double gravity;
+    Planet(double gravity) { this.gravity = gravity; }
+    double weight(double mass) { return mass * gravity; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        for (Planet p : Planet.values()) System.out.printf("%s %d %.0f%n", p, p.ordinal(), p.weight(50));
+        Planet m = Planet.valueOf("MARS");
+        System.out.println(m.name() + (m == Planet.MARS) + m.compareTo(Planet.EARTH));
+
+        String text = switch (m) {
+            case EARTH -> "home";
+            case MOON, MARS -> "far";
+        };
+        System.out.println(text);
+
+        Map<Planet, Integer> visits = new EnumMap<>(Planet.class);
+        visits.put(Planet.MOON, 12);
+        System.out.println(visits + " " + EnumSet.complementOf(EnumSet.of(Planet.EARTH)));
+    }
+}
+```
+
+A `switch` over an enum with all values needs no `default`. Add a value later and the compiler shows you every switch that forgets it.
+
+--- exercise
+Give each `Size` its price: SMALL 2, MEDIUM 3, LARGE 5.
+code:
+```java
+enum Size {
+//< the three values, the field and the constructor
+    SMALL(2), MEDIUM(3), LARGE(5);
+
+    final int price;
+
+    Size(int price) {
+        this.price = price;
+    }
+//>
+}
+
+public class Main {
+    public static void main(String[] args) {
+        int sum = 0;
+        for (Size s : Size.values()) sum += s.price;
+        System.out.println(sum);
+    }
+}
+```
+output:
+```
+10
+```
+hint: SMALL(2), MEDIUM(3), LARGE(5); then a field and a constructor that stores it.
+
+=== lesson java-nested | intermediate | Classes inside classes
+A class can stand inside another. With `static` it's just a class with a longer name. Without, each object belongs to one of the outer class and can use its fields:
+
+```java
+class Game {
+    private int score = 0;
+
+    static class Settings { int volume = 5; }
+
+    class Coin {
+        void take() { score += 10; }        // Game's score
+    }
+
+    int score() { return score; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Game g = new Game();
+        Game.Coin c = g.new Coin();
+        c.take();
+        System.out.println(g.score() + " " + new Game.Settings().volume);
+    }
+}
+```
+
+Inside the inner class, `Game.this` is the outer object. Take `static` unless you need that.
+
+An **anonymous class** is made and used in one go, without a name:
+
+```java
+Runnable r = new Runnable() {
+    @Override public void run() { System.out.println("running"); }
+};
+r.run();
+```
+
+You'll see it in older code. Lambdas mostly replaced it.
+
+--- quiz
+? When should a nested class be static?
+* When it doesn't need the outer object
+- When it has no methods
+- Never
+! A non-static one silently keeps its outer object alive.
+
+=== unit Inheritance | Classes built on other classes
+
+=== lesson java-extends | intermediate | extends and super
+A class can build on another. It gets everything that class has, and adds or changes things:
+
+```java
+class Character {
+    protected String name;
+    Character(String name) { this.name = name; }
+    String describe() { return "I'm " + name; }
+}
+
+class Wizard extends Character {
+    private int mana;
+    Wizard(String name, int mana) {
+        super(name);                              // the parent's constructor goes first
+        this.mana = mana;
+    }
+    @Override String describe() { return super.describe() + " with " + mana + " mana"; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Character c = new Wizard("Merl", 50);     // a Wizard is a Character
+        System.out.println(c.describe());         // the Wizard's version
+    }
+}
+```
+
+The version that runs depends on the **object**, not on the type of the variable. That's called polymorphism.
+
+A class has one parent. `final class` can't be extended, and a `final` method can't be replaced. If "is a" sounds wrong, use a field: a car **has an** engine.
+
+--- exercise
+Make `Boss`, an Enemy with a `shield`. Its `strength()` is the normal strength plus the shield.
+code:
+```java
+class Enemy {
+    private final int hp;
+    Enemy(int hp) { this.hp = hp; }
+    int strength() { return hp; }
+}
+
+//< class Boss
+class Boss extends Enemy {
+    private final int shield;
+
+    Boss(int hp, int shield) {
+        super(hp);
+        this.shield = shield;
+    }
+
+    @Override
+    int strength() { return super.strength() + shield; }
+}
+//>
+
+public class Main {
+    public static void main(String[] args) {
+        Enemy e = new Boss(100, 40);
+        System.out.println(e.strength());
+    }
+}
+```
+check:
+```java
+Enemy e = new Boss(100, 40);
+check(e.strength() == 140, "A Boss of 100 with a shield of 40 has strength 140.");
+check(new Enemy(7).strength() == 7, "Leave Enemy as it was.");
+```
+hint: super(hp) in the constructor, super.strength() in the method.
+
+=== lesson java-abstract | intermediate | Abstract classes and interfaces
+An `abstract` class is unfinished: it can have methods without a body, and you can't make objects of it.
+
+An `interface` is a list of what a class can do. A class can have many:
+
+```java
+import java.util.*;
+
+interface Shape {
+    double area();
+    default String info() { return getClass().getSimpleName() + " " + area(); }   // has a body
+    static Shape unit() { return new Square(1); }
+}
+
+record Square(double side) implements Shape {
+    public double area() { return side * side; }
+}
+
+record Circle(double r) implements Shape, Comparable<Circle> {
+    public double area() { return Math.PI * r * r; }
+    public int compareTo(Circle o) { return Double.compare(r, o.r); }
+}
+
+abstract class Animal {
+    abstract String sound();
+    void speak() { System.out.println(sound() + "!"); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        for (Shape s : List.of(new Square(2), Shape.unit())) System.out.println(s.info());
+        System.out.println(new Circle(1).compareTo(new Circle(2)));
+        new Animal() { String sound() { return "moo"; } }.speak();
+    }
+}
+```
+
+Methods of an interface are `public` automatically, so yours must be too. Fields in it are always `public static final`.
+
+Use an interface to say what something can do, and an abstract class when the kinds share code and fields.
+
+--- exercise
+Write the class `Cat`, which implements `Pet`.
+code:
+```java
+interface Pet {
+    String name();
+    String sound();
+    default String greet() { return name() + ": " + sound(); }
+}
+
+//< class Cat, called Tom, says meow
+class Cat implements Pet {
+    public String name() { return "Tom"; }
+    public String sound() { return "meow"; }
+}
+//>
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(new Cat().greet());
+    }
+}
+```
+output:
+```
+Tom: meow
+```
+hint: Both methods have to be public.
+
+=== lesson java-sealed | advanced | instanceof, sealed types and patterns
+`instanceof` asks what kind of object it is, and gives it a name at once:
+
+```java
+Object o = "hello";
+if (o instanceof String s && s.length() > 3) System.out.println(s.toUpperCase());
+Object n = 5;
+int i = (Integer) n;           // a cast you're sure of. If wrong: ClassCastException
+System.out.println(i + 1);
+```
+
+A `sealed` interface says exactly who may implement it. Then a `switch` can cover all of them, and take records apart:
+
+```java
+sealed interface Shape permits Circle, Rect {}
+record Circle(double r) implements Shape {}
+record Rect(double w, double h) implements Shape {}
+
+public class Main {
+    static String describe(Object o) {
+        return switch (o) {
+            case null -> "nothing";
+            case Integer i when i > 100 -> "a big number";
+            case Integer i -> "the number " + i;
+            case Rect(double w, double h) when w == h -> "a square of " + w;
+            case Rect(var w, _) -> "a rectangle, " + w + " wide";
+            case Shape s -> "some other shape";
+            default -> "no idea";
+        };
+    }
+
+    static double area(Shape s) {
+        return switch (s) {                 // no default needed
+            case Circle c -> Math.PI * c.r() * c.r();
+            case Rect(double w, double h) -> w * h;
+        };
+    }
+
+    public static void main(String[] args) {
+        System.out.println(describe(500) + ", " + describe(new Rect(2, 2)) + ", " + describe(new Rect(2, 3)));
+        System.out.println(describe(null) + ", " + describe("x") + ", " + area(new Rect(2, 3)));
+    }
+}
+```
+
+`when` adds a condition, and `_` is for a part you don't need. The first case that fits wins.
+
+--- exercise
+Work out the value of an expression: a `Num` is its value, an `Add` the sum of its two sides.
+code:
+```java
+sealed interface Expr permits Num, Add {}
+record Num(int value) implements Expr {}
+record Add(Expr left, Expr right) implements Expr {}
+
+public class Main {
+    static int eval(Expr e) {
+//< return switch (e) ...
+        return switch (e) {
+            case Num(int value) -> value;
+            case Add(Expr left, Expr right) -> eval(left) + eval(right);
+        };
+//>
+    }
+
+    public static void main(String[] args) {
+        System.out.println(eval(new Add(new Num(1), new Add(new Num(2), new Num(3)))));
+    }
+}
+```
+output:
+```
+6
+```
+hint: For an Add, call eval on both sides.
+why: Expressions inside expressions, solved by a method that calls itself. That's how calculators and compilers work.
+
+=== lesson java-packages | intermediate | Packages and files
+Big programs are divided into **packages**, which are folders. The first line of a file says where it belongs:
+
+```java part
+package com.example.game;
+
+import com.example.game.world.Map;      // one class
+import java.util.*;                     // all of a package
+import static java.lang.Math.max;       // a static method, to use without Math.
+
+public class Game { }
+```
+
+Each public class has its own file with the same name: `Game.java`. Classes from your own package and from `java.lang` (String, Math, System...) need no import.
+
+Compiled classes end in `.class` and are packed into a `.jar`. Tools like Maven and Gradle do that, and fetch libraries from the internet.
+
+In Codr a program is one file. It can hold as many classes as you like, and one of them has `main`.
+
+`module-info.java` goes one level higher: a **module** says which packages others can use. Java's own library is built that way.
+
+--- quiz
+? Which class can you use without an import?
+* Math
+- ArrayList
+- Scanner
+! Math is in java.lang, which is always imported.

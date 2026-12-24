@@ -21,7 +21,7 @@ class CSharpService : ProgramService() {
         if (!here.exists() || here.readText() != version) {
             dir.deleteRecursively()
             dir.mkdirs()
-            for (name in listOf("dotnet/compiler.bin", "dotnet/${android.os.Build.SUPPORTED_ABIS[0]}.bin")) ZipInputStream(assets.open(name).buffered(1 shl 16)).use { zip ->
+            ZipInputStream(assets.open("dotnet/${android.os.Build.SUPPORTED_ABIS[0]}.bin").buffered(1 shl 16)).use { zip ->
                 while (true) {
                     val e = zip.nextEntry ?: break
                     File(dir, File(e.name).name).outputStream().use { zip.copyTo(it) }

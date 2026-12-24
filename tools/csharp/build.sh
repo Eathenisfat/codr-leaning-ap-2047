@@ -14,6 +14,7 @@ if [ "$2" != host ]; then
   get microsoft.netcore.app.runtime.linux-x64 $NET; get microsoft.netcore.app.ref $NET
   get microsoft.codeanalysis.common $ROSLYN; get microsoft.codeanalysis.csharp $ROSLYN; get microsoft.net.compilers.toolset $ROSLYN
   for abi in $ABIS; do get microsoft.netcore.app.runtime.$(rid $abi) $NET; done
+  get microsoft.netcore.app.crossgen2.linux-x64 $NET; chmod +x microsoft.netcore.app.crossgen2.linux-x64/tools/crossgen2
   rm -rf net; mkdir -p net hostout
   cp microsoft.netcore.app.runtime.linux-x64/runtimes/linux-x64/{lib/$BAND,native}/* net/
   cp microsoft.codeanalysis.common/lib/net10.0/Microsoft.CodeAnalysis.dll microsoft.codeanalysis.csharp/lib/net10.0/Microsoft.CodeAnalysis.CSharp.dll hostout/
@@ -26,11 +27,17 @@ csc=$W/microsoft.net.compilers.toolset/tasks/netcore/bincore
   -out:hostout/CodrHost.dll -res:ref.zip,ref.zip $(for r in microsoft.netcore.app.ref/ref/$BAND/*.dll hostout/Microsoft*.dll; do echo -r:$r; done) usings.cs "$here"/*.cs
 
 mkdir -p "$main/assets/dotnet"
-rm -f "$main/assets/dotnet/compiler.bin"; (cd hostout && zip -qj9X "$main/assets/dotnet/compiler.bin" *.dll)
 for abi in $ABIS; do
   p=microsoft.netcore.app.runtime.$(rid $abi)/runtimes/$(rid $abi)
   rm -f "$main/assets/dotnet/$abi.bin"
   (cd "$p/lib/$BAND" && zip -qj9X "$main/assets/dotnet/$abi.bin" *.dll)
+  # translated to machine code already, or the first C# program takes seconds longer
+  rm -rf ready; mkdir ready
+  for dll in hostout/*.dll; do
+    microsoft.netcore.app.crossgen2.linux-x64/tools/crossgen2 $dll -o:ready/$(basename $dll) -r:"$p/lib/$BAND/*.dll" -r:'hostout/*.dll' \
+      --targetos:android --targetarch:$([ $abi = arm64-v8a ] && echo arm64 || echo x64) -O --parallelism 2 > /dev/null
+  done
+  zip -qj9X "$main/assets/dotnet/$abi.bin" ready/*.dll
   [ -f "$p/native/System.Private.CoreLib.dll" ] && zip -qj9X "$main/assets/dotnet/$abi.bin" "$p/native/System.Private.CoreLib.dll"
   mkdir -p "$main/jniLibs/$abi"; cp "$p"/native/lib{coreclr,clrjit,System.Native,System.Globalization.Native,System.IO.Compression.Native,System.Security.Cryptography.Native.Android}.so "$main/jniLibs/$abi/"
   mkdir -p "$main/../../libs"; cp "$p/native/libSystem.Security.Cryptography.Native.Android.jar" "$main/../../libs/"

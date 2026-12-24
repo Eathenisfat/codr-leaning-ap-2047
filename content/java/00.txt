@@ -1,0 +1,65 @@
+@language java
+@name Java
+@order 5
+@runnable yes
+@blurb Used for Android apps, Minecraft mods and big business software.
+
+=== placement
+? [beginner] Every Java program starts running from which method?
+* main
+- start
+- run
+- init
+! public static void main(String[] args) is the entry point.
+
+? [beginner] Which line prints text in Java?
+- print("hi");
+- console.log("hi");
+* System.out.println("hi");
+- echo "hi";
+! System.out.println prints a line.
+
+? [beginner] What type would you use for the number 3.75?
+- int
+* double
+- String
+- boolean
+! double holds decimals.
+
+? [intermediate] What does `arr.length` give for `int[] arr = new int[5];`?
+* 5
+- 4
+- 0
+! The array has 5 slots, all starting at 0.
+
+? [intermediate] Which keyword makes a subclass?
+- implements
+* extends
+- inherits
+- super
+! class Dog extends Animal.
+
+? [intermediate] Why use `.equals()` to compare Strings instead of `==`?
+* == checks if they're the same object, equals checks the text
+- == is slower
+- equals works on numbers only
+! Two different String objects can hold the same text.
+
+? [advanced] What does an interface define?
+* Methods a class promises to have
+- Private fields
+- The main method
+! Classes implement interfaces.
+
+? [advanced] What does `List<String>` mean?
+* A list that can only hold Strings (generics)
+- A list of exactly one String
+- A String converted to a list
+! The <> part is a type parameter.
+
+? [advanced] What does `names.stream().filter(n -> n.length() > 3).count()` count?
+* Names longer than 3 characters
+- All names
+- Characters in all names
+! filter keeps matching items; count counts them.
+

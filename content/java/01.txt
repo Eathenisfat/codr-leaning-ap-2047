@@ -1,0 +1,1074 @@
+=== unit First steps | Printing, comments and what a program looks like
+
+=== lesson java-hello | beginner | Your first program
+Java runs on billions of devices. Android apps, Minecraft and the systems of most banks are written in it.
+
+```java
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, Java!");
+    }
+}
+```
+
+- Everything in Java lives in a **class**. For now, see it as the box around your program.
+- `main` is where the program starts. It runs the lines between its braces, top to bottom.
+- `System.out.println` prints a line. Text goes in double quotes.
+- Every instruction ends with a semicolon.
+
+The first two lines look like a spell. You'll understand each word of them later in this course.
+
+> The Try it button really compiles your code, with the Eclipse compiler, and runs it on your phone.
+
+--- exercise
+Print exactly `Ready, player one`
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+//< print the message here
+        System.out.println("Ready, player one");
+//>
+    }
+}
+```
+output:
+```
+Ready, player one
+```
+hint: System.out.println("..."); with a capital S, and a semicolon at the end.
+why: Java cares about capitals: `system.out.Println` is something else, and doesn't exist.
+
+--- quiz
+? Where does a Java program start?
+- At the first line of the file
+* In main
+- At the first println
+! Java looks for a method called main.
+
+=== lesson java-short | beginner | The short form
+Newer Java (25) lets small programs skip the spell:
+
+```java
+void main() {
+    IO.println("Hello!");
+    IO.print("no new line ");
+    IO.println("here it ends");
+}
+```
+
+`IO.println` is a short `System.out.println`. You'll see the long form in almost all code that exists, so this course uses it. In the playground, take whichever you like.
+
+These print too:
+
+```java
+System.out.print("a");
+System.out.print("b");
+System.out.println();
+System.out.println("Score: " + 250);
+System.out.println("Two\nlines, a tab\tand a \"quote\"");
+```
+
+`+` glues text and other things together. In text, `\n` is a new line, `\t` a tab, `\"` a quote and `\\` one backslash.
+
+--- exercise
+Print `Lives: 3` with the number 3 outside the quotes.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+//< glue text and number with +
+        System.out.println("Lives: " + 3);
+//>
+    }
+}
+```
+output:
+```
+Lives: 3
+```
+require: \+\s*3 :: Add the number 3 with a +, without quotes.
+hint: Mind the space after the colon. It belongs inside the quotes.
+
+--- quiz
+? What does `System.out.println("5" + 3)` print?
+* 53
+- 8
+- An error
+! "5" is text, so the 3 is glued on.
+
+=== lesson java-comments | beginner | Comments and error messages
+The compiler skips comments. They're notes for people:
+
+```java
+// to the end of the line
+System.out.println(1);   // also after code
+/* from here
+   to here */
+System.out.println(2);
+```
+
+`/** ... */` above a class or method is **Javadoc**, which tools turn into a manual.
+
+If the compiler can't understand something, nothing runs, and it tells you where:
+
+```java error
+System.out.println("Hi")
+int x = "text";
+```
+
+Fix the **first** error, then try again. One mistake often causes several messages.
+
+--- exercise
+This has two mistakes. Find them with the help of the messages.
+starter:
+```java
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Fixed")
+        System.out.printn("it");
+    }
+}
+```
+solution:
+```java
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Fixed");
+        System.out.println("it");
+    }
+}
+```
+output:
+```
+Fixed
+it
+```
+hint: One line misses its semicolon, the other a letter.
+
+=== unit Values and variables | Numbers, text, true and false
+
+=== lesson java-variables | beginner | Variables
+A variable is a named box for a value. You say what kind of value goes in, its **type**:
+
+```java
+int coins = 10;
+System.out.println(coins);
+
+coins = 25;              // a new value, no type this time
+coins = coins + 5;
+System.out.println(coins);
+```
+
+The type is only written once, where the variable is made. A name starts with a small letter, and further words get a capital: `maxHealth`.
+
+Java won't let you read a variable that has no value yet:
+
+```java error
+int lives;
+System.out.println(lives);
+```
+
+--- exercise
+Make an `int` called `lives` that's 3. Take one away and print it.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+//< make lives, then change it
+        int lives = 3;
+        lives = lives - 1;
+//>
+        System.out.println(lives);
+    }
+}
+```
+output:
+```
+2
+```
+require: lives\s*(=|-=|--) :: Change the variable lives.
+hint: lives = lives - 1; works out the right side first, then stores it.
+why: `=` doesn't mean "is equal to". It means "put this in that box".
+
+=== lesson java-types | beginner | The basic types
+```java
+int level = 7;             // whole number, up to about 2 billion
+long stars = 200_000_000_000L;   // a bigger one, with an L
+double speed = 12.5;       // number with a decimal point
+boolean alive = true;      // true or false
+char grade = 'A';          // one character, single quotes
+String name = "Kim";       // text, double quotes
+
+System.out.println(name + " " + level + " " + speed + " " + alive + " " + grade);
+```
+
+There are three more: `byte` (up to 127), `short` (up to 32767) and `float` (a smaller double, written `1.5f`).
+
+These eight are **primitive** types and are written small. `String` is a class, so it has a capital.
+
+`var` works out the type for you: `var speed = 12.5;` is a double. Only for variables inside a method.
+
+--- exercise
+Make the three variables that the last line prints: `height` 1.75, `team` B (one character) and `nick` Zed.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+//< three variables
+        double height = 1.75;
+        char team = 'B';
+        String nick = "Zed";
+//>
+        System.out.println(nick + " " + team + " " + height);
+    }
+}
+```
+output:
+```
+Zed B 1.75
+```
+hint: Single quotes for one character, double quotes for text.
+
+--- quiz
+? Which type fits a price of 2.99?
+- int
+* double
+- boolean
+! An int has no decimals.
+
+=== lesson java-math | beginner | Doing sums
+`+` `-` `*` `/` do what you'd expect, and `*` and `/` go first. The surprise is division:
+
+```java
+System.out.println(7 / 2);       // 3: two ints give an int
+System.out.println(7.0 / 2);     // 3.5
+System.out.println(7 % 2);       // 1: what's left over
+System.out.println((2 + 3) * 4);
+```
+
+`%` is the **remainder**. `n % 2 == 0` means n is even.
+
+Short forms for changing a variable:
+
+```java
+int score = 10;
+score += 5;       // also -=  *=  /=  %=
+score++;          // one more
+score--;          // one less
+System.out.println(score);
+System.out.println(score++ + " " + ++score);   // after or before counts here
+```
+
+Dividing an int by zero stops the program with an error. A double gives `Infinity`.
+
+--- exercise
+Turn 135 minutes into hours and minutes.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        int total = 135;
+//< work out hours and minutes
+        int hours = total / 60;
+        int minutes = total % 60;
+//>
+        System.out.println(hours + "h " + minutes + "m");
+    }
+}
+```
+output:
+```
+2h 15m
+```
+require: % :: Use % to get what's left after the full hours.
+hint: / gives the full hours, % gives the rest.
+
+--- quiz
+? What does `9 / 4` give?
+- 2.25
+* 2
+- 3
+! Both are ints, so the decimals are cut off.
+
+=== lesson java-casts | beginner | From one type to another
+Going to a bigger type happens by itself. Going to a smaller one can lose something, so Java wants you to say so, with a **cast**:
+
+```java
+double d = 5;                       // 5.0
+int whole = (int) 7.9;              // 7: cut off, not rounded
+System.out.println(d + " " + whole + " " + Math.round(7.9));
+
+int won = 3, played = 4;
+System.out.println((double) won / played);   // 0.75
+```
+
+Without the cast it's an error:
+
+```java error
+int whole = 7.9;
+```
+
+Text and numbers go through a method:
+
+```java
+int n = Integer.parseInt("42") + 1;
+double x = Double.parseDouble("2.5");
+String s = String.valueOf(n);
+System.out.println(n + x + " " + s.length());
+```
+
+An `int` that gets too big starts again at the other end, without a warning. `Math.addExact(a, b)` throws an error instead.
+
+```java
+int big = Integer.MAX_VALUE;
+System.out.println(big + 1);
+```
+
+--- exercise
+Print the average of a and b with its decimals: 7.5
+starter:
+```java
+public class Main {
+    public static void main(String[] args) {
+        int a = 7, b = 8;
+        System.out.println((a + b) / 2);
+    }
+}
+```
+solution:
+```java
+public class Main {
+    public static void main(String[] args) {
+        int a = 7, b = 8;
+        System.out.println((a + b) / 2.0);
+    }
+}
+```
+output:
+```
+7.5
+```
+hint: One side of the / has to be a double.
+
+=== lesson java-input | beginner | Asking for input
+A `Scanner` reads what the user types:
+
+```java
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        System.out.print("Your name? ");
+        String name = in.nextLine();
+        System.out.print("How old are you? ");
+        int age = in.nextInt();
+        System.out.println("Hi " + name + ", next year you'll be " + (age + 1));
+    }
+}
+```
+
+`import` says where a class comes from. In Codr, type the answers in the input box before you run.
+
+- `nextLine()` a whole line, `next()` one word, `nextInt()`, `nextDouble()`, `nextBoolean()`.
+- `hasNext()` and `hasNextInt()` tell whether there's something to read.
+
+> After `nextInt()`, the rest of that line is still waiting. If a `nextLine()` follows, call it once extra to get rid of the leftover.
+
+--- exercise
+Read two whole numbers and print their sum.
+code:
+```java
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+//< read a and b
+        int a = in.nextInt();
+        int b = in.nextInt();
+//>
+        System.out.println(a + b);
+    }
+}
+```
+input:
+```
+12 30
+```
+output:
+```
+42
+```
+hint: int a = in.nextInt();
+
+=== lesson java-final | beginner | Values that never change
+Put `final` in front and the variable can't get a new value:
+
+```java error
+final int maxPlayers = 8;
+maxPlayers = 9;
+```
+
+Constants for the whole class are `static final`, with capitals and underscores:
+
+```java
+public class Main {
+    static final double TAX_RATE = 0.2;
+
+    public static void main(String[] args) {
+        double price = 50;
+        System.out.println(price + price * TAX_RATE);
+    }
+}
+```
+
+`final` on an object fixes the box, not what's inside: a `final` list can still get new items.
+
+--- quiz
+? Why write TAX_RATE instead of 0.2 everywhere?
+* The name explains it, and there's one place to change
+- It's faster
+- 0.2 isn't allowed
+! Loose numbers in code are hard to understand later.
+
+=== unit Decisions and loops | What runs, and how often
+
+=== lesson java-if | beginner | if and else
+```java
+int hp = 40;
+if (hp <= 0) {
+    System.out.println("Dead");
+} else if (hp < 50) {
+    System.out.println("Hurt");
+} else {
+    System.out.println("Fine");
+}
+```
+
+They're tried from top to bottom, and only the first that fits runs. Compare with `==` `!=` `<` `>` `<=` `>=`.
+
+Combine with `&&` (and), `||` (or) and `!` (not):
+
+```java
+int level = 12;
+boolean hasKey = false;
+if (level >= 10 && !hasKey) System.out.println("Find the key");
+```
+
+Java stops as soon as the answer is clear, so in `n != 0 && 10 / n > 2` it never divides by zero.
+
+`condition ? a : b` picks one of two values:
+
+```java
+int coins = 1;
+System.out.println(coins + (coins == 1 ? " coin" : " coins"));
+```
+
+--- exercise
+Print `Gold` from 100 points up, `Silver` from 50 up, and `Bronze` below that.
+code:
+```java
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        int points = new Scanner(System.in).nextInt();
+//< if, else if, else
+        if (points >= 100) {
+            System.out.println("Gold");
+        } else if (points >= 50) {
+            System.out.println("Silver");
+        } else {
+            System.out.println("Bronze");
+        }
+//>
+    }
+}
+```
+input:
+```
+50
+```
+output:
+```
+Silver
+```
+hint: Use >= so that exactly 50 counts as Silver.
+why: The order matters. Starting with `points >= 50` would give Silver to someone with 200.
+
+=== lesson java-switch | beginner | switch
+A modern `switch` gives back a value, and needs no `break`:
+
+```java
+String day = "SAT";
+String kind = switch (day) {
+    case "SAT", "SUN" -> "weekend";
+    case "FRI" -> "almost";
+    default -> "workday";
+};
+System.out.println(kind);
+```
+
+If one case needs several lines, use braces, and `yield` for the value:
+
+```java
+int stars = 3;
+int coins = switch (stars) {
+    case 0 -> 0;
+    case 3 -> {
+        System.out.println("Perfect!");
+        yield 100;
+    }
+    default -> stars * 10;
+};
+System.out.println(coins);
+```
+
+You'll also meet the old form, with colons. There, forgetting `break` runs the next case too:
+
+```java
+int n = 1;
+switch (n) {
+    case 1:
+        System.out.println("one");
+        break;
+    default:
+        System.out.println("other");
+}
+```
+
+--- exercise
+Set `days` with a switch: 30 for months 4, 6, 9 and 11, 28 for month 2, and otherwise 31.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        int month = 6;
+//< int days = switch ...
+        int days = switch (month) {
+            case 4, 6, 9, 11 -> 30;
+            case 2 -> 28;
+            default -> 31;
+        };
+//>
+        System.out.println(days);
+    }
+}
+```
+output:
+```
+30
+```
+require: switch :: Use a switch.
+hint: Several values can share a case: case 4, 6, 9, 11 -> 30;
+
+=== lesson java-while | beginner | while
+`while` repeats as long as the condition is true:
+
+```java
+int fuel = 3;
+while (fuel > 0) {
+    System.out.println("Flying, fuel " + fuel);
+    fuel--;
+}
+System.out.println("Landed");
+```
+
+`do ... while` checks after the round, so it runs at least once:
+
+```java
+int n = 100;
+do {
+    System.out.println("once");
+} while (n < 10);
+```
+
+If the condition never gets false, it runs forever. In Codr you can press Stop.
+
+--- exercise
+Money doubles every year. Starting with 1, count how many years it takes to reach at least 1000.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        int money = 1, years = 0;
+//< while there isn't enough money
+        while (money < 1000) {
+            money *= 2;
+            years++;
+        }
+//>
+        System.out.println(years);
+    }
+}
+```
+output:
+```
+10
+```
+require: while :: Use a while loop.
+hint: Two things change every round: the money and the years.
+
+=== lesson java-for | beginner | for
+When you know how often, `for` puts the counting in one line:
+
+```java
+for (int i = 0; i < 5; i++) {
+    System.out.print(i + " ");
+}
+System.out.println();
+for (int i = 10; i > 0; i -= 3) System.out.print(i + " ");
+System.out.println();
+```
+
+The start, the condition checked before each round, and what happens after each round.
+
+`break` ends the loop, `continue` goes on with the next round. With a **label** you can end an outer loop from inside:
+
+```java
+outer:
+for (int row = 0; row < 3; row++) {
+    for (int col = 0; col < 3; col++) {
+        if (row == 1 && col == 1) break outer;
+        System.out.print(row + "" + col + " ");
+    }
+}
+System.out.println("stopped");
+```
+
+--- exercise
+Draw stairs of 4 steps with `#`, using a loop inside a loop.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        for (int row = 1; row <= 4; row++) {
+//< print as many # as the number of the row
+            for (int i = 0; i < row; i++) System.out.print("#");
+//>
+            System.out.println();
+        }
+    }
+}
+```
+output:
+```
+#
+##
+###
+####
+```
+hint: The inner loop's limit is row. Use print, not println.
+
+--- quiz
+? How many rounds does `for (int i = 0; i < 10; i += 2)` make?
+* 5
+- 10
+- 6
+! i is 0, 2, 4, 6 and 8.
+
+=== unit Methods | Give code a name and use it again
+
+=== lesson java-methods | beginner | Methods
+A method is a piece of code with a name. It can take values and give one back:
+
+```java
+public class Main {
+    static int add(int a, int b) {
+        return a + b;
+    }
+
+    static void greet(String name) {
+        System.out.println("Hi " + name);
+    }
+
+    public static void main(String[] args) {
+        greet("Mia");
+        System.out.println(add(2, 3));
+    }
+}
+```
+
+- The type in front is what comes back. `void` means nothing does.
+- `return` hands back the value and leaves the method.
+- They can stand in any order in the class.
+- `static` means you can call it without making an object. More on that later.
+
+--- exercise
+Write `area`, which takes a width and a height (ints) and returns the area.
+code:
+```java
+public class Main {
+//< static int area(...)
+    static int area(int width, int height) {
+        return width * height;
+    }
+//>
+
+    public static void main(String[] args) {
+        System.out.println(area(4, 6));
+    }
+}
+```
+check:
+```java
+check(Main.area(4, 6) == 24, "area(4, 6) should be 24.");
+check(Main.area(3, 3) == 9, "area(3, 3) should be 9. Use both parameters.");
+check(Main.area(0, 5) == 0, "area(0, 5) should be 0.");
+```
+hint: static int area(int width, int height) { return ...; }
+
+=== lesson java-overload | beginner | Overloading and any number of values
+Methods can share a name if their parameters differ. Java picks the one that fits:
+
+```java
+static int bigger(int a, int b) { return a > b ? a : b; }
+static String bigger(String a, String b) { return a.length() > b.length() ? a : b; }
+
+System.out.println(bigger(3, 8) + " " + bigger("cat", "horse"));
+```
+
+Java has no default values, so people overload for that: `static void hit() { hit(10); }`.
+
+Three dots take any number of values. Inside, they're an array:
+
+```java
+static int sum(int... nums) {
+    int total = 0;
+    for (int n : nums) total += n;
+    return total;
+}
+
+System.out.println(sum() + " " + sum(5) + " " + sum(1, 2, 3));
+```
+
+--- exercise
+Write `join`, which puts a dash between any number of words: `join("a", "b", "c")` gives `a-b-c`.
+code:
+```java
+public class Main {
+//< static String join(String... words)
+    static String join(String... words) {
+        String result = "";
+        for (String w : words) {
+            if (!result.isEmpty()) result += "-";
+            result += w;
+        }
+        return result;
+    }
+//>
+
+    public static void main(String[] args) {
+        System.out.println(join("a", "b", "c"));
+    }
+}
+```
+check:
+```java
+check(Main.join("a", "b", "c").equals("a-b-c"), "join(\"a\", \"b\", \"c\") should be a-b-c.");
+check(Main.join("x").equals("x"), "One word gets no dash.");
+```
+hint: Only add a dash when there's already something in the result.
+why: The library has this too: `String.join("-", words)`.
+
+=== lesson java-copy | beginner | What a method can change
+A method gets **copies** of its parameters. Changing one does nothing outside:
+
+```java
+static void bonus(int score) { score += 100; }
+
+int points = 5;
+bonus(points);
+System.out.println(points);   // still 5
+```
+
+For objects and arrays, what's copied is the way to the object. Both sides look at the same one:
+
+```java
+static void clearFirst(int[] a) { a[0] = 0; }
+
+int[] nums = {7, 8};
+clearFirst(nums);
+System.out.println(nums[0]);   // 0
+```
+
+So a method can change the object you give it, but not make your variable point to another one.
+
+--- quiz
+? `static void rename(String s) { s = "new"; }` What does it change for the caller?
+* Nothing
+- The caller's text
+! Only the method's own copy points to "new" afterwards.
+
+=== lesson java-recursion | intermediate | Methods that call themselves
+A method may call itself on a smaller piece of the problem. It needs a case where it stops:
+
+```java
+static int factorial(int n) {
+    if (n <= 1) return 1;
+    return n * factorial(n - 1);
+}
+
+System.out.println(factorial(5));
+```
+
+Without the stop you get a `StackOverflowError`:
+
+```java error
+static int forever(int n) { return forever(n + 1) + 1; }
+
+System.out.println(forever(1));
+```
+
+--- exercise
+Write `sumTo(n)` with recursion: the sum of 1 to n.
+code:
+```java
+public class Main {
+//< static int sumTo(int n)
+    static int sumTo(int n) {
+        if (n == 0) return 0;
+        return n + sumTo(n - 1);
+    }
+//>
+
+    public static void main(String[] args) {
+        System.out.println(sumTo(10));
+    }
+}
+```
+check:
+```java
+check(Main.sumTo(10) == 55, "sumTo(10) should be 55.");
+check(Main.sumTo(1) == 1, "sumTo(1) should be 1.");
+check(Main.sumTo(0) == 0, "sumTo(0) should be 0.");
+```
+hint: The sum to 10 is 10 plus the sum to 9.
+
+=== unit Text | Everything about strings
+
+=== lesson java-strings | beginner | Working with text
+```java
+String name = "Luna the cat";
+System.out.println(name.length());
+System.out.println(name.charAt(0) + " " + name.indexOf("the"));
+System.out.println(name.substring(0, 4) + "|" + name.substring(9));
+System.out.println(name.toUpperCase() + name.contains("cat") + name.startsWith("Lu"));
+System.out.println(name.replace("cat", "dog"));
+```
+
+Characters are numbered from **0**. `substring(0, 4)` takes 0 up to, but not including, 4. `indexOf` gives -1 when there's nothing.
+
+A string never changes. These methods give you a **new** one, so do something with it: `name = name.trim();`
+
+Compare text with `equals`, never with `==`:
+
+```java
+String a = "yes";
+String b = new String("yes");
+System.out.println(a == b);          // false: two different objects
+System.out.println(a.equals(b));     // true: the same letters
+System.out.println("Yes".equalsIgnoreCase("YES") + " " + "apple".compareTo("banana"));
+```
+
+--- exercise
+Print only the part of the email address before the `@`.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        String email = "robin@example.com";
+//< find the @ and cut there
+        String user = email.substring(0, email.indexOf('@'));
+//>
+        System.out.println(user);
+    }
+}
+```
+output:
+```
+robin
+```
+hint: The position of the @ is also the number of characters before it.
+
+--- quiz
+? What's wrong with `if (answer == "yes")`?
+* It asks whether it's the same object, not the same text
+- "yes" needs single quotes
+- Nothing
+! Sometimes it even works by luck, which makes it a nasty bug. Use equals.
+
+=== lesson java-string-more | beginner | More with text
+```java
+String s = "  red, green,blue  ";
+System.out.println("[" + s.strip() + "]");
+String[] parts = s.strip().split(",\\s*");
+System.out.println(parts.length + " " + parts[1]);
+System.out.println(String.join(" / ", parts));
+System.out.println("ab".repeat(3) + " " + "".isEmpty() + " " + "  ".isBlank());
+System.out.println("a-b-a".lastIndexOf("a") + " " + "photo.png".endsWith(".png"));
+System.out.println("one\ntwo".lines().count() + " " + "zebra".indexOf('b'));
+```
+
+`split` takes a **pattern**: `,\\s*` means a comma and any spaces after it.
+
+A **text block** holds several lines, without `\n` and `\"`:
+
+```java
+String page = """
+    <h1>Hi</h1>
+      <p class="big">Two spaces in</p>
+    """;
+System.out.print(page);
+```
+
+The spaces that all lines have in common are removed.
+
+--- exercise
+Count the words in the sentence.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        String text = "the quick  brown fox";
+//< int count = ...
+        int count = text.split("\\s+").length;
+//>
+        System.out.println(count);
+    }
+}
+```
+output:
+```
+4
+```
+hint: Watch out, there are two spaces between quick and brown. \\s+ means one or more spaces.
+
+=== lesson java-chars | beginner | Characters
+A `char` is a number that stands for a character. `Character` has useful tests:
+
+```java
+String s = "Room 42!";
+int digits = 0;
+for (char c : s.toCharArray()) {
+    if (Character.isDigit(c)) digits++;
+}
+System.out.println(digits);
+System.out.println(Character.isLetter('x') + " " + Character.toUpperCase('q') + " " + Character.getNumericValue('7'));
+System.out.println((int) 'A' + " " + (char) ('A' + 1) + " " + ('7' - '0'));
+```
+
+There's `isUpperCase`, `isLowerCase`, `isLetterOrDigit` and `isWhitespace` too.
+
+`'a' + 1` is a number (98), so cast it back with `(char)`.
+
+> An emoji takes two chars. `"🎮".length()` is 2. `codePointCount` and `codePoints()` count real characters.
+
+--- exercise
+Count the capital letters.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        String line = "NASA sent Voyager 1 in 1977";
+        int capitals = 0;
+//< go over the characters
+        for (char c : line.toCharArray()) {
+            if (Character.isUpperCase(c)) capitals++;
+        }
+//>
+        System.out.println(capitals);
+    }
+}
+```
+output:
+```
+5
+```
+hint: for (char c : line.toCharArray())
+
+=== lesson java-builder | intermediate | StringBuilder
+Because strings never change, `text += "x"` in a loop makes a new, longer string each round. For many pieces use a `StringBuilder`, which does change:
+
+```java
+StringBuilder sb = new StringBuilder();
+for (int i = 1; i <= 5; i++) sb.append(i).append(", ");
+sb.setLength(sb.length() - 2);        // drop the last comma
+System.out.println(sb);
+sb.insert(0, "[").append("]").reverse();
+System.out.println(sb);
+sb.deleteCharAt(0).setCharAt(0, '*');
+System.out.println(sb.toString() + sb.indexOf("3"));
+```
+
+`append` returns the builder itself, so you can put calls in a row.
+
+--- exercise
+Write `isPalindrome`: does the word read the same backwards?
+code:
+```java
+public class Main {
+//< static boolean isPalindrome(String word)
+    static boolean isPalindrome(String word) {
+        return new StringBuilder(word).reverse().toString().equals(word);
+    }
+//>
+
+    public static void main(String[] args) {
+        System.out.println(isPalindrome("racecar") + " " + isPalindrome("java"));
+    }
+}
+```
+check:
+```java
+check(Main.isPalindrome("racecar"), "racecar reads the same both ways.");
+check(!Main.isPalindrome("java"), "java backwards is avaj.");
+check(Main.isPalindrome("a"), "A single letter is a palindrome.");
+```
+hint: Reverse it with a StringBuilder, make a String of that with toString(), and compare with equals.
+
+=== lesson java-format | intermediate | Neat output
+`printf` puts values in a pattern. Each `%` is a gap:
+
+```java
+System.out.printf("%s has %d coins%n", "Mia", 5);
+System.out.printf("[%6d] [%-6d] [%06d]%n", 42, 42, 42);
+System.out.printf("%.2f %,d %x %c %b %5.1f%%%n", 3.14159, 1234567, 255, 'z', true, 99.5);
+String s = String.format("%-8s|%8s|", "left", "right");
+System.out.println(s);
+```
+
+- `%d` whole numbers, `%f` decimals, `%s` anything as text, `%n` a new line, `%%` a percent sign.
+- Between them: width, `-` for left, `0` to fill with zeros, `.2` for two decimals.
+
+Money, percentages and other countries' ways are done by `NumberFormat`:
+
+```java
+import java.text.NumberFormat;
+import java.util.Locale;
+
+System.out.println(NumberFormat.getCurrencyInstance(Locale.US).format(1234.5));
+System.out.println(NumberFormat.getPercentInstance(Locale.US).format(0.25));
+System.out.println(NumberFormat.getInstance(Locale.GERMANY).format(1234.5));
+```
+
+--- exercise
+Print the price with exactly two decimals, right-aligned in 8 places: `[    4.50]`.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        double price = 4.5;
+//< one printf
+        System.out.printf("[%8.2f]%n", price);
+//>
+    }
+}
+```
+output:
+```
+[    4.50]
+```
+hint: % then the width 8, then .2 and an f.

@@ -37,7 +37,7 @@
   "blurb": "Used for Android apps, Minecraft mods and big business software.",
   "runnable": true,
   "order": 5,
-  "lessons": 9
+  "lessons": 58
  },
  {
   "language": "cpp",

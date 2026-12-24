@@ -1,0 +1,1074 @@
+=== unit Generics and lambdas | Flexible code
+
+=== lesson java-generics | intermediate | Generics
+`List<String>` is a list of strings. The part in `< >` is a **type parameter**, and your own classes and methods can have them:
+
+```java
+import java.util.*;
+
+class Box<T> {
+    private T value;
+    Box(T value) { this.value = value; }
+    T get() { return value; }
+}
+
+record Pair<A, B>(A first, B second) {}
+
+public class Main {
+    static <T> T last(List<T> list) { return list.get(list.size() - 1); }
+
+    static <T extends Comparable<T>> T max(List<T> list) {
+        T best = list.get(0);
+        for (T x : list) if (x.compareTo(best) > 0) best = x;
+        return best;
+    }
+
+    public static void main(String[] args) {
+        Box<String> b = new Box<>("apple");
+        System.out.println(b.get().length() + " " + last(List.of(1, 2, 3)) + " " + max(List.of("pear", "fig")));
+        System.out.println(new Pair<>("Mia", 30));
+    }
+}
+```
+
+`T extends Comparable<T>` is a **bound**: only types that can be compared are allowed, and so you may call `compareTo`.
+
+A `?` means "some type":
+
+- `List<? extends Number>`: you can read Numbers from it, but add nothing.
+- `List<? super Integer>`: you can add Integers to it.
+
+While running, Java forgets the types in `< >`. So `new T()` and `x instanceof List<String>` don't work, and neither does `List<int>`.
+
+--- exercise
+Write a generic method `count` that tells how often a value is in a list.
+code:
+```java
+import java.util.*;
+
+public class Main {
+//< static <T> int count(List<T> list, T wanted)
+    static <T> int count(List<T> list, T wanted) {
+        int n = 0;
+        for (T x : list) {
+            if (x.equals(wanted)) n++;
+        }
+        return n;
+    }
+//>
+
+    public static void main(String[] args) {
+        System.out.println(count(List.of("a", "b", "a"), "a") + " " + count(List.of(1, 2, 3), 5));
+    }
+}
+```
+check:
+```java
+check(Main.count(java.util.List.of("a", "b", "a"), "a") == 2, "There are two a's.");
+check(Main.count(java.util.List.of(1, 2, 3), 5) == 0, "5 isn't in the list.");
+check(Main.count(java.util.List.of(new String("x")), "x") == 1, "Compare with equals, not with ==.");
+```
+hint: The <T> goes before the return type.
+
+=== lesson java-lambdas | intermediate | Lambdas
+A lambda is a small method without a name, that you can pass on:
+
+```java
+import java.util.*;
+import java.util.function.*;
+
+List<String> names = new ArrayList<>(List.of("Mira", "Al", "Zoe"));
+names.sort((a, b) -> a.length() - b.length());
+System.out.println(names);
+names.forEach(n -> System.out.print(n + " "));
+System.out.println();
+
+Function<Integer, Integer> twice = n -> n * 2;
+Predicate<String> isLong = s -> s.length() > 3;
+Supplier<String> greeting = () -> "hi";
+Consumer<String> show = s -> {
+    String line = "[" + s + "]";
+    System.out.println(line);
+};
+BinaryOperator<Integer> add = Integer::sum;
+show.accept(greeting.get() + twice.apply(21) + isLong.test("abc") + add.apply(1, 2));
+System.out.println(twice.andThen(n -> n + 1).apply(5) + " " + isLong.negate().or(String::isEmpty).test(""));
+```
+
+A lambda fits wherever an interface with **one** abstract method is expected, a functional interface. The most used are in `java.util.function`, and you can write your own.
+
+If the lambda only calls a method, there's a shorter form with `::`: `String::length`, `System.out::println`, `ArrayList::new`.
+
+A lambda can use variables from outside, as long as they never change:
+
+```java error
+int count = 0;
+Runnable r = () -> count++;
+r.run();
+```
+
+--- exercise
+Write `keep`, which returns a new list with only the numbers for which `test` is true.
+code:
+```java
+import java.util.*;
+import java.util.function.*;
+
+public class Main {
+//< static List<Integer> keep(List<Integer> nums, Predicate<Integer> test)
+    static List<Integer> keep(List<Integer> nums, Predicate<Integer> test) {
+        List<Integer> result = new ArrayList<>();
+        for (int n : nums) {
+            if (test.test(n)) result.add(n);
+        }
+        return result;
+    }
+//>
+
+    public static void main(String[] args) {
+        System.out.println(keep(List.of(1, 5, 8, 12), n -> n > 6));
+    }
+}
+```
+output:
+```
+[8, 12]
+```
+hint: A Predicate has the method test, which gives true or false.
+
+=== lesson java-comparators | intermediate | Sorting your own objects
+A `Comparator` says which of two goes first. You can put them together from pieces:
+
+```java
+import java.util.*;
+
+record Player(String name, int score, int level) {}
+
+public class Main {
+    public static void main(String[] args) {
+        List<Player> all = new ArrayList<>(List.of(
+            new Player("Mia", 30, 2), new Player("Leo", 50, 1), new Player("Ada", 30, 5)));
+
+        all.sort(Comparator.comparing(Player::name));
+        System.out.println(all.get(0).name());
+
+        all.sort(Comparator.comparingInt(Player::score).reversed()     // high to low
+                           .thenComparing(Player::name));              // same score: by name
+        for (Player p : all) System.out.print(p.name() + p.score() + " ");
+        System.out.println();
+
+        System.out.println(Collections.max(all, Comparator.comparingInt(Player::level)).name());
+        List<String> words = Arrays.asList("b", null, "a", "C");
+        words.sort(Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+        System.out.println(words);
+    }
+}
+```
+
+If a class has one natural order, let it implement `Comparable`, with `compareTo`: below 0 for "I go first", 0 for equal, above 0 for "after". Then `Collections.sort(list)`, `TreeMap` and `TreeSet` use it.
+
+--- exercise
+Sort the words by length, and words of the same length alphabetically.
+code:
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<String> words = new ArrayList<>(List.of("pear", "fig", "kiwi", "apple", "date"));
+//< words.sort(...)
+        words.sort(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
+//>
+        System.out.println(words);
+    }
+}
+```
+output:
+```
+[fig, date, kiwi, pear, apple]
+```
+hint: Comparator.comparingInt(String::length).thenComparing(...)
+
+=== lesson java-streams | intermediate | Streams
+A stream sends the items of a list through a row of steps:
+
+```java
+import java.util.*;
+import java.util.stream.*;
+
+List<Integer> nums = List.of(5, 2, 8, 1, 9, 4);
+List<Integer> result = nums.stream()
+    .filter(n -> n % 2 == 0)
+    .map(n -> n * 10)
+    .sorted()
+    .toList();
+System.out.println(result);
+
+System.out.println(nums.stream().mapToInt(Integer::intValue).sum());
+System.out.println(IntStream.rangeClosed(1, 5).map(n -> n * n).boxed().toList());
+System.out.println(Stream.of("b", "a", "b").distinct().sorted(Comparator.reverseOrder()).collect(Collectors.joining("-")));
+System.out.println(nums.stream().anyMatch(n -> n > 8) + " " + nums.stream().max(Integer::compare).get());
+```
+
+There's a start, steps in the middle, and one end:
+
+- **Middle**: `filter`, `map`, `flatMap`, `sorted`, `distinct`, `limit`, `skip`, `takeWhile`, `dropWhile`, `peek`, `mapMulti`.
+- **End**: `toList`, `collect`, `forEach`, `count`, `sum`, `average`, `min`, `max`, `reduce`, `findFirst`, `anyMatch`, `allMatch`, `noneMatch`, `toArray`.
+
+Nothing happens until the end asks for it. The original list never changes, and each stream can be used once.
+
+--- exercise
+Get the names longer than three letters, in capitals, sorted.
+code:
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<String> names = List.of("zoey", "al", "mira", "bo", "adam");
+//< List<String> result = names.stream()...
+        List<String> result = names.stream()
+            .filter(n -> n.length() > 3)
+            .map(String::toUpperCase)
+            .sorted()
+            .toList();
+//>
+        System.out.println(result);
+    }
+}
+```
+output:
+```
+[ADAM, MIRA, ZOEY]
+```
+require: stream\(\) :: Use names.stream().
+hint: filter, map, sorted, toList.
+
+=== lesson java-collectors | advanced | Collecting into maps
+`Collectors` gather a stream into something else:
+
+```java
+import java.util.*;
+import java.util.stream.*;
+
+record Pet(String name, String kind, int age) {}
+
+public class Main {
+    public static void main(String[] args) {
+        List<Pet> pets = List.of(new Pet("Tom", "cat", 3), new Pet("Rex", "dog", 5), new Pet("Kit", "cat", 9));
+
+        Map<String, List<Pet>> byKind = pets.stream().collect(Collectors.groupingBy(Pet::kind));
+        System.out.println(byKind.get("cat").size());
+
+        System.out.println(new TreeMap<>(pets.stream().collect(Collectors.groupingBy(Pet::kind, Collectors.averagingInt(Pet::age)))));
+        System.out.println(new TreeMap<>(pets.stream().collect(Collectors.toMap(Pet::name, Pet::age))));
+        System.out.println(pets.stream().collect(Collectors.partitioningBy(p -> p.age() > 4, Collectors.counting())));
+
+        IntSummaryStatistics s = pets.stream().mapToInt(Pet::age).summaryStatistics();
+        System.out.println(s.getMin() + " " + s.getMax() + " " + s.getSum());
+        System.out.println(Stream.of(1, 2, 3, 4).reduce(1, (a, b) -> a * b));
+        System.out.println(Stream.of(List.of(1, 2), List.of(3)).flatMap(List::stream).toList());
+        System.out.println(Stream.iterate(1, n -> n * 2).limit(8).toList());
+    }
+}
+```
+
+`toMap` throws an error for doubles, unless you say how to join them: `toMap(k, v, Integer::sum)`.
+
+--- exercise
+Count the words per first letter, in a sorted map.
+code:
+```java
+import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<String> words = List.of("ant", "bee", "ape", "bat", "cat", "axe");
+//< Map<Character, Long> count = ...
+        Map<Character, Long> count = words.stream()
+            .collect(Collectors.groupingBy(w -> w.charAt(0), TreeMap::new, Collectors.counting()));
+//>
+        System.out.println(count);
+    }
+}
+```
+output:
+```
+{a=3, b=2, c=1}
+```
+hint: groupingBy can take three things: the key, TreeMap::new, and Collectors.counting().
+
+=== unit When things go wrong | Exceptions
+
+=== lesson java-exceptions | intermediate | try, catch and finally
+When something goes wrong, Java **throws** an exception. Catch it, or the program ends:
+
+```java
+import java.util.*;
+
+try {
+    System.out.println(Integer.parseInt("12") / 4);
+    System.out.println(Integer.parseInt("abc"));
+    System.out.println("never here");
+} catch (NumberFormatException e) {
+    System.out.println("not a number: " + e.getMessage());
+} catch (ArithmeticException | NullPointerException e) {
+    System.out.println("something else");
+} finally {
+    System.out.println("always");
+}
+```
+
+You throw one yourself with `throw`:
+
+```java error
+static void setAge(int age) {
+    if (age < 0) throw new IllegalArgumentException("age can't be " + age);
+    System.out.println("ok");
+}
+
+setAge(5);
+setAge(-1);
+```
+
+The error text, the **stack trace**, reads from the top: what went wrong, then where, then who called that. Look for the first line that's in your own code.
+
+--- exercise
+Write `toInt`, which returns the number in the text, or the `other` value when it isn't one.
+code:
+```java
+public class Main {
+    static int toInt(String text, int other) {
+//< try and catch
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return other;
+        }
+//>
+    }
+
+    public static void main(String[] args) {
+        System.out.println(toInt("42", 0) + " " + toInt("4x", -1));
+    }
+}
+```
+output:
+```
+42 -1
+```
+hint: return works inside try and inside catch.
+
+=== lesson java-checked | intermediate | Checked exceptions, and your own
+Java has two sorts. For **checked** ones, such as `IOException`, you must do something: catch them, or say with `throws` that they may come out of your method:
+
+```java
+class NotEnoughGold extends Exception {
+    final int missing;
+    NotEnoughGold(int missing) {
+        super("you need " + missing + " more gold");
+        this.missing = missing;
+    }
+}
+
+public class Main {
+    static void buy(int gold, int price) throws NotEnoughGold {
+        if (gold < price) throw new NotEnoughGold(price - gold);
+        System.out.println("bought");
+    }
+
+    public static void main(String[] args) {
+        try {
+            buy(100, 30);
+            buy(10, 30);
+        } catch (NotEnoughGold e) {
+            System.out.println(e.getMessage() + " (" + e.missing + ")");
+        }
+    }
+}
+```
+
+Leave out the `throws`, and it doesn't compile:
+
+```java error
+static void sleepy() { Thread.sleep(10); }
+
+sleepy();
+```
+
+Those that extend `RuntimeException`, like `NullPointerException`, are **unchecked**: nobody has to mention them. An `Error`, like `StackOverflowError`, means it's serious, and you normally don't catch it.
+
+Things that must be closed go in a **try-with-resources**. It closes them whatever happens:
+
+```java
+class Door implements AutoCloseable {
+    Door() { System.out.println("open"); }
+    public void close() { System.out.println("closed"); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        try (Door d = new Door()) {
+            System.out.println("walking through");
+            throw new IllegalStateException("tripped");
+        } catch (IllegalStateException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+}
+```
+
+When you catch one and throw another, pass the first along, so the real reason isn't lost: `throw new RuntimeException("can't load", e);`
+
+--- quiz
+? Which of these must be caught or declared with throws?
+* IOException
+- NullPointerException
+- ArithmeticException
+! It's checked. The other two are RuntimeExceptions.
+
+=== unit The library | Files, time, numbers and more
+
+=== lesson java-files | intermediate | Files
+`Files` and `Path` do most jobs in one line:
+
+```java
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) throws IOException {
+        Path dir = Files.createTempDirectory("codr");
+        Path file = dir.resolve("scores.txt");
+
+        Files.write(file, List.of("Mia 30", "Leo 50"));
+        Files.write(file, List.of("Ada 40"), StandardOpenOption.APPEND);
+
+        int total = 0;
+        for (String line : Files.readAllLines(file)) total += Integer.parseInt(line.split(" ")[1]);
+        System.out.println(total + " " + Files.exists(file) + " " + Files.size(file) + " " + file.getFileName());
+
+        Files.copy(file, dir.resolve("copy.txt"));
+        Files.move(file, dir.resolve("old.txt"), StandardCopyOption.REPLACE_EXISTING);
+        try (var all = Files.list(dir)) { System.out.println(all.map(p -> p.getFileName().toString()).sorted().toList()); }
+        Files.delete(dir.resolve("copy.txt"));
+        System.out.println(Files.isDirectory(dir) + " " + Files.notExists(file));
+    }
+}
+```
+
+> On a phone, an app may only write in its own folders. In Codr, use `Files.createTempDirectory` or `File.createTempFile` for a place that works.
+
+For big files, read line by line, with a `BufferedReader`. That's also the older style you'll see a lot:
+
+```java
+import java.io.*;
+
+public class Main {
+    public static void main(String[] args) throws IOException {
+        File f = File.createTempFile("codr", ".txt");
+        try (PrintWriter out = new PrintWriter(new FileWriter(f))) {
+            for (int i = 1; i <= 3; i++) out.println("line " + i);
+        }
+        try (BufferedReader in = new BufferedReader(new FileReader(f))) {
+            String line;
+            while ((line = in.readLine()) != null) System.out.println(line.toUpperCase());
+        }
+        System.out.println(f.delete());
+    }
+}
+```
+
+- **Readers** and **writers** are for text. **InputStream** and **OutputStream** are for bytes.
+- Objects can be saved whole with `ObjectOutputStream`, if their class implements `Serializable`. For sharing data, text formats such as JSON are better.
+
+--- exercise
+Write the numbers 1 to 5 to `file`, one per line. The rest adds them up.
+code:
+```java
+import java.io.*;
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) throws IOException {
+        File file = File.createTempFile("numbers", ".txt");
+//< write the file
+        try (PrintWriter out = new PrintWriter(file)) {
+            for (int i = 1; i <= 5; i++) out.println(i);
+        }
+//>
+        int sum = 0;
+        try (Scanner in = new Scanner(file)) {
+            while (in.hasNextInt()) sum += in.nextInt();
+        }
+        System.out.println(sum);
+    }
+}
+```
+output:
+```
+15
+```
+hint: A PrintWriter in a try ( ), so that it gets closed. Until then, not everything may be in the file.
+
+=== lesson java-math-lib | beginner | Math and random numbers
+```java
+System.out.println(Math.sqrt(81) + " " + Math.pow(2, 10) + " " + Math.hypot(3, 4) + " " + Math.cbrt(27));
+System.out.println(Math.floor(2.7) + " " + Math.ceil(2.1) + " " + Math.round(2.5) + " " + Math.abs(-5));
+System.out.println(Math.max(3, 9) + " " + Math.min(3, 9) + " " + Math.clamp(15, 0, 10));
+System.out.println(Math.sin(Math.PI / 2) + " " + Math.toDegrees(Math.PI) + " " + Math.log10(1000));
+System.out.println(Math.floorMod(-1, 5) + " " + -1 % 5 + " " + Math.floorDiv(-7, 2) + " " + -7 / 2);
+```
+
+`^` isn't power, use `Math.pow`. Angles are in radians: `Math.toRadians(90)`.
+
+Random numbers:
+
+```java
+import java.util.*;
+
+Random r = new Random();
+int die = r.nextInt(6) + 1;                  // 0 to 5, plus 1
+double part = r.nextDouble();                // 0 up to 1
+boolean coin = r.nextBoolean();
+System.out.println((die >= 1 && die <= 6) + " " + (part < 1) + " " + (coin || !coin));
+
+List<Integer> cards = new ArrayList<>(List.of(1, 2, 3, 4, 5));
+Collections.shuffle(cards, new Random(42));  // a fixed seed: the same every time
+System.out.println(cards);
+```
+
+`Math.random()` is a quick one between 0 and 1. For passwords and keys use `SecureRandom`.
+
+--- exercise
+Roll a die 1000 times with `r` and count the sixes.
+code:
+```java
+import java.util.Random;
+
+public class Main {
+    public static void main(String[] args) {
+        Random r = new Random(7);
+        int sixes = 0;
+//< a loop of 1000 rolls
+        for (int i = 0; i < 1000; i++) {
+            if (r.nextInt(6) + 1 == 6) sixes++;
+        }
+//>
+        System.out.println(sixes > 120 && sixes < 215 ? "fair die" : "something's off");
+    }
+}
+```
+output:
+```
+fair die
+```
+hint: r.nextInt(6) gives 0 to 5.
+
+=== lesson java-big | intermediate | Exact and huge numbers
+`double` can't store 0.1 exactly. For money, use `BigDecimal`, made from **text**. For whole numbers of any length there's `BigInteger`:
+
+```java
+import java.math.*;
+
+System.out.println(0.1 + 0.2);
+System.out.println(new BigDecimal("0.1").add(new BigDecimal("0.2")));
+
+BigDecimal price = new BigDecimal("19.99");
+System.out.println(price.multiply(BigDecimal.valueOf(3)).setScale(1, RoundingMode.HALF_UP));
+System.out.println(new BigDecimal("10").divide(new BigDecimal("3"), 4, RoundingMode.DOWN));
+System.out.println(new BigDecimal("2.50").equals(new BigDecimal("2.5")) + " " + new BigDecimal("2.50").compareTo(new BigDecimal("2.5")));
+
+BigInteger f = BigInteger.ONE;
+for (int i = 1; i <= 30; i++) f = f.multiply(BigInteger.valueOf(i));
+System.out.println(f + " " + f.bitLength());
+System.out.println(BigInteger.TWO.pow(100) + " " + BigInteger.valueOf(97).isProbablePrime(20));
+```
+
+They don't change, so use the result: `sum = sum.add(x)`. Compare with `compareTo`, because `equals` finds 2.50 and 2.5 different.
+
+--- exercise
+Work out 1.10 + 2.20 exactly.
+code:
+```java
+import java.math.BigDecimal;
+
+public class Main {
+    public static void main(String[] args) {
+//< BigDecimal sum = ...
+        BigDecimal sum = new BigDecimal("1.10").add(new BigDecimal("2.20"));
+//>
+        System.out.println(sum);
+    }
+}
+```
+output:
+```
+3.30
+```
+hint: Give the numbers as text: new BigDecimal("1.10")
+
+=== lesson java-time | intermediate | Dates and times
+`java.time` has a class for each idea:
+
+```java
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+
+LocalDate d = LocalDate.of(2026, 2, 28);
+System.out.println(d.plusDays(2) + " " + d.getDayOfWeek() + " " + d.isLeapYear() + " " + d.withDayOfMonth(1));
+System.out.println(ChronoUnit.DAYS.between(d, LocalDate.of(2026, 12, 25)) + " days to Christmas");
+System.out.println(Period.between(LocalDate.of(2010, 5, 20), d).getYears() + " years old");
+
+LocalTime t = LocalTime.of(23, 30).plusHours(1);
+Duration film = Duration.ofMinutes(105);
+System.out.println(t + " " + film + " " + film.toHours() + "h" + film.toMinutesPart());
+
+DateTimeFormatter f = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+LocalDateTime dt = LocalDateTime.parse("24.12.2026 18:00", f);
+System.out.println(dt + " " + f.format(dt.minusWeeks(1)) + " " + LocalDate.parse("2026-01-05").isBefore(d));
+
+ZonedDateTime tokyo = dt.atZone(ZoneId.of("Europe/Paris")).withZoneSameInstant(ZoneId.of("Asia/Tokyo"));
+System.out.println(tokyo.toLocalDateTime());
+System.out.println(Instant.ofEpochSecond(0));
+```
+
+`LocalDate.now()` is today. For measuring how long something takes, use `System.nanoTime()` before and after.
+
+Older code uses `Date` and `Calendar`. They're confusing (January is month 0), so convert them with `date.toInstant()`.
+
+--- exercise
+Which day of the week is it 100 days after 1 January 2026?
+code:
+```java
+import java.time.*;
+
+public class Main {
+    public static void main(String[] args) {
+        LocalDate start = LocalDate.of(2026, 1, 1);
+//< DayOfWeek day = ...
+        DayOfWeek day = start.plusDays(100).getDayOfWeek();
+//>
+        System.out.println(day);
+    }
+}
+```
+output:
+```
+SATURDAY
+```
+hint: plusDays, then getDayOfWeek.
+
+=== lesson java-regex | intermediate | Patterns with regex
+A **regular expression** describes what text looks like:
+
+```java
+import java.util.regex.*;
+
+System.out.println("2026-01-15".matches("\\d{4}-\\d\\d-\\d\\d"));
+
+Pattern p = Pattern.compile("(\\w+)@(\\w+)\\.com");
+Matcher m = p.matcher("ana@mail.com, ben@work.com");
+while (m.find()) System.out.println(m.group(1) + " at " + m.group(2) + " from " + m.start());
+
+System.out.println("a1b22c".replaceAll("[0-9]+", "#") + " " + "x, y;z".split("[,;]\\s*").length);
+System.out.println("Kim Lee".replaceAll("(\\w+) (\\w+)", "$2, $1"));
+```
+
+- `\\d` a digit, `\\w` a letter, digit or _, `\\s` a space, `.` anything, `[abc]` one of these, `[^abc]` none of these.
+- `*` any number, `+` at least one, `?` maybe, `{2,4}` two to four.
+- `( )` a group, `(?<name> )` one with a name, `a|b` one or the other, `^` start, `$` end.
+
+`matches` wants the whole text to fit, `find` looks for the next place.
+
+--- exercise
+Check whether `code` is two capital letters, a dash and three digits.
+code:
+```java
+public class Main {
+    public static void main(String[] args) {
+        String code = "KX-042";
+//< boolean ok = ...
+        boolean ok = code.matches("[A-Z]{2}-\\d{3}");
+//>
+        System.out.println(ok);
+    }
+}
+```
+output:
+```
+true
+```
+require: matches|Pattern :: Use code.matches(...)
+hint: [A-Z]{2} is two capital letters. In Java text, write \\d with two backslashes.
+
+=== lesson java-system | intermediate | System, wrappers and other helpers
+Small things from all over the library:
+
+```java
+import java.util.*;
+
+System.out.println(Integer.toBinaryString(10) + " " + Integer.toHexString(255) + " " + Integer.parseInt("1010", 2));
+System.out.println(Integer.compare(3, 5) + " " + Integer.bitCount(7) + " " + Integer.MAX_VALUE + " " + Double.isNaN(0.0 / 0));
+System.out.println((6 & 3) + " " + (6 | 3) + " " + (6 ^ 3) + " " + (1 << 4) + " " + (-16 >> 2) + " " + (-1 >>> 28));
+
+System.out.println(Base64.getEncoder().encodeToString("hello".getBytes()));
+System.out.println(new String(Base64.getDecoder().decode("aGk=")) + " " + UUID.randomUUID().toString().length());
+
+int[] a = {1, 2, 3, 4};
+System.arraycopy(a, 0, a, 1, 3);
+System.out.println(Arrays.toString(a) + " " + System.lineSeparator().length() + " " + (System.currentTimeMillis() > 0));
+
+Integer x = 1000, y = 1000;
+System.out.println(x.equals(y) + " " + (x == y));      // objects again: use equals
+```
+
+- `System.err.println` writes to the error output, which Codr shows in red.
+- `System.exit(1)` ends the program at once. 0 means everything went well.
+- `System.getProperty("java.version")` and `System.getenv("PATH")` ask about the system.
+- `StringJoiner`, `BitSet`, `Currency`, `Locale`, `Timer` and `Properties` (settings files) are there when you need them.
+
+--- quiz
+? Why can `x == y` be false for two Integers of 1000?
+* They're two objects, and == compares objects, not values
+- 1000 is too big
+- It's always true
+! Small ones up to 127 are shared, so the bug hides in tests with small numbers.
+
+=== unit Doing two things at once | Threads and tasks
+
+=== lesson java-threads | advanced | Threads
+A thread runs next to the rest of the program:
+
+```java
+Thread t = new Thread(() -> {
+    for (int i = 0; i < 3; i++) System.out.println("worker " + i);
+});
+t.start();                 // not run(), that would just call it here
+t.join();                  // wait until it's done
+System.out.println("finished " + t.isAlive());
+
+Thread sleeper = new Thread(() -> {
+    try {
+        Thread.sleep(10_000);
+    } catch (InterruptedException e) {
+        System.out.println("woken up early");
+    }
+});
+sleeper.start();
+sleeper.interrupt();
+sleeper.join();
+```
+
+You can't know in which order threads run. If two change the same thing at the same time, updates get lost:
+
+```java
+public class Main {
+    static int unsafe = 0, safe = 0;
+    static synchronized void add() { safe++; }
+
+    public static void main(String[] args) throws InterruptedException {
+        Runnable work = () -> { for (int i = 0; i < 10_000; i++) { unsafe++; add(); } };
+        Thread a = new Thread(work), b = new Thread(work);
+        a.start(); b.start();
+        a.join(); b.join();
+        System.out.println(safe + " " + (unsafe <= 20_000));
+    }
+}
+```
+
+`synchronized` lets one thread in at a time. It works on a method, or on a block with an object as the lock: `synchronized (list) { ... }`. `volatile` on a field makes sure all threads see its newest value.
+
+--- exercise
+Start `t` and wait for it, so that the sum is complete when it's printed.
+code:
+```java
+public class Main {
+    static int sum = 0;
+
+    public static void main(String[] args) throws InterruptedException {
+        Thread t = new Thread(() -> { for (int i = 1; i <= 100; i++) sum += i; });
+//< start it, and wait
+        t.start();
+        t.join();
+//>
+        System.out.println(sum);
+    }
+}
+```
+output:
+```
+5050
+```
+require: \.start\(\) :: Start the thread with t.start().
+require: \.join\(\) :: Wait for it with t.join().
+hint: Without the waiting, main may print before the thread is done.
+
+=== lesson java-executors | advanced | Executors and futures
+You rarely make threads by hand. An **executor** has a team of them, and you hand in work:
+
+```java
+import java.util.*;
+import java.util.concurrent.*;
+
+public class Main {
+    static int slowSquare(int n) throws InterruptedException {
+        Thread.sleep(20);
+        return n * n;
+    }
+
+    public static void main(String[] args) throws Exception {
+        ExecutorService team = Executors.newFixedThreadPool(4);
+        List<Future<Integer>> jobs = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            int n = i;
+            jobs.add(team.submit(() -> slowSquare(n)));
+        }
+        int sum = 0;
+        for (Future<Integer> f : jobs) sum += f.get();        // waits for each
+        System.out.println(sum);
+        team.shutdown();                                      // or the program never ends
+        System.out.println(team.awaitTermination(1, TimeUnit.SECONDS));
+    }
+}
+```
+
+`CompletableFuture` lets you say what should happen next, without waiting:
+
+```java
+import java.util.concurrent.*;
+
+CompletableFuture<Integer> price = CompletableFuture.supplyAsync(() -> 20);
+CompletableFuture<Integer> count = CompletableFuture.supplyAsync(() -> 3);
+String text = price.thenCombine(count, (p, c) -> p * c)
+    .thenApply(total -> "total " + total)
+    .exceptionally(e -> "failed")
+    .get();
+System.out.println(text);
+```
+
+Newer Java has **virtual threads**, so light that you can start a hundred thousand: `Thread.startVirtualThread(...)`. Android doesn't have them, so they won't run in Codr.
+
+--- quiz
+? Your program has printed everything, but doesn't end. What did you forget?
+* team.shutdown()
+- System.exit
+- join
+! The threads of an executor wait for more work until you shut it down.
+
+=== lesson java-concurrent | advanced | Safe collections and locks
+A normal `HashMap` breaks when several threads change it. `java.util.concurrent` has safe versions, and more:
+
+```java
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.concurrent.locks.*;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        ConcurrentHashMap<String, Integer> hits = new ConcurrentHashMap<>();
+        AtomicInteger total = new AtomicInteger();
+        CountDownLatch done = new CountDownLatch(4);
+        ReentrantLock lock = new ReentrantLock();
+        List<Integer> order = new ArrayList<>();
+
+        for (int t = 0; t < 4; t++) {
+            int id = t;
+            new Thread(() -> {
+                for (int i = 0; i < 1000; i++) {
+                    hits.merge("page", 1, Integer::sum);
+                    total.incrementAndGet();
+                }
+                lock.lock();
+                try { order.add(id); } finally { lock.unlock(); }
+                done.countDown();
+            }).start();
+        }
+        done.await();                              // until it has counted down to 0
+        System.out.println(hits + " " + total.get() + " " + order.size());
+
+        BlockingQueue<String> queue = new LinkedBlockingQueue<>();
+        new Thread(() -> queue.add("a message")).start();
+        System.out.println(queue.take());          // waits until there's something
+    }
+}
+```
+
+- `AtomicInteger`, `AtomicLong`, `AtomicReference`, `LongAdder`: single values without locks.
+- `ReentrantLock`, `ReadWriteLock`, `Condition`: more control than `synchronized`.
+- `Semaphore` lets a certain number in, `CyclicBarrier` makes threads wait for each other.
+- `CopyOnWriteArrayList`, `ConcurrentLinkedQueue`, `ConcurrentSkipListMap`.
+- `list.parallelStream()` divides the work by itself. Only worth it for a lot of work.
+
+If two threads each hold a lock that the other wants, both wait forever: a **deadlock**. Always take locks in the same order.
+
+--- exercise
+Make the counter safe by using an `AtomicInteger`.
+starter:
+```java
+public class Main {
+    static int count = 0;
+
+    public static void main(String[] args) throws InterruptedException {
+        Thread[] team = new Thread[4];
+        for (int t = 0; t < 4; t++) {
+            team[t] = new Thread(() -> { for (int i = 0; i < 50_000; i++) count++; });
+            team[t].start();
+        }
+        for (Thread t : team) t.join();
+        System.out.println(count);
+    }
+}
+```
+solution:
+```java
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class Main {
+    static AtomicInteger count = new AtomicInteger();
+
+    public static void main(String[] args) throws InterruptedException {
+        Thread[] team = new Thread[4];
+        for (int t = 0; t < 4; t++) {
+            team[t] = new Thread(() -> { for (int i = 0; i < 50_000; i++) count.incrementAndGet(); });
+            team[t].start();
+        }
+        for (Thread t : team) t.join();
+        System.out.println(count.get());
+    }
+}
+```
+output:
+```
+200000
+```
+require: AtomicInteger :: Use an AtomicInteger.
+hint: count++ becomes count.incrementAndGet(), and you need an import.
+
+=== unit Looking inside | Annotations, reflection and tools
+
+=== lesson java-iterable | advanced | Your own for loop
+Anything that implements `Iterable` works in `for (x : thing)`:
+
+```java
+import java.util.*;
+
+record Range(int from, int to) implements Iterable<Integer> {
+    public Iterator<Integer> iterator() {
+        return new Iterator<>() {
+            private int next = from;
+            public boolean hasNext() { return next < to; }
+            public Integer next() {
+                if (!hasNext()) throw new NoSuchElementException();
+                return next++;
+            }
+        };
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        int sum = 0;
+        for (int n : new Range(1, 5)) sum += n;
+        System.out.println(sum);
+
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        for (Iterator<String> it = list.iterator(); it.hasNext();) if (it.next().equals("b")) it.remove();
+        System.out.println(list);
+    }
+}
+```
+
+An iterator's own `remove` is the safe way to take things out while looping.
+
+--- quiz
+? What does `for (String s : list)` use behind the scenes?
+* list.iterator()
+- list.get(i)
+- A stream
+! It calls hasNext and next until there's nothing left.
+
+=== lesson java-annotations | advanced | Annotations and reflection
+An **annotation** is a label on code. Some are for the compiler:
+
+- `@Override`: this replaces a method of the parent.
+- `@Deprecated`: don't use this any more.
+- `@SuppressWarnings("unchecked")`: I know, be quiet.
+- `@FunctionalInterface`: this must have exactly one abstract method.
+
+You can make your own. With **reflection**, a program looks at its own classes while running and finds them:
+
+```java
+import java.lang.annotation.*;
+import java.lang.reflect.*;
+
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+@interface Test { String value() default ""; }
+
+class MyTests {
+    private int secret = 42;
+    @Test("adding") public void add() { System.out.println(1 + 1); }
+    public void helper() {}
+}
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        Class<?> c = MyTests.class;
+        Object o = c.getDeclaredConstructor().newInstance();
+        for (Method m : c.getDeclaredMethods()) {
+            Test t = m.getAnnotation(Test.class);
+            if (t != null) { System.out.print(t.value() + ": "); m.invoke(o); }
+        }
+        Field f = c.getDeclaredField("secret");
+        f.setAccessible(true);
+        System.out.println(f.getName() + "=" + f.getInt(o) + " " + o.getClass().getSimpleName());
+    }
+}
+```
+
+That's how test tools like JUnit, and frameworks like Spring, work. In normal programs you don't need reflection: it's slow, and the compiler can't check it.
+
+--- quiz
+? How does a test tool know which methods are tests?
+* It looks for the annotation by reflection
+- Their names start with test
+- The compiler makes a list
+! It goes through the methods and runs those with @Test.
+
+=== lesson java-assert | intermediate | Finding mistakes
+A few habits that save hours:
+
+- Read the stack trace. The first line with a file of yours is where to look.
+- Print values on the way, `System.out.println("x = " + x)`, or use a **debugger**, which stops at a line and shows all variables.
+- Write small **tests**. In real projects that's done with JUnit:
+
+```java part
+@Test
+void addsUp() {
+    assertEquals(5, Calculator.add(2, 3));
+}
+```
+
+`assert` checks something that must be true, but only if Java was started with `-ea`:
+
+```java
+int sum = 5;
+assert sum > 0 : "sum is " + sum;
+System.out.println("fine");
+```
+
+For checks that always count, throw something: `Objects.requireNonNull(name, "name")` or `throw new IllegalArgumentException(...)`.
+
+Some mistakes everybody makes once: `==` on strings, `=` instead of `==`, going up to `<= length`, whole-number division, changing a list while looping over it, and an `equals` without `hashCode`.
+
+--- quiz
+? Where do you start reading a stack trace?
+* At the top: what went wrong, then the first line that's your own code
+- At the bottom
+- In the middle
+! Lines from java.util and so on are the library. The cause is nearly always in your own file.
