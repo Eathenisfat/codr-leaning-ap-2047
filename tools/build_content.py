@@ -227,7 +227,7 @@ def parse_exercise(lines):
             if i >= len(lines) or not lines[i].strip().startswith("```"):
                 raise ParseError(f"{key}: must be followed by a code block")
             lang, code, i = take_code(lines, i)
-            if key == "check" and lang in COMPILED:
+            if key == "check" and lang != "":
                 ex["check"] = code
                 continue
             if key == "check":
@@ -257,8 +257,8 @@ def parse_exercise(lines):
             ex["builds"] = True
         elif s.startswith("run:"):
             ex["run"] = s[4:].strip()
-            if ex["run"] not in ("3d", "play"):
-                raise ParseError("run: is 3d or play")
+            if ex["run"] not in ("3d", "play", "page"):
+                raise ParseError("run: is 3d, play or page")
         elif s.startswith("hint:"):
             ex["hint"] = s[5:].strip()
         elif s.startswith("why:"):
@@ -439,22 +439,9 @@ def run_luau(code, mode, limit):
     return "".join(printed), "".join(everything), mark
 
 
-def run_solution(lang, code, typed=""):
-    with tempfile.TemporaryDirectory() as d:
-        if lang == "luau":
-            return run_luau(code, None, 20)[1]
-        if lang == "python":
-            p = os.path.join(d, "s.py")
-            open(p, "w").write(code)
-            r = subprocess.run([sys.executable, "-I", p], input=typed, capture_output=True, text=True, timeout=20, cwd=d)
-            return r.stdout + r.stderr
-        if lang == "javascript":
-            p = os.path.join(d, "s.js")
-            open(p, "w").write(code)
-            r = subprocess.run(["node", p], input=typed, capture_output=True, text=True, timeout=20, cwd=d)
-            return r.stdout + r.stderr
-        if lang == "html":
-            return ""
+def run_solution(lang, code):
+    if lang == "luau":
+        return run_luau(code, None, 20)[1]
     raise ValueError(lang)
 
 
@@ -728,7 +715,7 @@ def verify_on(lang, only, run):
 def attempt(lang, ex, code):
     """What the app's Check button would say about this code."""
     if lang != "luau" or ("check" not in ex and "run" not in ex):
-        return check(ex, code, run_solution(lang, code, ex.get("input", "")))
+        return check(ex, code, run_solution(lang, code))
     printed, everything, mark = run_luau(in_world(ex.get("world"), with_check(code, ex)), ex.get("run"), 14)
     probs = check(ex, code, printed)
     if mark != "ok":
@@ -756,7 +743,96 @@ def verify_lesson(lang, l):
     return l["id"], probs
 
 
+PY_CHECK = """
+
+def check(ok, why):
+    if not ok:
+        print("\\1" + why)
+        raise SystemExit
+%s
+print("\\1ok")
+"""
+JS_CHECK = """
+;(async () => { const check = (ok, why) => { if (!ok) { console.log("\\x01" + why); throw 0; } }; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+%s
+;console.log("\\x01ok"); })();"""
+
+
+def run_scripts(jobs):
+    """jobs: (language, code, input, check, shot). The same results as run_compiled, but in one go for each engine."""
+    def job(lang, code, typed, test, shot):
+        if lang == "python":
+            return {"code": code + PY_CHECK % test if test is not None else code, "input": typed or ""}
+        if lang == "javascript":
+            return {"js": code + JS_CHECK % test if test is not None else code}
+        return {"page": code, "check": test, "shot": shot}
+    results = [None] * len(jobs)
+
+    def part(command, which):
+        if which:
+            p = subprocess.run(command, input=json.dumps([job(*jobs[i]) for i in which]), capture_output=True, text=True)
+            if p.returncode:
+                raise RuntimeError(p.stderr)
+            for i, r in zip(which, json.loads(p.stdout)):
+                results[i] = r
+    python = [i for i, j in enumerate(jobs) if j[0] == "python"]
+    tools = os.path.join(ROOT, "tools")
+    n = min(4, os.cpu_count())
+    work = [([sys.executable, os.path.join(tools, "python_host.py")], python[k::n]) for k in range(n)]
+    work.append((["node", os.path.join(tools, "web_host.js")], [i for i, j in enumerate(jobs) if j[0] != "python"]))
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        list(pool.map(lambda w: part(*w), work))
+    return results
+
+
+def verify_scripts(course_lang, lessons, shots=None):
+    """Python, JavaScript and HTML: every example, solution and starter. An example marked `error` has to end with one."""
+    jobs, about = [], []
+    for l in lessons:
+        ex = l.get("exercise")
+        for n, b in enumerate(l["body"] + (ex["prompt"] if ex else [])):
+            lang, _, kind = b.get("lang", "").partition(" ")
+            if b["t"] == "code" and lang in ("python", "javascript", "html") and kind in ("", "error"):
+                about.append((l["id"], "error" if kind else "example", b, None))
+                jobs.append((lang, b["text"], b.get("input", "3\n" * 9), None, shots and lang == "html" and f"{shots}/{l['id']}-{n}.png"))
+        if ex:
+            lang = "html" if ex.get("run") == "page" else course_lang
+            jobs.append((lang, ex["solution"], ex.get("input"), ex.get("check"), shots and lang == "html" and f"{shots}/{l['id']}-x.png"))
+            about.append((l["id"], "solution", ex, ex["solution"]))
+            if ex.get("starter"):
+                jobs.append((lang, ex["starter"], ex.get("input"), ex.get("check"), None))
+                about.append((l["id"], "starter", ex, ex["starter"]))
+    bad = {}
+    for (lid, what, ex, code), r in zip(about, run_scripts(jobs)):
+        everything = "".join(t + ("" if t.endswith("\n") else "\n") for _, t in r["out"])
+        if course_lang == "python":
+            everything = "".join(t for _, t in r["out"])
+        broke = any(k == 2 for k, _ in r["out"]) or not (r["ok"] or r["mark"])
+        if what in ("example", "error"):
+            if broke != (what == "error"):
+                bad.setdefault(lid, []).append(f"example: {everything[-500:] or 'no error'}\n{ex['text'][:300]}")
+            continue
+        printed, last = "", None  # like OutputBuffer: another kind of text starts a new line
+        for k, t in r["out"]:
+            if k != last and printed and not printed.endswith("\n"):
+                printed += "\n"
+            last = k
+            if k in (0, 1):
+                printed += t if course_lang == "python" else t + "\n"
+        probs = check(ex, code, printed)
+        if broke:
+            probs.append("stopped with an error:\n" + everything[-500:])
+        if "check" in ex and r["mark"] != "ok":
+            probs.append(r["mark"] or "the check never finished")
+        if what == "solution" and probs:
+            bad.setdefault(lid, []).extend(probs)
+        if what == "starter" and not probs:
+            bad.setdefault(lid, []).append("starter code already passes")
+    return [(l["id"], bad.get(l["id"])) for l in lessons]
+
+
 def main():
+    shots = next((a[8:] for a in sys.argv[1:] if a.startswith("--shots=")), None)  # pictures of all the web pages
     only = [a for a in sys.argv[1:] if a[0] not in "-@"]
     langs = [a[1:] for a in sys.argv[1:] if a[0] == "@"]
     verify = "--verify" in sys.argv
@@ -794,8 +870,8 @@ def main():
         print(f"{lang:12} {len(course['lessons']):3} lessons {counts} placement={len(course['placement'])}")
         if verify and course["runnable"] and (not langs or lang in langs):
             todo = [l for l in course["lessons"] + course["hunts"] if not only or any(l["id"].startswith(o) for o in only)]
-            if lang in COMPILED:
-                for lid, probs in verify_compiled(lang, todo):
+            if lang != "luau":
+                for lid, probs in verify_compiled(lang, todo) if lang in COMPILED else verify_scripts(lang, todo, shots):
                     if probs:
                         failures += 1
                         print(f"  FAIL {lid}: " + "\n    ".join(probs))

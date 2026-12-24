@@ -57,32 +57,6 @@ private val starterCode = mapOf(
     "html" to "<style>\n  body { font-family: sans-serif; padding: 16px; }\n  h1 { color: #e0501f; }\n</style>\n<h1>Hello!</h1>\n<p>Edit me and press Preview.</p>\n",
 )
 
-/** Wraps a fragment in a full page with a phone-friendly viewport. */
-fun wrapHtml(code: String): String =
-    if (code.contains("<html", ignoreCase = true)) code
-    else "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body>$code</body></html>"
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-fun HtmlPreview(html: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        color = androidx.compose.ui.graphics.Color.White,
-    ) {
-        AndroidView(
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
-                    webViewClient = WebViewClient()
-                }
-            },
-            update = { it.loadDataWithBaseURL("https://preview.codr.invalid/", wrapHtml(html), "text/html", "utf-8", null) },
-        )
-    }
-}
-
 @Composable
 fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: String?) {
     val runnable = state.courses.index.filter { it.runnable }
@@ -97,7 +71,7 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
     var showInput by rememberSaveable { mutableStateOf(false) }
     val output = remember(language) { OutputBuffer() }
     var running by remember { mutableStateOf(false) }
-    var preview by remember(language) { mutableStateOf<String?>(null) }
+    var preview by remember(language) { mutableStateOf<Page?>(null) }
     val scope = rememberCoroutineScope()
 
     androidx.compose.runtime.LaunchedEffect(language) { runCatching { state.runners.forLanguage(language)?.warmUp() } }
@@ -126,7 +100,8 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                 val runner = state.runners.forLanguage(language)
                 Button(onClick = {
                     if (language == "html") {
-                        preview = code.text
+                        output.clear()
+                        preview = Page(code.text)
                         state.progress.markActiveToday()
                         return@Button
                     }
@@ -173,8 +148,9 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                 )
             }
             if (language == "html") {
-                preview?.let { HtmlPreview(it, Modifier.fillMaxWidth().height(380.dp)) }
+                preview?.let { HtmlPreview(it, Modifier.fillMaxWidth().height(380.dp)) { k, t -> output.add(k, t + "\n") } }
                     ?: Text("Press Preview to see your page.", color = extra.muted)
+                if (output.lines.isNotEmpty()) OutputPanel(output.lines, false, Modifier.fillMaxWidth())
             } else {
                 OutputPanel(output.lines, running, Modifier.fillMaxWidth())
             }

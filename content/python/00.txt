@@ -1,0 +1,1360 @@
+@language python
+@name Python
+@order 2
+@runnable yes
+@blurb Readable and used everywhere: automation, data, AI, websites, games.
+
+=== placement
+? [beginner] What does this print?
+```python
+x = 4
+x = x * 2
+print(x)
+```
+- 4
+* 8
+- x
+- 42
+! x starts at 4 and is doubled.
+
+? [beginner] How does Python know which lines are inside an `if`?
+- Curly braces
+- The word `end`
+* Indentation (spaces at the start of the line)
+- Semicolons
+! Python uses indentation to group code.
+
+? [beginner] What is `len("hello")`?
+- 4
+* 5
+- "hello"
+- 6
+! len counts characters.
+
+? [intermediate] What does this give?
+```python
+nums = [1, 2, 3, 4]
+print(nums[-1])
+```
+- 1
+* 4
+- An error
+- -1
+! Negative indexes count from the end.
+
+? [intermediate] Which creates a dictionary?
+- [1, 2]
+- (1, 2)
+* {"a": 1}
+- {1, 2}
+! Key: value pairs in braces make a dict. `{1, 2}` is a set.
+
+? [intermediate] What is `[x * x for x in range(4)]`?
+- [1, 4, 9, 16]
+* [0, 1, 4, 9]
+- [0, 1, 2, 3]
+- 14
+! range(4) is 0, 1, 2, 3.
+
+? [advanced] What does `yield` make a function?
+- Faster
+- Asynchronous
+* A generator
+- Private
+! A function with yield returns values one at a time as a generator.
+
+? [advanced] What is `self` in a method?
+* The object the method was called on
+- The class
+- A global variable
+- A keyword that must be imported
+! Python passes the instance as the first argument.
+
+? [advanced] What does this print?
+```python
+def deco(f):
+    def wrapper():
+        return f() + 1
+    return wrapper
+
+@deco
+def five():
+    return 5
+
+print(five())
+```
+- 5
+* 6
+- wrapper
+- An error
+! The decorator replaces five with wrapper, which adds 1.
+
+=== unit First steps | Printing, comments and what mistakes look like
+
+=== lesson py-print | beginner | Hello, Python
+Python reads your program from top to bottom and does what each line says. `print` puts something on the screen.
+
+```python
+print("Hello, world!")
+print("I'm learning Python")
+```
+
+Text goes in quotes, `"` or `'`, as long as both ends are the same. Numbers don't need any.
+
+```python
+print("Python is", 3, "times more fun")
+print(2 + 3)
+```
+
+With commas you can print several things at once. Python puts a space between them.
+
+--- exercise
+Print these two lines:
+starter:
+```python
+print("Ready")
+```
+solution:
+```python
+print("Ready")
+print("Steady", "go!")
+```
+output:
+```
+Ready
+Steady go!
+```
+hint: print("Steady go!") on a line of its own.
+
+--- quiz
+? What does `print(2 + 3)` show?
+- 2 + 3
+* 5
+- "5"
+! Without quotes it's a sum, and Python works it out first.
+
+=== lesson py-comments | beginner | Comments and mistakes
+Everything after a `#` is a comment: a note for people, which Python skips.
+
+```python
+# This line does nothing
+print("Hi")  # you can also put one at the end
+```
+
+When something's wrong, Python stops and says what and where. Read the **last** line first, then look for the line number.
+
+```python error
+print("One")
+prnt("Two")
+```
+
+`NameError: name 'prnt' is not defined` means Python doesn't know that word. Nearly always it's a typing mistake.
+
+A `SyntaxError` is different: Python can't read the program at all, so not even the first line runs.
+
+```python error
+print("One")
+print("Two"
+```
+
+> Everybody gets errors all day long. The message is there to help, so do read it.
+
+--- exercise
+Three lines, three mistakes. Fix them.
+starter:
+```python
+Print("Bread")
+print("Milk)
+print(Eggs)
+```
+solution:
+```python
+print("Bread")
+print("Milk")
+print("Eggs")
+```
+output:
+```
+Bread
+Milk
+Eggs
+```
+hint: Capital letters matter, quotes come in pairs, and text needs quotes.
+
+--- quiz
+? Where do you find what went wrong in a Python error?
+- In the first line
+* In the last line
+- In the middle
+! The last line says what kind of error it is. The lines above say where it happened.
+
+=== lesson py-print-more | beginner | More about print
+`sep` is what goes between the things you print, and `end` is what comes after them. Normally that's a space and a new line.
+
+```python
+print("2026", "12", "24", sep="-")
+print("Loading", end="...")
+print("done")
+```
+
+`\n` inside text starts a new line, `\t` jumps to the next column, and `\\` is one backslash.
+
+```python
+print("Roses are red\nViolets are blue")
+print("Name:\tBit")
+print("C:\\games")
+```
+
+Three quotes let text go over several lines.
+
+```python
+print("""Menu
+ 1. Play
+ 2. Quit""")
+```
+
+--- exercise
+Use one `print` with `sep` to show `red > green > blue`.
+starter:
+```python
+print("red", "green", "blue")
+```
+solution:
+```python
+print("red", "green", "blue", sep=" > ")
+```
+output:
+```
+red > green > blue
+```
+hint: The spaces around > belong in sep too.
+
+=== unit Values and variables | Numbers, text and names for them
+
+=== lesson py-variables | beginner | Variables
+A variable is a name for a value. `=` gives it one.
+
+```python
+score = 10
+player = "Kim"
+print(player, score)
+
+score = score + 5
+print(score)
+```
+
+The right side is worked out first, then the name gets the result. There's a short way to write that: `score += 5`. It works with `-=`, `*=` and the rest too.
+
+Names can have letters, digits and `_`, but can't start with a digit. Python people write long names like `high_score`. Capital letters matter: `Score` is another variable.
+
+```python
+x, y = 3, 7
+x, y = y, x
+print(x, y)
+```
+
+You can fill several at once, and even swap two.
+
+--- exercise
+Start `coins` at 10. Add 15, then double it, and print it.
+starter:
+```python
+coins = 10
+
+```
+solution:
+```python
+coins = 10
+coins += 15
+coins *= 2
+print(coins)
+```
+output:
+```
+50
+```
+hint: coins += 15, then coins *= 2
+
+--- quiz
+? What does this print?
+```python
+a = 1
+b = a
+a = 5
+print(b)
+```
+* 1
+- 5
+- a
+! b got the value that a had then. Changing a later doesn't touch b.
+
+=== lesson py-numbers | beginner | Numbers and sums
+There are whole numbers (`int`) and numbers with a point (`float`).
+
+```python
+print(7 + 2, 7 - 2, 7 * 2)
+print(7 / 2)    # always a float
+print(7 // 2)   # whole times it fits
+print(7 % 2)    # what's left over
+print(7 ** 2)   # to the power of
+```
+
+`*` and `/` go before `+` and `-`, like in maths. Use brackets when you want another order.
+
+`//` and `%` work well together:
+
+```python
+seconds = 200
+print(seconds // 60, "minutes and", seconds % 60, "seconds")
+```
+
+Whole numbers can be as big as you like. You can write `_` in them so they're easier to read.
+
+```python
+print(2 ** 100)
+people = 8_200_000_000
+print(people)
+```
+
+Floats are only nearly exact, which can look odd:
+
+```python
+print(0.1 + 0.2)
+print(round(0.1 + 0.2, 2))
+```
+
+--- exercise
+23 sweets are shared by 4 kids. Print how many each gets, and how many are left.
+starter:
+```python
+sweets = 23
+kids = 4
+```
+solution:
+```python
+sweets = 23
+kids = 4
+print(sweets // kids)
+print(sweets % kids)
+```
+output:
+```
+5
+3
+```
+hint: // and %
+
+--- quiz
+? What is `10 / 2`?
+- 5
+* 5.0
+- 2
+! / always gives a float. `10 // 2` is 5.
+
+=== lesson py-types | beginner | Types, and going from one to another
+Every value has a type. `type` tells you which.
+
+```python
+print(type(5), type(5.0), type("5"), type(True))
+```
+
+Types matter, because `+` does different things with them, and won't mix text and numbers:
+
+```python
+print("5" + "5")
+print(5 + 5)
+```
+
+```python error
+print("Level " + 5)
+```
+
+`int`, `float` and `str` turn one into another:
+
+```python
+print(int("5") + 1)
+print(float("2.5") * 2)
+print("Level " + str(5))
+print(int(3.99))   # cuts off, doesn't round
+```
+
+If the text isn't a number, you get a `ValueError`.
+
+```python error
+int("five")
+```
+
+--- exercise
+`a` and `b` are text. Print their sum, 42.
+starter:
+```python
+a = "30"
+b = "12"
+print(a + b)
+```
+solution:
+```python
+a = "30"
+b = "12"
+print(int(a) + int(b))
+```
+output:
+```
+42
+```
+hint: Make each one an int first.
+
+=== lesson py-fstrings | beginner | Values inside text
+Put an `f` before the quotes, and everything in `{ }` gets worked out.
+
+```python
+name = "Kim"
+score = 7
+print(f"{name} has {score} points")
+print(f"Twice that is {score * 2}")
+```
+
+After a `:` you can say how it should look:
+
+```python
+price = 3.14159
+print(f"{price:.2f}")       # two decimals
+print(f"{1234567:,}")       # commas
+print(f"{0.256:.0%}")       # percent
+print(f"[{42:5}] [{42:<5}] [{42:05}]")  # five wide
+```
+
+With `=` you get the name as well, which is great when you're looking for a mistake:
+
+```python
+x = 5
+print(f"{x=} {x + 1=}")
+```
+
+--- exercise
+Print `Kim: 87.5%` using the variables. The number has one decimal.
+starter:
+```python
+name = "Kim"
+part = 0.875
+```
+solution:
+```python
+name = "Kim"
+part = 0.875
+print(f"{name}: {part:.1%}")
+```
+output:
+```
+Kim: 87.5%
+```
+hint: .1% after a colon
+
+=== lesson py-input | beginner | Asking for input
+`input` waits for a line to be typed. What you put in the brackets is shown first.
+
+```python
+name = input("What's your name? ")
+print(f"Hi {name}!")
+```
+
+In Codr you type it before you run: open **Input** in the playground and write one line for each `input`.
+
+The answer is always text, so turn it into a number before doing sums:
+
+```python
+age = int(input("How old are you? "))
+print("Next year you'll be", age + 1)
+```
+
+--- exercise
+Read two whole numbers, and print what you get when you multiply them.
+input:
+```
+6
+7
+```
+starter:
+```python
+a = input()
+```
+solution:
+```python
+a = int(input())
+b = int(input())
+print(a * b)
+```
+output:
+```
+42
+```
+hint: int(input()), twice
+
+--- quiz
+? Somebody types 5. What is `input() * 2`?
+- 10
+* "55"
+- An error
+! It's text, and text times 2 is that text twice.
+
+=== unit Decisions and loops | What runs, and how often
+
+=== lesson py-bool | beginner | True and False
+A comparison gives `True` or `False`. Those two are the only values of the type `bool`.
+
+```python
+age = 12
+print(age > 10)
+print(age == 12)   # equal? two signs!
+print(age != 12)   # not equal?
+print(10 <= age <= 15)
+```
+
+`and`, `or` and `not` put them together:
+
+```python
+sunny = True
+warm = False
+print(sunny and warm)   # both
+print(sunny or warm)    # at least one
+print(not warm)         # the opposite
+```
+
+`in` asks if something is part of something else:
+
+```python
+print("cat" in "education")
+print("dog" in "education")
+```
+
+--- exercise
+You may ride if you're at least 140 cm tall **and** not scared. Fill in `may_ride`.
+starter:
+```python
+height = 150
+scared = False
+may_ride = 
+print(may_ride)
+```
+solution:
+```python
+height = 150
+scared = False
+may_ride = height >= 140 and not scared
+print(may_ride)
+```
+output:
+```
+True
+```
+require: may_ride\s*=.*and :: Use both height and scared.
+hint: height >= 140 and not scared
+
+--- quiz
+? What's the difference between `=` and `==`?
+* = gives a value, == compares
+- They're the same
+- == gives a value, = compares
+
+=== lesson py-if | beginner | if, elif and else
+`if` runs the lines under it only when something is true. The lines that belong to it are moved in by four spaces, and that's how Python knows.
+
+```python
+temperature = 28
+
+if temperature > 25:
+    print("Hot!")
+    print("Drink some water")
+elif temperature > 15:
+    print("Nice")
+else:
+    print("Take a jacket")
+
+print("This always runs")
+```
+
+`elif` is short for "else if". You can have as many as you like. Python goes down the list and takes the first one that's true.
+
+For a choice between two values there's a short form:
+
+```python
+age = 15
+ticket = "child" if age < 16 else "adult"
+print(ticket)
+```
+
+> The colon at the end of the line is easy to forget. Python then says: expected ':'.
+
+--- exercise
+Print `gold` from 90 points, `silver` from 70, and `try again` below that.
+starter:
+```python
+points = 74
+
+```
+solution:
+```python
+points = 74
+if points >= 90:
+    print("gold")
+elif points >= 70:
+    print("silver")
+else:
+    print("try again")
+```
+output:
+```
+silver
+```
+require: elif|else :: Use elif and else.
+hint: Check for 90 first, then 70.
+
+--- quiz
+? `points` is 95. What prints?
+```python
+if points > 50:
+    print("A")
+elif points > 90:
+    print("B")
+```
+* A
+- B
+- A and B
+! Only the first one that's true runs. Put the strictest one first.
+
+=== lesson py-truthy | beginner | What counts as true
+An `if` doesn't need a comparison. Empty things, zero and `None` count as false, everything else as true.
+
+```python
+name = ""
+if name:
+    print("Hi", name)
+else:
+    print("You didn't type a name")
+
+for value in [0, 1, "", "0", None, [], [0]]:
+    print(repr(value), bool(value))
+```
+
+`None` means "nothing here". Check for it with `is`:
+
+```python
+winner = None
+if winner is None:
+    print("Nobody has won yet")
+```
+
+`or` gives the first value that counts as true, so it's handy for a default:
+
+```python
+typed = ""
+nickname = typed or "Guest"
+print(nickname)
+```
+
+--- exercise
+Print `Your bag is empty` if there's nothing in `bag`, without using `len` or `==`.
+starter:
+```python
+bag = []
+
+```
+solution:
+```python
+bag = []
+if not bag:
+    print("Your bag is empty")
+```
+output:
+```
+Your bag is empty
+```
+require: ^(?!.*(len\(|==)).*$ :: Leave out len and ==. An empty list already counts as false.
+hint: if not bag:
+
+=== lesson py-while | beginner | while
+`while` repeats its lines as long as something is true.
+
+```python
+energy = 3
+while energy > 0:
+    print("Jump!", energy)
+    energy -= 1
+print("Tired")
+```
+
+Something in the loop has to change, or it never ends. In Codr such a program is stopped after ten seconds.
+
+`while True` goes on until a `break`:
+
+```python
+number = 1
+while True:
+    number *= 2
+    if number > 100:
+        break
+print(number)
+```
+
+--- exercise
+You save 15 a week. How many weeks until you have at least 100? Print the number.
+starter:
+```python
+saved = 0
+weeks = 0
+
+```
+solution:
+```python
+saved = 0
+weeks = 0
+while saved < 100:
+    saved += 15
+    weeks += 1
+print(weeks)
+```
+output:
+```
+7
+```
+require: while :: Use a while loop.
+hint: while saved < 100: add 15 and count a week.
+
+=== lesson py-loops | beginner | for and range
+`for` takes the things in something one by one.
+
+```python
+for letter in "cat":
+    print(letter)
+
+for animal in ["ant", "bee", "cow"]:
+    print(animal)
+```
+
+`range` counts. It begins at 0 and stops **before** the number you give.
+
+```python
+for i in range(3):
+    print(i)
+
+print(list(range(2, 6)))       # from 2, before 6
+print(list(range(0, 20, 5)))   # in steps of 5
+print(list(range(3, 0, -1)))   # backwards
+```
+
+`enumerate` gives you the number and the thing:
+
+```python
+for place, name in enumerate(["Kim", "Leo"], start=1):
+    print(place, name)
+```
+
+--- exercise
+Print the 7 times table from 1 to 5, like `1 x 7 = 7`.
+starter:
+```python
+for i in range(5):
+    print(i)
+```
+solution:
+```python
+for i in range(1, 6):
+    print(f"{i} x 7 = {i * 7}")
+```
+output:
+```
+1 x 7 = 7
+2 x 7 = 14
+3 x 7 = 21
+4 x 7 = 28
+5 x 7 = 35
+```
+hint: range(1, 6) and an f-string
+
+--- quiz
+? How often does `for i in range(2, 5):` go round?
+- 2 times
+* 3 times
+- 5 times
+! 2, 3 and 4.
+
+=== lesson py-break | beginner | break, continue and else
+`break` leaves the loop. `continue` skips to the next round.
+
+```python
+for n in range(1, 10):
+    if n % 2 == 0:
+        continue      # skip the even ones
+    if n > 7:
+        break         # enough
+    print(n)
+```
+
+A loop can have an `else`. It runs only if there was no `break`, which is just right for searching.
+
+```python
+names = ["Ana", "Ben", "Cleo"]
+for name in names:
+    if name == "Zoe":
+        print("Found her")
+        break
+else:
+    print("Zoe isn't here")
+```
+
+`pass` does nothing at all. Use it where Python wants a line, but you don't have one yet.
+
+```python
+for n in range(3):
+    pass
+```
+
+--- exercise
+Add up the numbers, but skip the negative ones and stop at the first 0. Print the total.
+starter:
+```python
+numbers = [5, -2, 8, -7, 3, 0, 100]
+total = 0
+for n in numbers:
+    total += n
+print(total)
+```
+solution:
+```python
+numbers = [5, -2, 8, -7, 3, 0, 100]
+total = 0
+for n in numbers:
+    if n == 0:
+        break
+    if n < 0:
+        continue
+    total += n
+print(total)
+```
+output:
+```
+16
+```
+hint: break at 0, continue below 0
+
+=== lesson py-nested | beginner | Loops inside loops
+The inner loop runs completely for every round of the outer one.
+
+```python
+for row in range(3):
+    for column in range(4):
+        print(row * column, end=" ")
+    print()   # ends the line
+```
+
+Text times a number helps with drawing:
+
+```python
+for size in range(1, 5):
+    print("*" * size)
+```
+
+`break` only leaves the loop it's in, not the outer one.
+
+--- exercise
+Print this pyramid, 4 lines high:
+starter:
+```python
+height = 4
+
+```
+solution:
+```python
+height = 4
+for i in range(1, height + 1):
+    print(" " * (height - i) + "*" * (2 * i - 1))
+```
+output:
+```
+   *
+  ***
+ *****
+*******
+```
+hint: Row i has height - i spaces and 2 * i - 1 stars.
+
+=== lesson py-match | intermediate | match
+`match` compares one value with several patterns. `_` fits everything.
+
+```python
+command = "jump"
+match command:
+    case "left" | "right":
+        print("walking")
+    case "jump":
+        print("hop!")
+    case _:
+        print("I don't know that one")
+```
+
+It's more than a list of ifs: a pattern can look inside a value and give names to the parts.
+
+```python
+def move(command):
+    match command.split():
+        case ["go", direction]:
+            return f"walking {direction}"
+        case ["go", direction, steps] if steps.isdigit():
+            return f"{steps} steps {direction}"
+        case ["take", *things]:
+            return f"taking {len(things)} things"
+        case []:
+            return "say something"
+        case _:
+            return "what?"
+
+print(move("go north"))
+print(move("go north 5"))
+print(move("take sword lamp rope"))
+```
+
+It works with dictionaries and types as well:
+
+```python
+def describe(thing):
+    match thing:
+        case {"name": name, "age": int(age)}:
+            return f"{name} is {age}"
+        case str() | int():
+            return "something simple"
+        case [first, *_]:
+            return f"starts with {first}"
+
+print(describe({"name": "Kim", "age": 12, "pet": "cat"}))
+print(describe("hey"), describe([7, 8]), sep=", ")
+```
+
+--- exercise
+Give back `origin` for `(0, 0)`, `on the x axis` when only y is 0, `on the y axis` when only x is 0, and `x and y` for the rest. Use `match`.
+starter:
+```python
+def where(point):
+    pass
+
+for p in [(0, 0), (3, 0), (0, 2), (1, 1)]:
+    print(where(p))
+```
+solution:
+```python
+def where(point):
+    match point:
+        case (0, 0):
+            return "origin"
+        case (_, 0):
+            return "on the x axis"
+        case (0, _):
+            return "on the y axis"
+        case (x, y):
+            return f"{x} and {y}"
+
+for p in [(0, 0), (3, 0), (0, 2), (1, 1)]:
+    print(where(p))
+```
+output:
+```
+origin
+on the x axis
+on the y axis
+1 and 1
+```
+hint: case (_, 0): fits every point with y = 0.
+
+=== unit Functions | Give code a name and use it again
+
+=== lesson py-functions | beginner | Functions
+`def` makes a function. Nothing in it runs until you call it.
+
+```python
+def greet(name):
+    print(f"Hi {name}!")
+
+greet("Kim")
+greet("Leo")
+```
+
+`name` is a parameter: a variable that gets its value in the call.
+
+`return` hands a value back, and ends the function.
+
+```python
+def area(width, height):
+    return width * height
+
+print(area(3, 4) + area(2, 2))
+```
+
+A function without `return` gives back `None`.
+
+```python
+def shout(text):
+    print(text.upper())
+
+result = shout("hey")
+print(result)
+```
+
+> Printing isn't returning. If you want to do something else with the answer, return it.
+
+--- exercise
+Write `biggest(a, b)` that returns the bigger of the two. Don't use `max`.
+starter:
+```python
+def biggest(a, b):
+    pass
+
+print(biggest(3, 9), biggest(8, 2))
+```
+solution:
+```python
+def biggest(a, b):
+    if a > b:
+        return a
+    return b
+
+print(biggest(3, 9), biggest(8, 2))
+```
+output:
+```
+9 8
+```
+check:
+```python
+check(biggest(5, 5) == 5 and biggest(-1, -4) == -1, "biggest(5, 5) should be 5 and biggest(-1, -4) should be -1")
+```
+hint: if a > b: return a
+
+--- quiz
+? What runs after `return` in a function?
+- Everything below it
+* Nothing: the function ends there
+- Only the prints
+
+=== lesson py-arguments | beginner | Defaults and names
+A parameter can have a default, for when the call leaves it out.
+
+```python
+def power(base, exponent=2):
+    return base ** exponent
+
+print(power(5), power(2, 10))
+```
+
+You can name the parameters in a call. Then the order doesn't matter, and it's clear what the values mean.
+
+```python
+def make_pet(name, kind="cat", age=1):
+    return f"{name} the {kind}, {age}"
+
+print(make_pet("Rex", kind="dog"))
+print(make_pet(age=4, name="Mia"))
+```
+
+Never use a list or dictionary as a default: it's made only once and shared by all calls. Use `None`.
+
+```python
+def add(item, bag=None):
+    if bag is None:
+        bag = []
+    bag.append(item)
+    return bag
+
+print(add("apple"), add("pear"))
+```
+
+--- exercise
+Write `line(length, char)` that returns a line of that character. Without `char` it's made of `-`.
+starter:
+```python
+def line(length):
+    return ""
+
+print(line(5))
+print(line(3, "="))
+print(line(char="*", length=4))
+```
+solution:
+```python
+def line(length, char="-"):
+    return char * length
+
+print(line(5))
+print(line(3, "="))
+print(line(char="*", length=4))
+```
+output:
+```
+-----
+===
+****
+```
+hint: def line(length, char="-"):
+
+=== lesson py-args | intermediate | Any number of arguments
+`*` before a parameter collects all the extra values, `**` all the extra names.
+
+```python
+def total(*numbers):
+    print(numbers)
+    return sum(numbers)
+
+print(total(1, 2, 3))
+
+def show(title, **details):
+    print(title, details)
+
+show("Zelda", year=1986, players=1)
+```
+
+In a call they do the opposite, and spread something out:
+
+```python
+def area(width, height):
+    return width * height
+
+size = [3, 4]
+print(area(*size))
+box = {"width": 5, "height": 2}
+print(area(**box))
+```
+
+A lonely `*` means that everything after it must be named. `/` means that everything before it can't be.
+
+```python
+def move(x, y, /, *, speed=1):
+    return (x * speed, y * speed)
+
+print(move(2, 3, speed=10))
+```
+
+--- exercise
+Write `average(...)` that works with any number of values, and gives 0 when there aren't any.
+starter:
+```python
+def average():
+    pass
+
+print(average(4, 6, 11))
+print(average())
+```
+solution:
+```python
+def average(*numbers):
+    if not numbers:
+        return 0
+    return sum(numbers) / len(numbers)
+
+print(average(4, 6, 11))
+print(average())
+```
+output:
+```
+7.0
+0
+```
+hint: def average(*numbers):
+
+=== lesson py-scope | intermediate | Where a variable lives
+A variable made in a function only exists there.
+
+```python error
+def f():
+    secret = 42
+
+f()
+print(secret)
+```
+
+A function can read the variables outside it. But if it gives one a value, Python makes a new one inside:
+
+```python
+score = 1
+
+def try_change():
+    score = 100   # another variable, only in here
+
+try_change()
+print(score)
+```
+
+`global` says you mean the outer one. `nonlocal` does the same for a function inside a function.
+
+```python
+lives = 3
+
+def hit():
+    global lives
+    lives -= 1
+
+hit()
+print(lives)
+```
+
+> Try to do without `global`. A function that takes values in and returns one is much easier to follow.
+
+--- exercise
+Take the `global` away: `add_points` should get the score, and return the new one.
+starter:
+```python
+score = 10
+
+def add_points(points):
+    global score
+    score += points
+
+add_points(5)
+print(score)
+```
+solution:
+```python
+score = 10
+
+def add_points(score, points):
+    return score + points
+
+score = add_points(score, 5)
+print(score)
+```
+output:
+```
+15
+```
+require: ^(?!.*global).*$ :: There's still a global in there.
+require: return :: Return the new score.
+hint: score = add_points(score, 5)
+
+=== lesson py-docs | intermediate | Notes for the next reader
+Text in the first line of a function is its docstring. `help` shows it.
+
+```python
+def bmi(weight, height):
+    """Body mass index, from kilograms and metres."""
+    return weight / height ** 2
+
+print(bmi.__doc__)
+help(bmi)
+```
+
+You can write which types you expect. These are type hints:
+
+```python
+def repeat(text: str, times: int = 2) -> str:
+    return text * times
+
+print(repeat("ha", 3))
+print(repeat.__annotations__)
+```
+
+Python doesn't check them. They're for people and for editors, which can warn you before you run it.
+
+```python
+names: list[str] = ["Kim", "Leo"]
+ages: dict[str, int] = {"Kim": 12}
+winner: str | None = None
+print(names, ages, winner)
+```
+
+--- exercise
+Give `half` a docstring, and hints that say it takes a `float` and returns a `float`.
+starter:
+```python
+def half(x):
+    return x / 2
+
+print(half(5))
+```
+solution:
+```python
+def half(x: float) -> float:
+    """Half of x."""
+    return x / 2
+
+print(half(5))
+```
+output:
+```
+2.5
+```
+check:
+```python
+check(half.__doc__, "half has no docstring yet")
+check(half.__annotations__ == {"x": float, "return": float}, "The hints should say that x is a float, and so is what comes back")
+```
+hint: def half(x: float) -> float:
+
+=== lesson py-recursion | intermediate | Functions that call themselves
+A function can call itself, with a smaller problem each time. It needs a case where it stops.
+
+```python
+def countdown(n):
+    if n == 0:
+        print("Lift off!")
+        return
+    print(n)
+    countdown(n - 1)
+
+countdown(3)
+```
+
+It's great for things inside things:
+
+```python
+def deep_sum(items):
+    total = 0
+    for item in items:
+        if isinstance(item, list):
+            total += deep_sum(item)
+        else:
+            total += item
+    return total
+
+print(deep_sum([1, [2, 3], [4, [5]]]))
+```
+
+Without a stop you get a `RecursionError`, after about a thousand calls:
+
+```python error
+def forever():
+    return forever()
+
+forever()
+```
+
+--- exercise
+Write `factorial(n)`: 5! is 5 × 4 × 3 × 2 × 1. Let it call itself. 0! is 1.
+starter:
+```python
+def factorial(n):
+    pass
+
+print(factorial(5))
+```
+solution:
+```python
+def factorial(n):
+    if n == 0:
+        return 1
+    return n * factorial(n - 1)
+
+print(factorial(5))
+```
+output:
+```
+120
+```
+require: factorial\(n\s*-\s*1\) :: Let the function call itself with n - 1.
+check:
+```python
+check(factorial(0) == 1, "factorial(0) should be 1")
+```
+hint: n * factorial(n - 1), and 1 for n == 0
+
+--- quiz
+? What does every recursive function need?
+- A loop
+* A case where it doesn't call itself
+- A global variable

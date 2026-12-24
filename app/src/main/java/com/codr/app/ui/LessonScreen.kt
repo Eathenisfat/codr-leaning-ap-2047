@@ -78,6 +78,9 @@ fun checkedCode(ex: Exercise, code: String, language: String = "luau"): String {
     if (language == "csharp") return code + "\nstatic class CodrCheck {\nclass Stop : System.Exception;\n" +
         "static void check(bool ok, string why) { if (!ok) { System.Console.WriteLine(\"\\u0001\" + why); throw new Stop(); } }\n" +
         "public static void Run() {\n${ex.check}\nSystem.Console.WriteLine(\"\\u0001ok\"); } }\n"
+    if (language == "python") return code + "\n\ndef check(ok, why):\n    if not ok:\n        print(\"\\1\" + why)\n        raise SystemExit\n" + ex.check + "\nprint(\"\\1ok\")\n"
+    if (language == "javascript") return code + "\n;(async () => { const check = (ok, why) => { if (!ok) { console.log(\"\\x01\" + why); throw 0; } };" +
+        " const wait = (ms) => new Promise((r) => setTimeout(r, ms));\n${ex.check}\n;console.log(\"\\x01ok\"); })();"
     val check = CHECK + (ex.check ?: "") + " print('\\1ok')"
     // without a check nothing says when a game is done, so: after two seconds
     val after = ex.after ?: if (ex.check == null) 2 else null
@@ -132,7 +135,8 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
             Text(lesson.title, style = MaterialTheme.typography.headlineSmall)
 
             val tryCode: ((String) -> Unit)? = if (canRun) { code -> state.go(Screen.Playground(language, code)) } else null
-            for (block in lesson.body) BlockView(block, language, tryCode, onExplainCode = { c ->
+            val tryPage: ((String) -> Unit) = { code -> state.go(Screen.Playground("html", code)) }
+            for (block in lesson.body) BlockView(block, language, if (block is com.codr.app.data.Block.Code && block.lang == "html") tryPage else tryCode, onExplainCode = { c ->
                 explaining = ExplainRequest.Code(c, language, lesson.title)
             }, onOpen = { code, how -> state.go(Screen.Workspace(code = code, start = if (how == "play") "play" else "run", title = lesson.title)) })
 
@@ -200,7 +204,8 @@ fun SectionHeader(text: String) {
 }
 
 @Composable
-fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exercise, onFail: () -> Unit, onPass: () -> Unit) {
+fun ExerciseView(state: AppState, course: String, lessonId: String, ex: Exercise, onFail: () -> Unit, onPass: () -> Unit) {
+    val language = if (ex.run == "page") "html" else course // JavaScript in a web page
     val draftKey = "ex_$lessonId"
     val todo = remember(lessonId) { LessonScripts.changed(ex.starter, ex.solution) }
     val code = remember(lessonId) { EditedCode(state.progress.draft(draftKey) ?: ex.starter, todo.firstOrNull() ?: 0) }
@@ -210,7 +215,7 @@ fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exerci
     var fails by remember(lessonId) { mutableIntStateOf(0) }
     var showHint by remember(lessonId) { mutableStateOf(false) }
     var showSolution by remember(lessonId) { mutableStateOf(false) }
-    var previewHtml by remember(lessonId) { mutableStateOf<String?>(null) }
+    var preview by remember(lessonId) { mutableStateOf<Page?>(null) }
     val scope = rememberCoroutineScope()
     val runner = state.runners.forLanguage(language)
 
@@ -223,16 +228,20 @@ fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exerci
 
     EditedCodeView(code, language, minLines = 6) { state.progress.saveDraft(draftKey, it) }
 
+    fun finished(r: CheckResult) {
+        result = r
+        if (r.passed) {
+            onPass()
+            state.progress.markActiveToday()
+        } else { fails++; onFail() }
+    }
+
     fun run(check: Boolean) {
         if (language == "html") {
-            previewHtml = code.text
-            if (check) {
-                val r = checkExercise(ex, code.text, "", true)
-                result = r
-                if (r.passed) {
-                    onPass(); state.progress.markActiveToday()
-                } else { fails++; onFail() }
-            }
+            output.clear()
+            val text = code.text
+            preview = Page(text, if (check) ex.check else null)
+            if (check && ex.check == null) finished(checkExercise(ex, text, "", true))
             return
         }
         if (runner == null || running) return
@@ -264,11 +273,7 @@ fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exerci
                 if ((ex.check != null || ex.run != null) && ok && mark != "ok") {
                     r = CheckResult(false, r.problems + (mark ?: "Your code didn't get to the end, so it couldn't be checked. Is something waiting for ever?"))
                 }
-                result = r
-                if (r.passed) {
-                    onPass()
-                    state.progress.markActiveToday()
-                } else { fails++; onFail() }
+                finished(r)
             }
         }
     }
@@ -285,7 +290,7 @@ fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exerci
         ChunkyButton(text = "Check", onClick = { run(true) }, enabled = !running, modifier = Modifier.width(120.dp), height = 46.dp, color = extra.success)
     }
     Row {
-        if (ex.run != null) TextButton(onClick = {
+        if (ex.run != null && ex.run != "page") TextButton(onClick = {
             state.go(Screen.Workspace(code = LessonScripts.inWorld(ex.world, code.text), start = if (ex.run == "play") "play" else "run", title = "Exercise"))
         }) { Text("See it") }
         if (runner is com.codr.app.run.StepRunner && ex.run == null && ex.world == null && !code.several && code.head == null) {
@@ -298,7 +303,15 @@ fun ExerciseView(state: AppState, language: String, lessonId: String, ex: Exerci
     }
 
     if (language == "html") {
-        previewHtml?.let { HtmlPreview(it, Modifier.fillMaxWidth().height(260.dp)) }
+        preview?.let { page ->
+            HtmlPreview(page, Modifier.fillMaxWidth().height(300.dp), onChecked = { mark ->
+                if (page === preview && page.check != null) {
+                    val r = checkExercise(ex, page.html, "", true)
+                    finished(if (mark == "ok") r else CheckResult(false, r.problems + mark))
+                }
+            }) { k, t -> output.add(k, t + "\n") }
+        }
+        if (output.lines.isNotEmpty()) OutputPanel(output.lines, false, Modifier.fillMaxWidth())
     } else {
         OutputPanel(output.lines, running, Modifier.fillMaxWidth())
     }

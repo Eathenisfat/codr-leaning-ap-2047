@@ -15,13 +15,13 @@ why: The closing tag needs its slash. Without it, the browser thinks a second he
 === hunt hunt-ht-2 | beginner | No cat
 "Where my cat should be there's a broken picture."
 --- exercise
-The picture is at `cat.png`.
+The picture is at `cat.svg`.
 starter:
 ```html
-<img scr="cat.png" alt="A sleeping cat">
+<img scr="cat.svg" alt="A sleeping cat">
 ```
 fix: scr= => src=
-require: <img[^>]*\bsrc="cat\.png" :: The picture still has no source.
+require: <img[^>]*\bsrc="cat\.svg" :: The picture still has no source.
 hint: Read the attributes letter by letter.
 why: Browsers ignore attributes they don't know, without an error. This one happens to everybody.
 

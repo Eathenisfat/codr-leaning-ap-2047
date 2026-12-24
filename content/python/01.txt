@@ -1,0 +1,1224 @@
+=== unit Text | Everything about strings
+
+=== lesson py-strings | beginner | Pieces of text
+Text in Python is called a string. You get one character with its number in `[ ]`. Counting starts at 0, and negative numbers count from the end.
+
+```python
+word = "python"
+print(word[0], word[1], word[-1])
+print(len(word))
+```
+
+A slice takes a piece: from the first number, up to but not including the second.
+
+```python
+word = "python"
+print(word[0:2])
+print(word[2:])     # to the end
+print(word[:-1])    # all but the last
+print(word[::2])    # every second one
+print(word[::-1])   # backwards
+```
+
+A string can't be changed. You always make a new one.
+
+```python error
+word = "cat"
+word[0] = "b"
+```
+
+```python
+word = "cat"
+word = "b" + word[1:]
+print(word)
+```
+
+--- exercise
+Write `is_palindrome(word)`: does it read the same backwards?
+starter:
+```python
+def is_palindrome(word):
+    pass
+
+print(is_palindrome("level"), is_palindrome("hello"))
+```
+solution:
+```python
+def is_palindrome(word):
+    return word == word[::-1]
+
+print(is_palindrome("level"), is_palindrome("hello"))
+```
+output:
+```
+True False
+```
+hint: word[::-1] is the word backwards.
+
+--- quiz
+? What is `"banana"[1:4]`?
+- ban
+* ana
+- anan
+! Numbers 1, 2 and 3.
+
+=== lesson py-string-methods | beginner | What strings can do
+```python
+text = "  Hello World  "
+print(text.strip())            # no spaces at the ends
+print(text.strip().lower())
+print(text.strip().upper())
+print("hello world".title())
+```
+
+Searching and replacing:
+
+```python
+line = "one fish, two fish"
+print(line.count("fish"))
+print(line.find("fish"))       # where it starts, or -1
+print(line.replace("fish", "cat"))
+print(line.startswith("one"), line.endswith("dog"))
+print("fish" in line)
+```
+
+Asking what's in it:
+
+```python
+print("42".isdigit(), "abc".isalpha(), "abc1".isalnum(), " ".isspace())
+```
+
+Cutting off a known beginning or end, and filling up:
+
+```python
+print("photo.png".removesuffix(".png"))
+print("Kim".ljust(6) + "|", "7".rjust(3), "7".zfill(3))
+print("menu".center(12, "="))
+```
+
+These give you a new string. The old one stays as it was.
+
+--- exercise
+Somebody typed their name badly. Print it as `Kim Lee`.
+starter:
+```python
+typed = "  kIM lEE "
+
+```
+solution:
+```python
+typed = "  kIM lEE "
+print(typed.strip().title())
+```
+output:
+```
+Kim Lee
+```
+hint: strip, then title
+
+--- quiz
+? What does this print?
+```python
+s = "cat"
+s.upper()
+print(s)
+```
+- CAT
+* cat
+- Nothing
+! upper gives a new string, and nobody kept it.
+
+=== lesson py-split-join | beginner | split and join
+`split` cuts a string into a list. Without anything in the brackets it cuts at spaces.
+
+```python
+print("the quick  brown fox".split())
+print("red,green,blue".split(","))
+print("a-b-c".split("-", 1))        # only once
+print("one\ntwo\nthree".splitlines())
+```
+
+`join` goes the other way. The string in front is what goes in between.
+
+```python
+words = ["red", "green", "blue"]
+print(", ".join(words))
+print("".join(["a", "b", "c"]))
+```
+
+`partition` cuts at the first place it finds, and always gives three parts:
+
+```python
+name, sep, value = "speed=20".partition("=")
+print(name, value)
+```
+
+--- exercise
+Turn `2026-12-24` into `24/12/2026`.
+starter:
+```python
+date = "2026-12-24"
+
+```
+solution:
+```python
+date = "2026-12-24"
+year, month, day = date.split("-")
+print("/".join([day, month, year]))
+```
+output:
+```
+24/12/2026
+```
+hint: year, month, day = date.split("-")
+
+=== lesson py-chars | intermediate | Characters and bytes
+Every character has a number. `ord` gives it, `chr` goes back.
+
+```python
+print(ord("A"), ord("a"), chr(66))
+print("".join(chr(ord("a") + i) for i in range(26)))
+```
+
+A string can hold every language and all emoji. Files and networks only know bytes: numbers from 0 to 255. `encode` and `decode` go between them, nearly always with UTF-8.
+
+```python
+data = "Zoë".encode("utf-8")
+print(data)
+print(len("Zoë"), "characters,", len(data), "bytes")
+print(data.decode("utf-8"))
+print(list(data))
+```
+
+A `b` before the quotes makes bytes. An `r` makes raw text, where `\` is just a backslash:
+
+```python
+print(b"abc"[0])
+print(r"C:\new\table")
+```
+
+--- exercise
+The Caesar cipher moves every letter 3 places on, and x, y, z start again at a. Write `encode(text)` for small letters. Leave everything else alone.
+starter:
+```python
+def encode(text):
+    result = ""
+    for c in text:
+        result += c
+    return result
+
+print(encode("xyz abc"))
+```
+solution:
+```python
+def encode(text):
+    result = ""
+    for c in text:
+        if "a" <= c <= "z":
+            c = chr((ord(c) - ord("a") + 3) % 26 + ord("a"))
+        result += c
+    return result
+
+print(encode("xyz abc"))
+```
+output:
+```
+abc def
+```
+hint: (ord(c) - ord("a") + 3) % 26 gives the new place in the alphabet.
+
+=== unit Lists and friends | Keeping many values together
+
+=== lesson py-lists | beginner | Lists
+A list holds things in order. You can add, change and remove them.
+
+```python
+games = ["chess", "tag", "go"]
+print(games[0], games[-1], len(games))
+
+games.append("poker")
+games[1] = "darts"
+print(games)
+```
+
+```python
+games = ["chess", "darts", "go", "poker"]
+games.insert(1, "uno")      # at place 1
+games.remove("go")          # the first "go"
+last = games.pop()          # takes the last one out
+del games[0]
+print(games, last)
+print("uno" in games, games.index("darts"))
+```
+
+Slices work like with strings. And you can go through a list with `for`:
+
+```python
+nums = [10, 20, 30, 40]
+print(nums[1:3])
+for n in nums:
+    print(n, end=" ")
+```
+
+Asking for a place that isn't there is an `IndexError`.
+
+```python error
+nums = [10, 20, 30]
+print(nums[3])
+```
+
+--- exercise
+Add `banana` at the end, take out `carrot`, and print the list.
+starter:
+```python
+fruit = ["apple", "carrot", "pear"]
+
+```
+solution:
+```python
+fruit = ["apple", "carrot", "pear"]
+fruit.append("banana")
+fruit.remove("carrot")
+print(fruit)
+```
+output:
+```
+['apple', 'pear', 'banana']
+```
+hint: append and remove
+
+--- quiz
+? A list has 5 things. What's the number of the last one?
+- 5
+* 4
+- 1
+! Counting starts at 0. You can also use -1.
+
+=== lesson py-list-more | beginner | More with lists
+```python
+nums = [4, 1, 3]
+print(sum(nums), min(nums), max(nums))
+print(nums + [9], nums * 2)
+nums.sort()
+print(nums)
+nums.reverse()
+print(nums)
+nums.extend([7, 7])
+print(nums, nums.count(7))
+```
+
+`sort` changes the list. `sorted` leaves it alone and gives a new one:
+
+```python
+names = ["Leo", "Ana", "Kim"]
+print(sorted(names))
+print(names)
+```
+
+`list` makes a list from anything you can go through. `any` and `all` ask about the whole list:
+
+```python
+print(list("abc"))
+grades = [7, 9, 5]
+print(any(g < 6 for g in grades), all(g > 3 for g in grades))
+```
+
+> `nums = nums.sort()` is a classic mistake: `sort` returns `None`, and your list is gone.
+
+--- exercise
+Print the average, and then the three highest scores, best first.
+starter:
+```python
+scores = [55, 90, 72, 88, 95]
+```
+solution:
+```python
+scores = [55, 90, 72, 88, 95]
+print(sum(scores) / len(scores))
+print(sorted(scores, reverse=True)[:3])
+```
+output:
+```
+80.0
+[95, 90, 88]
+```
+hint: sorted(scores, reverse=True) and a slice
+
+=== lesson py-copies | intermediate | Two names, one list
+`=` doesn't copy a list. Both names mean the same one.
+
+```python
+a = [1, 2, 3]
+b = a
+b.append(4)
+print(a)
+print(a is b)
+```
+
+`copy()`, `list(a)` or `a[:]` make a new list:
+
+```python
+a = [1, 2, 3]
+b = a.copy()
+b.append(4)
+print(a, b, a is b)
+```
+
+That's a shallow copy: lists inside it are still shared. `deepcopy` copies everything.
+
+```python
+import copy
+grid = [[0, 0], [0, 0]]
+shallow = grid.copy()
+deep = copy.deepcopy(grid)
+grid[0][0] = 9
+print(shallow, deep)
+```
+
+A function gets the same list too, not a copy:
+
+```python
+def clear_first(items):
+    items[0] = None
+
+things = ["sword", "map"]
+clear_first(things)
+print(things)
+```
+
+`==` asks if they're equal, `is` if they're the same thing.
+
+--- exercise
+`without_first` spoils the list you give it. Make it leave the list alone.
+starter:
+```python
+def without_first(items):
+    items.pop(0)
+    return items
+
+queue = ["Kim", "Leo", "Ana"]
+print(without_first(queue))
+print(queue)
+```
+solution:
+```python
+def without_first(items):
+    return items[1:]
+
+queue = ["Kim", "Leo", "Ana"]
+print(without_first(queue))
+print(queue)
+```
+output:
+```
+['Leo', 'Ana']
+['Kim', 'Leo', 'Ana']
+```
+hint: A slice is always a new list.
+
+=== lesson py-tuples | beginner | Tuples and unpacking
+A tuple is like a list that can't change. Use it for things that belong together.
+
+```python
+point = (3, 5)
+print(point[0], len(point))
+x, y = point
+print(x, y)
+```
+
+Taking it apart like that is called unpacking. It works with every list too, and in a `for`:
+
+```python
+players = [("Kim", 12), ("Leo", 9)]
+for name, points in players:
+    print(name, points)
+```
+
+A star takes the rest:
+
+```python
+first, *middle, last = [1, 2, 3, 4, 5]
+print(first, middle, last)
+```
+
+A function that returns several values really returns one tuple:
+
+```python
+def min_max(nums):
+    return min(nums), max(nums)
+
+low, high = min_max([4, 9, 2])
+print(low, high)
+```
+
+For a tuple with one thing you need a comma: `(5,)`. `(5)` is just a 5.
+
+--- exercise
+Write `split_name(full)` that returns the first and last name as two values.
+starter:
+```python
+def split_name(full):
+    pass
+
+first, last = split_name("Ada Lovelace")
+print(last, first, sep=", ")
+```
+solution:
+```python
+def split_name(full):
+    first, last = full.split()
+    return first, last
+
+first, last = split_name("Ada Lovelace")
+print(last, first, sep=", ")
+```
+output:
+```
+Lovelace, Ada
+```
+hint: return first, last
+
+--- quiz
+? Why use a tuple, and not a list?
+- It can hold more
+* It can't be changed by accident
+- It's sorted
+
+=== lesson py-dicts | beginner | Dictionaries
+A dictionary looks things up by name: every key has a value.
+
+```python
+ages = {"Kim": 12, "Leo": 14}
+print(ages["Kim"])
+ages["Ana"] = 13     # new
+ages["Kim"] = 13     # changed
+del ages["Leo"]
+print(ages, len(ages))
+```
+
+Asking for a key that isn't there is a `KeyError`. `get` gives `None`, or what you choose:
+
+```python
+ages = {"Kim": 12}
+print(ages.get("Zoe"), ages.get("Zoe", 0))
+print("Zoe" in ages)
+```
+
+```python error
+ages = {"Kim": 12}
+print(ages["Zoe"])
+```
+
+Going through one gives you the keys. `items` gives both:
+
+```python
+prices = {"tea": 2, "cake": 4}
+for thing in prices:
+    print(thing)
+for thing, price in prices.items():
+    print(thing, "costs", price)
+print(list(prices.keys()), sum(prices.values()))
+```
+
+--- exercise
+Count how often each letter is in the word. Print the dictionary.
+starter:
+```python
+word = "banana"
+counts = {}
+
+print(counts)
+```
+solution:
+```python
+word = "banana"
+counts = {}
+for letter in word:
+    counts[letter] = counts.get(letter, 0) + 1
+print(counts)
+```
+output:
+```
+{'b': 1, 'a': 3, 'n': 2}
+```
+hint: counts[letter] = counts.get(letter, 0) + 1
+
+=== lesson py-dict-more | intermediate | More with dictionaries
+```python
+a = {"hp": 100, "speed": 5}
+b = {"speed": 9, "luck": 1}
+print(a | b)            # both; the right one wins
+a.update(b)
+print(a.pop("luck"), a)
+print(a.setdefault("name", "Bit"), a)
+```
+
+Dictionaries often hold lists or other dictionaries:
+
+```python
+team = {
+    "Kim": {"goals": 3, "games": [1, 2]},
+    "Leo": {"goals": 5, "games": [2]},
+}
+team["Kim"]["games"].append(3)
+print(team["Kim"]["games"])
+best = max(team, key=lambda name: team[name]["goals"])
+print(best)
+```
+
+To collect things in groups, `defaultdict` makes the empty list for you:
+
+```python
+from collections import defaultdict
+groups = defaultdict(list)
+for word in ["ant", "bee", "ape", "bat"]:
+    groups[word[0]].append(word)
+print(dict(groups))
+```
+
+Keys must be things that can't change: text, numbers, tuples. A list won't do.
+
+--- exercise
+Turn the dictionary around: who has which colour? Print a dictionary from colour to a list of names.
+starter:
+```python
+favourite = {"Kim": "red", "Leo": "blue", "Ana": "red"}
+by_colour = {}
+
+print(by_colour)
+```
+solution:
+```python
+favourite = {"Kim": "red", "Leo": "blue", "Ana": "red"}
+by_colour = {}
+for name, colour in favourite.items():
+    by_colour.setdefault(colour, []).append(name)
+print(by_colour)
+```
+output:
+```
+{'red': ['Kim', 'Ana'], 'blue': ['Leo']}
+```
+hint: by_colour.setdefault(colour, []).append(name)
+
+=== lesson py-sets | intermediate | Sets
+A set has everything only once, in no particular order. Asking whether something's in it is very fast.
+
+```python
+seen = {"red", "blue"}
+seen.add("red")
+seen.add("green")
+print(len(seen), "red" in seen)
+print(sorted(set([3, 1, 3, 2, 1])))
+```
+
+You can compare two sets:
+
+```python
+kim = {"chess", "tag", "go"}
+leo = {"go", "poker", "chess"}
+print(sorted(kim & leo))   # in both
+print(sorted(kim | leo))   # in either
+print(sorted(kim - leo))   # only Kim
+print(sorted(kim ^ leo))   # in just one
+print({"go"} <= kim)       # are all of these in there?
+```
+
+`discard` takes something out, without an error if it isn't there. An empty set is `set()`, because `{}` is an empty dictionary.
+
+--- exercise
+Print, in alphabetical order, the letters that are in both words.
+starter:
+```python
+a = "listen"
+b = "tinsel box"
+```
+solution:
+```python
+a = "listen"
+b = "tinsel box"
+print(sorted(set(a) & set(b)))
+```
+output:
+```
+['e', 'i', 'l', 'n', 's', 't']
+```
+hint: set(a) & set(b)
+
+--- quiz
+? How do you get rid of doubles in a list?
+- list.unique()
+* list(set(items))
+- items.remove()
+! It does lose the order. `list(dict.fromkeys(items))` keeps it.
+
+=== lesson py-comprehensions | intermediate | Comprehensions
+A comprehension builds a list in one line.
+
+```python
+squares = [n * n for n in range(5)]
+print(squares)
+
+names = ["Kim", "Leo", "Alexandra"]
+print([n.upper() for n in names if len(n) < 5])
+```
+
+Read it as: this, for each of those, if that's true. The long way would be:
+
+```python
+short = []
+for n in ["Kim", "Leo", "Alexandra"]:
+    if len(n) < 5:
+        short.append(n.upper())
+print(short)
+```
+
+With `{ }` you get dictionaries and sets:
+
+```python
+print({n: n ** 2 for n in range(4)})
+print(sorted({len(w) for w in ["a", "bb", "cc"]}))
+```
+
+Two `for`s go in the same order as in normal loops:
+
+```python
+grid = [[1, 2], [3, 4]]
+print([n for row in grid for n in row])
+```
+
+> When it doesn't fit on one line any more, write a normal loop.
+
+--- exercise
+Make a list of the numbers from 1 to 30 that you can divide by both 3 and 5 or that end in 7. Use a comprehension, and print it.
+starter:
+```python
+result = [n for n in range(1, 31)]
+print(result)
+```
+solution:
+```python
+result = [n for n in range(1, 31) if n % 15 == 0 or n % 10 == 7]
+print(result)
+```
+output:
+```
+[7, 15, 17, 27, 30]
+```
+hint: n % 10 is the last digit.
+
+=== lesson py-sorting | intermediate | Sorting your way
+`key` says what to look at. It's a function that gets each thing.
+
+```python
+words = ["pear", "fig", "banana"]
+print(sorted(words, key=len))
+print(sorted(["b", "C", "a"], key=str.lower))
+```
+
+A `lambda` is a tiny function without a name, right for this:
+
+```python
+players = [("Kim", 7), ("Leo", 9), ("Ana", 7)]
+print(sorted(players, key=lambda p: p[1], reverse=True))
+```
+
+Return a tuple to sort by one thing, and then another. A minus turns numbers around:
+
+```python
+players = [("Kim", 7), ("Leo", 9), ("Ana", 7)]
+print(sorted(players, key=lambda p: (-p[1], p[0])))
+```
+
+`min` and `max` take a `key` too:
+
+```python
+print(max(["fig", "banana"], key=len))
+```
+
+Things that are equal stay in the order they were in.
+
+--- exercise
+Sort the pets by age, oldest first. Print only the names.
+starter:
+```python
+pets = [{"name": "Rex", "age": 4}, {"name": "Mia", "age": 11}, {"name": "Bo", "age": 7}]
+
+```
+solution:
+```python
+pets = [{"name": "Rex", "age": 4}, {"name": "Mia", "age": 11}, {"name": "Bo", "age": 7}]
+pets.sort(key=lambda p: p["age"], reverse=True)
+print([p["name"] for p in pets])
+```
+output:
+```
+['Mia', 'Bo', 'Rex']
+```
+hint: key=lambda p: p["age"]
+
+=== lesson py-zip | intermediate | Going through things together
+`zip` pairs things up:
+
+```python
+names = ["Kim", "Leo"]
+scores = [7, 9]
+for name, score in zip(names, scores):
+    print(name, score)
+print(dict(zip(names, scores)))
+```
+
+It stops at the end of the shortest one. `strict=True` gives an error instead.
+
+`zip(*rows)` turns rows into columns:
+
+```python
+rows = [(1, 2, 3), (4, 5, 6)]
+print(list(zip(*rows)))
+```
+
+`reversed` goes backwards, `enumerate` counts:
+
+```python
+for i, letter in enumerate(reversed("abc")):
+    print(i, letter)
+```
+
+--- exercise
+Print the biggest step up between two neighbours in the list. `zip(nums, nums[1:])` pairs each number with the next.
+starter:
+```python
+nums = [3, 8, 6, 15, 16]
+
+```
+solution:
+```python
+nums = [3, 8, 6, 15, 16]
+print(max(b - a for a, b in zip(nums, nums[1:])))
+```
+output:
+```
+9
+```
+hint: max(b - a for a, b in zip(...))
+
+=== unit When things go wrong | Errors, files and data
+
+=== lesson py-errors | intermediate | try and except
+Some errors you can see coming: people type nonsense, files go missing. `try` lets you deal with them.
+
+```python
+for text in ["12", "twelve"]:
+    try:
+        number = int(text)
+        print("Got", number)
+    except ValueError:
+        print(text, "isn't a number")
+```
+
+Name the error you expect. A bare `except:` hides all mistakes, your own typos too.
+
+```python
+def divide(a, b):
+    try:
+        result = a / b
+    except ZeroDivisionError:
+        print("Can't divide by zero")
+    except TypeError as e:
+        print("Wrong type:", e)
+    else:
+        print("It's", result)       # only if nothing went wrong
+    finally:
+        print("done")               # always
+
+divide(6, 3)
+divide(1, 0)
+divide("a", 2)
+```
+
+You can catch several at once: `except (ValueError, KeyError):`.
+
+--- exercise
+Write `to_number(text)` that returns the whole number in it, or 0 if there isn't one.
+starter:
+```python
+def to_number(text):
+    return int(text)
+
+print(to_number("7") + to_number("seven"))
+```
+solution:
+```python
+def to_number(text):
+    try:
+        return int(text)
+    except ValueError:
+        return 0
+
+print(to_number("7") + to_number("seven"))
+```
+output:
+```
+7
+```
+require: except ValueError :: Catch just the ValueError.
+hint: try: return int(text)
+
+--- quiz
+? When does `finally` run?
+- Only after an error
+- Only if there's no error
+* Always
+
+=== lesson py-raise | intermediate | Making your own errors
+`raise` stops with an error. Do that when your function can't do what it's asked.
+
+```python
+def set_age(age):
+    if age < 0:
+        raise ValueError(f"an age can't be {age}")
+    return age
+
+try:
+    set_age(-3)
+except ValueError as e:
+    print("Problem:", e)
+```
+
+Your own kind of error is a class. It's often an empty one.
+
+```python
+class NotEnoughMoney(Exception):
+    pass
+
+def buy(money, price):
+    if price > money:
+        raise NotEnoughMoney(f"you need {price - money} more")
+    return money - price
+
+try:
+    buy(5, 8)
+except NotEnoughMoney as e:
+    print(e)
+```
+
+`raise ... from e` keeps the first error with it. `raise` alone passes on the one you caught.
+
+```python error
+try:
+    int("x")
+except ValueError as e:
+    raise RuntimeError("the settings are broken") from e
+```
+
+`assert` checks something that should always be true. It's for finding your own mistakes.
+
+```python error
+total = -5
+assert total >= 0, "the total can't be negative"
+```
+
+--- exercise
+Make `withdraw` raise a `ValueError` with the text `not enough` when there isn't enough in the bank.
+starter:
+```python
+def withdraw(balance, amount):
+    return balance - amount
+
+for amount in [30, 200]:
+    try:
+        print(withdraw(100, amount))
+    except ValueError as e:
+        print("Error:", e)
+```
+solution:
+```python
+def withdraw(balance, amount):
+    if amount > balance:
+        raise ValueError("not enough")
+    return balance - amount
+
+for amount in [30, 200]:
+    try:
+        print(withdraw(100, amount))
+    except ValueError as e:
+        print("Error:", e)
+```
+output:
+```
+70
+Error: not enough
+```
+hint: raise ValueError("not enough")
+
+=== lesson py-files | intermediate | Files
+`open` opens a file. `with` makes sure it's closed again, whatever happens.
+
+```python
+with open("notes.txt", "w") as f:
+    f.write("milk\n")
+    f.write("eggs\n")
+
+with open("notes.txt") as f:
+    print(f.read())
+```
+
+`"w"` starts an empty file, `"a"` adds at the end, `"r"` reads (that's the normal one). With `"x"` you get an error if the file already exists.
+
+Line by line is best for big files. Every line still has its `\n`:
+
+```python
+with open("notes.txt", "w") as f:
+    f.write("milk\neggs\n")
+with open("notes.txt", "a") as f:
+    print("bread", file=f)      # print can do it too
+
+with open("notes.txt", encoding="utf-8") as f:
+    for number, line in enumerate(f, start=1):
+        print(number, line.strip())
+```
+
+```python error
+open("nowhere.txt")
+```
+
+> In Codr every program gets its own empty folder, so your files are gone the next time you run.
+
+--- exercise
+Print how many lines the file has, and then the longest one.
+starter:
+```python
+with open("words.txt", "w") as f:
+    f.write("ant\nelephant\ncow\n")
+
+```
+solution:
+```python
+with open("words.txt", "w") as f:
+    f.write("ant\nelephant\ncow\n")
+
+with open("words.txt") as f:
+    lines = f.read().splitlines()
+print(len(lines))
+print(max(lines, key=len))
+```
+output:
+```
+3
+elephant
+```
+hint: f.read().splitlines()
+
+=== lesson py-pathlib | intermediate | Folders and paths
+`pathlib` is the comfortable way to deal with files and folders. `/` puts paths together.
+
+```python
+from pathlib import Path
+
+folder = Path("saves")
+folder.mkdir(exist_ok=True)
+file = folder / "slot1.txt"
+file.write_text("level 7")
+print(file.read_text(), file.exists())
+print(file.name, file.stem, file.suffix, file.parent)
+```
+
+`glob` finds files, `**` goes into the folders inside:
+
+```python
+from pathlib import Path
+for name in ["a.txt", "b.png", "c.txt"]:
+    Path(name).touch()
+print(sorted(p.name for p in Path(".").glob("*.txt")))
+```
+
+```python
+from pathlib import Path
+p = Path("old.txt")
+p.write_text("hi")
+p.rename("new.txt")
+print(Path("new.txt").stat().st_size, "bytes")
+Path("new.txt").unlink()   # deletes it
+print(Path("new.txt").exists())
+```
+
+`shutil` copies and moves, and `shutil.rmtree` deletes a whole folder. There's no bin to get it back from.
+
+--- exercise
+Make a folder `music`, with the empty files `one.mp3`, `two.mp3` and `cover.jpg`. Then print the sorted names of the mp3 files, without `.mp3`.
+starter:
+```python
+from pathlib import Path
+
+```
+solution:
+```python
+from pathlib import Path
+
+music = Path("music")
+music.mkdir(exist_ok=True)
+for name in ["one.mp3", "two.mp3", "cover.jpg"]:
+    (music / name).touch()
+print(sorted(p.stem for p in music.glob("*.mp3")))
+```
+output:
+```
+['one', 'two']
+```
+check:
+```python
+check(Path("music/cover.jpg").exists(), "There's no music/cover.jpg")
+```
+hint: p.stem is the name without the ending.
+
+=== lesson py-json | intermediate | JSON and CSV
+JSON is text that holds lists and dictionaries. Nearly every website and app uses it to pass data around.
+
+```python
+import json
+player = {"name": "Kim", "level": 7, "items": ["map", None], "pro": True}
+text = json.dumps(player)
+print(text)
+back = json.loads(text)
+print(back["items"])
+print(json.dumps(player, indent=2))
+```
+
+`json.dump(value, file)` and `json.load(file)` do the same with a file. A tuple comes back as a list, and keys always become text.
+
+CSV is a table: a line for each row, with commas. The `csv` module knows about quotes and commas inside values.
+
+```python
+import csv
+with open("pets.csv", "w", newline="") as f:
+    writer = csv.writer(f)
+    writer.writerow(["name", "kind"])
+    writer.writerow(["Rex", "dog, big"])
+
+with open("pets.csv", newline="") as f:
+    for row in csv.DictReader(f):
+        print(row["name"], "is a", row["kind"])
+```
+
+--- exercise
+Load the JSON, add 1 to the level, and print it as JSON again.
+starter:
+```python
+import json
+saved = '{"name": "Kim", "level": 7}'
+
+```
+solution:
+```python
+import json
+saved = '{"name": "Kim", "level": 7}'
+data = json.loads(saved)
+data["level"] += 1
+print(json.dumps(data))
+```
+output:
+```
+{"name": "Kim", "level": 8}
+```
+hint: loads, change, dumps
+
+--- quiz
+? What is `None` in JSON?
+- None
+* null
+- ""
+! And True is true, False is false.
+
+=== lesson py-modules | intermediate | Modules
+A module is a file with Python in it. `import` runs it once and lets you use what it made. Python comes with hundreds of them.
+
+```python
+import math
+from random import randint, choice
+import datetime as dt
+
+print(math.pi, math.sqrt(16))
+print(1 <= randint(1, 6) <= 6)
+print(dt.date(2026, 12, 24).year)
+```
+
+Your own files are modules too. Here one program makes a module and then uses it:
+
+```python
+from pathlib import Path
+Path("shapes.py").write_text('''
+SIDES = 4
+def square(x):
+    return x * x
+if __name__ == "__main__":
+    print("only when you run shapes.py itself")
+''')
+
+import shapes
+print(shapes.square(5), shapes.SIDES)
+```
+
+`__name__` is `"__main__"` in the file you run, and the module's name when it's imported. That's what the `if` at the end is for.
+
+A folder with modules is a package: `import game.sounds`. A file `__init__.py` in it runs when the package is imported.
+
+> Don't call your file `random.py`, or `import random` finds yours.
+
+--- exercise
+Use the `math` module to print the square root of 144 as a whole number, and 10 factorial (10!).
+starter:
+```python
+import math
+
+```
+solution:
+```python
+import math
+print(math.isqrt(144))
+print(math.factorial(10))
+```
+output:
+```
+12
+3628800
+```
+hint: math.isqrt and math.factorial
+
+=== lesson py-pip | intermediate | Other people's packages
+On a computer you install more packages with `pip`. They come from pypi.org.
+
+```bash part
+python -m pip install requests
+```
+
+Every project gets its own set of packages in a virtual environment, so that they don't get in each other's way:
+
+```bash part
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install pygame numpy
+pip freeze > requirements.txt    # what this project needs
+```
+
+Some well-known ones:
+
+- `requests`: get things from the web
+- `numpy` and `pandas`: lots of numbers, tables
+- `matplotlib`: charts
+- `pygame`: 2D games
+- `flask` and `django`: websites
+- `pytest`: tests
+
+> Codr only has what comes with Python itself. You can't install packages here, so these are for when you're at a computer.
+
+What you import but don't have gives this:
+
+```python error
+import pygame
+```
+
+--- quiz
+? What is a virtual environment for?
+- Running Python faster
+* Keeping the packages of each project apart
+- Playing games

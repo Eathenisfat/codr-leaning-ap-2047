@@ -1,0 +1,1124 @@
+=== unit Classes | Your own kinds of things
+
+=== lesson py-classes | intermediate | Classes and objects
+A class describes a kind of thing. From it you make as many objects as you want, and each has its own values.
+
+```python
+class Pet:
+    def __init__(self, name, sound):
+        self.name = name
+        self.sound = sound
+
+    def speak(self):
+        print(f"{self.name} says {self.sound}")
+
+cat = Pet("Mia", "meow")
+dog = Pet("Rex", "woof")
+cat.speak()
+dog.speak()
+dog.sound = "WOOF"
+dog.speak()
+```
+
+`__init__` runs when you make an object. `self` is the object itself: Python fills it in for you. Functions in a class are called methods.
+
+```python
+class Counter:
+    def __init__(self):
+        self.count = 0
+
+    def up(self, by=1):
+        self.count += by
+        return self
+
+c = Counter()
+c.up().up(5)
+print(c.count)
+```
+
+--- exercise
+Write a class `Account` that starts at a balance of 0 and has the methods `deposit(amount)` and `withdraw(amount)`. Taking out more than there is does nothing.
+starter:
+```python
+class Account:
+    pass
+
+a = Account()
+a.deposit(50)
+a.withdraw(20)
+a.withdraw(500)
+print(a.balance)
+```
+solution:
+```python
+class Account:
+    def __init__(self):
+        self.balance = 0
+
+    def deposit(self, amount):
+        self.balance += amount
+
+    def withdraw(self, amount):
+        if amount <= self.balance:
+            self.balance -= amount
+
+a = Account()
+a.deposit(50)
+a.withdraw(20)
+a.withdraw(500)
+print(a.balance)
+```
+output:
+```
+30
+```
+hint: self.balance = 0 in __init__
+
+--- quiz
+? What is `self` in a method?
+- The class
+* The object the method was called on
+- A word you can leave out
+
+=== lesson py-class-attributes | intermediate | What all objects share
+A variable in the class itself belongs to all its objects.
+
+```python
+class Ball:
+    made = 0
+    colour = "red"
+
+    def __init__(self):
+        Ball.made += 1
+
+a, b = Ball(), Ball()
+print(Ball.made, a.colour)
+b.colour = "blue"        # only this one
+print(a.colour, b.colour, Ball.colour)
+```
+
+Don't put a list there, unless they really should all share the same one.
+
+`@classmethod` gets the class instead of an object. It's often used for another way to make one. `@staticmethod` gets neither: just a function that belongs there.
+
+```python
+class Date:
+    def __init__(self, day, month):
+        self.day, self.month = day, month
+
+    @classmethod
+    def from_text(cls, text):
+        day, month = text.split("/")
+        return cls(int(day), int(month))
+
+    @staticmethod
+    def is_leap(year):
+        return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+
+d = Date.from_text("24/12")
+print(d.day, d.month, Date.is_leap(2028))
+```
+
+--- exercise
+Every `Ticket` should get the next number, starting at 1.
+starter:
+```python
+class Ticket:
+    def __init__(self):
+        self.number = 1
+
+print(Ticket().number, Ticket().number, Ticket().number)
+```
+solution:
+```python
+class Ticket:
+    last = 0
+
+    def __init__(self):
+        Ticket.last += 1
+        self.number = Ticket.last
+
+print(Ticket().number, Ticket().number, Ticket().number)
+```
+output:
+```
+1 2 3
+```
+hint: Keep the last number in the class.
+
+=== lesson py-repr | intermediate | How objects show themselves
+Print an object of your own, and you see something like `<__main__.Card object at 0x...>`. Methods with two underscores on each side tell Python how to do it better.
+
+```python
+class Card:
+    def __init__(self, suit, value):
+        self.suit, self.value = suit, value
+
+    def __repr__(self):
+        return f"Card({self.suit!r}, {self.value})"
+
+    def __str__(self):
+        return f"{self.value} of {self.suit}"
+
+c = Card("hearts", 7)
+print(c)
+print([c])
+print(f"{c} or {c!r}")
+```
+
+`str` is for people, `repr` for programmers. If you write only one, write `__repr__`.
+
+Two objects are only equal if they're the same one, until you say otherwise with `__eq__`. If you do, write `__hash__` too, so they work in sets.
+
+```python
+class Card:
+    def __init__(self, suit, value):
+        self.suit, self.value = suit, value
+
+    def __eq__(self, other):
+        if not isinstance(other, Card):
+            return NotImplemented
+        return (self.suit, self.value) == (other.suit, other.value)
+
+    def __hash__(self):
+        return hash((self.suit, self.value))
+
+print(Card("hearts", 7) == Card("hearts", 7), Card("hearts", 7) == 7)
+print(len({Card("hearts", 7), Card("hearts", 7)}))
+```
+
+--- exercise
+Make `print(t)` show times like `09:05`.
+starter:
+```python
+class Time:
+    def __init__(self, hours, minutes):
+        self.hours, self.minutes = hours, minutes
+
+print(Time(9, 5), Time(23, 40))
+```
+solution:
+```python
+class Time:
+    def __init__(self, hours, minutes):
+        self.hours, self.minutes = hours, minutes
+
+    def __str__(self):
+        return f"{self.hours:02}:{self.minutes:02}"
+
+print(Time(9, 5), Time(23, 40))
+```
+output:
+```
+09:05 23:40
+```
+hint: {self.hours:02} fills up with a zero.
+
+=== lesson py-inheritance | intermediate | Classes built on other classes
+A class can take over everything from another, and then change or add things.
+
+```python
+class Enemy:
+    def __init__(self, name, hp):
+        self.name, self.hp = name, hp
+
+    def hit(self, damage):
+        self.hp -= damage
+        print(self.name, "has", self.hp, "left")
+
+class Knight(Enemy):
+    def __init__(self, name, hp, armour):
+        super().__init__(name, hp)
+        self.armour = armour
+
+    def hit(self, damage):
+        super().hit(max(0, damage - self.armour))
+
+for enemy in [Enemy("Slime", 20), Knight("Sir Lot", 50, 8)]:
+    enemy.hit(10)
+print(isinstance(enemy, Enemy), issubclass(Knight, Enemy))
+```
+
+`super()` means the class above. The loop doesn't need to know what sort of enemy it has: each does its own `hit`.
+
+A class can have several parents. Python looks from left to right:
+
+```python
+class Flying:
+    def move(self): return "flies"
+class Swimming:
+    def move(self): return "swims"
+class Duck(Flying, Swimming):
+    pass
+
+print(Duck().move())
+print([c.__name__ for c in Duck.__mro__])
+```
+
+--- exercise
+Make a `Square` that is a `Rectangle` and needs only one number. Don't write `area` again.
+starter:
+```python
+class Rectangle:
+    def __init__(self, width, height):
+        self.width, self.height = width, height
+
+    def area(self):
+        return self.width * self.height
+
+
+print(Square(5).area())
+```
+solution:
+```python
+class Rectangle:
+    def __init__(self, width, height):
+        self.width, self.height = width, height
+
+    def area(self):
+        return self.width * self.height
+
+class Square(Rectangle):
+    def __init__(self, side):
+        super().__init__(side, side)
+
+print(Square(5).area())
+```
+output:
+```
+25
+```
+check:
+```python
+check(issubclass(Square, Rectangle), "Square isn't a Rectangle yet: class Square(Rectangle)")
+```
+hint: super().__init__(side, side)
+
+--- quiz
+? What does `super().hit(5)` do?
+- Hits extra hard
+* Runs the hit of the class above
+- Calls itself again
+
+=== lesson py-properties | intermediate | Private things and properties
+Python has no real `private`. A name with `_` in front means: this isn't meant for others.
+
+A property looks like a variable, but runs a method. So you can check a value, or work it out when it's asked for.
+
+```python
+class Player:
+    def __init__(self, hp):
+        self.hp = hp           # goes through the setter as well
+
+    @property
+    def hp(self):
+        return self._hp
+
+    @hp.setter
+    def hp(self, value):
+        self._hp = max(0, min(100, value))
+
+    @property
+    def alive(self):
+        return self._hp > 0
+
+p = Player(70)
+p.hp += 50
+print(p.hp, p.alive)
+p.hp = -5
+print(p.hp, p.alive)
+```
+
+A property without a setter can only be read:
+
+```python error
+class Circle:
+    def __init__(self, r): self.r = r
+    @property
+    def area(self): return 3.14 * self.r ** 2
+
+Circle(2).area = 5
+```
+
+Two underscores at the start (`__secret`) rename the variable, so a class built on yours can't overwrite it by accident.
+
+--- exercise
+Give `Temperature` a property `fahrenheit` that can be read and set. F = C × 9 / 5 + 32.
+starter:
+```python
+class Temperature:
+    def __init__(self, celsius):
+        self.celsius = celsius
+
+t = Temperature(100)
+print(t.fahrenheit)
+t.fahrenheit = 32
+print(t.celsius)
+```
+solution:
+```python
+class Temperature:
+    def __init__(self, celsius):
+        self.celsius = celsius
+
+    @property
+    def fahrenheit(self):
+        return self.celsius * 9 / 5 + 32
+
+    @fahrenheit.setter
+    def fahrenheit(self, value):
+        self.celsius = (value - 32) * 5 / 9
+
+t = Temperature(100)
+print(t.fahrenheit)
+t.fahrenheit = 32
+print(t.celsius)
+```
+output:
+```
+212.0
+0.0
+```
+hint: @property, and @fahrenheit.setter
+
+=== lesson py-dataclasses | intermediate | Data classes
+For a class that mostly holds values, `@dataclass` writes `__init__`, `__repr__` and `__eq__` for you.
+
+```python
+from dataclasses import dataclass, field
+
+@dataclass
+class Item:
+    name: str
+    price: float
+    amount: int = 1
+    tags: list[str] = field(default_factory=list)
+
+    def total(self):
+        return self.price * self.amount
+
+a = Item("apple", 0.5, 4)
+print(a, a.total())
+print(a == Item("apple", 0.5, 4))
+```
+
+`frozen=True` makes it so nothing can change, and then it can be a key in a dictionary. `order=True` lets you compare and sort.
+
+```python
+from dataclasses import dataclass, replace, asdict
+
+@dataclass(frozen=True, order=True)
+class Point:
+    x: int
+    y: int
+
+p = Point(3, 4)
+print(replace(p, y=0), asdict(p))
+print(sorted([Point(2, 9), Point(1, 5)]))
+```
+
+--- exercise
+Make `Song` a data class with a title and the seconds it lasts, and sort the songs by length.
+starter:
+```python
+from dataclasses import dataclass
+
+songs = [Song("Long one", 300), Song("Short one", 95)]
+songs.sort(key=lambda s: s.seconds)
+print(songs[0])
+```
+solution:
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Song:
+    title: str
+    seconds: int
+
+songs = [Song("Long one", 300), Song("Short one", 95)]
+songs.sort(key=lambda s: s.seconds)
+print(songs[0])
+```
+output:
+```
+Song(title='Short one', seconds=95)
+```
+hint: @dataclass, then title: str and seconds: int
+
+=== lesson py-enums | intermediate | Enums
+An enum is a short list of names that something can be. Better than text, because a typing mistake is an error.
+
+```python
+from enum import Enum, auto
+
+class State(Enum):
+    MENU = auto()
+    PLAYING = auto()
+    GAME_OVER = auto()
+
+now = State.PLAYING
+print(now, now.name, now.value)
+print(now == State.PLAYING, now is State.MENU)
+for s in State:
+    print(s.name, end=" ")
+```
+
+You can go from a value or a name back to the member, and an enum can have methods:
+
+```python
+from enum import Enum
+
+class Direction(Enum):
+    UP = (0, 1)
+    DOWN = (0, -1)
+
+    def opposite(self):
+        x, y = self.value
+        return Direction((-x, -y))
+
+print(Direction.UP.opposite(), Direction["DOWN"].value)
+```
+
+`Flag` is for things that can be on together:
+
+```python
+from enum import Flag, auto
+
+class Key(Flag):
+    SHIFT = auto()
+    CTRL = auto()
+
+held = Key.SHIFT | Key.CTRL
+print(Key.CTRL in held)
+```
+
+--- exercise
+Make an enum `Light` with RED, YELLOW and GREEN. `next_light` gives the one that comes after: green, yellow, red, green.
+starter:
+```python
+from enum import Enum
+
+
+def next_light(light):
+    pass
+
+light = Light.GREEN
+for _ in range(4):
+    print(light.name)
+    light = next_light(light)
+```
+solution:
+```python
+from enum import Enum
+
+class Light(Enum):
+    RED = 1
+    YELLOW = 2
+    GREEN = 3
+
+def next_light(light):
+    order = {Light.GREEN: Light.YELLOW, Light.YELLOW: Light.RED, Light.RED: Light.GREEN}
+    return order[light]
+
+light = Light.GREEN
+for _ in range(4):
+    print(light.name)
+    light = next_light(light)
+```
+output:
+```
+GREEN
+YELLOW
+RED
+GREEN
+```
+hint: A dictionary from each light to the next one is easy to read.
+
+=== lesson py-operators | advanced | Teach your class +, [ ] and len
+Behind every operator there's a method. Write it, and your objects can do it too.
+
+```python
+class Vector:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+    def __add__(self, other):
+        return Vector(self.x + other.x, self.y + other.y)
+    def __mul__(self, n):
+        return Vector(self.x * n, self.y * n)
+    __rmul__ = __mul__          # for 3 * v
+    def __abs__(self):
+        return (self.x ** 2 + self.y ** 2) ** 0.5
+    def __repr__(self):
+        return f"<{self.x}, {self.y}>"
+
+v = Vector(3, 4)
+print(v + Vector(1, 1), v * 2, 3 * v, abs(v))
+```
+
+- `__len__` for len, `__getitem__` and `__setitem__` for `[ ]`, `__contains__` for in
+- `__lt__` for `<`, which is enough for sorting
+- `__call__` lets you call the object like a function
+- `__bool__` for if
+
+```python
+class Playlist:
+    def __init__(self, *songs):
+        self.songs = list(songs)
+    def __len__(self):
+        return len(self.songs)
+    def __getitem__(self, i):
+        return self.songs[i]
+    def __contains__(self, song):
+        return song.lower() in (s.lower() for s in self.songs)
+
+p = Playlist("Alpha", "Beta", "Gamma")
+print(len(p), p[0], p[-1], p[1:], "beta" in p)
+for song in p:       # __getitem__ is enough for this
+    print(song)
+```
+
+--- exercise
+Let `Money` be added and compared with `<`, so that `sum` and `min` work on it. `sum` starts with 0, so `__radd__` has to be able to handle that.
+starter:
+```python
+class Money:
+    def __init__(self, cents):
+        self.cents = cents
+    def __repr__(self):
+        return f"${self.cents / 100:.2f}"
+
+purse = [Money(250), Money(99), Money(1000)]
+print(sum(purse), min(purse))
+```
+solution:
+```python
+class Money:
+    def __init__(self, cents):
+        self.cents = cents
+    def __repr__(self):
+        return f"${self.cents / 100:.2f}"
+    def __add__(self, other):
+        return Money(self.cents + other.cents)
+    def __radd__(self, other):
+        return self if other == 0 else NotImplemented
+    def __lt__(self, other):
+        return self.cents < other.cents
+
+purse = [Money(250), Money(99), Money(1000)]
+print(sum(purse), min(purse))
+```
+output:
+```
+$13.49 $0.99
+```
+hint: sum does 0 + first. Python then asks first.__radd__(0).
+
+=== lesson py-abstract | advanced | Abstract classes and protocols
+An abstract class says what its children must be able to do. You can't make one directly.
+
+```python
+from abc import ABC, abstractmethod
+
+class Shape(ABC):
+    @abstractmethod
+    def area(self): ...
+
+    def describe(self):
+        return f"{type(self).__name__} of {self.area()}"
+
+class Square(Shape):
+    def __init__(self, side): self.side = side
+    def area(self): return self.side ** 2
+
+print(Square(3).describe())
+```
+
+```python error
+from abc import ABC, abstractmethod
+class Shape(ABC):
+    @abstractmethod
+    def area(self): ...
+
+class Blob(Shape):
+    pass
+
+Blob()
+```
+
+Often Python doesn't need any of this. If it has a `quack` method, it can be used as a duck: that's called duck typing. A `Protocol` puts that into a type hint, without having to inherit from anything.
+
+```python
+from typing import Protocol, runtime_checkable
+
+@runtime_checkable
+class Quacks(Protocol):
+    def quack(self) -> str: ...
+
+class Robot:
+    def quack(self): return "beep-quack"
+
+def listen(thing: Quacks):
+    print(thing.quack())
+
+listen(Robot())
+print(isinstance(Robot(), Quacks), isinstance(5, Quacks))
+```
+
+--- quiz
+? When does Python complain about a missing abstract method?
+- When you write the class
+* When you try to make an object
+- Never
+
+=== unit Functions as values | Hand them around, wrap them
+
+=== lesson py-lambda | intermediate | Functions are values too
+A function without its brackets is a value. You can put it in a variable, a list or a dictionary, or give it to another function.
+
+```python
+def add(a, b): return a + b
+def times(a, b): return a * b
+
+tools = {"+": add, "*": times}
+print(tools["*"](6, 7))
+
+def twice(f, x):
+    return f(f(x))
+
+print(twice(lambda n: n + 10, 1))
+```
+
+`lambda` makes a function out of one expression, no `return` needed.
+
+`map` and `filter` run a function on everything. A comprehension usually reads better:
+
+```python
+nums = [1, 2, 3, 4]
+print(list(map(str, nums)))
+print(list(filter(lambda n: n % 2, nums)))
+print([n for n in nums if n % 2])
+```
+
+--- exercise
+Write a calculator: `calc("3 + 4")`. Look the operator up in a dictionary of functions, for `+`, `-` and `*`.
+starter:
+```python
+def calc(text):
+    a, op, b = text.split()
+
+print(calc("3 + 4"), calc("9 - 5"), calc("6 * 7"))
+```
+solution:
+```python
+def calc(text):
+    a, op, b = text.split()
+    tools = {
+        "+": lambda x, y: x + y,
+        "-": lambda x, y: x - y,
+        "*": lambda x, y: x * y,
+    }
+    return tools[op](int(a), int(b))
+
+print(calc("3 + 4"), calc("9 - 5"), calc("6 * 7"))
+```
+output:
+```
+7 4 42
+```
+hint: tools[op](int(a), int(b))
+
+=== lesson py-closures | advanced | Functions that remember
+A function made inside another one remembers the variables around it, even after the outer one is done. That's a closure.
+
+```python
+def make_adder(n):
+    def add(x):
+        return x + n
+    return add
+
+add5 = make_adder(5)
+add100 = make_adder(100)
+print(add5(1), add100(1))
+```
+
+To change such a variable, use `nonlocal`:
+
+```python
+def make_counter():
+    count = 0
+    def up():
+        nonlocal count
+        count += 1
+        return count
+    return up
+
+a, b = make_counter(), make_counter()
+print(a(), a(), b())
+```
+
+It remembers the variable, not the value it had. Watch out in loops:
+
+```python
+print([f() for f in [lambda: i for i in range(3)]])
+print([f() for f in [lambda i=i: i for i in range(3)]])
+```
+
+--- exercise
+Write `make_password_check(secret)`. It returns a function that says `yes` or `no`, but after three wrong tries always `locked`.
+starter:
+```python
+def make_password_check(secret):
+    pass
+
+check_it = make_password_check("tiger")
+for word in ["tiger", "a", "b", "c", "tiger"]:
+    print(check_it(word))
+```
+solution:
+```python
+def make_password_check(secret):
+    wrong = 0
+    def try_it(word):
+        nonlocal wrong
+        if wrong >= 3:
+            return "locked"
+        if word == secret:
+            return "yes"
+        wrong += 1
+        return "no"
+    return try_it
+
+check_it = make_password_check("tiger")
+for word in ["tiger", "a", "b", "c", "tiger"]:
+    print(check_it(word))
+```
+output:
+```
+yes
+no
+no
+no
+locked
+```
+hint: nonlocal wrong in the inner function
+
+=== lesson py-decorators | advanced | Decorators
+A decorator takes a function and gives back another one, usually the same with something around it. `@name` above a function does that to it.
+
+```python
+from functools import wraps
+
+def loud(f):
+    @wraps(f)               # keeps the name and docstring
+    def wrapper(*args, **kwargs):
+        print("->", f.__name__, args)
+        result = f(*args, **kwargs)
+        print("<-", result)
+        return result
+    return wrapper
+
+@loud
+def add(a, b):
+    return a + b
+
+add(2, 3)
+```
+
+`@loud` is short for `add = loud(add)`.
+
+A decorator with settings needs one more layer:
+
+```python
+def repeat(times):
+    def decorator(f):
+        def wrapper(*args):
+            for _ in range(times):
+                f(*args)
+        return wrapper
+    return decorator
+
+@repeat(3)
+def knock(who):
+    print("knock,", who)
+
+knock("Penny")
+```
+
+You already know a few: `@property`, `@classmethod`, `@dataclass`.
+
+--- exercise
+Write the decorator `safe`: if the function gives an error, return `None` instead.
+starter:
+```python
+def safe(f):
+    return f
+
+@safe
+def divide(a, b):
+    return a / b
+
+print(divide(9, 3))
+print(divide(1, 0))
+```
+solution:
+```python
+def safe(f):
+    def wrapper(*args, **kwargs):
+        try:
+            return f(*args, **kwargs)
+        except Exception:
+            return None
+    return wrapper
+
+@safe
+def divide(a, b):
+    return a / b
+
+print(divide(9, 3))
+print(divide(1, 0))
+```
+output:
+```
+3.0
+None
+```
+hint: The wrapper has a try in it.
+
+=== lesson py-functools | advanced | functools
+`cache` remembers the answers of a function. Slow recursion becomes instant.
+
+```python
+from functools import cache
+
+@cache
+def fib(n):
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+
+print(fib(80))
+print(fib.cache_info())
+```
+
+Only do it to functions that always give the same answer for the same input. `lru_cache(maxsize=100)` keeps only the latest ones.
+
+```python
+from functools import partial, reduce, singledispatch
+
+square_brackets = partial(print, "[", end=" ]\n")   # some arguments already filled in
+square_brackets("hi")
+
+print(reduce(lambda a, b: a * b, [1, 2, 3, 4]))   # ((1*2)*3)*4
+
+@singledispatch
+def show(x): return f"thing {x}"
+@show.register
+def _(x: int): return f"number {x}"
+@show.register
+def _(x: list): return f"list of {len(x)}"
+print(show("a"), show(5), show([1, 2]), sep=", ")
+```
+
+--- exercise
+In how many ways can you climb 50 steps, taking 1, 2 or 3 at a time? Without `cache` this would take years.
+starter:
+```python
+def ways(n):
+    if n < 0:
+        return 0
+    if n == 0:
+        return 1
+    return ways(n - 1) + ways(n - 2) + ways(n - 3)
+
+print(ways(10))
+```
+solution:
+```python
+from functools import cache
+
+@cache
+def ways(n):
+    if n < 0:
+        return 0
+    if n == 0:
+        return 1
+    return ways(n - 1) + ways(n - 2) + ways(n - 3)
+
+print(ways(50))
+```
+output:
+```
+10562230626642
+```
+hint: from functools import cache
+
+=== unit One at a time | Iterators and generators
+
+=== lesson py-iterators | advanced | How for really works
+`for` asks something for an iterator with `iter`, and then keeps calling `next` until there's a `StopIteration`.
+
+```python
+letters = iter("ab")
+print(next(letters), next(letters))
+print(next(letters, "nothing left"))
+```
+
+Your own class can do that, with `__iter__` and `__next__`:
+
+```python
+class Countdown:
+    def __init__(self, start): self.n = start
+    def __iter__(self): return self
+    def __next__(self):
+        if self.n == 0:
+            raise StopIteration
+        self.n -= 1
+        return self.n + 1
+
+print(list(Countdown(3)))
+```
+
+An iterator is used up after one time. `map`, `filter`, `zip` and files are all like that:
+
+```python
+doubled = map(lambda n: n * 2, [1, 2, 3])
+print(list(doubled), list(doubled))
+```
+
+--- quiz
+? What does the second `list(z)` give?
+```python
+z = zip("ab", "cd")
+list(z)
+list(z)
+```
+- The same again
+* An empty list
+- An error
+! zip gives an iterator, and it's already at its end.
+
+=== lesson py-generators | advanced | Generators
+A function with `yield` hands out values one at a time, and goes on from the same place when the next one is needed.
+
+```python
+def countdown(n):
+    print("starting")
+    while n > 0:
+        yield n
+        n -= 1
+
+for n in countdown(3):
+    print(n)
+```
+
+Nothing is kept in a list, so a generator can even go on for ever:
+
+```python
+from itertools import islice
+
+def even_numbers():
+    n = 0
+    while True:
+        yield n
+        n += 2
+
+print(list(islice(even_numbers(), 5)))
+```
+
+A comprehension with round brackets is a generator too. This adds up a hundred thousand numbers without storing them:
+
+```python
+print(sum(n * n for n in range(100_000)))
+```
+
+`yield from` passes on everything from another one:
+
+```python
+def flat(items):
+    for item in items:
+        if isinstance(item, list):
+            yield from flat(item)
+        else:
+            yield item
+
+print(list(flat([1, [2, [3, 4]], 5])))
+```
+
+--- exercise
+Write a generator `fibonacci()` that goes on for ever: 0, 1, 1, 2, 3, 5…
+starter:
+```python
+def fibonacci():
+    yield 0
+
+for n in fibonacci():
+    if n > 50:
+        break
+    print(n, end=" ")
+```
+solution:
+```python
+def fibonacci():
+    a, b = 0, 1
+    while True:
+        yield a
+        a, b = b, a + b
+
+for n in fibonacci():
+    if n > 50:
+        break
+    print(n, end=" ")
+```
+output:
+```
+0 1 1 2 3 5 8 13 21 34
+```
+hint: a, b = b, a + b
+
+=== lesson py-itertools | advanced | itertools
+A toolbox for going through things.
+
+```python
+import itertools as it
+
+print(list(it.chain([1, 2], "ab")))
+print(list(it.combinations("abc", 2)))
+print(len(list(it.permutations("abcd"))))
+print(list(it.product("ab", [1, 2])))
+print(list(it.accumulate([1, 2, 3, 4])))
+print(list(it.batched("abcdefg", 3)))
+print(list(it.pairwise([1, 5, 9])))
+print(list(it.takewhile(lambda n: n < 4, it.count(1))))
+```
+
+`groupby` puts neighbours together, so sort first if the same ones aren't next to each other:
+
+```python
+from itertools import groupby
+print([(k, len(list(g))) for k, g in groupby("aaabccaa")])
+```
+
+--- exercise
+Which three different numbers of the list add up to 100? Print them.
+starter:
+```python
+from itertools import combinations
+nums = [12, 45, 33, 21, 50, 38, 29, 17]
+
+```
+solution:
+```python
+from itertools import combinations
+nums = [12, 45, 33, 21, 50, 38, 29, 17]
+for three in combinations(nums, 3):
+    if sum(three) == 100:
+        print(three)
+```
+output:
+```
+(12, 50, 38)
+(45, 38, 17)
+(33, 50, 17)
+(33, 38, 29)
+(21, 50, 29)
+```
+hint: for three in combinations(nums, 3)

@@ -1,0 +1,1277 @@
+=== unit The library | What Python brings along
+
+=== lesson py-random | beginner | Chance and numbers
+```python
+import random
+
+print(1 <= random.randint(1, 6) <= 6)     # both ends count
+print(random.choice(["rock", "paper"]) in ["rock", "paper"])
+print(0 <= random.random() < 1)
+
+cards = list(range(1, 6))
+random.shuffle(cards)
+print(sorted(cards), len(random.sample(cards, 3)))
+```
+
+With `seed` you get the same "chance" every time, which helps when you're looking for a mistake:
+
+```python
+import random
+random.seed(7)
+a = [random.randint(1, 100) for _ in range(5)]
+random.seed(7)
+b = [random.randint(1, 100) for _ in range(5)]
+print(a == b)
+```
+
+`choices` can prefer some things over others, `statistics` works out averages:
+
+```python
+import random, statistics
+random.seed(1)
+drops = random.choices(["coin", "gem"], weights=[95, 5], k=1000)
+print(drops.count("coin") > 900)
+print(statistics.mean([1, 2, 9]), statistics.median([1, 2, 9]))
+```
+
+For passwords use `secrets` instead. `random` can be predicted.
+
+--- exercise
+Throw two dice 10000 times. Print whether 7 came up more often than 2.
+starter:
+```python
+import random
+counts = {}
+
+print(counts[7] > counts[2])
+```
+solution:
+```python
+import random
+counts = {}
+for _ in range(10000):
+    total = random.randint(1, 6) + random.randint(1, 6)
+    counts[total] = counts.get(total, 0) + 1
+print(counts[7] > counts[2])
+```
+output:
+```
+True
+```
+hint: Add two randint(1, 6), and count in the dictionary.
+
+=== lesson py-datetime | intermediate | Dates and times
+```python
+from datetime import date, datetime, timedelta
+
+xmas = date(2026, 12, 25)
+print(xmas, xmas.year, xmas.strftime("%A %d %B"))
+print(xmas + timedelta(days=7))
+print((xmas - date(2026, 1, 1)).days, "days into the year")
+print(xmas.weekday())    # Monday is 0
+```
+
+`date.today()` and `datetime.now()` give you now. `strptime` reads a date from text, `strftime` writes one:
+
+```python
+from datetime import datetime
+t = datetime.strptime("24-12-2026 18:30", "%d-%m-%Y %H:%M")
+print(t, t.hour)
+print(t.isoformat())
+print(datetime.fromisoformat("2026-12-24T18:30").minute)
+```
+
+For other places in the world there's `zoneinfo`. Save times in UTC, and only turn them into local time when you show them.
+
+```python
+from datetime import datetime, timezone, timedelta
+t = datetime(2026, 7, 1, 12, 0, tzinfo=timezone.utc)
+print(t.astimezone(timezone(timedelta(hours=-5))))
+```
+
+--- exercise
+How many days are there from 3 March 2026 to 1 September 2026?
+starter:
+```python
+from datetime import date
+
+```
+solution:
+```python
+from datetime import date
+print((date(2026, 9, 1) - date(2026, 3, 3)).days)
+```
+output:
+```
+182
+```
+hint: Take one date away from the other, and ask for .days
+
+=== lesson py-time | intermediate | Waiting and measuring
+```python
+import time
+print("ready")
+time.sleep(0.5)
+print("go")
+```
+
+Use `perf_counter` to measure how long something takes:
+
+```python
+import time
+start = time.perf_counter()
+total = sum(range(100_000))
+took = time.perf_counter() - start
+print(total, took < 5)
+```
+
+`timeit` runs something many times, so small things can be measured too:
+
+```python
+import timeit
+slow = timeit.timeit("5000 in items", "items = list(range(5001))", number=200)
+fast = timeit.timeit("5000 in items", "items = set(range(5001))", number=200)
+print("a set is faster:", fast < slow)
+```
+
+A list has to look at everything, a set goes straight to the right place.
+
+--- quiz
+? Which is fastest for asking "is it in there?" thousands of times?
+- A list
+- A tuple
+* A set
+
+=== lesson py-collections | intermediate | collections
+`Counter` counts. `most_common` gives the winners.
+
+```python
+from collections import Counter
+votes = Counter(["red", "blue", "red", "green", "red", "blue"])
+print(votes["red"], votes["pink"])
+print(votes.most_common(2))
+print(Counter("hello") + Counter("low"))
+```
+
+`deque` is a list that's fast at both ends, for a queue. With `maxlen` it forgets the oldest.
+
+```python
+from collections import deque
+queue = deque(["Kim", "Leo"])
+queue.append("Ana")
+print(queue.popleft(), list(queue))
+last3 = deque(maxlen=3)
+for n in range(6):
+    last3.append(n)
+print(list(last3))
+```
+
+`namedtuple` is a tuple with names. `heapq` always hands you the smallest thing first.
+
+```python
+from collections import namedtuple
+import heapq
+Point = namedtuple("Point", "x y")
+p = Point(3, 4)
+print(p.x, p[1], p)
+
+jobs = [(3, "sweep"), (1, "eat"), (2, "code")]
+heapq.heapify(jobs)
+heapq.heappush(jobs, (0, "wake up"))
+print(heapq.heappop(jobs), heapq.heappop(jobs))
+```
+
+--- exercise
+Print the three most used words, with how often they're used.
+starter:
+```python
+text = "the cat and the dog and the bird saw a cat"
+
+```
+solution:
+```python
+from collections import Counter
+text = "the cat and the dog and the bird saw a cat"
+for word, n in Counter(text.split()).most_common(3):
+    print(word, n)
+```
+output:
+```
+the 3
+cat 2
+and 2
+```
+hint: Counter(text.split()).most_common(3)
+
+=== lesson py-regex | intermediate | Patterns with re
+A regular expression describes what text looks like. Write them as raw strings: `r"..."`.
+
+```python
+import re
+text = "Call 555-1234 or 555-9876 today"
+print(re.findall(r"\d{3}-\d{4}", text))
+m = re.search(r"(\d+)-(\d+)", text)
+print(m.group(), m.group(1), m.start())
+print(re.sub(r"\d", "#", text))
+print(re.split(r"[,;]\s*", "a, b;c"))
+```
+
+- `\d` a digit, `\w` a letter, digit or _, `\s` a space, `.` anything
+- `+` one or more, `*` any number, `?` maybe, `{3}` exactly three
+- `[abc]` one of these, `[^abc]` none of these, `a|b` either
+- `^` the beginning, `$` the end, `\b` the edge of a word
+- `( )` a group you can ask for
+
+`fullmatch` asks if the whole text fits. Groups can have names:
+
+```python
+import re
+print(bool(re.fullmatch(r"\w+@\w+\.\w+", "kim@mail.com")))
+m = re.match(r"(?P<name>\w+) is (?P<age>\d+)", "Kim is 12")
+print(m["name"], m["age"])
+print(re.findall(r"<(.+?)>", "<b>hi</b>"))   # ? after + : as little as possible
+```
+
+--- exercise
+Find all hashtags in the post, without the `#`.
+starter:
+```python
+import re
+post = "Sun! #beach #summer2026 and #ice_cream"
+
+```
+solution:
+```python
+import re
+post = "Sun! #beach #summer2026 and #ice_cream"
+print(re.findall(r"#(\w+)", post))
+```
+output:
+```
+['beach', 'summer2026', 'ice_cream']
+```
+hint: With a group, findall gives only what's in the group.
+
+=== lesson py-exact | intermediate | Exact numbers
+Floats can't hold 0.1 exactly. For money, count in cents, or use `Decimal`. Make them from text.
+
+```python
+from decimal import Decimal, ROUND_HALF_UP
+print(0.1 + 0.2 == 0.3)
+print(Decimal("0.1") + Decimal("0.2") == Decimal("0.3"))
+price = Decimal("2.675")
+print(price.quantize(Decimal("0.01"), ROUND_HALF_UP))
+```
+
+`Fraction` works with fractions, and `math.isclose` compares floats the right way:
+
+```python
+from fractions import Fraction
+import math
+print(Fraction(1, 3) + Fraction(1, 6))
+print(math.isclose(0.1 + 0.2, 0.3))
+print(math.inf > 10 ** 100, math.nan == math.nan)
+```
+
+Whole numbers in other systems, and with bits:
+
+```python
+print(bin(10), hex(255), int("ff", 16), 0b101)
+print(6 & 3, 6 | 3, 6 ^ 3, ~6, 1 << 4, 32 >> 2)
+print(f"{10:08b} {255:x}")
+```
+
+`round` goes to the nearest even number when it's exactly halfway: `round(2.5)` is 2.
+
+--- exercise
+Add up the prices exactly.
+starter:
+```python
+prices = ["0.10", "0.20", "19.99"]
+print(sum(float(p) for p in prices) == 20.29)
+```
+solution:
+```python
+from decimal import Decimal
+prices = ["0.10", "0.20", "19.99"]
+print(sum(Decimal(p) for p in prices))
+```
+output:
+```
+20.29
+```
+hint: sum(Decimal(p) for p in prices)
+
+=== lesson py-os | intermediate | Python and the computer
+```python
+import sys, os, platform
+print(sys.version_info >= (3, 10))
+print(os.path.join("a", "b.txt"))
+print(type(os.environ).__name__, os.getenv("NOT_THERE", "no such setting"))
+print(sys.argv[0])
+```
+
+`sys.argv` holds what was typed after the program's name: `python main.py fast 3` gives `["main.py", "fast", "3"]`. `argparse` turns that into proper options, with a `--help`:
+
+```python
+import argparse
+parser = argparse.ArgumentParser(description="Makes noise")
+parser.add_argument("word")
+parser.add_argument("--times", type=int, default=1)
+args = parser.parse_args(["quack", "--times", "3"])
+print((args.word + " ") * args.times)
+```
+
+`sys.exit()` ends the program. Print errors to `sys.stderr`.
+
+```python
+import sys
+print("before")
+sys.exit()
+print("never")
+```
+
+On a computer `subprocess.run(["git", "status"])` starts another program. A phone doesn't let Codr do that.
+
+--- exercise
+Use `argparse` to read a `name` and an `--age` that has to be a number. Then print them.
+starter:
+```python
+import argparse
+typed = ["Kim", "--age", "12"]
+
+```
+solution:
+```python
+import argparse
+typed = ["Kim", "--age", "12"]
+parser = argparse.ArgumentParser()
+parser.add_argument("name")
+parser.add_argument("--age", type=int)
+args = parser.parse_args(typed)
+print(args.name, args.age + 1)
+```
+output:
+```
+Kim 13
+```
+hint: args.age + 1 gives 13 if it's a number.
+
+=== lesson py-sqlite | advanced | A database
+Python has a real database built in: SQLite. You talk to it in SQL. `:memory:` keeps it in memory; give a file name to keep it for good.
+
+```python
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE players (name TEXT, score INTEGER)")
+db.executemany("INSERT INTO players VALUES (?, ?)", [("Kim", 70), ("Leo", 95), ("Ana", 70)])
+db.commit()
+
+for name, score in db.execute("SELECT name, score FROM players WHERE score > ? ORDER BY score DESC, name", (50,)):
+    print(name, score)
+print(db.execute("SELECT COUNT(*), AVG(score) FROM players").fetchone())
+```
+
+Always use `?` for values. If you glue them into the text yourself, somebody can type SQL into your form and delete everything. That's an SQL injection.
+
+```python
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT)")
+with db:      # commits at the end, or undoes everything after an error
+    db.execute("INSERT INTO pets (name) VALUES (?)", ("Rex",))
+    db.execute("UPDATE pets SET name = ? WHERE id = ?", ("Max", 1))
+print(db.execute("SELECT * FROM pets").fetchall())
+```
+
+--- exercise
+Print the title of the longest film.
+starter:
+```python
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE films (title TEXT, minutes INTEGER)")
+db.executemany("INSERT INTO films VALUES (?, ?)", [("Up", 96), ("Heat", 170), ("Her", 126)])
+
+```
+solution:
+```python
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE films (title TEXT, minutes INTEGER)")
+db.executemany("INSERT INTO films VALUES (?, ?)", [("Up", 96), ("Heat", 170), ("Her", 126)])
+print(db.execute("SELECT title FROM films ORDER BY minutes DESC LIMIT 1").fetchone()[0])
+```
+output:
+```
+Heat
+```
+hint: ORDER BY minutes DESC LIMIT 1
+
+=== lesson py-safe | intermediate | Hashes, secrets and codes
+A hash turns any data into a short code. The same data always gives the same code, and you can't go back.
+
+```python
+import hashlib
+print(hashlib.sha256(b"hello").hexdigest()[:16])
+print(hashlib.sha256(b"hellp").hexdigest()[:16])
+```
+
+Never save passwords themselves. Save a slow hash, with a random salt:
+
+```python
+import hashlib, secrets
+salt = secrets.token_bytes(16)
+def lock(password):
+    return hashlib.scrypt(password.encode(), salt=salt, n=2**12, r=8, p=1)
+saved = lock("tiger")
+print(secrets.compare_digest(saved, lock("tiger")), saved == lock("lion"))
+```
+
+`secrets` makes things nobody can guess, `uuid` numbers that are never the same twice, `base64` turns bytes into plain letters:
+
+```python
+import secrets, uuid, base64
+print(len(secrets.token_hex(8)), len(str(uuid.uuid4())))
+print(base64.b64encode(b"hi there"), base64.b64decode("aGkgdGhlcmU="))
+```
+
+> base64 isn't secret. Anybody can read it back.
+
+--- quiz
+? Why not save passwords as normal text?
+- It takes too much space
+* Whoever gets the file has everybody's password
+- Python can't
+! Many people use the same password everywhere.
+
+=== lesson py-text-tools | intermediate | Tools for text
+```python
+import textwrap, string, difflib
+story = "Once upon a time there was a robot who liked to read long sentences."
+print(textwrap.fill(story, width=30))
+print(textwrap.shorten(story, width=30, placeholder="..."))
+print(string.ascii_lowercase[:5], string.digits)
+print(difflib.get_close_matches("aple", ["apple", "maple", "pear"]))
+```
+
+`pprint` shows big data neatly. `Template` fills in text that somebody else wrote:
+
+```python
+from pprint import pprint
+from string import Template
+pprint({"names": ["Kim", "Leo", "Ana"], "scores": list(range(12)), "deep": {"a": {"b": 1}}}, width=40)
+print(Template("Dear $name").substitute(name="Kim"))
+```
+
+`unicodedata` knows all about characters. It can take the accents off, for example:
+
+```python
+import unicodedata
+flat = unicodedata.normalize("NFD", "Zoë Crème")
+print("".join(c for c in flat if not unicodedata.combining(c)))
+print(unicodedata.name("é"))
+```
+
+--- exercise
+Somebody typed `elefant`. Print the animal they most likely meant.
+starter:
+```python
+import difflib
+animals = ["eland", "elephant", "elk", "ant"]
+typed = "elefant"
+
+```
+solution:
+```python
+import difflib
+animals = ["eland", "elephant", "elk", "ant"]
+typed = "elefant"
+print(difflib.get_close_matches(typed, animals)[0])
+```
+output:
+```
+elephant
+```
+hint: get_close_matches gives a list, best one first.
+
+=== unit Several things at once | Threads and asyncio
+
+=== lesson py-async | advanced | async and await
+Programs often wait: for the web, a file, a timer. With `asyncio` they can do something else meanwhile.
+
+```python
+import asyncio
+
+async def cook(dish, seconds):
+    print("start", dish)
+    await asyncio.sleep(seconds)
+    print("done", dish)
+    return dish
+
+async def main():
+    dinner = await asyncio.gather(cook("rice", 0.2), cook("beans", 0.1))
+    print(dinner)
+
+asyncio.run(main())
+```
+
+An `async def` function doesn't run when you call it: you have to `await` it. While one waits, others go on. `gather` runs several at once, and so does a `TaskGroup`, which also stops them all if one fails:
+
+```python
+import asyncio
+
+async def job(n):
+    await asyncio.sleep(0.1)
+    return n * n
+
+async def main():
+    async with asyncio.TaskGroup() as group:
+        tasks = [group.create_task(job(n)) for n in range(5)]
+    print([t.result() for t in tasks])
+    try:
+        async with asyncio.timeout(0.05):
+            await job(1)
+    except TimeoutError:
+        print("too slow")
+
+asyncio.run(main())
+```
+
+> `time.sleep` in an async function stops everything. Use `await asyncio.sleep`.
+
+--- exercise
+Fetch the three pages at the same time instead of one after the other. It has to take less than 0.5 seconds.
+starter:
+```python
+import asyncio, time
+
+async def fetch(page):
+    await asyncio.sleep(0.2)
+    return f"page {page}"
+
+async def main():
+    return [await fetch(1), await fetch(2), await fetch(3)]
+
+start = time.perf_counter()
+print(asyncio.run(main()))
+print(time.perf_counter() - start < 0.5)
+```
+solution:
+```python
+import asyncio, time
+
+async def fetch(page):
+    await asyncio.sleep(0.2)
+    return f"page {page}"
+
+async def main():
+    return list(await asyncio.gather(fetch(1), fetch(2), fetch(3)))
+
+start = time.perf_counter()
+print(asyncio.run(main()))
+print(time.perf_counter() - start < 0.5)
+```
+output:
+```
+['page 1', 'page 2', 'page 3']
+True
+```
+hint: await asyncio.gather(fetch(1), fetch(2), fetch(3))
+
+=== lesson py-threads | advanced | Threads
+A thread runs beside the rest of your program.
+
+```python
+import threading, time
+
+def worker(name, seconds):
+    time.sleep(seconds)
+    print(name, "is done")
+
+threads = [threading.Thread(target=worker, args=(n, s)) for n, s in [("slow", 0.2), ("fast", 0.1)]]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()          # wait for it
+print("all done")
+```
+
+If two threads change the same thing, one change can get lost. A `Lock` lets in only one at a time:
+
+```python
+import threading
+count = 0
+lock = threading.Lock()
+
+def add():
+    global count
+    for _ in range(1000):
+        with lock:
+            count += 1
+
+threads = [threading.Thread(target=add) for _ in range(4)]
+for t in threads: t.start()
+for t in threads: t.join()
+print(count)
+```
+
+A pool is the easiest way to give out work:
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+import time
+
+def slow_square(n):
+    time.sleep(0.1)
+    return n * n
+
+with ThreadPoolExecutor(max_workers=4) as pool:
+    print(list(pool.map(slow_square, range(4))))
+```
+
+Python runs only one thread's code at any moment (the GIL), so threads help with waiting, not with heavy sums. For those, a computer has `multiprocessing`, which phones don't allow.
+
+--- quiz
+? When do threads make a Python program faster?
+* When it spends its time waiting
+- When it does big calculations
+- Always
+
+=== unit Going deeper | The parts that make Python tick
+
+=== lesson py-with | advanced | Your own with
+`with` calls `__enter__` at the start, and `__exit__` at the end, even after an error.
+
+```python
+class Timer:
+    def __enter__(self):
+        print("start")
+        return self
+    def __exit__(self, kind, error, trace):
+        print("stop", "with an error" if error else "")
+        return True     # True: the error has been dealt with
+
+with Timer():
+    print("working")
+with Timer():
+    print(1 / 0)
+print("still here")
+```
+
+`contextmanager` makes one out of a generator. What's before the `yield` is the beginning, what's after it the end.
+
+```python
+from contextlib import contextmanager, suppress
+
+@contextmanager
+def tag(name):
+    print(f"<{name}>")
+    try:
+        yield
+    finally:
+        print(f"</{name}>")
+
+with tag("b"):
+    print("hello")
+
+with suppress(FileNotFoundError):    # it's fine if it isn't there
+    open("nowhere.txt")
+print("ok")
+```
+
+--- exercise
+Write `changed(d, key, value)`: inside the `with` the dictionary has the new value, and after it the old one again.
+starter:
+```python
+from contextlib import contextmanager
+
+
+settings = {"volume": 5}
+with changed(settings, "volume", 0):
+    print(settings)
+print(settings)
+```
+solution:
+```python
+from contextlib import contextmanager
+
+@contextmanager
+def changed(d, key, value):
+    old = d[key]
+    d[key] = value
+    try:
+        yield
+    finally:
+        d[key] = old
+
+settings = {"volume": 5}
+with changed(settings, "volume", 0):
+    print(settings)
+print(settings)
+```
+output:
+```
+{'volume': 0}
+{'volume': 5}
+```
+hint: Remember the old value, change it, yield, put it back.
+
+=== lesson py-testing | intermediate | Tests
+A test is code that checks your code. Once you have some, you can change things without being afraid.
+
+```python
+import unittest
+
+def slug(title):
+    return "-".join(title.lower().split())
+
+class SlugTest(unittest.TestCase):
+    def test_spaces(self):
+        self.assertEqual(slug("Hello Big World"), "hello-big-world")
+
+    def test_empty(self):
+        self.assertEqual(slug(""), "")
+
+    def test_wrong_type(self):
+        with self.assertRaises(AttributeError):
+            slug(5)
+
+suite = unittest.defaultTestLoader.loadTestsFromTestCase(SlugTest)
+result = unittest.TestResult()
+suite.run(result)
+print(result.testsRun, "tests,", len(result.failures), "failed")
+```
+
+On a computer you'd just write `unittest.main()`, or use `pytest`, where a plain `assert` is enough.
+
+`doctest` checks the examples in your docstrings:
+
+```python
+import doctest
+
+def double(x):
+    """
+    >>> double(4)
+    8
+    >>> double("ab")
+    'abab'
+    """
+    return x * 2
+
+print(doctest.testmod())
+```
+
+Test the edges: nothing, one thing, the biggest, the wrong type.
+
+--- exercise
+The tests find a mistake in `median`. Fix the function, not the tests.
+starter:
+```python
+def median(nums):
+    nums = sorted(nums)
+    return nums[len(nums) // 2]
+
+tests = [([3], 3), ([5, 1, 3], 3), ([4, 1, 3, 2], 2.5)]
+for given, want in tests:
+    got = median(given)
+    print("ok" if got == want else f"median({given}) is {got}, not {want}")
+```
+solution:
+```python
+def median(nums):
+    nums = sorted(nums)
+    middle = len(nums) // 2
+    if len(nums) % 2 == 0:
+        return (nums[middle - 1] + nums[middle]) / 2
+    return nums[middle]
+
+tests = [([3], 3), ([5, 1, 3], 3), ([4, 1, 3, 2], 2.5)]
+for given, want in tests:
+    got = median(given)
+    print("ok" if got == want else f"median({given}) is {got}, not {want}")
+```
+output:
+```
+ok
+ok
+ok
+```
+hint: With an even number of values, it's the average of the two in the middle.
+
+=== lesson py-debugging | intermediate | Finding mistakes
+What helps, roughly in this order:
+
+1. Read the last line of the error, and the line number.
+2. Print what's in your variables: `print(f"{x=}")`.
+3. Press **Steps** in Codr's playground, and watch the program line by line.
+4. Make the program smaller until only the mistake is left.
+
+`breakpoint()` stops a program on a computer, so you can look around in it. `logging` is print with levels, which you can leave in and switch off:
+
+```python
+import logging, sys
+logging.basicConfig(level=logging.INFO, stream=sys.stdout, format="%(levelname)s %(message)s", force=True)
+logging.debug("you won't see this")
+logging.info("game started")
+logging.warning("low on memory")
+```
+
+`dir` and `help` show what something can do. `traceback` gives you an error as text:
+
+```python
+import traceback
+print([m for m in dir("") if m.startswith("is")][:4])
+try:
+    {}["x"]
+except KeyError:
+    print(traceback.format_exc().splitlines()[-1])
+```
+
+--- exercise
+This should print the average of the positive numbers: 4.0. Find out where it goes wrong.
+starter:
+```python
+nums = [3, -5, 4, 5, -1]
+total = 0
+count = 0
+for n in nums:
+    if n > 0:
+        total += n
+    count += 1
+print(total / count)
+```
+solution:
+```python
+nums = [3, -5, 4, 5, -1]
+total = 0
+count = 0
+for n in nums:
+    if n > 0:
+        total += n
+        count += 1
+print(total / count)
+```
+output:
+```
+4.0
+```
+hint: Which numbers get counted?
+
+=== lesson py-typing | advanced | More about type hints
+```python
+from typing import Callable, Literal, TypedDict, Any
+
+Pair = tuple[int, int]
+
+def apply(f: Callable[[int], int], n: int) -> int:
+    return f(n)
+
+def move(way: Literal["left", "right"]) -> None:
+    print("moving", way)
+
+class Player(TypedDict):
+    name: str
+    score: int
+
+kim: Player = {"name": "Kim", "score": 3}
+print(apply(lambda n: n + 1, 4), kim["name"])
+move("left")
+```
+
+A generic function or class works with every type, but keeps track of which one it is:
+
+```python
+class Stack[T]:
+    def __init__(self) -> None:
+        self.items: list[T] = []
+    def push(self, item: T) -> None:
+        self.items.append(item)
+    def pop(self) -> T:
+        return self.items.pop()
+
+def first[T](items: list[T]) -> T:
+    return items[0]
+
+s = Stack[int]()
+s.push(5)
+print(s.pop(), first(["a", "b"]))
+```
+
+That's the way since Python 3.12. In older code you'll see `T = TypeVar("T")`. On a computer, `mypy` or `pyright` checks all your hints without running the program.
+
+--- quiz
+? What happens when you call `half("x")` on `def half(n: int)`?
+- Python refuses because of the hint
+* The function runs, and only fails if it can't do something with "x"
+- "x" becomes a number
+
+=== lesson py-groups | advanced | Several errors at once
+When several things run together, several can fail. An `ExceptionGroup` holds them all, and `except*` picks out one kind.
+
+```python
+def check_form(form):
+    problems = []
+    if not form["name"]:
+        problems.append(ValueError("no name"))
+    if not isinstance(form["age"], int):
+        problems.append(TypeError("age isn't a number"))
+    if problems:
+        raise ExceptionGroup("the form", problems)
+
+try:
+    check_form({"name": "", "age": "old"})
+except* ValueError as group:
+    print("values:", [str(e) for e in group.exceptions])
+except* TypeError as group:
+    print("types:", [str(e) for e in group.exceptions])
+```
+
+You can add a note to an error on its way up:
+
+```python error
+try:
+    int("abc")
+except ValueError as e:
+    e.add_note("This was line 3 of the settings")
+    raise
+```
+
+Asking first or trying first? In Python people mostly just try: `try: d[key]` with an `except KeyError`, rather than checking everything beforehand.
+
+--- quiz
+? What does `raise` on its own do, inside an `except`?
+* Passes on the error you just caught
+- Makes an empty error
+- Nothing
+
+=== lesson py-inside | advanced | Looking inside
+Everything is an object, and you can ask it things while the program runs.
+
+```python
+class Dog:
+    legs = 4
+    def __init__(self): self.name = "Rex"
+
+d = Dog()
+print(d.__dict__, type(d).__name__)
+print(getattr(d, "legs"), hasattr(d, "wings"), getattr(d, "wings", 0))
+setattr(d, "age", 3)
+print(vars(d))
+```
+
+`__getattr__` is asked for names that aren't there. `__slots__` says which ones there can be, and saves memory:
+
+```python
+class Settings:
+    def __getattr__(self, name):
+        return f"<no {name}>"
+
+class Dot:
+    __slots__ = ("x", "y")
+
+print(Settings().volume)
+d = Dot()
+d.x = 1
+try:
+    d.z = 5
+except AttributeError as e:
+    print("AttributeError")
+```
+
+A descriptor is an object that decides what happens when it's read or set as an attribute. Properties are made of them:
+
+```python
+class Positive:
+    def __set_name__(self, owner, name): self.name = "_" + name
+    def __get__(self, obj, owner): return getattr(obj, self.name)
+    def __set__(self, obj, value):
+        if value <= 0: raise ValueError("must be more than 0")
+        setattr(obj, self.name, value)
+
+class Box:
+    width = Positive()
+    height = Positive()
+    def __init__(self, w, h): self.width, self.height = w, h
+
+print(Box(2, 3).width)
+```
+
+A class is an object as well, made by `type`. `__init_subclass__` runs for every class that's built on yours, handy for keeping a list:
+
+```python
+class Plugin:
+    known = []
+    def __init_subclass__(cls):
+        Plugin.known.append(cls.__name__)
+
+class Music(Plugin): pass
+class Maps(Plugin): pass
+print(Plugin.known, type(Music))
+print(type("Quick", (), {"x": 5}).x)
+```
+
+--- exercise
+Write `Lazy`, whose attributes are made when you first ask for them: `lazy.apple` gives `"APPLE"`, and stays in the object's `__dict__`.
+starter:
+```python
+class Lazy:
+    pass
+
+z = Lazy()
+print(z.apple, z.pear)
+print(z.__dict__)
+```
+solution:
+```python
+class Lazy:
+    def __getattr__(self, name):
+        value = name.upper()
+        setattr(self, name, value)
+        return value
+
+z = Lazy()
+print(z.apple, z.pear)
+print(z.__dict__)
+```
+output:
+```
+APPLE PEAR
+{'apple': 'APPLE', 'pear': 'PEAR'}
+```
+hint: __getattr__ only runs when the name isn't there yet.
+
+=== lesson py-run-code | advanced | Code that runs code
+`eval` works out an expression in a string, `exec` runs whole programs.
+
+```python
+print(eval("2 + 3 * 4"))
+space = {}
+exec("def hi(): return 'hi there'", space)
+print(space["hi"]())
+```
+
+> Never do this with text from somebody else. They could delete your files. For plain values there's `ast.literal_eval`, which only reads and never runs anything.
+
+```python
+import ast, dis
+print(ast.literal_eval("[1, {'a': None}]"))
+tree = ast.parse("x = 1 + 2")
+print(ast.dump(tree.body[0].value))
+ops = [i.opname for i in dis.get_instructions(lambda a, b: a + b)]
+print("BINARY_OP" in ops)
+```
+
+`ast` shows how Python understands your code, `dis` the instructions it turns it into. `inspect` shows the source and parameters of a function:
+
+```python
+import inspect
+def f(a, b=2, *rest): pass
+print(inspect.signature(f))
+print([p.name for p in inspect.signature(f).parameters.values()])
+```
+
+--- quiz
+? A user types some text, and you want a list out of it. What do you use?
+- eval
+- exec
+* ast.literal_eval or json.loads
+
+=== unit Small projects | Everything together
+
+=== lesson py-project-adventure | intermediate | A text adventure
+A whole game fits in a dictionary: each room has a text and exits.
+
+```python
+rooms = {
+    "hall": ("A dusty hall.", {"north": "library", "east": "kitchen"}),
+    "library": ("Books up to the ceiling.", {"south": "hall"}),
+    "kitchen": ("It smells of soup.", {"west": "hall"}),
+}
+here = "hall"
+for command in ["north", "east", "south", "east"]:
+    text, exits = rooms[here]
+    if command in exits:
+        here = exits[command]
+        print(f"You go {command}. {rooms[here][0]}")
+    else:
+        print(f"You can't go {command} from the {here}.")
+```
+
+The data is separate from the code, so you can add rooms without touching the loop.
+
+--- exercise
+Add a `cellar` below the kitchen (`down`, and `up` to go back). The text is `Dark. Something moves.`
+starter:
+```python
+rooms = {
+    "hall": ("A dusty hall.", {"east": "kitchen"}),
+    "kitchen": ("It smells of soup.", {"west": "hall"}),
+}
+here = "hall"
+for command in ["east", "down", "up"]:
+    text, exits = rooms[here]
+    if command in exits:
+        here = exits[command]
+        print(rooms[here][0])
+    else:
+        print("No way.")
+```
+solution:
+```python
+rooms = {
+    "hall": ("A dusty hall.", {"east": "kitchen"}),
+    "kitchen": ("It smells of soup.", {"west": "hall", "down": "cellar"}),
+    "cellar": ("Dark. Something moves.", {"up": "kitchen"}),
+}
+here = "hall"
+for command in ["east", "down", "up"]:
+    text, exits = rooms[here]
+    if command in exits:
+        here = exits[command]
+        print(rooms[here][0])
+    else:
+        print("No way.")
+```
+output:
+```
+It smells of soup.
+Dark. Something moves.
+It smells of soup.
+```
+hint: The kitchen needs a new exit, and the cellar is a new room.
+
+=== lesson py-project-life | advanced | The Game of Life
+A cell lives on with 2 or 3 neighbours, and a new one is born where there are exactly 3. That's all, and wonderful things come out of it.
+
+```python
+from collections import Counter
+
+def step(alive):
+    near = Counter((x + dx, y + dy) for x, y in alive
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
+    return {cell for cell, n in near.items() if n == 3 or n == 2 and cell in alive}
+
+def show(alive, size=6):
+    for y in range(size):
+        print("".join("#" if (x, y) in alive else "." for x in range(size)))
+    print()
+
+glider = {(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)}
+for _ in range(3):
+    show(glider)
+    glider = step(glider)
+```
+
+The set holds only the living cells, so the world has no edges.
+
+--- exercise
+A `blinker` is three cells in a row. Print it for steps 0, 1 and 2, on a 3 by 3 field without empty lines in between.
+starter:
+```python
+from collections import Counter
+
+def step(alive):
+    near = Counter((x + dx, y + dy) for x, y in alive
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
+    return {cell for cell, n in near.items() if n == 3 or n == 2 and cell in alive}
+
+blinker = {(0, 1), (1, 1), (2, 1)}
+```
+solution:
+```python
+from collections import Counter
+
+def step(alive):
+    near = Counter((x + dx, y + dy) for x, y in alive
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
+    return {cell for cell, n in near.items() if n == 3 or n == 2 and cell in alive}
+
+blinker = {(0, 1), (1, 1), (2, 1)}
+for _ in range(3):
+    for y in range(3):
+        print("".join("#" if (x, y) in blinker else "." for x in range(3)))
+    blinker = step(blinker)
+```
+output:
+```
+...
+###
+...
+.#.
+.#.
+.#.
+...
+###
+...
+```
+hint: Print the rows, then blinker = step(blinker).
+
+=== lesson py-project-maze | advanced | The way out of a maze
+Breadth-first search looks at everything one step away, then two steps away, and so on. The first time it reaches the exit is the shortest way.
+
+```python
+from collections import deque
+
+maze = ["S.#.", "..#.", "#...", "..#E"]
+
+def find(letter):
+    return next((r, c) for r, row in enumerate(maze) for c, x in enumerate(row) if x == letter)
+
+def solve():
+    start, end = find("S"), find("E")
+    came_from = {start: None}
+    queue = deque([start])
+    while queue:
+        r, c = here = queue.popleft()
+        if here == end:
+            path = []
+            while here:
+                path.append(here)
+                here = came_from[here]
+            return path[::-1]
+        for nr, nc in [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]:
+            if 0 <= nr < 4 and 0 <= nc < 4 and maze[nr][nc] != "#" and (nr, nc) not in came_from:
+                came_from[nr, nc] = here
+                queue.append((nr, nc))
+
+print(solve())
+```
+
+--- exercise
+How many moves does a chess knight need at least, from `(0, 0)` to `(7, 7)` on an 8 by 8 board? Use the same idea, and count the steps.
+starter:
+```python
+from collections import deque
+jumps = [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)]
+
+def knight(start, end):
+    pass
+
+print(knight((0, 0), (7, 7)))
+```
+solution:
+```python
+from collections import deque
+jumps = [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)]
+
+def knight(start, end):
+    steps = {start: 0}
+    queue = deque([start])
+    while queue:
+        r, c = here = queue.popleft()
+        if here == end:
+            return steps[here]
+        for dr, dc in jumps:
+            to = (r + dr, c + dc)
+            if 0 <= to[0] < 8 and 0 <= to[1] < 8 and to not in steps:
+                steps[to] = steps[here] + 1
+                queue.append(to)
+
+print(knight((0, 0), (7, 7)))
+```
+output:
+```
+6
+```
+hint: A dictionary from each square to its number of steps is enough.
