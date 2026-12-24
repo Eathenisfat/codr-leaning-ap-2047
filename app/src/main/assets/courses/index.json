@@ -23,7 +23,7 @@
   "blurb": "The language of the web. Runs in every browser, and on servers with Node.js.",
   "runnable": true,
   "order": 3,
-  "lessons": 12,
+  "lessons": 64,
   "hunts": 8
  },
  {

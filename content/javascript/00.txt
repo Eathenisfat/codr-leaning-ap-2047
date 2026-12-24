@@ -1,0 +1,1455 @@
+@language javascript
+@name JavaScript
+@order 3
+@runnable yes
+@blurb The language of the web. Runs in every browser, and on servers with Node.js.
+
+=== placement
+? [beginner] What does this log?
+```javascript
+let a = 3;
+a = a + 4;
+console.log(a);
+```
+- 3
+* 7
+- 34
+- a
+! a starts at 3 and 4 is added.
+
+? [beginner] Which keyword makes a variable that can't be reassigned?
+- let
+- var
+* const
+- fixed
+! const variables can't be assigned again.
+
+? [beginner] What does `"5" + 3` give in JavaScript?
+- 8
+* "53"
+- An error
+- NaN
+! With a string involved, + joins text.
+
+? [intermediate] What does `[1, 2, 3].map(x => x * 2)` return?
+* [2, 4, 6]
+- [1, 2, 3, 2]
+- 12
+- undefined
+! map transforms every item.
+
+? [intermediate] How do you read the `name` property of `user`?
+- user->name
+* user.name
+- user::name
+- name(user)
+! Dot notation reads properties.
+
+? [intermediate] What's the difference between `==` and `===`?
+- None
+* `===` also checks the type, `==` converts types first
+- `==` is for strings only
+! Prefer === to avoid surprising conversions.
+
+? [advanced] What does `await` do?
+- Makes code run faster
+* Pauses an async function until a Promise settles
+- Creates a new thread
+- Waits a fixed number of milliseconds
+! await only works inside async functions (or at the top level of modules).
+
+? [advanced] What does this log?
+```javascript
+const { x, ...rest } = { x: 1, y: 2, z: 3 };
+console.log(Object.keys(rest).length);
+```
+- 1
+* 2
+- 3
+- 0
+! rest gets every property except x.
+
+? [advanced] What is a closure?
+* A function that remembers variables from where it was created
+- A function that closes the browser tab
+- A finished Promise
+! Inner functions keep access to outer variables.
+
+=== unit First steps | Printing, variables and mistakes
+
+=== lesson js-console | beginner | Hello, JavaScript
+JavaScript runs in every web browser. `console.log` writes a line in the console, which in Codr is the output below your code.
+
+```javascript
+console.log("Hello!");
+console.log("I am", 12, "years old");
+console.log(2 + 3);
+```
+
+Text goes in quotes: `"`, `'` or `` ` ``. Every line that does something ends with a `;`. JavaScript often manages without it, but not always.
+
+Notes for people start with `//`, or go between `/*` and `*/`.
+
+```javascript
+// This is skipped
+console.log("Hi"); /* so
+is this */
+```
+
+--- exercise
+Print `Ready`, and on the next line `3 2 1`, using one `console.log` with three numbers.
+starter:
+```javascript
+console.log("Ready");
+```
+solution:
+```javascript
+console.log("Ready");
+console.log(3, 2, 1);
+```
+output:
+```
+Ready
+3 2 1
+```
+hint: Commas put a space between the values.
+
+--- quiz
+? Where does `console.log` show things on a website?
+- In the middle of the page
+* In the browser's console, for developers
+- In a pop-up
+
+=== lesson js-errors-first | beginner | When it goes wrong
+JavaScript stops at the first line it can't do, and tells you which one.
+
+```javascript error
+console.log("One");
+consol.log("Two");
+```
+
+`ReferenceError: consol is not defined`: it doesn't know that word. Usually it's a typing mistake.
+
+If it can't even read the code, that's a `SyntaxError`, and nothing runs at all:
+
+```javascript error
+console.log("One");
+console.log("Two";
+```
+
+`TypeError` means the value can't do that:
+
+```javascript error
+const name = "Kim";
+name.shout();
+```
+
+--- exercise
+Three lines, three mistakes. Fix them.
+starter:
+```javascript
+Console.log("Bread");
+console.log("Milk);
+console.log(Eggs);
+```
+solution:
+```javascript
+console.log("Bread");
+console.log("Milk");
+console.log("Eggs");
+```
+output:
+```
+Bread
+Milk
+Eggs
+```
+hint: Small c, a closing quote, and quotes around Eggs.
+
+=== lesson js-variables | beginner | let and const
+A variable is a name for a value. `const` is for one that stays the same, `let` for one that changes.
+
+```javascript
+const name = "Kim";
+let score = 10;
+score = score + 5;
+score += 5;
+score++;
+console.log(name, score);
+```
+
+Giving a `const` something else is an error:
+
+```javascript error
+const lives = 3;
+lives = 2;
+```
+
+Use `const` unless you know it has to change. In old code you'll see `var`; don't use it, it has strange rules.
+
+Names can have letters, digits, `_` and `$`. Longer ones are written like `highScore`. Capitals matter.
+
+--- exercise
+Start `coins` at 10, add 15, double it, and print it.
+starter:
+```javascript
+const coins = 10;
+
+```
+solution:
+```javascript
+let coins = 10;
+coins += 15;
+coins *= 2;
+console.log(coins);
+```
+output:
+```
+50
+```
+hint: It changes, so it can't be const.
+
+--- quiz
+? Which one do you use for something that never changes?
+- let
+* const
+- var
+
+=== unit Values | Numbers, text and nothing
+
+=== lesson js-numbers | beginner | Numbers and sums
+There's just one type for numbers, with or without a point.
+
+```javascript
+console.log(7 + 2, 7 - 2, 7 * 2, 7 / 2);
+console.log(7 % 2);            // what's left over
+console.log(2 ** 10);          // to the power of
+console.log(Math.floor(7 / 2)); // whole times it fits
+```
+
+`Math` has the rest:
+
+```javascript
+console.log(Math.round(2.5), Math.floor(2.9), Math.ceil(2.1), Math.trunc(-2.9));
+console.log(Math.max(4, 9, 2), Math.min(4, 9, 2), Math.abs(-5), Math.sqrt(81));
+console.log((3.14159).toFixed(2), Math.PI);
+```
+
+`Math.random()` gives something from 0 up to 1. This makes a dice throw out of it:
+
+```javascript
+const dice = Math.floor(Math.random() * 6) + 1;
+console.log(dice >= 1 && dice <= 6);
+```
+
+Points aren't always exact, and a sum that makes no sense gives `NaN` (not a number):
+
+```javascript
+console.log(0.1 + 0.2);
+console.log("cat" * 2, 5 / 0);
+console.log(Number.isNaN("cat" * 2));
+```
+
+--- exercise
+23 sweets for 4 kids. Print how many each gets, and how many are left.
+starter:
+```javascript
+const sweets = 23;
+const kids = 4;
+```
+solution:
+```javascript
+const sweets = 23;
+const kids = 4;
+console.log(Math.floor(sweets / kids));
+console.log(sweets % kids);
+```
+output:
+```
+5
+3
+```
+hint: Math.floor and %
+
+=== lesson js-text | beginner | Values inside text
+Between backticks you can put values into text with `${ }`.
+
+```javascript
+const name = "Kim";
+const score = 7;
+console.log(`${name} has ${score} points`);
+console.log(`Twice that is ${score * 2}`);
+console.log(`Two
+lines`);
+```
+
+`+` glues text together. Watch out: with a number and a text it glues as well.
+
+```javascript
+console.log("Hi " + "there");
+console.log("5" + 3);
+console.log("5" * 3);
+```
+
+`\n` is a new line, `\t` a tab, `\"` a quote inside quotes.
+
+--- exercise
+Print `2 x 8 = 16` using the variables and a backtick text.
+starter:
+```javascript
+const a = 2;
+const b = 8;
+```
+solution:
+```javascript
+const a = 2;
+const b = 8;
+console.log(`${a} x ${b} = ${a * b}`);
+```
+output:
+```
+2 x 8 = 16
+```
+require: ` :: Use backticks.
+hint: `${a} x ...`
+
+--- quiz
+? What is `"2" + 2`?
+- 4
+* "22"
+- An error
+
+=== lesson js-types | beginner | Types, and changing them
+`typeof` tells you what sort of value it is.
+
+```javascript
+console.log(typeof 5, typeof "5", typeof true, typeof undefined);
+console.log(typeof { a: 1 }, typeof [1, 2], typeof console.log);
+```
+
+Turn one into another with `Number`, `String` and `Boolean`:
+
+```javascript
+console.log(Number("42") + 1);
+console.log(Number("4 cats"), parseInt("4 cats"), parseFloat("2.5kg"));
+console.log(String(42).length);
+```
+
+Lists are objects too. To be sure it's a list, ask `Array.isArray(x)`.
+
+--- exercise
+`a` and `b` are text. Print their sum, 42.
+starter:
+```javascript
+const a = "30";
+const b = "12";
+console.log(a + b);
+```
+solution:
+```javascript
+const a = "30";
+const b = "12";
+console.log(Number(a) + Number(b));
+```
+output:
+```
+42
+```
+hint: Number(a)
+
+=== lesson js-nothing | beginner | undefined and null
+`undefined` is what you get when there's no value yet. `null` is what you write yourself to say "nothing here".
+
+```javascript
+let winner;
+console.log(winner);
+const pet = { name: "Rex" };
+console.log(pet.age);
+winner = null;
+console.log(winner);
+```
+
+Asking `undefined` for something is the most common error there is:
+
+```javascript error
+const pet = { name: "Rex" };
+console.log(pet.owner.name);
+```
+
+`?.` only goes on if there's something there. `??` gives a replacement for `null` and `undefined`.
+
+```javascript
+const pet = { name: "Rex" };
+console.log(pet.owner?.name);
+console.log(pet.owner?.name ?? "nobody");
+```
+
+--- exercise
+Print the city, or `unknown` if there isn't one, for both people.
+starter:
+```javascript
+const kim = { address: { city: "Oslo" } };
+const leo = {};
+console.log(kim.address.city);
+console.log(leo.address.city);
+```
+solution:
+```javascript
+const kim = { address: { city: "Oslo" } };
+const leo = {};
+console.log(kim.address?.city ?? "unknown");
+console.log(leo.address?.city ?? "unknown");
+```
+output:
+```
+Oslo
+unknown
+```
+hint: leo.address?.city ?? "unknown"
+
+=== unit Decisions and loops | What runs, and how often
+
+=== lesson js-if | beginner | true, false and if
+Comparing gives `true` or `false`.
+
+```javascript
+const age = 12;
+console.log(age > 10, age <= 5, age === 12, age !== 12);
+```
+
+Always use three equals signs. `==` first changes the types, with odd results like `"" == 0` being true.
+
+```javascript
+const temperature = 28;
+if (temperature > 25) {
+  console.log("Hot!");
+} else if (temperature > 15) {
+  console.log("Nice");
+} else {
+  console.log("Take a jacket");
+}
+```
+
+- `&&` both, `||` at least one, `!` the opposite
+
+```javascript
+const height = 150, scared = false;
+console.log(height >= 140 && !scared);
+const ticket = height < 140 ? "child" : "adult";   // a short choice
+console.log(ticket);
+```
+
+--- exercise
+Print `gold` from 90 points, `silver` from 70, and `try again` below that.
+starter:
+```javascript
+const points = 74;
+
+```
+solution:
+```javascript
+const points = 74;
+if (points >= 90) {
+  console.log("gold");
+} else if (points >= 70) {
+  console.log("silver");
+} else {
+  console.log("try again");
+}
+```
+output:
+```
+silver
+```
+require: else :: Use else if and else.
+hint: Check for 90 first.
+
+--- quiz
+? What is `5 === "5"`?
+- true
+* false
+! They aren't the same type.
+
+=== lesson js-truthy | beginner | What counts as true
+In an `if`, these count as false: `false`, `0`, `""`, `null`, `undefined` and `NaN`. Everything else counts as true, even an empty list.
+
+```javascript
+for (const v of [0, 1, "", "0", null, [], {}]) {
+  console.log(v, Boolean(v));
+}
+```
+
+`||` gives the first one that counts as true, `&&` the first one that doesn't:
+
+```javascript
+const typed = "";
+console.log(typed || "Guest");
+console.log(0 || 5, 0 ?? 5);    // ?? keeps the 0
+const user = null;
+console.log(user && user.name);
+let volume;
+volume ??= 7;                   // only if there was nothing
+console.log(volume);
+```
+
+--- exercise
+Print `The list is empty` if there's nothing in the list. Careful: an empty list counts as true.
+starter:
+```javascript
+const list = [];
+if (list) {
+  console.log("There's something in it");
+}
+```
+solution:
+```javascript
+const list = [];
+if (list.length === 0) {
+  console.log("The list is empty");
+} else {
+  console.log("There's something in it");
+}
+```
+output:
+```
+The list is empty
+```
+hint: list.length is 0 when it's empty.
+
+=== lesson js-switch | beginner | switch
+`switch` compares one value with several.
+
+```javascript
+const key = "left";
+switch (key) {
+  case "left":
+  case "right":
+    console.log("walk");
+    break;
+  case "up":
+    console.log("jump");
+    break;
+  default:
+    console.log("nothing");
+}
+```
+
+Without a `break` it runs on into the next case. For looking something up, an object is often shorter:
+
+```javascript
+const sounds = { cat: "meow", dog: "woof" };
+console.log(sounds["dog"] ?? "...");
+```
+
+--- exercise
+This prints too much. Fix it.
+starter:
+```javascript
+const day = 6;
+switch (day) {
+  case 6:
+    console.log("Saturday");
+  case 7:
+    console.log("Sunday");
+  default:
+    console.log("a workday");
+}
+```
+solution:
+```javascript
+const day = 6;
+switch (day) {
+  case 6:
+    console.log("Saturday");
+    break;
+  case 7:
+    console.log("Sunday");
+    break;
+  default:
+    console.log("a workday");
+}
+```
+output:
+```
+Saturday
+```
+hint: What ends a case?
+
+=== lesson js-loops | beginner | Loops
+A `for` loop has three parts: how it starts, how long it goes on, and what happens after each round.
+
+```javascript
+for (let i = 0; i < 3; i++) {
+  console.log("round", i);
+}
+for (let n = 10; n > 0; n -= 5) {
+  console.log(n);
+}
+```
+
+`while` goes on as long as something's true:
+
+```javascript
+let n = 1;
+while (n < 100) {
+  n *= 2;
+}
+console.log(n);
+```
+
+`do … while` checks at the end, so it runs at least once.
+
+`break` stops the loop, `continue` goes to the next round:
+
+```javascript
+for (let i = 1; i < 10; i++) {
+  if (i % 2 === 0) continue;
+  if (i > 7) break;
+  console.log(i);
+}
+```
+
+--- exercise
+Print the 7 times table from 1 to 5, like `1 x 7 = 7`.
+starter:
+```javascript
+for (let i = 0; i < 5; i++) {
+  console.log(i);
+}
+```
+solution:
+```javascript
+for (let i = 1; i <= 5; i++) {
+  console.log(`${i} x 7 = ${i * 7}`);
+}
+```
+output:
+```
+1 x 7 = 7
+2 x 7 = 14
+3 x 7 = 21
+4 x 7 = 28
+5 x 7 = 35
+```
+hint: let i = 1; i <= 5
+
+--- quiz
+? How often does this go round? `for (let i = 0; i <= 3; i++)`
+- 3 times
+* 4 times
+- For ever
+! 0, 1, 2 and 3.
+
+=== lesson js-for-of | beginner | Going through things
+`for … of` takes things one by one, from a list or a text.
+
+```javascript
+for (const animal of ["ant", "bee"]) {
+  console.log(animal);
+}
+for (const letter of "cat") {
+  console.log(letter);
+}
+```
+
+If you need the place too, use `entries`:
+
+```javascript
+const names = ["Kim", "Leo"];
+for (const [i, name] of names.entries()) {
+  console.log(i + 1, name);
+}
+```
+
+`for … in` gives the **names** in an object. Don't use it for lists.
+
+```javascript
+const pet = { name: "Rex", age: 4 };
+for (const key in pet) {
+  console.log(key, pet[key]);
+}
+```
+
+A loop in a loop needs a label if you want to leave both:
+
+```javascript
+outer: for (let row = 0; row < 3; row++) {
+  for (let col = 0; col < 3; col++) {
+    if (row * col === 1) break outer;
+    console.log(row, col);
+  }
+}
+```
+
+--- exercise
+Add up all prices, and print the total.
+starter:
+```javascript
+const prices = [4, 10, 6];
+let total = 0;
+
+console.log(total);
+```
+solution:
+```javascript
+const prices = [4, 10, 6];
+let total = 0;
+for (const price of prices) {
+  total += price;
+}
+console.log(total);
+```
+output:
+```
+20
+```
+hint: for (const price of prices)
+
+=== unit Functions | Give code a name and use it again
+
+=== lesson js-functions | beginner | Functions
+```javascript
+function greet(name) {
+  console.log(`Hi ${name}!`);
+}
+greet("Kim");
+greet("Leo");
+```
+
+`return` hands a value back and ends the function:
+
+```javascript
+function area(width, height) {
+  return width * height;
+}
+console.log(area(3, 4) + area(2, 2));
+```
+
+Without a `return` you get `undefined`. If you leave out a value in the call, the parameter is `undefined`, unless it has a default:
+
+```javascript
+function power(base, exponent = 2) {
+  return base ** exponent;
+}
+console.log(power(5), power(2, 10));
+```
+
+--- exercise
+Write `biggest(a, b)` that returns the bigger one. Don't use `Math.max`.
+starter:
+```javascript
+function biggest(a, b) {
+}
+console.log(biggest(3, 9), biggest(8, 2));
+```
+solution:
+```javascript
+function biggest(a, b) {
+  return a > b ? a : b;
+}
+console.log(biggest(3, 9), biggest(8, 2));
+```
+output:
+```
+9 8
+```
+check:
+```javascript
+check(biggest(5, 5) === 5 && biggest(-1, -4) === -1, "biggest(5, 5) should be 5 and biggest(-1, -4) should be -1");
+```
+hint: if (a > b) return a;
+
+=== lesson js-arrows | beginner | Arrow functions
+A shorter way to write a function. If it's only one expression, you don't need `{ }` or `return`.
+
+```javascript
+const double = (n) => n * 2;
+const add = (a, b) => a + b;
+const hello = () => console.log("hello");
+console.log(double(4), add(2, 3));
+hello();
+```
+
+With `{ }` you do have to write `return`. To give back an object, put it in round brackets:
+
+```javascript
+const sign = (n) => {
+  if (n < 0) return "minus";
+  return "plus";
+};
+const makePet = (name) => ({ name, age: 0 });
+console.log(sign(-3), makePet("Rex"));
+```
+
+Functions are values: you can put them in variables and give them to other functions.
+
+```javascript
+const twice = (f, x) => f(f(x));
+console.log(twice((n) => n + 10, 1));
+```
+
+--- exercise
+Turn both functions into arrow functions on one line each.
+starter:
+```javascript
+function half(n) {
+  return n / 2;
+}
+function isEven(n) {
+  return n % 2 === 0;
+}
+console.log(half(9), isEven(4));
+```
+solution:
+```javascript
+const half = (n) => n / 2;
+const isEven = (n) => n % 2 === 0;
+console.log(half(9), isEven(4));
+```
+output:
+```
+4.5 true
+```
+require: ^(?!.*function).*=>.*=>.*$ :: There's still a normal function in there.
+hint: const half = (n) => n / 2;
+
+=== lesson js-rest | intermediate | Any number of values
+`...` before the last parameter collects everything that's left in a list. In a call it does the opposite, and spreads a list out.
+
+```javascript
+function total(...numbers) {
+  let sum = 0;
+  for (const n of numbers) sum += n;
+  return sum;
+}
+console.log(total(1, 2, 3), total());
+
+const scores = [4, 9, 2];
+console.log(Math.max(...scores));
+```
+
+--- exercise
+Write `join(separator, ...words)`: `join("-", "a", "b", "c")` gives `a-b-c`. Lists have a method `join` that helps.
+starter:
+```javascript
+function join(separator) {
+}
+console.log(join("-", "a", "b", "c"));
+console.log(join(" + ", 1, 2));
+```
+solution:
+```javascript
+function join(separator, ...words) {
+  return words.join(separator);
+}
+console.log(join("-", "a", "b", "c"));
+console.log(join(" + ", 1, 2));
+```
+output:
+```
+a-b-c
+1 + 2
+```
+hint: words.join(separator)
+
+=== lesson js-scope | intermediate | Where a variable lives
+`let` and `const` live in the nearest `{ }` around them.
+
+```javascript
+const place = "outside";
+if (true) {
+  const place = "inside";
+  console.log(place);
+}
+console.log(place);
+```
+
+```javascript error
+{
+  const secret = 42;
+}
+console.log(secret);
+```
+
+A function can see everything around it, and change it too:
+
+```javascript
+let lives = 3;
+function hit() {
+  lives--;
+}
+hit();
+console.log(lives);
+```
+
+You can call a `function` before the line where it's written. A `const` with an arrow function has to come first.
+
+```javascript
+console.log(early());
+function early() { return "works"; }
+```
+
+--- quiz
+? Why does this fail?
+```javascript
+for (let i = 0; i < 3; i++) {}
+console.log(i);
+```
+- i is a const
+* i only exists in the loop
+- The loop is empty
+
+=== lesson js-recursion | intermediate | Functions that call themselves
+A function can call itself with a smaller problem. It needs a case where it stops.
+
+```javascript
+const factorial = (n) => (n <= 1 ? 1 : n * factorial(n - 1));
+console.log(factorial(5));
+
+function count(folder) {
+  let total = folder.files;
+  for (const inner of folder.folders ?? []) total += count(inner);
+  return total;
+}
+console.log(count({ files: 2, folders: [{ files: 3 }, { files: 1, folders: [{ files: 4 }] }] }));
+```
+
+Without a stop it ends with a `RangeError`: too many calls.
+
+--- exercise
+Write `reverse(text)` without a loop: the reverse of `cat` is the reverse of `at`, and then `c`.
+starter:
+```javascript
+function reverse(text) {
+}
+console.log(reverse("stressed"));
+```
+solution:
+```javascript
+function reverse(text) {
+  if (text === "") return "";
+  return reverse(text.slice(1)) + text[0];
+}
+console.log(reverse("stressed"));
+```
+output:
+```
+desserts
+```
+require: reverse\(.*reverse\( :: Let the function call itself.
+hint: reverse(text.slice(1)) + text[0]
+
+=== unit Lists and objects | Keeping things together
+
+=== lesson js-arrays | beginner | Lists
+A list is called an array. Counting starts at 0.
+
+```javascript
+const games = ["chess", "tag", "go"];
+console.log(games[0], games.length, games.at(-1));
+games.push("poker");       // add at the end
+games[1] = "darts";
+console.log(games);
+```
+
+```javascript
+const games = ["chess", "darts", "go"];
+console.log(games.pop());       // takes the last one out
+console.log(games.shift());     // takes the first one out
+games.unshift("uno");           // adds at the front
+console.log(games, games.includes("uno"), games.indexOf("darts"));
+```
+
+`splice` takes things out and puts things in, anywhere. `slice` copies a piece and changes nothing.
+
+```javascript
+const letters = ["a", "b", "c", "d"];
+letters.splice(1, 2, "X");       // from 1, take 2, put in "X"
+console.log(letters);
+console.log([10, 20, 30, 40].slice(1, 3));
+console.log([1, 2].concat([3]), ["a", "b"].join("-"));
+```
+
+A list in a `const` can still change. You just can't put another list in the variable.
+
+--- exercise
+Add `banana` at the end, take out the first fruit, and print the list.
+starter:
+```javascript
+const fruit = ["apple", "pear"];
+
+```
+solution:
+```javascript
+const fruit = ["apple", "pear"];
+fruit.push("banana");
+fruit.shift();
+console.log(fruit);
+```
+output:
+```
+[ 'pear', 'banana' ]
+```
+hint: push and shift
+
+--- quiz
+? What's the difference between `slice` and `splice`?
+* slice copies, splice changes the list
+- splice copies, slice changes the list
+- Nothing
+
+=== lesson js-array-methods | intermediate | map, filter and find
+These take a function and run it on everything in the list.
+
+```javascript
+const nums = [1, 2, 3, 4, 5];
+console.log(nums.map((n) => n * 10));          // change each one
+console.log(nums.filter((n) => n > 2));        // keep some
+console.log(nums.find((n) => n > 2));          // the first that fits
+console.log(nums.findIndex((n) => n > 2));
+console.log(nums.some((n) => n > 4), nums.every((n) => n > 4));
+nums.forEach((n, i) => { if (i < 2) console.log(i, n); });
+```
+
+`map` and `filter` give a new list, so you can chain them:
+
+```javascript
+const pets = [{ name: "Rex", age: 4 }, { name: "Mia", age: 11 }, { name: "Bo", age: 7 }];
+console.log(pets.filter((p) => p.age > 5).map((p) => p.name.toUpperCase()));
+```
+
+--- exercise
+Print the names of everyone with 50 points or more, in capitals.
+starter:
+```javascript
+const players = [{ name: "Kim", points: 70 }, { name: "Leo", points: 20 }, { name: "Ana", points: 50 }];
+
+```
+solution:
+```javascript
+const players = [{ name: "Kim", points: 70 }, { name: "Leo", points: 20 }, { name: "Ana", points: 50 }];
+console.log(players.filter((p) => p.points >= 50).map((p) => p.name.toUpperCase()));
+```
+output:
+```
+[ 'KIM', 'ANA' ]
+```
+hint: filter, then map
+
+=== lesson js-reduce | intermediate | reduce, flat and friends
+`reduce` boils a list down to one value. It keeps something, and updates it for each item.
+
+```javascript
+const nums = [4, 10, 6];
+console.log(nums.reduce((sum, n) => sum + n, 0));
+console.log(nums.reduce((best, n) => Math.max(best, n), -Infinity));
+
+const votes = ["red", "blue", "red"];
+console.log(votes.reduce((counts, v) => {
+  counts[v] = (counts[v] ?? 0) + 1;
+  return counts;
+}, {}));
+```
+
+The `0` and `{}` at the end are what it starts with.
+
+```javascript
+console.log([[1, 2], [3, [4]]].flat(), [1, 2].flatMap((n) => [n, n * 10]));
+console.log(Array.from({ length: 4 }, (_, i) => i * i));
+console.log(new Array(3).fill("x"));
+```
+
+--- exercise
+How much is everything in the cart together? Use `reduce`.
+starter:
+```javascript
+const cart = [{ price: 5, amount: 2 }, { price: 1.5, amount: 4 }, { price: 20, amount: 1 }];
+
+```
+solution:
+```javascript
+const cart = [{ price: 5, amount: 2 }, { price: 1.5, amount: 4 }, { price: 20, amount: 1 }];
+console.log(cart.reduce((sum, item) => sum + item.price * item.amount, 0));
+```
+output:
+```
+36
+```
+require: reduce :: Use reduce.
+hint: (sum, item) => sum + item.price * item.amount, starting with 0
+
+=== lesson js-sort | intermediate | Sorting
+Without help, `sort` compares things as **text**. So 100 comes before 9.
+
+```javascript
+console.log(["pear", "fig", "apple"].sort());
+console.log([100, 9, 25].sort());
+```
+
+Give it a function with two items. Below zero means the first one goes first:
+
+```javascript
+console.log([100, 9, 25].sort((a, b) => a - b));
+console.log([100, 9, 25].sort((a, b) => b - a));
+const words = ["ccc", "a", "bb"];
+console.log(words.sort((a, b) => a.length - b.length));
+console.log(["é", "z", "a"].sort((a, b) => a.localeCompare(b)));
+```
+
+`sort` and `reverse` change the list itself. Newer browsers have `toSorted` and `toReversed`, which leave it alone. `[...list].sort()` works everywhere.
+
+```javascript
+const nums = [3, 1, 2];
+const sorted = [...nums].sort();
+console.log(nums, sorted);
+```
+
+--- exercise
+Sort by points, highest first. With the same points, sort by name. Print the names.
+starter:
+```javascript
+const players = [{ name: "Kim", points: 7 }, { name: "Leo", points: 9 }, { name: "Ana", points: 7 }];
+
+console.log(players.map((p) => p.name));
+```
+solution:
+```javascript
+const players = [{ name: "Kim", points: 7 }, { name: "Leo", points: 9 }, { name: "Ana", points: 7 }];
+players.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+console.log(players.map((p) => p.name));
+```
+output:
+```
+[ 'Leo', 'Ana', 'Kim' ]
+```
+hint: If b.points - a.points is 0, || goes on to the next comparison.
+
+=== lesson js-objects | beginner | Objects
+An object holds values with names.
+
+```javascript
+const pet = { name: "Rex", age: 4, "favourite food": "ham" };
+console.log(pet.name, pet["favourite food"]);
+pet.age = 5;          // change
+pet.owner = "Kim";    // add
+delete pet["favourite food"];
+console.log(pet);
+```
+
+With `[ ]` the name can come from a variable:
+
+```javascript
+const pet = { name: "Rex", age: 4 };
+const what = "age";
+console.log(pet[what], "name" in pet, pet.wings);
+const key = "colour";
+console.log({ [key]: "brown", age: 4 });
+```
+
+An object can have functions, called methods. In them, `this` is the object:
+
+```javascript
+const counter = {
+  count: 0,
+  up() {
+    this.count++;
+    return this.count;
+  },
+};
+counter.up();
+console.log(counter.up());
+```
+
+--- exercise
+Give `robot` a method `say` that prints `I am R2`, using its name.
+starter:
+```javascript
+const robot = {
+  name: "R2",
+};
+robot.say();
+robot.name = "C3";
+robot.say();
+```
+solution:
+```javascript
+const robot = {
+  name: "R2",
+  say() {
+    console.log(`I am ${this.name}`);
+  },
+};
+robot.say();
+robot.name = "C3";
+robot.say();
+```
+output:
+```
+I am R2
+I am C3
+```
+hint: say() { ... this.name ... }
+
+=== lesson js-object-tools | intermediate | Going through an object
+```javascript
+const prices = { tea: 2, cake: 4 };
+console.log(Object.keys(prices), Object.values(prices));
+for (const [thing, price] of Object.entries(prices)) {
+  console.log(`${thing} costs ${price}`);
+}
+```
+
+`fromEntries` goes back. So you can use `map` and `filter` on an object:
+
+```javascript
+const prices = { tea: 2, cake: 4 };
+const doubled = Object.fromEntries(Object.entries(prices).map(([k, v]) => [k, v * 2]));
+console.log(doubled);
+console.log(Object.assign({}, prices, { pie: 5 }));
+```
+
+`freeze` makes sure nothing changes any more:
+
+```javascript
+"use strict";
+const rules = Object.freeze({ max: 10 });
+try {
+  rules.max = 99;
+} catch (e) {
+  console.log(e.name);
+}
+console.log(rules.max, Object.isFrozen(rules));
+```
+
+`"use strict"` at the top turns silent mistakes into errors. Classes and modules always have it.
+
+--- exercise
+Print the name of the most expensive thing.
+starter:
+```javascript
+const prices = { tea: 2, cake: 4, pizza: 9, water: 1 };
+
+```
+solution:
+```javascript
+const prices = { tea: 2, cake: 4, pizza: 9, water: 1 };
+let best = null;
+for (const [thing, price] of Object.entries(prices)) {
+  if (best === null || price > prices[best]) best = thing;
+}
+console.log(best);
+```
+output:
+```
+pizza
+```
+hint: Go through Object.entries and remember the best so far.
+
+=== lesson js-destructuring | intermediate | Taking things apart
+Destructuring puts parts of an object or list straight into variables.
+
+```javascript
+const pet = { name: "Rex", age: 4, toys: ["ball", "bone"] };
+const { name, age: years, colour = "brown" } = pet;
+console.log(name, years, colour);
+
+const [first, second = "nothing", third = "nothing"] = pet.toys;
+console.log(first, second, third);
+
+let a = 1, b = 2;
+[a, b] = [b, a];
+console.log(a, b);
+```
+
+It works in the parameters of a function, which makes options with names:
+
+```javascript
+function makeButton({ text, colour = "blue", big = false } = {}) {
+  return `${big ? "BIG " : ""}${colour} button: ${text}`;
+}
+console.log(makeButton({ text: "OK", big: true }));
+```
+
+`...rest` takes what's left:
+
+```javascript
+const { id, ...others } = { id: 7, name: "Kim", age: 12 };
+console.log(id, others);
+```
+
+--- exercise
+Write `describe` so it takes the object apart in its parameters. If there's no `sound`, use `...`.
+starter:
+```javascript
+function describe(pet) {
+}
+console.log(describe({ name: "Rex", sound: "woof" }));
+console.log(describe({ name: "Bubbles" }));
+```
+solution:
+```javascript
+function describe({ name, sound = "..." }) {
+  return `${name} says ${sound}`;
+}
+console.log(describe({ name: "Rex", sound: "woof" }));
+console.log(describe({ name: "Bubbles" }));
+```
+output:
+```
+Rex says woof
+Bubbles says ...
+```
+require: describe\(\s*\{ :: Take it apart in the parameters: function describe({ ... })
+hint: function describe({ name, sound = "..." })
+
+=== lesson js-copies | intermediate | Copies
+A variable doesn't hold an object, it only knows where to find it. So `=` gives you two names for the same one.
+
+```javascript
+const a = { hp: 100 };
+const b = a;
+b.hp = 1;
+console.log(a.hp, a === b);
+console.log({ x: 1 } === { x: 1 });   // two different objects
+```
+
+Spread makes a new one, and can change things on the way:
+
+```javascript
+const a = { name: "Kim", hp: 100 };
+const b = { ...a, hp: 50 };
+console.log(a, b);
+const list = [1, 2];
+console.log([0, ...list, 3]);
+```
+
+But what's **inside** is still shared. `structuredClone` copies everything:
+
+```javascript
+const a = { name: "Kim", bag: ["map"] };
+const shallow = { ...a };
+const deep = structuredClone(a);
+a.bag.push("lamp");
+console.log(shallow.bag, deep.bag);
+```
+
+--- exercise
+`older` spoils the pet you give it. Let it return a new one instead.
+starter:
+```javascript
+function older(pet) {
+  pet.age++;
+  return pet;
+}
+const rex = { name: "Rex", age: 4 };
+console.log(older(rex), rex);
+```
+solution:
+```javascript
+function older(pet) {
+  return { ...pet, age: pet.age + 1 };
+}
+const rex = { name: "Rex", age: 4 };
+console.log(older(rex), rex);
+```
+output:
+```
+{ name: 'Rex', age: 5 } { name: 'Rex', age: 4 }
+```
+hint: { ...pet, age: pet.age + 1 }
+
+=== lesson js-map-set | intermediate | Map and Set
+A `Set` keeps everything only once:
+
+```javascript
+const seen = new Set(["red", "blue"]);
+seen.add("red").add("green");
+console.log(seen.size, seen.has("red"));
+console.log([...new Set([3, 1, 3, 2, 1])]);
+```
+
+A `Map` is like an object, but any value can be a key, and it knows its size:
+
+```javascript
+const scores = new Map([["Kim", 7]]);
+scores.set("Leo", 9);
+console.log(scores.get("Leo"), scores.get("Zoe"), scores.size);
+for (const [name, score] of scores) {
+  console.log(name, score);
+}
+scores.delete("Kim");
+console.log(scores.has("Kim"));
+```
+
+Use an object for a thing with known parts, and a Map for looking things up.
+
+`WeakMap` and `WeakSet` only take objects, and forget them once nobody else uses them.
+
+--- exercise
+Count how often each letter is in the word with a `Map`, then print the count of `a`, and how many different letters there are.
+starter:
+```javascript
+const word = "banana";
+const counts = new Map();
+
+```
+solution:
+```javascript
+const word = "banana";
+const counts = new Map();
+for (const letter of word) {
+  counts.set(letter, (counts.get(letter) ?? 0) + 1);
+}
+console.log(counts.get("a"));
+console.log(counts.size);
+```
+output:
+```
+3
+3
+```
+hint: counts.set(letter, (counts.get(letter) ?? 0) + 1)
+
+=== lesson js-json | intermediate | JSON
+JSON is text that holds lists and objects. It's how websites send data around.
+
+```javascript
+const player = { name: "Kim", level: 7, items: ["map", null], jump() {} };
+const text = JSON.stringify(player);
+console.log(text);
+const back = JSON.parse(text);
+console.log(back.items);
+console.log(JSON.stringify({ a: [1, 2] }, null, 2));
+```
+
+Functions and `undefined` don't get in, and dates become text. If the text isn't JSON, you get a `SyntaxError`:
+
+```javascript
+try {
+  JSON.parse("{name: 'Kim'}");
+} catch (e) {
+  console.log(e.name);
+}
+```
+
+The names need double quotes in JSON.
+
+--- exercise
+Read the text, add 1 to the level, and print it as JSON again.
+starter:
+```javascript
+const saved = '{"name":"Kim","level":7}';
+
+```
+solution:
+```javascript
+const saved = '{"name":"Kim","level":7}';
+const data = JSON.parse(saved);
+data.level++;
+console.log(JSON.stringify(data));
+```
+output:
+```
+{"name":"Kim","level":8}
+```
+hint: parse, change, stringify

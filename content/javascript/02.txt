@@ -1,0 +1,1040 @@
+=== unit Web pages | Make a page do something
+
+=== lesson js-dom | beginner | Changing the page
+On a website, JavaScript can change everything you see. `document.querySelector` finds an element with a CSS selector.
+
+```html
+<h1 id="title">Hello</h1>
+<p class="info">Nothing yet</p>
+<script>
+  const title = document.querySelector("#title");
+  title.textContent = "Hello from JavaScript";
+  document.querySelector(".info").textContent = 6 * 7;
+</script>
+```
+
+`#title` finds `id="title"`, `.info` finds `class="info"`, `p` finds the first paragraph. If there's nothing like it you get `null`.
+
+The `<script>` is at the end on purpose: the elements have to exist before you can look for them.
+
+> These lessons use web pages. If HTML is new to you, look at the first few HTML lessons first.
+
+--- exercise
+Change the text of the paragraph to `Score: 10`, using the variable.
+run: page
+starter:
+```html
+<p id="score">Score: ?</p>
+<script>
+  const score = 10;
+
+</script>
+```
+solution:
+```html
+<p id="score">Score: ?</p>
+<script>
+  const score = 10;
+  document.querySelector("#score").textContent = `Score: ${score}`;
+</script>
+```
+check:
+```javascript
+check($("#score"), "The paragraph with the id score is gone");
+check($("#score").textContent.trim() === "Score: 10", "The page says: " + $("#score").textContent);
+```
+hint: document.querySelector("#score").textContent = ...
+
+--- quiz
+? What does `document.querySelector(".card")` find?
+- All elements with the class card
+* The first element with the class card
+- The element with the id card
+
+=== lesson js-events | beginner | Clicks
+`addEventListener` runs a function every time something happens.
+
+```html
+<button id="more">Click me</button>
+<p id="count">0</p>
+<script>
+  let clicks = 0;
+  document.querySelector("#more").addEventListener("click", () => {
+    clicks++;
+    document.querySelector("#count").textContent = clicks;
+  });
+</script>
+```
+
+Give it the function itself. `addEventListener("click", save())` with brackets would run it straight away, and once.
+
+In older pages you'll see `<button onclick="...">`. It works, but mixes everything together.
+
+--- exercise
+Let the button make the number one lower each time, but never below 0.
+run: page
+starter:
+```html
+<p id="lives">3</p>
+<button id="hit">Ouch</button>
+<script>
+  let lives = 3;
+
+</script>
+```
+solution:
+```html
+<p id="lives">3</p>
+<button id="hit">Ouch</button>
+<script>
+  let lives = 3;
+  document.querySelector("#hit").addEventListener("click", () => {
+    if (lives > 0) lives--;
+    document.querySelector("#lives").textContent = lives;
+  });
+</script>
+```
+check:
+```javascript
+check($("#lives").textContent === "3", "It should start at 3");
+$("#hit").click();
+check($("#lives").textContent === "2", "After one click it should say 2, not " + $("#lives").textContent);
+for (let i = 0; i < 5; i++) $("#hit").click();
+check($("#lives").textContent === "0", "After many clicks it should say 0, not " + $("#lives").textContent);
+```
+hint: if (lives > 0) lives--;
+
+=== lesson js-inputs | beginner | Reading what's typed
+What's in an input is its `value`. It's always text.
+
+```html
+<input id="name" placeholder="Your name">
+<p id="hi">Hi!</p>
+<script>
+  const input = document.querySelector("#name");
+  input.addEventListener("input", () => {
+    document.querySelector("#hi").textContent = `Hi ${input.value || "stranger"}!`;
+  });
+</script>
+```
+
+`input` happens with every letter, `change` only when they're done. A checkbox has `checked` instead of `value`:
+
+```html
+<label><input type="checkbox" id="dark"> Dark</label>
+<select id="size"><option>small</option><option>big</option></select>
+<p id="out"></p>
+<script>
+  const dark = document.querySelector("#dark"), size = document.querySelector("#size");
+  function show() {
+    document.querySelector("#out").textContent = `dark: ${dark.checked}, size: ${size.value}`;
+  }
+  dark.addEventListener("change", show);
+  size.addEventListener("change", show);
+  show();
+</script>
+```
+
+--- exercise
+When the button is clicked, show the sum of the two numbers in `#sum`.
+run: page
+starter:
+```html
+<input id="a" type="number" value="2">
+<input id="b" type="number" value="3">
+<button id="add">Add</button>
+<p id="sum"></p>
+<script>
+  document.querySelector("#add").addEventListener("click", () => {
+    const a = document.querySelector("#a").value;
+    const b = document.querySelector("#b").value;
+    document.querySelector("#sum").textContent = a + b;
+  });
+</script>
+```
+solution:
+```html
+<input id="a" type="number" value="2">
+<input id="b" type="number" value="3">
+<button id="add">Add</button>
+<p id="sum"></p>
+<script>
+  document.querySelector("#add").addEventListener("click", () => {
+    const a = Number(document.querySelector("#a").value);
+    const b = Number(document.querySelector("#b").value);
+    document.querySelector("#sum").textContent = a + b;
+  });
+</script>
+```
+check:
+```javascript
+$("#a").value = "20"; $("#b").value = "22";
+$("#add").click();
+check($("#sum").textContent === "42", "20 and 22 gave " + $("#sum").textContent);
+```
+hint: The values are text. Make them numbers.
+
+=== lesson js-classlist | beginner | Styles and classes
+You can change the style of an element directly:
+
+```html
+<div id="box" style="width:60px;height:60px;background:tomato"></div>
+<button id="grow">Grow</button>
+<script>
+  const box = document.querySelector("#box");
+  let size = 60;
+  document.querySelector("#grow").addEventListener("click", () => {
+    size += 20;
+    box.style.width = `${size}px`;
+    box.style.backgroundColor = "teal";
+  });
+</script>
+```
+
+Names with a `-` are written with a capital: `background-color` becomes `backgroundColor`.
+
+Mostly it's nicer to put the looks in CSS, and only switch a class:
+
+```html
+<style>
+  .card { padding: 12px; background: #eee; transition: 0.3s; }
+  .card.dark { background: #222; color: white; }
+</style>
+<div class="card">Tap the button</div>
+<button>Switch</button>
+<script>
+  const card = document.querySelector(".card");
+  document.querySelector("button").addEventListener("click", () => {
+    card.classList.toggle("dark");
+    console.log(card.classList.contains("dark"));
+  });
+</script>
+```
+
+`add` and `remove` are there too.
+
+--- exercise
+Let the button show and hide the secret, by switching the class `hidden`.
+run: page
+starter:
+```html
+<style>
+  .hidden { display: none; }
+</style>
+<button id="show">Show / hide</button>
+<p id="secret" class="hidden">The cake is a lie.</p>
+<script>
+
+</script>
+```
+solution:
+```html
+<style>
+  .hidden { display: none; }
+</style>
+<button id="show">Show / hide</button>
+<p id="secret" class="hidden">The cake is a lie.</p>
+<script>
+  document.querySelector("#show").addEventListener("click", () => {
+    document.querySelector("#secret").classList.toggle("hidden");
+  });
+</script>
+```
+check:
+```javascript
+check(css("#secret", "display") === "none", "The secret should be hidden at first");
+$("#show").click();
+check(css("#secret", "display") !== "none", "After a click the secret should be visible");
+$("#show").click();
+check(css("#secret", "display") === "none", "After a second click it should be hidden again");
+```
+hint: classList.toggle("hidden")
+
+=== lesson js-create | intermediate | Making new elements
+`createElement` makes one, `append` puts it on the page.
+
+```html
+<ul id="list"></ul>
+<script>
+  const list = document.querySelector("#list");
+  for (const game of ["Chess", "Tag", "Go"]) {
+    const li = document.createElement("li");
+    li.textContent = game;
+    list.append(li);
+  }
+  list.firstElementChild.remove();
+  console.log(list.children.length);
+</script>
+```
+
+There's also `prepend`, `before`, `after` and `replaceWith`. `querySelectorAll` finds all that fit, and you can go through them:
+
+```html
+<p>one</p><p>two</p><p>three</p>
+<script>
+  document.querySelectorAll("p").forEach((p, i) => {
+    p.textContent += ` (${i + 1})`;
+  });
+</script>
+```
+
+`innerHTML` turns text into elements. Quick, but never put something in it that a visitor typed: it could contain a script of their own. That trick is called XSS. `textContent` is always safe.
+
+--- exercise
+Make a list item for each pet in the list `#pets`, with the text `Rex, 4` and so on.
+run: page
+starter:
+```html
+<ul id="pets"></ul>
+<script>
+  const pets = [{ name: "Rex", age: 4 }, { name: "Mia", age: 11 }];
+
+</script>
+```
+solution:
+```html
+<ul id="pets"></ul>
+<script>
+  const pets = [{ name: "Rex", age: 4 }, { name: "Mia", age: 11 }];
+  for (const pet of pets) {
+    const li = document.createElement("li");
+    li.textContent = `${pet.name}, ${pet.age}`;
+    document.querySelector("#pets").append(li);
+  }
+</script>
+```
+check:
+```javascript
+const items = [...document.querySelectorAll("#pets > li")].map((li) => li.textContent.trim());
+check(items.length === 2, "There should be 2 list items, not " + items.length);
+check(items[0] === "Rex, 4" && items[1] === "Mia, 11", "The list says: " + items.join(" / "));
+```
+hint: createElement("li"), textContent, append
+
+=== lesson js-event-object | intermediate | More about events
+Your function gets an event, which knows what happened and where.
+
+```html
+<div id="pad" style="height:120px;background:#dde"></div>
+<p id="where">Tap the box</p>
+<script>
+  document.querySelector("#pad").addEventListener("pointerdown", (event) => {
+    document.querySelector("#where").textContent = `${Math.round(event.offsetX)}, ${Math.round(event.offsetY)}`;
+  });
+</script>
+```
+
+`pointerdown`, `pointermove` and `pointerup` work for fingers and mice. `keydown` has the key in `event.key`.
+
+An event goes up through all the elements around it. That's called bubbling. So one listener on a list is enough for all its buttons, even ones you add later:
+
+```html
+<ul id="list">
+  <li>Milk <button>x</button></li>
+  <li>Eggs <button>x</button></li>
+</ul>
+<script>
+  document.querySelector("#list").addEventListener("click", (event) => {
+    if (event.target.matches("button")) event.target.closest("li").remove();
+  });
+</script>
+```
+
+- `event.target` is what was clicked
+- `event.preventDefault()` stops what the browser would normally do, like following a link
+- `event.stopPropagation()` stops the bubbling
+- `{ once: true }` as the third argument listens only once
+
+--- exercise
+Use one listener on `#keys`, so that tapping a button adds its text to `#code`.
+run: page
+starter:
+```html
+<p id="code"></p>
+<div id="keys">
+  <button>1</button> <button>2</button> <button>3</button>
+</div>
+<script>
+
+</script>
+```
+solution:
+```html
+<p id="code"></p>
+<div id="keys">
+  <button>1</button> <button>2</button> <button>3</button>
+</div>
+<script>
+  document.querySelector("#keys").addEventListener("click", (event) => {
+    if (event.target.matches("button")) {
+      document.querySelector("#code").textContent += event.target.textContent;
+    }
+  });
+</script>
+```
+check:
+```javascript
+const b = document.querySelectorAll("#keys button");
+b[2].click(); b[0].click(); b[1].click();
+check($("#code").textContent === "312", "3, 1, 2 gave: " + $("#code").textContent);
+$("#keys").click();
+check($("#code").textContent === "312", "Tapping between the buttons should do nothing");
+const extra = document.createElement("button"); extra.textContent = "9"; $("#keys").append(extra); extra.click();
+check($("#code").textContent === "3129", "A button that's added later should work too. Listen on #keys.");
+```
+hint: event.target.matches("button")
+
+=== lesson js-forms | intermediate | Forms
+A form sends a `submit` event, also when somebody presses Enter. Normally the page would load again, so stop that first.
+
+```html
+<form id="join">
+  <input name="nick" required placeholder="Nickname">
+  <input name="age" type="number" min="1" placeholder="Age">
+  <button>Join</button>
+</form>
+<p id="msg"></p>
+<script>
+  document.querySelector("#join").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target));
+    document.querySelector("#msg").textContent = `Welcome ${data.nick}`;
+    console.log(data);
+    event.target.reset();
+  });
+</script>
+```
+
+`FormData` reads all the fields by their `name`. Things like `required` and `min` are checked by the browser before `submit` happens.
+
+A server has to check everything again: anybody can get around what's on the page.
+
+--- exercise
+When the form is sent, add the typed task to the list, and empty the field. Do nothing for an empty one.
+run: page
+starter:
+```html
+<form id="form">
+  <input id="task" placeholder="What to do?">
+  <button>Add</button>
+</form>
+<ul id="todo"></ul>
+<script>
+
+</script>
+```
+solution:
+```html
+<form id="form">
+  <input id="task" placeholder="What to do?">
+  <button>Add</button>
+</form>
+<ul id="todo"></ul>
+<script>
+  const task = document.querySelector("#task");
+  document.querySelector("#form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (task.value.trim() === "") return;
+    const li = document.createElement("li");
+    li.textContent = task.value;
+    document.querySelector("#todo").append(li);
+    task.value = "";
+  });
+</script>
+```
+check:
+```javascript
+const add = (t) => { $("#task").value = t; $("#form").requestSubmit(); };
+add("Feed Rex");
+await wait(100);
+check($("#todo").children.length === 1, "Sending 'Feed Rex' should add one item, but there are " + $("#todo").children.length);
+check($("#todo").textContent.trim() === "Feed Rex", "The list says: " + $("#todo").textContent);
+check($("#task").value === "", "The field should be empty again");
+add("   ");
+await wait(100);
+check($("#todo").children.length === 1, "An empty task shouldn't be added");
+```
+hint: event.preventDefault() first
+
+=== lesson js-storage | intermediate | Remembering things
+`localStorage` keeps text in the browser, even after the page is closed.
+
+```html
+<p>Visits: <b id="n"></b></p>
+<script>
+  const visits = Number(localStorage.getItem("visits") ?? 0) + 1;
+  localStorage.setItem("visits", visits);
+  document.querySelector("#n").textContent = visits;
+</script>
+```
+
+Run it a few times: the number goes up. It only holds text, so use JSON for the rest:
+
+```html
+<script>
+  localStorage.setItem("bag", JSON.stringify(["map", "lamp"]));
+  const bag = JSON.parse(localStorage.getItem("bag") ?? "[]");
+  console.log(bag[1], localStorage.getItem("nothing"));
+  localStorage.removeItem("bag");
+</script>
+```
+
+`sessionStorage` is the same, but forgets everything when the page is closed. For large amounts there's IndexedDB. Don't keep passwords in any of them.
+
+--- exercise
+Keep the best score: `save(points)` stores it under `best`, but only if it's higher than what was there. Then it shows it in `#best`.
+run: page
+starter:
+```html
+<p>Best: <b id="best"></b></p>
+<script>
+  localStorage.removeItem("best");
+
+  function save(points) {
+  }
+
+  save(10);
+</script>
+```
+solution:
+```html
+<p>Best: <b id="best"></b></p>
+<script>
+  localStorage.removeItem("best");
+
+  function save(points) {
+    const best = Math.max(points, Number(localStorage.getItem("best") ?? 0));
+    localStorage.setItem("best", best);
+    document.querySelector("#best").textContent = best;
+  }
+
+  save(10);
+</script>
+```
+check:
+```javascript
+check(localStorage.getItem("best") === "10", "After save(10) best should be 10, not " + localStorage.getItem("best"));
+save(9); check($("#best").textContent === "10", "save(9) shouldn't change the best score of 10");
+save(100); check($("#best").textContent === "100", "After save(100) it should show 100, not " + $("#best").textContent);
+```
+hint: getItem gives text. As text, "9" is more than "10".
+
+=== lesson js-fetch | intermediate | Getting data from the web
+`fetch` gets something from an address. It takes two `await`s: one for the answer, one for what's in it.
+
+```javascript
+const url = 'data:application/json,{"name":"Rex","age":4}';   // a tiny address with the data in it
+
+async function main() {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`status ${response.status}`);
+  const pet = await response.json();
+  console.log(pet.name, pet.age);
+}
+main().catch((e) => console.log("That didn't work:", e.message));
+```
+
+> In Codr your programs can't go online, so this example has its data inside the address. On a real website you'd use one like `https://api.example.com/pets`.
+
+`fetch` only fails when there's no connection. For a page that isn't there (404) you have to look at `response.ok` yourself.
+
+To send something:
+
+```javascript part
+await fetch("https://api.example.com/pets", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "Mia" }),
+});
+```
+
+A page can only read from another website if that site allows it. The error for that talks about **CORS**. And never put a secret key in a page: everybody can read your code.
+
+--- exercise
+Load the list, and print the names of the pets older than 5.
+starter:
+```javascript
+const url = 'data:application/json,[{"name":"Rex","age":4},{"name":"Mia","age":11},{"name":"Bo","age":7}]';
+
+async function main() {
+}
+main();
+```
+solution:
+```javascript
+const url = 'data:application/json,[{"name":"Rex","age":4},{"name":"Mia","age":11},{"name":"Bo","age":7}]';
+
+async function main() {
+  const response = await fetch(url);
+  const pets = await response.json();
+  console.log(pets.filter((p) => p.age > 5).map((p) => p.name).join(", "));
+}
+main();
+```
+output:
+```
+Mia, Bo
+```
+require: fetch\( :: Use fetch to load it.
+hint: await fetch(url), then await response.json()
+
+=== lesson js-browser | intermediate | The browser itself
+```html
+<button id="ask">Ask me</button>
+<script>
+  console.log(innerWidth > 0, location.protocol, navigator.onLine !== undefined);
+  document.title = "New title";
+  document.querySelector("#ask").addEventListener("click", () => alert("Hello!"));
+</script>
+```
+
+- `location.href` is the address, and changing it goes somewhere else
+- `new URL(address).searchParams.get("q")` reads the part after the `?`
+- `history.back()` goes back
+- `navigator.clipboard.writeText("hi")` copies text
+- `navigator.geolocation` asks where you are, after a question to the user
+
+```javascript
+const url = new URL("https://shop.example/find?q=red+shoes&page=2");
+console.log(url.hostname, url.pathname, url.searchParams.get("q"), url.searchParams.get("page"));
+url.searchParams.set("page", 3);
+console.log(url.toString());
+```
+
+`IntersectionObserver` tells you when something scrolls into view:
+
+```html
+<div style="height:500px">Scroll down</div>
+<p id="end">The end</p>
+<script>
+  new IntersectionObserver((entries) => {
+    if (entries[0].isIntersecting) console.log("You reached the end");
+  }).observe(document.querySelector("#end"));
+</script>
+```
+
+--- exercise
+Print the value of `player` in the address, or `nobody` if there isn't one.
+starter:
+```javascript
+function player(address) {
+}
+console.log(player("https://game.example/play?level=3&player=Kim"));
+console.log(player("https://game.example/play"));
+```
+solution:
+```javascript
+function player(address) {
+  return new URL(address).searchParams.get("player") ?? "nobody";
+}
+console.log(player("https://game.example/play?level=3&player=Kim"));
+console.log(player("https://game.example/play"));
+```
+output:
+```
+Kim
+nobody
+```
+hint: searchParams.get gives null if it isn't there.
+
+=== unit Drawing and games | Canvas, animation and sound
+
+=== lesson js-canvas | intermediate | Drawing on a canvas
+A `<canvas>` is an empty sheet. You draw on it with its 2D context. 0, 0 is at the top left, and y goes down.
+
+```html
+<canvas id="c" width="300" height="160" style="background:#eef"></canvas>
+<script>
+  const ctx = document.querySelector("#c").getContext("2d");
+  ctx.fillStyle = "tomato";
+  ctx.fillRect(20, 20, 80, 50);          // x, y, width, height
+
+  ctx.beginPath();
+  ctx.arc(170, 60, 35, 0, Math.PI * 2);  // a circle
+  ctx.fillStyle = "gold";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(230, 100);
+  ctx.lineTo(280, 100);
+  ctx.lineTo(255, 40);
+  ctx.closePath();
+  ctx.strokeStyle = "teal";
+  ctx.stroke();
+
+  ctx.fillStyle = "black";
+  ctx.font = "18px sans-serif";
+  ctx.fillText("Hello canvas", 20, 140);
+</script>
+```
+
+It remembers pixels, not shapes. To move something you wipe it with `clearRect` and draw everything again.
+
+--- exercise
+Fill the left half of the canvas (100 by 100) with `red` and the right half with `blue`.
+run: page
+starter:
+```html
+<canvas id="c" width="200" height="100"></canvas>
+<script>
+  const ctx = document.querySelector("#c").getContext("2d");
+
+</script>
+```
+solution:
+```html
+<canvas id="c" width="200" height="100"></canvas>
+<script>
+  const ctx = document.querySelector("#c").getContext("2d");
+  ctx.fillStyle = "red";
+  ctx.fillRect(0, 0, 100, 100);
+  ctx.fillStyle = "blue";
+  ctx.fillRect(100, 0, 100, 100);
+</script>
+```
+check:
+```javascript
+const at = (x, y) => [...$("#c").getContext("2d").getImageData(x, y, 1, 1).data].join();
+for (const [x, y] of [[2, 2], [97, 97]]) check(at(x, y) === "255,0,0,255", `The left half isn't red at ${x}, ${y}`);
+for (const [x, y] of [[102, 2], [197, 97]]) check(at(x, y) === "0,0,255,255", `The right half isn't blue at ${x}, ${y}`);
+```
+hint: fillStyle, then fillRect(100, 0, 100, 100)
+
+=== lesson js-animation | intermediate | Animation
+`requestAnimationFrame` calls your function right before the screen is drawn, about 60 times a second. Ask for the next one each time.
+
+```html
+<canvas id="c" width="300" height="150" style="background:#123"></canvas>
+<script>
+  const ctx = document.querySelector("#c").getContext("2d");
+  const ball = { x: 40, y: 40, vx: 120, vy: 90, r: 12 };
+  let last = performance.now();
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);   // seconds since the last frame
+    last = now;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    if (ball.x < ball.r || ball.x > 300 - ball.r) ball.vx *= -1;
+    if (ball.y < ball.r || ball.y > 150 - ball.r) ball.vy *= -1;
+
+    ctx.clearRect(0, 0, 300, 150);
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fillStyle = "orange";
+    ctx.fill();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+```
+
+Always multiply speeds by the time that passed. Otherwise the ball goes twice as fast on a screen with 120 frames a second.
+
+Every game does the same three things in each frame: look at the input, move everything, draw everything.
+
+--- exercise
+Move the box to the right at 100 pixels a second, by its `style.left`. It should stop at 150.
+run: page
+starter:
+```html
+<div id="box" style="position:absolute;left:0;top:20px;width:40px;height:40px;background:tomato"></div>
+<script>
+  const box = document.querySelector("#box");
+  let x = 0;
+
+</script>
+```
+solution:
+```html
+<div id="box" style="position:absolute;left:0;top:20px;width:40px;height:40px;background:tomato"></div>
+<script>
+  const box = document.querySelector("#box");
+  let x = 0;
+  let last = performance.now();
+  function frame(now) {
+    x = Math.min(150, x + 100 * (now - last) / 1000);
+    last = now;
+    box.style.left = `${x}px`;
+    if (x < 150) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+```
+check:
+```javascript
+const left = () => parseFloat($("#box").style.left) || 0;
+await wait(300);
+const a = left(), start = performance.now();
+await wait(500);
+const speed = (left() - a) / ((performance.now() - start) / 1000);
+check(left() > 0, "The box isn't moving");
+check(left() < 150, "That's too fast: it's already there");
+check(speed > 60 && speed < 140, "It moves about " + Math.round(speed) + " pixels a second, not 100");
+await wait(1500);
+check(Math.abs(left() - 150) < 0.5, "It should stop at 150, but it's at " + Math.round(left()));
+```
+hint: x += 100 * (now - last) / 1000
+
+=== lesson js-sound | intermediate | Sound
+With the Web Audio API you can make your own sounds. An oscillator makes a tone, a gain sets how loud it is.
+
+```html
+<button data-note="262">C</button>
+<button data-note="330">E</button>
+<button data-note="392">G</button>
+<script>
+  let audio;
+  function play(frequency) {
+    audio ??= new AudioContext();
+    const tone = audio.createOscillator(), volume = audio.createGain();
+    tone.type = "triangle";                 // also: sine, square, sawtooth
+    tone.frequency.value = frequency;
+    volume.gain.setValueAtTime(0.3, audio.currentTime);
+    volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.5);
+    tone.connect(volume).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.5);
+  }
+  document.querySelectorAll("button").forEach((b) =>
+    b.addEventListener("click", () => play(Number(b.dataset.note))));
+</script>
+```
+
+A browser only makes sound after somebody has clicked something. For music from a file there's `new Audio("song.mp3").play()`.
+
+`data-note` is an attribute of your own. You read it with `dataset.note`.
+
+--- quiz
+? Why does the sound start with a click here?
+- Clicks are louder
+* Browsers don't allow sound before the visitor has done something
+- Oscillators need a button
+
+=== lesson js-components | advanced | Your own elements
+A class that extends `HTMLElement` makes a new tag. Its name must have a `-` in it.
+
+```html
+<star-rating value="3"></star-rating>
+<star-rating value="5"></star-rating>
+<script>
+  class StarRating extends HTMLElement {
+    static observedAttributes = ["value"];
+    connectedCallback() {
+      this.addEventListener("click", () =>
+        this.setAttribute("value", (Number(this.getAttribute("value")) % 5) + 1));
+    }
+    attributeChangedCallback() {
+      const n = Number(this.getAttribute("value"));
+      this.textContent = "★".repeat(n) + "☆".repeat(5 - n);
+    }
+  }
+  customElements.define("star-rating", StarRating);
+</script>
+```
+
+Big websites are nearly always built out of parts like this. Most use a library for it, like React, Vue or Svelte. They all have the same idea: you describe how the page should look for the data you have, and it's updated when the data changes. In small:
+
+```html
+<div id="app"></div>
+<script>
+  let count = 0;
+  function render() {
+    document.querySelector("#app").innerHTML = `<button>Clicked ${count} times</button>`;
+  }
+  document.querySelector("#app").addEventListener("click", () => { count++; render(); });
+  render();
+</script>
+```
+
+--- exercise
+Make the element `<hello-to name="Kim">` that shows `Hello Kim!`.
+run: page
+starter:
+```html
+<hello-to name="Kim"></hello-to>
+<hello-to name="Leo"></hello-to>
+<script>
+
+</script>
+```
+solution:
+```html
+<hello-to name="Kim"></hello-to>
+<hello-to name="Leo"></hello-to>
+<script>
+  class HelloTo extends HTMLElement {
+    connectedCallback() {
+      this.textContent = `Hello ${this.getAttribute("name")}!`;
+    }
+  }
+  customElements.define("hello-to", HelloTo);
+</script>
+```
+check:
+```javascript
+const all = [...document.querySelectorAll("hello-to")].map((e) => e.textContent);
+check(all.join("|") === "Hello Kim!|Hello Leo!", "The elements say: " + all.join(", "));
+```
+hint: connectedCallback() runs when it's put on the page.
+
+=== unit Small projects | Everything together
+
+=== lesson js-project-quiz | intermediate | A quiz
+The questions are data, and the code just shows whichever one it's at.
+
+```html
+<style>
+  button { display: block; width: 100%; margin: 6px 0; padding: 10px; }
+</style>
+<h3 id="q"></h3>
+<div id="answers"></div>
+<script>
+  const questions = [
+    { q: "What's 7 × 8?", answers: ["54", "56", "63"], right: 1 },
+    { q: "Which one is a language?", answers: ["Python", "Cobra", "Viper"], right: 0 },
+  ];
+  let at = 0, score = 0;
+  const answers = document.querySelector("#answers");
+
+  function show() {
+    answers.replaceChildren();
+    if (at === questions.length) {
+      document.querySelector("#q").textContent = `Done! ${score} out of ${at}`;
+      return;
+    }
+    document.querySelector("#q").textContent = questions[at].q;
+    questions[at].answers.forEach((text, i) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.addEventListener("click", () => {
+        if (i === questions[at].right) score++;
+        at++;
+        show();
+      });
+      answers.append(b);
+    });
+  }
+  show();
+</script>
+```
+
+--- exercise
+Build a tip calculator. When you change the amount or the percentage, `#total` shows the two added up, with two decimals: 50 with 10% is `55.00`. It should already be right at the start.
+run: page
+starter:
+```html
+<input id="amount" type="number" value="50">
+<input id="percent" type="number" value="10"> %
+<p>Total: <b id="total"></b></p>
+<script>
+
+</script>
+```
+solution:
+```html
+<input id="amount" type="number" value="50">
+<input id="percent" type="number" value="10"> %
+<p>Total: <b id="total"></b></p>
+<script>
+  const amount = document.querySelector("#amount");
+  const percent = document.querySelector("#percent");
+  function show() {
+    const total = Number(amount.value) * (1 + Number(percent.value) / 100);
+    document.querySelector("#total").textContent = total.toFixed(2);
+  }
+  amount.addEventListener("input", show);
+  percent.addEventListener("input", show);
+  show();
+</script>
+```
+check:
+```javascript
+const says = () => $("#total").textContent.trim();
+const type = (id, v) => { $(id).value = v; for (const e of ["input", "change"]) $(id).dispatchEvent(new Event(e, { bubbles: true })); };
+check(says() === "55.00", "At the start it should say 55.00, not " + says());
+type("#amount", "20"); check(says() === "22.00", "20 with 10% should be 22.00, not " + says());
+type("#percent", "25"); check(says() === "25.00", "20 with 25% should be 25.00, not " + says());
+```
+hint: Write one function that shows the total, and call it from both inputs and once at the end.
+
+=== lesson js-project-game | advanced | Catch the falling ball
+A whole game on one canvas: drag to move the bat, and catch the ball.
+
+```html
+<canvas id="c" width="300" height="260" style="background:#10202c;touch-action:none"></canvas>
+<script>
+  const canvas = document.querySelector("#c"), ctx = canvas.getContext("2d");
+  let bat = 150, ball, score = 0, over = false, last = performance.now();
+
+  function drop() {
+    ball = { x: 20 + Math.random() * 260, y: 0, speed: 110 + score * 12 };
+  }
+  canvas.addEventListener("pointermove", (e) => {
+    bat = e.offsetX * canvas.width / canvas.clientWidth;
+  });
+  canvas.addEventListener("pointerdown", () => {
+    if (over) { over = false; score = 0; drop(); }
+  });
+
+  function update(dt) {
+    if (over) return;
+    ball.y += ball.speed * dt;
+    if (ball.y > 235 && Math.abs(ball.x - bat) < 40) { score++; drop(); }
+    else if (ball.y > 260) over = true;
+  }
+  function draw() {
+    ctx.clearRect(0, 0, 300, 260);
+    ctx.fillStyle = "#ffb347";
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = "#8fd3c8";
+    ctx.fillRect(bat - 32, 240, 64, 8);
+    ctx.fillStyle = "white"; ctx.font = "16px sans-serif";
+    ctx.fillText(over ? `${score} points. Tap to play again` : score, 10, 22);
+  }
+  function frame(now) {
+    update(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    draw();
+    requestAnimationFrame(frame);
+  }
+  drop();
+  requestAnimationFrame(frame);
+</script>
+```
+
+Things to try: a second ball, three lives, a bat that gets smaller, a best score in `localStorage`.
+
+--- exercise
+The heart of many games: do two rectangles touch? Write `touch(a, b)` for things with `x`, `y`, `w` and `h`. Only sharing an edge doesn't count.
+starter:
+```javascript
+function touch(a, b) {
+}
+const player = { x: 10, y: 10, w: 20, h: 20 };
+console.log(touch(player, { x: 25, y: 25, w: 10, h: 10 }));
+console.log(touch(player, { x: 50, y: 10, w: 10, h: 10 }));
+console.log(touch(player, { x: 30, y: 10, w: 10, h: 10 }));
+console.log(touch(player, { x: 0, y: 0, w: 100, h: 100 }));
+```
+solution:
+```javascript
+function touch(a, b) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+const player = { x: 10, y: 10, w: 20, h: 20 };
+console.log(touch(player, { x: 25, y: 25, w: 10, h: 10 }));
+console.log(touch(player, { x: 50, y: 10, w: 10, h: 10 }));
+console.log(touch(player, { x: 30, y: 10, w: 10, h: 10 }));
+console.log(touch(player, { x: 0, y: 0, w: 100, h: 100 }));
+```
+output:
+```
+true
+false
+false
+true
+```
+hint: Each one has to begin before the other one ends, both in x and in y.

@@ -49,6 +49,8 @@ function __inspect(v, depth, seen) {
   if (v === null || typeof v !== "object") return String(v);
   if (seen.has(v)) return "[Circular]";
   if (v instanceof Error) return v.stack || (v.name + ": " + v.message);
+  if (v instanceof Date) return isNaN(v) ? "Invalid Date" : v.toISOString();
+  if (v instanceof RegExp) return String(v);
   if (depth > 3) return Array.isArray(v) ? "[Array]" : "[Object]";
   seen.add(v);
   let out;
@@ -61,6 +63,8 @@ function __inspect(v, depth, seen) {
   } else if (v instanceof Set) {
     const items = [...v].map((x) => __inspect(x, depth + 1, seen));
     out = "Set(" + v.size + ") {" + (items.length ? " " + items.join(", ") + " " : "") + "}";
+  } else if (ArrayBuffer.isView(v) && !(v instanceof DataView)) {
+    out = v.constructor.name + "(" + v.length + ") [ " + Array.prototype.map.call(v, String).join(", ") + " ]";
   } else if (v instanceof Promise) {
     out = "Promise { <pending> }";
   } else {
@@ -73,13 +77,44 @@ function __inspect(v, depth, seen) {
   return out;
 }
 const __fmt = (args) => args.map((a) => __inspect(a, 0, new Set())).join(" ");
+let __indent = "";
+const __counts = {}, __clocks = {};
+const __say = (k, args) => __post(k, __indent ? __fmt(args).replace(/^/gm, __indent) : __fmt(args));
+const __pad = (t, n) => t + " ".repeat(Math.max(0, n - t.length));
+function __table(v) {
+  if (v === null || typeof v !== "object") return __say(0, [v]);
+  const cell = (x) => (typeof x === "string" ? x : __inspect(x, 1, new Set()));
+  const cols = [], rows = Object.entries(v).map(([k, row]) => {
+    const cells = { "": k };
+    for (const [c, x] of row !== null && typeof row === "object" ? Object.entries(row) : [["value", row]]) {
+      if (!cols.includes(c)) cols.push(c);
+      cells[c] = cell(x);
+    }
+    return cells;
+  });
+  const all = ["", ...cols], wide = all.map((c) => Math.max(c.length, ...rows.map((r) => (r[c] ?? "").length)));
+  const line = (get) => all.map((c, i) => __pad(get(c), wide[i])).join(" | ").trimEnd();
+  __say(0, [[line((c) => c), wide.map((n) => "-".repeat(n)).join("-+-"), ...rows.map((r) => line((c) => r[c] ?? ""))].join("\n")]);
+}
 self.console = {
-  log: (...a) => __post(0, __fmt(a)),
-  info: (...a) => __post(0, __fmt(a)),
-  debug: (...a) => __post(0, __fmt(a)),
-  warn: (...a) => __post(1, __fmt(a)),
-  error: (...a) => __post(2, __fmt(a)),
-  table: (...a) => __post(0, __fmt(a)),
+  log: (...a) => __say(0, a),
+  info: (...a) => __say(0, a),
+  debug: (...a) => __say(0, a),
+  dir: (v) => __say(0, [v]),
+  warn: (...a) => __say(1, a),
+  error: (...a) => __say(2, a),
+  trace: (...a) => __say(0, ["Trace:", ...a]),
+  assert: (ok, ...a) => { if (!ok) __say(2, ["Assertion failed" + (a.length ? ":" : ""), ...a]); },
+  table: __table,
+  group: (...a) => { if (a.length) __say(0, a); __indent += "  "; },
+  groupCollapsed: (...a) => self.console.group(...a),
+  groupEnd: () => { __indent = __indent.slice(2); },
+  count: (name = "default") => { __counts[name] = (__counts[name] || 0) + 1; __say(0, [name + ": " + __counts[name]]); },
+  countReset: (name = "default") => { __counts[name] = 0; },
+  time: (name = "default") => { __clocks[name] = performance.now(); },
+  timeLog: (name = "default") => __say(0, [name + ": " + (performance.now() - __clocks[name]).toFixed(1) + "ms"]),
+  timeEnd: (name = "default") => { self.console.timeLog(name); delete __clocks[name]; },
+  clear: () => {},
 };
 self.alert = (m) => __post(3, "alert: " + m);
 self.prompt = () => null;

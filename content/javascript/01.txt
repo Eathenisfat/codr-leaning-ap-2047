@@ -1,0 +1,1290 @@
+=== unit Text and time | Strings, patterns, dates
+
+=== lesson js-strings | beginner | What text can do
+```javascript
+const word = "JavaScript";
+console.log(word.length, word[0], word.at(-1));
+console.log(word.slice(0, 4), word.slice(4), word.slice(-3));
+console.log(word.toUpperCase(), word.toLowerCase());
+```
+
+Searching and replacing:
+
+```javascript
+const line = "one fish, two fish";
+console.log(line.includes("two"), line.indexOf("fish"), line.indexOf("cat"));
+console.log(line.startsWith("one"), line.endsWith("one"));
+console.log(line.replace("fish", "cat"));      // only the first
+console.log(line.replaceAll("fish", "cat"));
+```
+
+`split` makes a list out of text, `join` text out of a list:
+
+```javascript
+console.log("red,green,blue".split(","));
+console.log("cat".split(""), ["a", "b"].join(" and "));
+console.log("  hi  ".trim(), "7".padStart(3, "0"), "ab".repeat(3));
+```
+
+All of these give you a new text. The old one never changes.
+
+--- exercise
+Write `isPalindrome(word)`: does it read the same backwards? Capitals don't matter.
+starter:
+```javascript
+function isPalindrome(word) {
+}
+console.log(isPalindrome("Level"), isPalindrome("hello"));
+```
+solution:
+```javascript
+function isPalindrome(word) {
+  const small = word.toLowerCase();
+  return small === small.split("").reverse().join("");
+}
+console.log(isPalindrome("Level"), isPalindrome("hello"));
+```
+output:
+```
+true false
+```
+hint: split("").reverse().join("")
+
+--- quiz
+? What does this print?
+```javascript
+const s = "cat";
+s.toUpperCase();
+console.log(s);
+```
+- CAT
+* cat
+- Nothing
+
+=== lesson js-unicode | intermediate | Characters
+Every character has a number:
+
+```javascript
+console.log("A".codePointAt(0), String.fromCodePoint(66));
+console.log("a" < "b", "Z" < "a", "10" < "9");
+```
+
+Text is compared letter by letter, using those numbers. That's why all capitals come before small letters, and `"10"` before `"9"`.
+
+An emoji can count for two or more in `length`. Going through text with `for … of` or `[...text]` keeps most of them whole.
+
+```javascript
+const text = "hi👍";
+console.log(text.length, [...text].length);
+```
+
+--- exercise
+The Caesar cipher moves every letter 3 places on, and x, y, z start again at a. Write `encode(text)` for small letters. Leave everything else alone.
+starter:
+```javascript
+function encode(text) {
+  return text;
+}
+console.log(encode("xyz abc"));
+```
+solution:
+```javascript
+function encode(text) {
+  let result = "";
+  for (const c of text) {
+    if (c >= "a" && c <= "z") {
+      result += String.fromCodePoint(((c.codePointAt(0) - 97 + 3) % 26) + 97);
+    } else {
+      result += c;
+    }
+  }
+  return result;
+}
+console.log(encode("xyz abc"));
+```
+output:
+```
+abc def
+```
+hint: "a" is number 97. (number - 97 + 3) % 26 + 97
+
+=== lesson js-regex | intermediate | Patterns
+A regular expression describes what text looks like. It goes between slashes.
+
+```javascript
+console.log(/\d+/.test("room 101"));
+console.log("Call 555-1234 or 555-9876".match(/\d{3}-\d{4}/g));
+console.log("a1b2".replace(/\d/g, "#"));
+console.log("a, b;c".split(/[,;]\s*/));
+```
+
+- `\d` a digit, `\w` a letter, digit or _, `\s` a space, `.` anything
+- `+` one or more, `*` any number, `?` maybe, `{3}` exactly three
+- `[abc]` one of these, `[^abc]` none of these, `a|b` either
+- `^` the beginning, `$` the end, `\b` the edge of a word
+
+After the last slash: `g` for all of them, `i` for ignoring capitals. Groups in `( )` can be used afterwards:
+
+```javascript
+const m = "Kim is 12".match(/(?<name>\w+) is (?<age>\d+)/);
+console.log(m[0], m[1], m.groups.age);
+console.log("2026-12-24".replace(/(\d+)-(\d+)-(\d+)/, "$3/$2/$1"));
+for (const tag of "#sun and #sea".matchAll(/#(\w+)/g)) console.log(tag[1]);
+console.log("3 cats 4 dogs".replace(/\d/g, (n) => n * 10));
+```
+
+--- exercise
+Write `isTime(text)`: true only for things like `09:30` or `23:59`: two digits, a colon, and 00 to 59.
+starter:
+```javascript
+const isTime = (text) => /\d:\d/.test(text);
+for (const t of ["09:30", "9:3", "12:75", "at 10:00", "23:59"]) {
+  console.log(t, isTime(t));
+}
+```
+solution:
+```javascript
+const isTime = (text) => /^\d\d:[0-5]\d$/.test(text);
+for (const t of ["09:30", "9:3", "12:75", "at 10:00", "23:59"]) {
+  console.log(t, isTime(t));
+}
+```
+output:
+```
+09:30 true
+9:3 false
+12:75 false
+at 10:00 false
+23:59 true
+```
+hint: ^ and $ make it fit the whole text. [0-5] is one digit from 0 to 5.
+
+=== lesson js-dates | intermediate | Dates
+```javascript
+const party = new Date(2026, 11, 24, 18, 30);   // months start at 0!
+console.log(party.getFullYear(), party.getMonth(), party.getDate(), party.getHours());
+console.log(party.getDay());                    // 0 is Sunday
+console.log(typeof Date.now(), new Date("nonsense"));
+```
+
+Inside, a date is the number of milliseconds since 1970. So you can take one from another:
+
+```javascript
+const a = new Date("2026-01-01"), b = new Date("2026-12-24");
+const day = 24 * 60 * 60 * 1000;
+console.log((b - a) / day, "days");
+console.log(b.toISOString());
+const d = new Date(2026, 0, 31);
+d.setDate(d.getDate() + 1);                     // runs over into the next month
+console.log(d.getMonth(), d.getDate());
+```
+
+`Intl` writes dates and numbers the way people in a country do:
+
+```javascript
+const d = new Date(2026, 11, 24);
+console.log(new Intl.DateTimeFormat("en-GB", { dateStyle: "full" }).format(d));
+console.log(new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(1234.5));
+console.log((1234567.891).toLocaleString("en-US"));
+```
+
+--- exercise
+How many days are there from 3 March 2026 to 1 September 2026?
+starter:
+```javascript
+const from = new Date("2026-03-03");
+
+```
+solution:
+```javascript
+const from = new Date("2026-03-03");
+const to = new Date("2026-09-01");
+console.log((to - from) / (24 * 60 * 60 * 1000));
+```
+output:
+```
+182
+```
+hint: Take them apart, then divide by the milliseconds in a day.
+
+--- quiz
+? Which month is `new Date(2026, 1, 5)`?
+- January
+* February
+! Months start at 0, days at 1. Nobody likes it.
+
+=== unit Classes | Your own kinds of things
+
+=== lesson js-classes | intermediate | Classes
+A class describes a kind of object. `new` makes one, and `constructor` sets it up.
+
+```javascript
+class Pet {
+  constructor(name, sound) {
+    this.name = name;
+    this.sound = sound;
+  }
+  speak() {
+    console.log(`${this.name} says ${this.sound}`);
+  }
+}
+const cat = new Pet("Mia", "meow");
+const dog = new Pet("Rex", "woof");
+cat.speak();
+dog.speak();
+console.log(cat instanceof Pet, cat);
+```
+
+Fields can have a starting value right in the class:
+
+```javascript
+class Counter {
+  count = 0;
+  up(by = 1) {
+    this.count += by;
+    return this;       // so calls can be chained
+  }
+}
+console.log(new Counter().up().up(5).count);
+```
+
+--- exercise
+Write a class `Account` that starts with a `balance` of 0, and has `deposit(amount)` and `withdraw(amount)`. Taking out more than there is does nothing.
+starter:
+```javascript
+class Account {
+}
+const a = new Account();
+a.deposit(50);
+a.withdraw(20);
+a.withdraw(500);
+console.log(a.balance);
+```
+solution:
+```javascript
+class Account {
+  balance = 0;
+  deposit(amount) {
+    this.balance += amount;
+  }
+  withdraw(amount) {
+    if (amount <= this.balance) this.balance -= amount;
+  }
+}
+const a = new Account();
+a.deposit(50);
+a.withdraw(20);
+a.withdraw(500);
+console.log(a.balance);
+```
+output:
+```
+30
+```
+hint: this.balance
+
+=== lesson js-private | intermediate | Private, get and set
+A name with `#` can only be used inside the class. `get` and `set` look like a normal value from outside, but run a function.
+
+```javascript
+class Player {
+  #hp = 100;
+  get hp() { return this.#hp; }
+  set hp(value) { this.#hp = Math.max(0, Math.min(100, value)); }
+  get alive() { return this.#hp > 0; }
+}
+const p = new Player();
+p.hp -= 30;
+console.log(p.hp, p.alive);
+p.hp = -50;
+console.log(p.hp, p.alive);
+```
+
+```javascript error
+class Safe { #code = 1234; }
+console.log(new Safe().#code);
+```
+
+`static` belongs to the class itself, not to one object:
+
+```javascript
+class Ticket {
+  static last = 0;
+  constructor() { this.number = ++Ticket.last; }
+  static reset() { Ticket.last = 0; }
+}
+new Ticket();
+console.log(new Ticket().number);
+Ticket.reset();
+console.log(new Ticket().number);
+```
+
+--- exercise
+Give `Temperature` a `fahrenheit` that you can read and set. F = C × 9 / 5 + 32.
+starter:
+```javascript
+class Temperature {
+  constructor(celsius) {
+    this.celsius = celsius;
+  }
+}
+const t = new Temperature(100);
+console.log(t.fahrenheit);
+t.fahrenheit = 32;
+console.log(t.celsius);
+```
+solution:
+```javascript
+class Temperature {
+  constructor(celsius) {
+    this.celsius = celsius;
+  }
+  get fahrenheit() {
+    return (this.celsius * 9) / 5 + 32;
+  }
+  set fahrenheit(value) {
+    this.celsius = ((value - 32) * 5) / 9;
+  }
+}
+const t = new Temperature(100);
+console.log(t.fahrenheit);
+t.fahrenheit = 32;
+console.log(t.celsius);
+```
+output:
+```
+212
+0
+```
+hint: get fahrenheit() { } and set fahrenheit(value) { }
+
+=== lesson js-inheritance | intermediate | Classes built on other classes
+`extends` takes over everything from another class. `super` means that class.
+
+```javascript
+class Enemy {
+  constructor(name, hp) {
+    this.name = name;
+    this.hp = hp;
+  }
+  hit(damage) {
+    this.hp -= damage;
+    console.log(`${this.name} has ${this.hp} left`);
+  }
+}
+class Knight extends Enemy {
+  constructor(name, hp, armour) {
+    super(name, hp);           // must come before this
+    this.armour = armour;
+  }
+  hit(damage) {
+    super.hit(Math.max(0, damage - this.armour));
+  }
+}
+for (const e of [new Enemy("Slime", 20), new Knight("Sir Lot", 50, 8)]) e.hit(10);
+```
+
+A `toString` method decides what your object looks like in a text:
+
+```javascript
+class Money {
+  constructor(cents) { this.cents = cents; }
+  toString() { return `$${(this.cents / 100).toFixed(2)}`; }
+}
+console.log(`That's ${new Money(1999)}`);
+```
+
+--- exercise
+Make `Square` out of `Rectangle`. It needs only one number. Don't write `area` again.
+starter:
+```javascript
+class Rectangle {
+  constructor(width, height) {
+    this.width = width;
+    this.height = height;
+  }
+  area() { return this.width * this.height; }
+}
+
+console.log(new Square(5).area());
+```
+solution:
+```javascript
+class Rectangle {
+  constructor(width, height) {
+    this.width = width;
+    this.height = height;
+  }
+  area() { return this.width * this.height; }
+}
+class Square extends Rectangle {
+  constructor(side) {
+    super(side, side);
+  }
+}
+console.log(new Square(5).area());
+```
+output:
+```
+25
+```
+require: extends\s+Rectangle :: Square should extend Rectangle.
+hint: super(side, side)
+
+=== lesson js-this | advanced | What is this?
+`this` isn't about where a function is written, but about how it's **called**: it's what stands before the dot.
+
+```javascript
+"use strict";
+const cat = { name: "Mia", hi() { return this?.name; } };
+const lost = cat.hi;
+console.log(cat.hi(), lost());     // nothing before the dot
+```
+
+Without `"use strict"` a lost `this` is the global object instead, which hides the mistake.
+
+This goes wrong when you hand over a method. `bind` ties it to an object, and so does wrapping it in an arrow function.
+
+```javascript
+class Button {
+  label = "OK";
+  click() { console.log("clicked", this?.label); }
+}
+const b = new Button();
+const run = (f) => f();
+run(b.click);
+run(b.click.bind(b));
+run(() => b.click());
+```
+
+Arrow functions have no `this` of their own, they use the one around them. That's what you want in a callback, but not for a method in an object.
+
+`call` and `apply` choose `this` for one call:
+
+```javascript
+function hi(mark) { return this.name + mark; }
+console.log(hi.call({ name: "Kim" }, "!"), hi.apply({ name: "Leo" }, ["?"]));
+```
+
+--- exercise
+The names come out wrong. Fix `list`, without changing the output line.
+starter:
+```javascript
+const team = {
+  coach: "Kim",
+  players: ["Leo", "Ana"],
+  list() {
+    return this.players.map(function (p) {
+      return `${p} (${this?.coach})`;
+    });
+  },
+};
+console.log(team.list().join(", "));
+```
+solution:
+```javascript
+const team = {
+  coach: "Kim",
+  players: ["Leo", "Ana"],
+  list() {
+    return this.players.map((p) => `${p} (${this.coach})`);
+  },
+};
+console.log(team.list().join(", "));
+```
+output:
+```
+Leo (Kim), Ana (Kim)
+```
+hint: An arrow function keeps the this from around it.
+
+=== lesson js-prototypes | advanced | What's behind classes
+Every object has a prototype: another object where JavaScript looks when it can't find something. Classes are a nicer way to write that.
+
+```javascript
+const animal = { legs: 4, describe() { return `${this.name} has ${this.legs} legs`; } };
+const dog = Object.create(animal);
+dog.name = "Rex";
+console.log(dog.describe());
+console.log(Object.keys(dog), "legs" in dog, Object.hasOwn(dog, "legs"));
+```
+
+```javascript
+class Pet { speak() { return "..."; } }
+const p = new Pet();
+console.log(Object.getPrototypeOf(p) === Pet.prototype, typeof Pet);
+Pet.prototype.sit = () => "sits";
+console.log(p.sit());
+```
+
+All lists look in `Array.prototype`, and that's where `map` and `push` live. You could add your own there, but don't: other code may not expect it.
+
+--- quiz
+? Where does JavaScript look if an object doesn't have a property?
+- In all global variables
+* In its prototype, then in the prototype of that
+- Nowhere
+
+=== unit Errors | When things go wrong
+
+=== lesson js-errors | intermediate | try and catch
+```javascript
+for (const text of ['{"a":1}', "oops"]) {
+  try {
+    const data = JSON.parse(text);
+    console.log("Got", data.a);
+  } catch (error) {
+    console.log("Can't read it:", error.name);
+  } finally {
+    console.log("next");     // always
+  }
+}
+```
+
+`throw` stops with an error of your own:
+
+```javascript
+function setAge(age) {
+  if (!(age >= 0)) throw new RangeError(`An age can't be ${age}`);
+  return age;
+}
+try {
+  setAge(-3);
+} catch (e) {
+  console.log(e.name, "-", e.message, e instanceof RangeError);
+}
+```
+
+Your own kind of error is a class. Catch the ones you expect, and throw the others on:
+
+```javascript
+class NotEnoughMoney extends Error {
+  name = "NotEnoughMoney";
+}
+function buy(money, price) {
+  if (price > money) throw new NotEnoughMoney(`You need ${price - money} more`);
+  return money - price;
+}
+try {
+  buy(5, 8);
+} catch (e) {
+  if (!(e instanceof NotEnoughMoney)) throw e;
+  console.log(e.message);
+}
+```
+
+--- exercise
+Write `toNumber(text)`: it returns the number, or throws an `Error` with the message `not a number`. `Number` doesn't throw by itself, it gives `NaN`.
+starter:
+```javascript
+function toNumber(text) {
+  return Number(text);
+}
+for (const t of ["42", "forty"]) {
+  try {
+    console.log(toNumber(t));
+  } catch (e) {
+    console.log("Error:", e.message);
+  }
+}
+```
+solution:
+```javascript
+function toNumber(text) {
+  const n = Number(text);
+  if (Number.isNaN(n)) throw new Error("not a number");
+  return n;
+}
+for (const t of ["42", "forty"]) {
+  try {
+    console.log(toNumber(t));
+  } catch (e) {
+    console.log("Error:", e.message);
+  }
+}
+```
+output:
+```
+42
+Error: not a number
+```
+hint: Number.isNaN(n)
+
+=== lesson js-debugging | intermediate | Finding mistakes
+Print what's in your variables. With `{ }` around them you see the names too:
+
+```javascript
+const x = 5, y = [1, 2];
+console.log({ x, y });
+console.table([{ name: "Kim", points: 7 }, { name: "Leo", points: 12 }]);
+console.warn("careful");
+console.group("inside");
+console.log("moved in");
+console.groupEnd();
+console.count("round");
+console.count("round");
+```
+
+In Codr, **Steps** in the playground lets you watch a program line by line. In a computer's browser, press F12: there's the console, and you can stop at a line. `debugger;` in your code stops there too.
+
+A few classics:
+
+```javascript
+console.log([1, 2, 3] == "1,2,3");    // use ===
+console.log([10, 9, 1].sort());        // sorts as text
+console.log(["1", "2", "3"].map(parseInt)); // map also passes the place
+const f = () => { value: 5 };          // { } is a block here, not an object
+console.log(f());
+```
+
+--- exercise
+This should print the average of the positive numbers, 4. Find out where it goes wrong.
+starter:
+```javascript
+const nums = [3, -5, 4, 5, -1];
+let total = 0;
+let count = 0;
+for (const n of nums) {
+  if (n > 0)
+    total += n;
+    count++;
+}
+console.log(total / count);
+```
+solution:
+```javascript
+const nums = [3, -5, 4, 5, -1];
+let total = 0;
+let count = 0;
+for (const n of nums) {
+  if (n > 0) {
+    total += n;
+    count++;
+  }
+}
+console.log(total / count);
+```
+output:
+```
+4
+```
+hint: Without { } only one line belongs to the if.
+
+=== unit Functions, deeper | Closures and generators
+
+=== lesson js-closures | advanced | Functions that remember
+A function made inside another one remembers the variables around it, even when the outer one is long done. That's a closure.
+
+```javascript
+function makeCounter() {
+  let count = 0;
+  return () => ++count;
+}
+const a = makeCounter(), b = makeCounter();
+console.log(a(), a(), b());
+```
+
+Nobody outside can touch `count`. It's also how you make functions with settings:
+
+```javascript
+const times = (n) => (x) => x * n;
+const double = times(2);
+console.log(double(21), [1, 2, 3].map(times(10)));
+```
+
+And how you wrap a function to give it something extra, like a memory:
+
+```javascript
+function remember(f) {
+  const known = new Map();
+  return (x) => {
+    if (!known.has(x)) known.set(x, f(x));
+    return known.get(x);
+  };
+}
+let work = 0;
+const square = remember((n) => { work++; return n * n; });
+console.log(square(9), square(9), "worked", work, "time");
+```
+
+--- exercise
+Write `once(f)`. It returns a function that runs `f` only the first time, and gives that first answer every time after.
+starter:
+```javascript
+function once(f) {
+  return f;
+}
+const start = once(() => {
+  console.log("starting");
+  return 7;
+});
+console.log(start(), start(), start());
+```
+solution:
+```javascript
+function once(f) {
+  let done = false, answer;
+  return () => {
+    if (!done) {
+      done = true;
+      answer = f();
+    }
+    return answer;
+  };
+}
+const start = once(() => {
+  console.log("starting");
+  return 7;
+});
+console.log(start(), start(), start());
+```
+output:
+```
+starting
+7 7 7
+```
+hint: Remember done and the answer in once.
+
+=== lesson js-generators | advanced | Iterators and generators
+`for … of` works with everything that has an iterator: something with a `next()` that gives `{ value, done }`.
+
+```javascript
+const it = ["a", "b"][Symbol.iterator]();
+console.log(it.next(), it.next(), it.next());
+```
+
+A generator is the easy way to make one. `yield` gives a value and waits there until the next one is wanted:
+
+```javascript
+function* countdown(n) {
+  while (n > 0) yield n--;
+}
+console.log([...countdown(3)]);
+
+function* evens() {
+  for (let n = 0; ; n += 2) yield n;    // never ends, and that's fine
+}
+for (const n of evens()) {
+  if (n > 6) break;
+  console.log(n);
+}
+```
+
+Give your own class a generator called `[Symbol.iterator]`, and it works in loops and with `...`:
+
+```javascript
+class Range {
+  constructor(from, to) { this.from = from; this.to = to; }
+  *[Symbol.iterator]() {
+    for (let i = this.from; i <= this.to; i++) yield i;
+  }
+}
+console.log(Math.max(...new Range(1, 5)));
+function* flat(list) {
+  for (const x of list) Array.isArray(x) ? yield* flat(x) : yield x;
+}
+console.log([...flat([1, [2, [3]]])]);
+```
+
+--- exercise
+Write the generator `fibonacci()`, which goes on for ever: 0, 1, 1, 2, 3, 5…
+starter:
+```javascript
+function* fibonacci() {
+  yield 0;
+}
+const result = [];
+for (const n of fibonacci()) {
+  if (n > 50) break;
+  result.push(n);
+}
+console.log(result.join(" "));
+```
+solution:
+```javascript
+function* fibonacci() {
+  let a = 0, b = 1;
+  while (true) {
+    yield a;
+    [a, b] = [b, a + b];
+  }
+}
+const result = [];
+for (const n of fibonacci()) {
+  if (n > 50) break;
+  result.push(n);
+}
+console.log(result.join(" "));
+```
+output:
+```
+0 1 1 2 3 5 8 13 21 34
+```
+hint: [a, b] = [b, a + b]
+
+=== unit Later | Timers, promises and async
+
+=== lesson js-timers | intermediate | Timers
+`setTimeout` runs a function later. The time is in milliseconds. The rest of your program doesn't wait for it!
+
+```javascript
+console.log("one");
+setTimeout(() => console.log("three"), 300);
+console.log("two");
+```
+
+`setInterval` keeps going until you stop it:
+
+```javascript
+let n = 3;
+const timer = setInterval(() => {
+  console.log(n);
+  n--;
+  if (n === 0) clearInterval(timer);
+}, 200);
+```
+
+JavaScript does one thing at a time. A timer has to wait until the current code is completely done, even with 0:
+
+```javascript
+setTimeout(() => console.log("timer"), 0);
+console.log("the rest first");
+```
+
+--- exercise
+Print `tick` three times, 100 ms apart, and then `boom`.
+starter:
+```javascript
+let ticks = 0;
+
+```
+solution:
+```javascript
+let ticks = 0;
+const timer = setInterval(() => {
+  ticks++;
+  if (ticks > 3) {
+    clearInterval(timer);
+    console.log("boom");
+  } else {
+    console.log("tick");
+  }
+}, 100);
+```
+output:
+```
+tick
+tick
+tick
+boom
+```
+require: setInterval|setTimeout :: Use a timer.
+hint: clearInterval(timer) stops it.
+
+=== lesson js-promises | intermediate | Promises
+A promise is a value that isn't there yet. `then` says what to do when it is, `catch` what to do if it failed.
+
+```javascript
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const order = (dish) => wait(100).then(() => `${dish} is ready`);
+
+order("Soup").then((text) => {
+  console.log(text);
+  return order("Cake");
+}).then((text) => console.log(text));
+console.log("ordered");
+```
+
+```javascript
+const roll = (n) => new Promise((resolve, reject) => {
+  if (n > 3) resolve(n);
+  else reject(new Error("too low"));
+});
+roll(5).then((n) => console.log("got", n));
+roll(1).catch((e) => console.log("failed:", e.message)).finally(() => console.log("over"));
+```
+
+If nobody catches it, you see `Uncaught (in promise)`:
+
+```javascript error
+Promise.reject(new Error("nobody cares"));
+```
+
+--- exercise
+Write `later(value, ms)`: a promise that gives the value after that time.
+starter:
+```javascript
+function later(value, ms) {
+}
+later("second", 200).then(console.log);
+later("first", 100).then(console.log);
+```
+solution:
+```javascript
+function later(value, ms) {
+  return new Promise((resolve) => setTimeout(() => resolve(value), ms));
+}
+later("second", 200).then(console.log);
+later("first", 100).then(console.log);
+```
+output:
+```
+first
+second
+```
+hint: setTimeout(() => resolve(value), ms)
+
+=== lesson js-async | intermediate | async and await
+`await` waits for a promise, inside an `async` function. It reads like normal code.
+
+```javascript
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function breakfast() {
+  console.log("toast in");
+  await wait(200);
+  console.log("toast out");
+  return "yum";
+}
+
+async function main() {
+  const answer = await breakfast();
+  console.log(answer);
+}
+main();
+console.log("meanwhile");
+```
+
+Errors work with `try` and `catch` again:
+
+```javascript
+async function load(ok) {
+  if (!ok) throw new Error("no network");
+  return "data";
+}
+async function main() {
+  try {
+    console.log(await load(true));
+    console.log(await load(false));
+  } catch (e) {
+    console.log("Oops:", e.message);
+  }
+}
+main();
+```
+
+An `async` function always returns a promise. Forget the `await`, and that's what you get:
+
+```javascript
+const load = async () => 5;
+const main = async () => console.log(load(), await load());
+main();
+```
+
+--- exercise
+Print `3`, `2`, `1`, `go!` with 100 ms in between, using a loop with `await`.
+starter:
+```javascript
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function countdown() {
+}
+countdown();
+```
+solution:
+```javascript
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function countdown() {
+  for (let n = 3; n > 0; n--) {
+    console.log(n);
+    await wait(100);
+  }
+  console.log("go!");
+}
+countdown();
+```
+output:
+```
+3
+2
+1
+go!
+```
+require: await\s+wait :: Wait in the loop with await wait(100).
+hint: await wait(100) inside the for loop
+
+=== lesson js-parallel | advanced | Several at once
+Waiting one after the other is slow. `Promise.all` waits for all of them together, and keeps their order.
+
+```javascript
+const load = (n, ms) => new Promise((r) => setTimeout(r, ms, `page ${n}`));
+async function main() {
+  const start = Date.now();
+  console.log(await Promise.all([load(1, 200), load(2, 100), load(3, 150)]));
+  console.log(Date.now() - start < 400);
+  console.log(await Promise.race([load(1, 200), load(2, 100)]));   // the fastest
+}
+main();
+```
+
+If one fails, `all` fails. `allSettled` tells you about each of them, `any` takes the first that works:
+
+```javascript
+const good = Promise.resolve(1), bad = Promise.reject(new Error("x"));
+async function main() {
+  for (const r of await Promise.allSettled([good, bad])) {
+    console.log(r.status, r.value ?? r.reason.message);
+  }
+  console.log(await Promise.any([bad, good]));
+}
+main();
+```
+
+What comes first? Normal code, then promises, and then timers:
+
+```javascript
+setTimeout(() => console.log("3 timer"), 0);
+Promise.resolve().then(() => console.log("2 promise"));
+console.log("1 normal");
+```
+
+`for await` goes through things that arrive one at a time:
+
+```javascript
+async function* drip() {
+  for (let i = 1; i <= 3; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    yield i;
+  }
+}
+(async () => { for await (const n of drip()) console.log(n); })();
+```
+
+--- exercise
+Load all three at the same time. It has to take less than 400 ms.
+starter:
+```javascript
+const load = (n) => new Promise((r) => setTimeout(r, 200, n * n));
+async function main() {
+  const start = Date.now();
+  const results = [];
+  for (const n of [1, 2, 3]) results.push(await load(n));
+  console.log(results, Date.now() - start < 400);
+}
+main();
+```
+solution:
+```javascript
+const load = (n) => new Promise((r) => setTimeout(r, 200, n * n));
+async function main() {
+  const start = Date.now();
+  const results = await Promise.all([1, 2, 3].map(load));
+  console.log(results, Date.now() - start < 400);
+}
+main();
+```
+output:
+```
+[ 1, 4, 9 ] true
+```
+hint: Promise.all([1, 2, 3].map(load))
+
+--- quiz
+? What's the order? `setTimeout(A, 0)`, `Promise.resolve().then(B)`, and `C()` right after
+- A, B, C
+* C, B, A
+- C, A, B
+
+=== unit Going deeper | The special parts of the language
+
+=== lesson js-bigint-bits | advanced | Big numbers and bits
+Numbers are exact up to `Number.MAX_SAFE_INTEGER`. For more, use a BigInt, with an `n` behind it.
+
+```javascript
+console.log(Number.MAX_SAFE_INTEGER, 9007199254740992 + 1);
+console.log(2n ** 100n, 7n / 2n, BigInt("123") + 1n);
+```
+
+You can't mix them with normal numbers: `1n + 1` is a `TypeError`.
+
+Other systems, and working with bits:
+
+```javascript
+console.log(0b1010, 0xff, 1_000_000, (255).toString(16), (10).toString(2), parseInt("ff", 16));
+console.log(6 & 3, 6 | 3, 6 ^ 3, ~6, 1 << 4, 32 >> 2);
+const READ = 1, WRITE = 2;
+const mine = READ | WRITE;
+console.log((mine & WRITE) !== 0);
+```
+
+Typed arrays hold many numbers of one kind, for sound, pictures and files:
+
+```javascript
+const bytes = new Uint8Array([1, 2, 300]);   // 300 doesn't fit in a byte
+console.log(bytes, bytes.length);
+console.log(new TextEncoder().encode("Zoë").length, "bytes");
+```
+
+--- exercise
+Print 30! (1 × 2 × 3 … × 30) exactly.
+starter:
+```javascript
+let result = 1;
+for (let i = 1; i <= 30; i++) result *= i;
+console.log(result);
+```
+solution:
+```javascript
+let result = 1n;
+for (let i = 1n; i <= 30n; i++) result *= i;
+console.log(String(result));
+```
+contains:
+```
+265252859812191058636308480000000
+```
+hint: Use 1n and 30n everywhere.
+
+=== lesson js-symbols-proxies | advanced | Symbols and proxies
+A symbol is a name that nothing else can have. JavaScript uses some for its own hooks, like `Symbol.iterator`.
+
+```javascript
+const id = Symbol("id");
+const user = { name: "Kim", [id]: 7 };
+console.log(user[id], Object.keys(user), Symbol("a") === Symbol("a"));
+```
+
+A `Proxy` stands in front of an object and sees everything that's asked of it:
+
+```javascript
+const noisy = new Proxy({ hp: 10 }, {
+  get(target, key) {
+    console.log("reading", String(key));
+    return target[key] ?? 0;
+  },
+  set(target, key, value) {
+    if (typeof value !== "number") throw new TypeError(`${key} must be a number`);
+    target[key] = value;
+    return true;
+  },
+});
+noisy.hp = 20;
+console.log(noisy.hp + noisy.coins);
+try { noisy.hp = "lots"; } catch (e) { console.log(e.message); }
+```
+
+That's how libraries like Vue know when to update the page. `Reflect` has the normal behaviour as functions, handy inside a proxy.
+
+`Object.defineProperty` makes a property that's hidden or can't change:
+
+```javascript
+const o = {};
+Object.defineProperty(o, "secret", { value: 42, enumerable: false });
+console.log(Object.keys(o), o.secret);
+```
+
+--- exercise
+Make `list[-1]` give the last item, with a proxy. Names come in as text, so `Number(key)` helps. Everything else has to work as before.
+starter:
+```javascript
+function clever(list) {
+  return list;
+}
+const list = clever(["a", "b", "c"]);
+console.log(list[-1], list[0], list.length);
+```
+solution:
+```javascript
+function clever(list) {
+  return new Proxy(list, {
+    get(target, key) {
+      const n = typeof key === "string" ? Number(key) : NaN;
+      return n < 0 ? target[target.length + n] : target[key];
+    },
+  });
+}
+const list = clever(["a", "b", "c"]);
+console.log(list[-1], list[0], list.length);
+```
+output:
+```
+c a 3
+```
+hint: In get: if the number is below 0, count from the length.
+
+=== lesson js-modules | intermediate | Modules
+Bigger programs are spread over files. `export` lets others use something, `import` gets it.
+
+```javascript part
+// maths.js
+export const PI = 3.14;
+export function area(r) {
+  return PI * r * r;
+}
+export default class Circle {}
+```
+
+```javascript part
+// main.js
+import Circle, { area, PI as pie } from "./maths.js";
+import * as maths from "./maths.js";
+console.log(area(2), maths.PI);
+```
+
+In a page you need `<script type="module" src="main.js"></script>`. Modules are always strict, and their variables stay in the file.
+
+`import()` as a function loads something when you need it, and gives a promise:
+
+```javascript
+const code = "export const answer = 42;";
+const url = "data:text/javascript," + encodeURIComponent(code);
+import(url).then((m) => console.log(m.answer));
+```
+
+Other people's packages come from npmjs.com. On a computer with Node.js you get them with `npm install`, and the file `package.json` keeps the list.
+
+> Codr runs one file at a time and has no npm, so you can only read about this here.
+
+In older code you'll find `require("...")` and `module.exports`. That's the way Node.js did it before.
+
+--- quiz
+? How do you get `area` out of `./maths.js`?
+- import area from "./maths.js"
+* import { area } from "./maths.js"
+- include "./maths.js"
+! Without the brackets you'd get the default export.
+
+=== lesson js-node | intermediate | JavaScript outside the browser
+With **Node.js** JavaScript runs on computers and servers, without a page. There it can use files and the network:
+
+```javascript part
+import { readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+
+const text = await readFile("notes.txt", "utf8");
+await writeFile("copy.txt", text);
+
+createServer((request, response) => {
+  response.end(`You asked for ${request.url}`);
+}).listen(3000);
+```
+
+You run it with `node main.js`, and see it at `localhost:3000`. `process.argv` has what was typed after the name, `process.env` the settings.
+
+What's the same in both: the language itself, `console`, timers, `fetch`, promises. Only in the browser: `document`, `alert`, `localStorage`. Only in Node: files, servers, `process`.
+
+**TypeScript** is JavaScript with types. It finds many mistakes before you run anything, and is turned into normal JavaScript:
+
+```javascript part
+function area(width: number, height: number): number {
+  return width * height;
+}
+area("3", 4); // TypeScript marks this as wrong
+```
+
+--- quiz
+? Which one works in Node.js **and** in the browser?
+- document.querySelector
+- readFile
+* setTimeout
