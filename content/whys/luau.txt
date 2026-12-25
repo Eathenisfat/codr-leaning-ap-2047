@@ -1,0 +1,172 @@
+lu-comments: Luau skips everything on a line after `--`. The code is still there, so you can bring it back by taking the two dashes away.
+lu-change: `health -= 30` is short for `health = health - 30`. First the right side is worked out, then it's stored: 100, 70, 80.
+lu-properties: A `Vector3` is always X, Y, Z, and Y is up. That's why the 1 goes in the middle of the size and the 20 in the middle of the position. `Anchored` is what keeps it in the air.
+lu-colour: `Color3.fromRGB` takes red, green and blue from 0 to 255, and Neon makes that colour glow. Without the `Parent` the part exists, but it's nowhere to be seen.
+lu-types: `typeof` also knows Roblox's own kinds of value, like Vector3. Plain `type` would only call those things `userdata` or `vector`.
+lu-errors-read: Every red message starts with the line it went wrong on. Fix the first one first, because a script stops at its first mistake and never gets to the second.
+lu-number-forms: The underscores are only there for your eyes, Luau skips them. That's why it prints `1500000`.
+lu-join: Between backticks, whatever is in braces is replaced by its value. The colon and the spaces you type yourself.
+lu-escapes: `\n` starts a new line, and `\"` is a quote that doesn't end the text. With single quotes around the whole text you wouldn't need the backslash at the quotes.
+lu-convert: A text box always gives text, even if it looks like a number. `tonumber` makes a real number of it, or `nil` if it can't.
+lu-compare: A comparison is a value itself: `true` or `false`. So you can keep it in a variable, without an `if`.
+lu-logic: With `and` both sides have to be true. `not banned` turns it around: it's true when `banned` is false.
+lu-truthy: Only `nil` and `false` count as false in Luau. An empty text counts as true, so you have to compare it with `""` yourself.
+lu-or-default: `or` gives the left side if that's there, and otherwise the right side. Careful with `false`: that would be replaced too.
+lu-ifelse-expr: This `if` is a value, so it can go straight after the `=`. That's why it always needs an `else`, and has no `end`.
+lu-for-step: The third number is how much is added each time. With a negative step it counts down, and it stops after 2.
+lu-while: You don't know beforehand how many rounds it takes, and that's what `while` is for. After 7 days it's 640, and after 8 it's 1280.
+lu-repeat: `repeat` checks at the end, so it always hits at least once. 15 times 6 is only 90, so it takes a seventh hit.
+lu-break: `break` leaves the loop for good, and `continue` only skips the rest of this round. Both come before the `print`, or the number would already be on the screen.
+lu-nested: The inner loop makes a whole column before the outer one moves on. The `+ 1` is there because a position is the middle of a block, and the lowest block has to stand on the ground.
+lu-function: `local function cheer()` only teaches Luau what to do. Nothing happens until you call it with the brackets: `cheer()`.
+lu-params: `name` and `coins` get their values at each call, in the order you write them. Inside the function they're ordinary local variables.
+lu-return: `^` goes before `*`, so the level is squared first. `return` hands back the answer, and the caller decides what to do with it.
+lu-multi-return: You can return more than one value with a comma between them. If the first `return` runs the function is over, so the last line only runs when `a` isn't smaller.
+lu-scope: With `local` you make a new variable that's gone at the `end`. Without it, you change the one that was already there.
+lu-func-values: `change` is a parameter like any other, but it holds a function. The brackets after it are what call it.
+lu-closures: Every call of `makeCooldown` makes its own `used`, and the function you get back can still reach it. So two cooldowns don't get in each other's way.
+lu-varargs: The `...` holds everything after the tag, and passes it straight on to `print`, which puts a space in between.
+lu-recursion: 5 factorial is 5 times 4 factorial, and so on down to 1, where the answer is known. Without that stop it would go on until Luau gives up.
+lu-lists: `#queue` is how many there are, and because lists start at 1 that's also the place of the last one.
+lu-list-edit: `table.remove(queue, 1)` takes out the first and moves the rest up. Without a place, `table.insert` adds at the end.
+lu-list-loop: The loop gives you the place and the value. You don't need the place, and `_` is the usual name for something you don't use.
+lu-dict: The square brackets look up what's in the variable. `prices.item` would look for something that's really called "item".
+lu-dict-loop: You keep the best so far, and replace it when you see something higher. A dictionary has no fixed order, and this way that doesn't matter.
+lu-nested-tables: Every pet is a table of its own, so you can ask for `pet.rare` and `pet.name`. When `rare` is missing it's `nil`, which counts as false.
+lu-references: `local ben = defaults` doesn't make a new table, only a second name for the same one. `table.clone` makes a real copy.
+lu-deep-copy: The first loop finds everything in `a` that `b` doesn't have or has differently. The second is there for what's only in `b`, which the first never sees.
+lu-sort: The function answers one question: does `a` go before `b`? Use `<` and not `<=`: two things with the same price can't both go first.
+lu-table-rest: `table.find` gives the place, or `nil` when it isn't there. Without the `if`, `table.remove(list, nil)` would take off the last one.
+lu-tree: `workspace.Chest` gives an error when there's no chest. `FindFirstChild` gives `nil` instead, and that counts as false.
+lu-finding: With `true` behind it, `FindFirstChild` also looks inside the children, and in their children, for as deep as it goes. Without it you only see the first layer.
+lu-children: `GetChildren` only gives the first layer, and `GetDescendants` gives everything below. With `IsA("BasePart")` you skip the folders and models, which have no `Anchored`.
+lu-clone: A clone has no `Parent` yet, so you see it only after you give it one. The original goes last, because you can't copy it any more once you've lost it.
+lu-vector3: `+=` adds to where it is now, and each number gets added to its own direction: X, Y, Z. With `=` you'd put it at one fixed spot.
+lu-distance: Take one position from the other and you have the arrow between them, and `Magnitude` is how long that is. Start at `math.huge` and the first coin always wins.
+lu-dot-cross: `target - position` points at the target. The dot product is above 0 when two arrows point more or less the same way, 0 when they're square to each other, and below 0 when they point away.
+lu-cframe: A CFrame is a place and a direction in one. First you go to the spot, then you turn there. `CFrame.Angles` counts in radians, so `math.rad` changes the degrees.
+lu-cframe-relative: What you multiply by counts from the head's own directions. If the head leans over, its "up" leans too, and the hat stays on.
+lu-models: `PivotTo` moves everything in the model at once, so it stays in one piece. Adding a Vector3 to a CFrame moves it without turning it.
+lu-attributes: An attribute sits on the thing itself, so every script can read it and you can see it in Studio too. You always read it by its name, as text.
+lu-tags: With `GetTagged` it doesn't matter what the parts are called or where they are. Give another part the tag and it joins in, without touching the script.
+lu-enums: `GetEnumItems` gives a list, so `#` counts it. That way you don't have to know the names, and it stays right when Roblox adds one.
+lu-events: `Connect` gets the function itself, without brackets after it. Roblox calls it later, every time something touches the pad.
+lu-touched-player: `hit` is a body part, like a foot, so the character is its parent. A loose ball has no Humanoid next to it, and then the `if` stops it.
+lu-debounce: `busy` is a sign on the door: whoever comes along while it's true is sent away. It has to be outside the function, or each press would get a new one. `task.delay` takes the sign off later, without making anyone wait.
+lu-connections: `Once` disconnects itself after the first time. With `Connect` you'd have to keep the connection and disconnect it yourself.
+lu-changed: The signal only says that something changed, not into what. So you look at the property yourself.
+lu-wait: Without the wait all ten steps happen in one frame, and the ghost is gone at once. `i / 10` goes from 0.1 to 1.
+lu-spawn: `task.spawn` starts the function and comes back at its first wait. Called the ordinary way, the script would sit through the whole of `game1` first.
+lu-heartbeat: `dt` is the time since the last frame. By multiplying with it, the cart goes 10 studs a second on every device, fast or slow.
+lu-prompts: The prompt belongs to the part it's in: that's where the text appears when you come close. Roblox picks the button that fits the device.
+lu-bindable: You connect first and fire after that; what's fired before anyone listens is easily missed. Whatever you put in `Fire` comes out as the function's parameters.
+lu-math-round: `math.clamp` takes a number, a lowest and a highest, and keeps the number in between. That way both healing too much and too much damage are covered.
+lu-math-angles: Six posts on a full circle of 360 degrees are 60 degrees apart. `cos` gives how far along X and `sin` how far along Z, and times 10 makes the circle that big.
+lu-math-random: The checks go from top to bottom, so at the second one you already know that `roll` is above 70. That leaves 70, 25 and 5 chances out of 100.
+lu-math-rest: `math.map` moves a number from one scale to another: from 0 to 150 becomes from 0 to 200. So 75, halfway, gives 100.
+lu-string-format: `//` gives the whole minutes and `%` the seconds left over. `%02d` means two digits, filled up with a zero, so 5 becomes `05`.
+lu-string-find: What's between brackets in the pattern is what you get back: `%a+` for letters and `%d+` for digits. `^` and `$` make sure there's nothing else around it.
+lu-string-pack: `I1` is a whole number in one byte, up to 255, and `I2` one in two bytes, up to 65535. 3000 doesn't fit in one, so it gets two.
+lu-utf8: `#name` counts bytes, and a letter like é takes two of them. `utf8.len` counts the letters, and gives `nil` when the text isn't valid.
+lu-bit32: `lshift(1, n)` makes a number with only switch `n` on. `btest` then says whether that one is on in `flags` too.
+lu-buffer: An `f32` is 4 bytes, and a buffer starts counting at 0. So they go at 0, 4 and 8, and together that's exactly 12.
+lu-coroutine: At `yield` the function pauses, with `n` and all, until the next call. That's why `while true` is no problem here.
+lu-debug: Level 1 is `whoCalled` itself, and 2 is whoever called it. You first put the name in a variable: with `return whoCalled()` straight away, Luau would already have left the caller.
+lu-vector-lib: By making `y` 0, only the distance over the ground is left. That's handy for enemies: someone on a roof right above them still counts as close.
+lu-pcall: `pcall` gives `false` instead of letting the script stop. The `return` in the loop ends the function as soon as it works, so you only get to `nil` after three failures.
+lu-error: `and` stops at the first false. So if `amount` is text, it never gets to `amount > 0`, which would give an error of its own.
+lu-modules: The module makes a table, fills it with functions and returns it. Whoever calls `require` gets that same table, so they can use `Maths.double`.
+lu-metatables: Luau only asks `__index` when something isn't in the table. The first time `+= 1` finds 0, writes down 1, and after that the word is simply in there.
+lu-classes: With the colon, `self` is filled in for you: in `rex:feed()` it's `rex`. So only that pet's hunger changes.
+lu-inherit: What `Boss` doesn't have is looked up in `Enemy`. You call `Enemy.damage(self)` with a dot, because with a colon `self` would be `Enemy` and not this boss.
+lu-metamethods: For `half * third` Luau calls `__mul` with both. For `print` it asks `__tostring`. Tops times tops, bottoms times bottoms, and that's 1/6.
+lu-types-notes: The question mark means "or nil". While the script runs it makes no difference, but Studio underlines it when you put in the wrong thing.
+lu-types-own: The type describes what has to be in the table. `rare` may be left out because of the `?`, and if you forget `price`, Studio tells you before you run it.
+lu-attributes-fn: Joining text makes a new text each time, and turning it back is extra work. Adding just adds, which is much faster with a long list.
+lu-players: `PlayerAdded` gives you the player who came in. Connect it early in the script: whoever joined before that is missed.
+lu-leaderstats: Roblox looks for a folder that's really called `leaderstats` in the player, and shows each value in it. With another name, or a capital L, nothing appears.
+lu-humanoid: A player gets a new character after every death, so you have to do this again each time. `WaitForChild` is there because the Humanoid may arrive a moment later than the character.
+lu-teleport: Someone who just died or is still loading has no character, and then `nil:PivotTo` would give an error. `PivotTo` takes the whole body along.
+lu-tools: The part has to be called `Handle`, because that's what the hand holds. It's in the Backpack that you can pick a tool with the number keys.
+lu-teams: Two players without a team both have `nil`, and `nil == nil` is true. That's why you check first that there is one.
+lu-npc: `MoveTo` only says where to go and the script runs on. `MoveToFinished:Wait()` stops until the walking is over. After 8 seconds Roblox gives up, so long walks go in pieces.
+lu-pathfinding: `ComputeAsync` works out the way around the walls, and the waypoints are the places to walk to, one after the other. In a real game you first check that `path.Status` says it worked.
+lu-animation: The `Animation` only says which one it is. `LoadAnimation` makes a track of it for this body, and the track is what you can play and stop.
+lu-localscript: A LocalScript runs on one player's device, so `LocalPlayer` is always clear. On the server it's `nil`, because there are lots of players there.
+lu-screengui: A label has to be inside a ScreenGui to be seen. `fromScale` uses parts of the screen, so 0.6 wide with 0.2 on the left leaves 0.2 on the right.
+lu-udim2: Each direction has two numbers: a part of the screen, and pixels on top. Y at `1, -20` is the very bottom and then 20 up. The AnchorPoint decides which point of the bar goes there.
+lu-buttons: `not` turns true into false and false into true, so one line does both opening and closing. `Activated` works for a mouse, a finger and a controller.
+lu-layouts: The layout puts them below each other, so you don't have to work out any positions. `LayoutOrder` is what it goes by, and `i` counts along.
+lu-hud: `Changed` only fires when something changes. So you call `show` once yourself, or the label would be empty until the first coin.
+lu-input: One event for pressing and one for letting go. `used` is true when the key was meant for something else, like the chat. You don't check it when letting go, or someone could stay fast for ever.
+lu-actions: The function also runs when the key is let go, so without the check on `Begin` the lamp would go on and straight off again. The `true` is what gives phones a button.
+lu-textbox: In the pattern, `%s*` eats the spaces on both sides, and `.-` takes as little as it can, so the spaces at the end don't come along. Only spaces leaves nothing, and then it becomes `Pet`.
+lu-camera: With `Scriptable` Roblox leaves the camera alone; otherwise it would jump back to the player. And when you look straight down, the normal "up" is the direction you're looking from, so you have to say which side is the top.
+lu-worldgui: A BillboardGui always turns towards the viewer. In scale its size is in studs, so it gets smaller as you walk away, and `StudsOffset` lifts it above the head.
+lu-replication: Whatever has to be fair or has to be kept belongs on the server, because a player can change anything on their own device. What only one player sees or hears belongs on the client.
+lu-remote-event: The client only sends the 7. Roblox puts the player in front of it, so the server always knows who it was and nobody can pretend to be someone else.
+lu-remote-client: From the server you have to say who it's for. That's why `FireClient` starts with a player, and `FireAllClients` doesn't need one.
+lu-remote-function: The client only says what it wants. The price comes from the server's own table, or someone could send a price of 0. An unknown item has no price, and that's a no too.
+lu-exploits: Whatever a client sends can be made up. If the server doesn't take an amount at all, there's nothing left to cheat with.
+lu-validate: The type goes first, because `"5" >= 1` would give an error. `n % 1 == 0` is only true for whole numbers, and `nan` fails every comparison.
+lu-ratelimit: Everyone has their own last time in the table, so players don't block each other. When someone leaves you clear it, or the table keeps growing.
+lu-hitcheck: You check from simple to precise: is it a model, is there a Humanoid, is it close enough? The server measures the distance itself, so a made-up hit across the map does nothing.
+lu-tween: `Create` only makes the plan, and `Play` starts it. The script runs on after that, so you wait for `Completed` before you print.
+lu-sound: A sound in SoundService has no place, so everyone hears it just as loud. In a part it would come from there, and get softer as you walk away.
+lu-particles: `Emit(30)` gives 30 at once, even when `Enabled` is false. That way you get one burst and not a fountain that goes on.
+lu-lighting: `ClockTime` 0 is midnight. The fog swallows everything beyond 100 studs, so the candle's light is all you have to go by.
+lu-raycast: The second value isn't an end point but a direction with a length: 500 down. If it hits nothing you get `nil`, so you check that before asking for the `Position`.
+lu-physics: This sets the speed straight away, so it doesn't matter how heavy the part is. After that gravity slows it down by itself.
+lu-constraints: A weld keeps two parts at the distance they have at that moment. So put the hat in the right place first, and weld it after that.
+lu-collision-groups: You set it for two groups, and here both of them are the same one. Everything you don't mention keeps colliding.
+lu-terrain: The balls overlap, and what you fill in later replaces what was there. The grass sits 6 higher, so at the sides the sand still sticks out like a beach.
+lu-datastore: Saving goes over the internet, and that can fail. In a `pcall` the script goes on, and `ok` tells you whether it worked.
+lu-save-player: If loading fails, you don't know what they had. Saving then would write 0 over their real coins, so it's better to save nothing.
+lu-updateasync: The function gets what's there now and returns what it should become. So two servers can't overwrite each other's score. The first time `old` is `nil`, and then 0 fills in.
+lu-ordered: `false` means not from low to high, so the best comes first, and 2 is how many you want. An entry has a `key`, the name, and a `value`, the score.
+lu-passes: You look up once whether someone has the pass and keep that in an attribute. After that every script can ask, without going to Roblox each time.
+lu-products: Roblox can send the same receipt again if it isn't sure you got it. By remembering the `PurchaseId` you never pay out twice. And `"later"` keeps the purchase open, so nobody loses their Robux.
+lu-memorystore: Every server that's subscribed to `Boss` gets the message, and so does the one that sent it. What you published is in `message.Data`.
+lu-http: JSON is text, so you can't do sums with it. `JSONDecode` makes a table of it, and `JSONEncode` makes text of it again.
+lu-structure: `points` is local, so other scripts can only get at it through `add` and `get`. With `or 0`, somebody new doesn't need to be put in first.
+lu-names: Now the code says what the 16 means. And if you want to change it, there's one place, and you can't forget the other.
+lu-debugging: The loop gives the place first and the value second. With only one name you'd be adding up 1, 2, 3 instead of the scores. Printing `score` in the loop shows that at once.
+lu-memory: A connection keeps its function alive, with everything it uses. `Disconnect` stops it, and `nil` takes it out of the table.
+lu-performance: Making and destroying parts costs time, and using one again hardly any. `table.remove` gives `nil` when the list is empty, and then you make a new one.
+lu-chat: The slash goes first, and then you split on the spaces. `table.remove(words, 1)` takes out the name, so only the rest is left in the list. With `lower`, `/GIVE` works too.
+lu-studio: 15 has to go first. With `% 3` on top, 15 would print `Fizz` and never get to `FizzBuzz`.
+ob-1: The tag decides the colour, not the script. Give a new platform a tag and it's painted without changing any code.
+ob-2: `math.max` keeps the highest, so walking back over an old checkpoint doesn't cost you anything. The 4 studs up keep the character from getting stuck in the floor.
+ob-3: With `Health` at 0 Roblox does the rest: the character falls apart and comes back, and `Checkpoints` puts it in the right place. One script does all the lava, because it goes by the tag.
+ob-4: See-through isn't the same as gone: you'd still stand on it. Only with `CanCollide` off do you fall. The part itself stays, so you can bring it back.
+ob-5: The time is now minus the start. By clearing `Started` the run is over, so touching the finish again doesn't give a second time.
+ob-6: What you save are plain values, in a table, because a DataStore can't store parts or players. What `collect` puts in is exactly what `load` takes out, under the same names.
+ty-1: Two questions, one `if`: is the plot taken, or do they already have one? Without the second, a player could walk past every pad and claim them all.
+ty-2: The value travels with the ore, so a better dropper can simply make ore that's worth more. `Debris` clears up what falls off the belt, or the game would slow down more and more.
+ty-3: `Touched` can fire a few times for the same ore. You read the value, destroy the ore, and then `hit.Parent` is `nil`, so the second time nothing happens.
+ty-4: First you check whether it's allowed, then you pay, and only then do you get it. `Cash.spend` gives `false` when there isn't enough, so nothing is ever taken for free.
+ty-5: You can't tween text, but you can tween a number. The label follows that number, so you see the cash roll up.
+ty-6: You only save the names. When the player comes back, the machines are built again from those. `table.find` keeps a name from being on the list twice.
+si-1: The server does the counting, so a player who sends a thousand clicks still gets one every 0.2 seconds. `math.min` stops the bag at its size.
+si-2: You empty the bag before you give the coins, so the same bag can't be sold twice. `math.floor` keeps the coins whole.
+si-3: The client only asks "may I have the next one?". Which tool that is, what it costs and whether there's enough, the server looks up itself.
+si-4: After the last tool there's no `Tools[owned + 1]`, so that gives `nil`. That's how you know there's nothing left to buy, however many tools you add later.
+si-5: By leaving early you keep all the "no" in one place, and below it everything is fine. The attribute remembers it, so an area is only ever paid for once.
+si-6: You give up the coins, the bag and the tool, and the multiplier stays. That makes the next round quicker, and that's the fun of a rebirth. The cost is checked first, so nobody loses everything for nothing.
+ro-1: `status` is a value that every player's screen follows. So the server only changes the text, and everyone sees the same clock.
+ro-2: 360 divided by the number of players gives equal spaces, whether there are two or twenty. The 5 studs up let them drop onto the floor instead of starting inside it.
+ro-3: By taking a tile out of the list, you never pick the same one twice. The red is a warning: 0.4 seconds to jump away. Because `pause` shrinks, it gets harder by itself.
+ro-4: You go through the list from the back. If you take one out from the front, the rest move up and the loop skips somebody.
+ro-5: You only win when you're the last one left, so `Wins` needs a list of exactly one. When the time runs out the others share the coins.
+ro-6: Each player has one place in `votes`, so voting again changes their vote and doesn't add one. By checking `Maps[map]`, nobody can vote for something that doesn't exist.
+pe-1: Think of the weights as pieces of a line, one after the other. You take pieces off the roll, and where it drops below 0, that's where it landed. A bigger weight is a longer piece, so a bigger chance.
+pe-2: The server throws the dice. If the client did that, everyone would only hatch legendaries. And you pay before you get anything, not after.
+pe-3: `AlignPosition` pulls one attachment towards another. The spot belongs to the character, so when you walk it moves, and the pet comes after it. A lower `Responsiveness` makes it lazier.
+pe-4: The client only sends an id, and you look it up among that player's own pets. A made-up id finds nothing. The power comes from the server's list too.
+pe-5: Two pets can have the same name, but never the same id. The function remembers the `id` of its own round of the loop, so every button knows its pet.
+pe-6: First check them all, and only then delete. If you did both in one loop and the third was wrong, the first two would already be gone.
+sh-1: Older players have older data. By filling in what's missing, they get a new thing like `receipts` without losing their coins. You compare with `nil`, because `false` and 0 are real values too.
+sh-2: Everything that has to do with coins goes through this one function, so the check can't be forgotten anywhere. What's in `data` is the real number; the leaderboard only shows it.
+sh-4: If you're wearing it you own it as well, so you have to check that first. Otherwise it would always say `Wear`.
+sh-5: `or {}` gives an empty table when nothing's equipped, so `item.speed` is `nil` and not an error. By always setting both, the old item's bonus goes away by itself.
+sh-6: The receipt is noted next to the coins, in the same data, so they're saved together or not at all. If saving fails, Roblox tries again later, and then the note keeps it from paying twice.

@@ -1,0 +1,42 @@
+java-short: As soon as one side of a `+` is text, the other becomes text too, and they're stuck together.
+java-comments: Java is strict about small things: every statement ends with a `;`, and every quote you open has to be closed. The message says the line, but sometimes the mistake is just before it.
+java-types: The type says what fits: `double` for decimals, `char` for one character in single quotes, `String` for text in double quotes.
+java-math: Dividing two whole numbers throws away the rest: 135 / 60 is 2. `%` is exactly what got thrown away: 15.
+java-casts: 15 / 2 is 7, because both are whole numbers. With `2.0` one side is a double, and then the decimals stay. The type of the result comes from what goes in.
+java-input: `nextInt` skips spaces and new lines and gives you a real number, so `+` adds instead of sticking texts together.
+java-switch: With `->` only that one case runs, so you don't need a `break`. This switch gives a value, so you can put it straight into `days`.
+java-while: You don't know beforehand how many rounds it takes, and that's what `while` is for. After 9 years it's 512, after 10 it's 1024.
+java-for: The inner loop runs all the way through for every row. Because it goes on to `row`, each step is one longer than the last. `print` stays on the line and `println` ends it.
+java-methods: `return` sends the value back to where the method was called, and there it's printed. It's `static` because `main` is too: you use it without making an object.
+java-recursion: The sum up to 10 is 10 plus the sum up to 9, and so on down to 0, where the answer is known. Without that stop you'd get a `StackOverflowError`.
+java-strings: `indexOf` counts from 0, so the place of the `@` is also the number of characters in front of it. `substring` goes up to but not including the second number.
+java-string-more: `\s+` means one or more spaces, so two in a row count as one gap. In a Java text you write the backslash twice.
+java-chars: `Character.isUpperCase` only says yes to capital letters, so spaces and digits aren't counted. N, A, S, A and V make 5.
+java-builder: A `StringBuilder` can turn itself around, which a `String` can't. You compare with `equals`, because `==` asks whether it's the same object, not the same text.
+java-format: `8` is the width, `.2` the decimals and `f` a number with a point. With `%-8.2f` it would stick to the left. `%n` ends the line.
+java-arrays: You start with the first number and not with 0. Otherwise it goes wrong when all of them are below zero.
+java-grid: The outer loop goes through the rows, the inner one through the characters of that row. A `String` isn't something you can `for` through directly, so `toCharArray` makes an array of it.
+java-arraylist: An array has a fixed length, and here you don't know how many numbers will come. The last place is `size() - 1`, because counting starts at 0.
+java-hashmap: `merge` puts a 1 there the first time, and otherwise adds 1 to what's there with `Integer::sum`. A `TreeMap` keeps its keys in order.
+java-set-queue: The bracket you opened last has to close first, and that's just how a stack works. You put the closing one you expect on it. If something is left at the end, it was never closed.
+java-classes: The parameter and the field are both called `name`. `this.name` is the one of the dog, and `name` the one that came in.
+java-private: `hp` is private, so the only way to it is through these methods. `Math.max` and `Math.min` keep it between 0 and 100, and nobody can get around that.
+java-null: You can't call a method on null, so you check for that first. `return` leaves the method at once, so the line below is safe.
+java-object: `println` asks the object for its `toString`. Without yours you'd get something like `Card@1b6d3586`. `@Override` makes the compiler check that you spelled it right.
+java-records: From `(String name, int price)` the record makes the fields, the constructor, `equals` and `toString`. You read a value with `name()`, not `getName()`.
+java-enums: Each size is one object that's made with the number between its brackets. That way a size and its price can't get mixed up: 2 + 3 + 5 is 10.
+java-extends: `hp` is private, so `super(hp)` stores it and `super.strength()` gets it back. `e` is an `Enemy` variable, but there's a `Boss` in it, so the boss's version runs.
+java-abstract: `Cat` only has to write the methods without a body; `greet` comes along from the interface. They have to be `public`, because everything in an interface is.
+java-generics: `T` is filled in at each call: once `String`, once `Integer`. You compare with `equals`, because `==` on objects asks whether it's the very same one.
+java-lambdas: `Predicate<Integer>` is a question about a number, with yes or no as the answer. `test.test(n)` asks it. `keep` doesn't need to know what the question is.
+java-comparators: `thenComparing` is only used when the first one says they're equal. So `date`, `kiwi` and `pear` are in order among themselves.
+java-streams: Each step gives its result to the next: keep, change, sort. Nothing happens until `toList` asks for the result, and `names` itself stays as it was.
+java-collectors: `groupingBy` makes a box for each first letter. The other two arguments say what kind of map it is, and what to do with each box: count it.
+java-exceptions: `parseInt` throws when the text isn't a number, and then it jumps to the `catch`. By naming the exception, you don't hide other mistakes.
+java-files: The `try` with brackets closes the file at the end by itself. Only then can you be sure that everything has been written, and the reading below it works.
+java-math-lib: `nextInt(6)` gives 0 to 5, so you add 1 to get a real die. About one in six is a six, so around 167.
+java-big: A double can't hold 1.1 exactly, but a `BigDecimal` can. Make it from text: from a double, the mistake would already be in it. `add` gives a new one, because it never changes itself.
+java-time: `plusDays` knows how long every month is. It gives a new date, and `start` stays as it was.
+java-regex: `matches` wants the whole text to fit, so `KX-0421` would fail. In a Java text you write the backslash twice.
+java-threads: `start` lets it run next to `main`, which would go on and print straight away. `join` waits until the thread is done.
+java-concurrent: `count++` is really three steps: read, add, write. Two threads can read the same number, and then one of the two is lost. `incrementAndGet` does it in one go.

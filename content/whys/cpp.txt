@@ -1,0 +1,46 @@
+cpp-comments: The compiler skips everything from `//` to the end of the line. Take the two slashes away and the boss is back.
+cpp-const: `taxRate` says what the number means, and if the tax changes there's only one place to look. `const` makes the compiler stop anyone who changes it by accident.
+cpp-ternary: `n % 2` is what's left after dividing by 2, so 0 for even numbers. `? :` picks one of two values, so you can use it straight away to fill a variable.
+cpp-switch: A `case` is only the place where it jumps in. Without a `break` it runs on through the ones below.
+cpp-for: `i` starts at 1, goes up after each round, and the loop goes on for as long as `i <= 5` is true. The `<<` can take a sum just as well as a variable.
+cpp-break: `while (true)` never ends by itself, so the `break` has to do it. It comes before `n++`, or you'd skip past the number you found.
+cpp-declare: The compiler reads from top to bottom. The declaration promises that there's a `square` that takes an int and gives an int, and the function itself can come later.
+cpp-defaults: `power(5)` becomes `power(5, 2)`. You start `result` at 1, because anything times 1 stays the same; from 0 you'd never get away.
+cpp-recursion: The sum up to 10 is 10 plus the sum up to 9, and so on down to 0, where the answer is known. Without that stop it would go on until the memory runs out.
+cpp-lambda-first: A lambda doesn't see the variables around it, except those between `[ ]`. `[limit]` takes a copy along.
+cpp-strings: `front()` and `back()` give one character each. With a word of one letter they're the same one, so you'd see it twice.
+cpp-string-change: `find` gives the place, and `replace` swaps the 3 characters from there. It ends because `***` has no `bug` in it; if you replaced `bug` by `bugs`, it would go on for ever.
+cpp-chars: `std::isupper` only says yes to capital letters, so spaces and digits aren't counted. N, A, S, A and V make 5.
+cpp-vectors: Start `best` at a number from the vector, not at 0. Otherwise it goes wrong when they're all below zero.
+cpp-vector-edit: The lambda says what has to go: `true` means out. `std::erase_if` moves the rest up and makes the vector shorter in one go.
+cpp-grid: A vector of strings is a grid: the outer loop goes through the rows, the inner one through the characters of that row. `const auto&` looks at the row without copying it.
+cpp-struct: The `= 0` is only used when you don't give a value. `Point p{3, 4}` fills them in the order they're written in the struct.
+cpp-enum: The order of the lights isn't the order in the enum, so counting up wouldn't work. With every light in the `switch`, the compiler can warn you if you add one and forget it here.
+cpp-methods: `area` only looks, so it gets `const`. `grow` changes the rectangle, so it can't have that. First both sides grow to 3 and 4, and that makes 12.
+cpp-constructors: The part after the `:` gives `total` its value while the object is being made. From outside you only see minutes and seconds go in; that it's stored as one number is the class's own business.
+cpp-destructors: `d` lives until the closing brace of the block it's in. The destructor runs there by itself, so nobody can forget to close the door.
+cpp-pointers: The `&` in `int& n` matters: without it `n` is a copy, and you'd point at something that's gone after the loop. With it, `*p = 80` changes the vector itself.
+cpp-inherit: `hp` is private, so even `Boss` can't get at it. It passes the number to `Enemy(hp)` and asks for it with `health()`.
+cpp-virtual: `speak` only knows that it gets some `Animal`. Because `sound` is virtual, it looks at the real object and finds the dog's. `override` makes the compiler check that you spelled it right.
+cpp-set: A set refuses what it already has. The two iterators say "from the beginning to the end of v", so everything goes in at once.
+cpp-stack-queue: What goes on a stack last comes off first, so the letters turn around by themselves. `top` only looks and `pop` only takes away, so you need both.
+cpp-pair-tuple: With `std::optional`, "there's no answer" is a real result, and not some number that means it in secret. `value_or(-1)` says what to use then.
+cpp-sort: The lambda answers one question: does `a` go before `b`? Use `<` and not `<=`: two things of the same length can't both go first.
+cpp-find: `all_of` stops as soon as one doesn't fit. The name also says what you want to know, which a loop with a bool doesn't.
+cpp-transform: `prices` is still empty, so there are no places to write to. `std::back_inserter` does a `push_back` for each result.
+cpp-sets-heaps: `is_permutation` checks whether you can make one from the other by only swapping places. Sorting both and comparing them works too, but that changes the words.
+cpp-views: Each `|` passes the numbers on to the next step. Nothing is worked out until the `for` asks for the next one, so no lists are made in between.
+cpp-templates: The compiler makes one version for `int` and one for `double`. `T total{}` starts at zero of the right type; with a plain `int total` you'd lose the decimals.
+cpp-class-templates: `T` stands for the type you write between `< >`. In `Box<std::string>` it's a string everywhere, so you can't put a number in it by accident.
+cpp-concepts: `requires` checks whether the code between the braces would compile, without running it. An `int` has no `area()`, so there it's simply `false` and not an error.
+cpp-variadic: `(xs && ...)` puts `&&` between all of them. With `true, false, true` that's `true && false && true`, so false.
+cpp-function: `std::function<void(int)>` fits anything you can call with an int. `repeat` doesn't need to know what the action does, only when to do it.
+cpp-exceptions: At the `throw` the rest of the `try` is skipped and it jumps to the `catch` that fits. `v[10]` wouldn't have checked anything; then anything can happen.
+cpp-files: The extra braces make `out` end there, and that closes the file. Otherwise some numbers might not have been written yet when you read it back.
+cpp-stringstream: `getline` normally stops at the end of a line, but its third argument lets you pick another character. Each piece is still text, so `stoi` makes a number of it.
+cpp-random: The generator makes the chance, and `die` turns that into 1 to 6, each as likely as the others. Make the generator once: a new `rng(7)` every round would throw the same number each time.
+cpp-chrono: Taking one `sys_days` from another gives a number of days, and `count()` makes a plain number of it. How long each month is, it knows by itself.
+cpp-math-lib: The points are 3 apart sideways and 4 up. `std::hypot` does Pythagoras for you: the root of 9 + 16 is 5.
+cpp-bits: `n >> i` moves the bits so that number `i` comes last. `& 1` then wipes out all the others.
+cpp-mutex: Only one thread at a time can hold the mutex, and the other waits its turn. `lock_guard` lets go by itself at the end of the function, even if something goes wrong.
+cpp-regex: `regex_match` wants the whole text to fit, so `AB-1234` fails too. In a raw string, `R"(...)"`, you can write `\d` with one backslash.

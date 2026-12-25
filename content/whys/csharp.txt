@@ -1,0 +1,42 @@
+cs-print: With the `$` in front, whatever is between braces is replaced by its value. Without it you'd see `{level}` itself.
+cs-comments: C# is strict about small things: every statement ends with a `;`, and every quote you open has to be closed. The message says the line, but sometimes the mistake is just before it.
+cs-types: The type says what fits: `double` for decimals, `char` for one character in single quotes, `string` for text in double quotes.
+cs-math: Dividing two whole numbers throws away the rest: 135 / 60 is 2. `%` is exactly what got thrown away: 15.
+cs-convert: 15 / 2 is 7, because both are whole numbers. With `2.0` one side is a double, and then the decimals stay. The type of the result comes from what goes in.
+cs-input: `ReadLine` always gives text, and `+` would stick two texts together. The `!` tells the compiler that you know there will be a line.
+cs-const: `title?.Length` gives null when there's no title, instead of an error. `?? 0` then turns null into 0.
+cs-switch: The cases are tried from top to bottom, and `_` takes everything that's left. A switch expression gives a value, so you can put it straight into `days`.
+cs-while: You don't know beforehand how many rounds it takes, and that's what `while` is for. After 9 years it's 512, after 10 it's 1024.
+cs-for: The inner loop runs all the way through for every row. Because it goes on to `row`, each step is one longer than the last. `Write` stays on the line and `WriteLine` ends it.
+cs-methods: `return` sends the value back to where the method was called, so you can go on with it: 24 + 1. In a small program like this, methods can come after the code that uses them.
+cs-parameters: `(int, int)` is a tuple: two values in one go. `var (h, m)` takes it apart again, in the same order.
+cs-recursion: The sum up to 10 is 10 plus the sum up to 9, and so on down to 0, where the answer is known. That stop also makes `SumTo(0)` right.
+cs-strings: `IndexOf` counts from 0, so the place of the `@` is also the number of characters in front of it. `..n` takes everything up to that place, without the `@` itself.
+cs-split: Between two spaces there's an empty piece, and without that option it would count as a word.
+cs-format: After the comma comes the width, and after the colon the form: `F2` is two decimals. With `-8` it would stick to the left.
+cs-builder: Text can't change, so `+=` in a loop makes a new copy every time. A StringBuilder adds to the same one, and `ToString` makes text of it at the end.
+cs-arrays: You start with the first number and not with 0. Otherwise the biggest of -5, -2 and -9 would be 0, and that isn't even in there.
+cs-list: `ReadLine` gives null when there's nothing left, and then the loop ends. The last place is `Count - 1`, because counting starts at 0.
+cs-dictionary: The first time a letter comes by it isn't in there yet. `GetValueOrDefault` gives 0 then, where `count[c]` would give an error.
+cs-set-queue: The bracket you opened last has to close first, and that's just how a stack works. You put the closing one you expect on it. If something is left at the end, it was never closed.
+cs-classes: The constructor gets the name and stores it. Without a `set`, nobody can rename the dog after that.
+cs-properties: To the outside `Name` looks like a variable, but every `=` goes through `set`, where you can say no. `value` is what somebody tries to put in.
+cs-records: From `(string Name, int Price)` the record makes the properties, the constructor, `==` and a readable `ToString`. You only write what's special about it.
+cs-enums: The order of the lights isn't the order in the enum, so counting up wouldn't work. A typing mistake like `Light.Gren` is caught by the compiler, where a text would slip through.
+cs-operators: Counting in cents keeps it exact. `:00` always shows two digits, or 3.05 would come out as 3.5.
+cs-inherit: `e` is an `Enemy` variable with a `Boss` in it. Because of `virtual` and `override` the boss's version runs, and `base.Strength()` still uses the one from above.
+cs-interfaces: An interface only says what something can do, not how. `p` can hold anything that's `IPlayable`, so a `Guitar` would fit without changing the rest.
+cs-patterns: Each pattern checks the kind and takes the values out at the same time. An `Add` can have another `Add` inside it, so `Eval` calls itself on both sides.
+cs-generics: `T` is filled in at each call: once `string`, once `int`. `ref` passes on the variables themselves; without it you'd only swap copies.
+cs-lambdas: `Action<int>` is any method that takes an int and gives nothing back. `Repeat` decides when, and the lambda decides what.
+cs-events: `Hit` doesn't know who's listening. With `?.` nothing happens if nobody is, instead of an error.
+cs-linq: Each step gives its result to the next: first keep, then change, then sort. Nothing really happens until `Join` asks for the names.
+cs-linq-groups: Every group has a `Key`, here the first letter, and it's also a list of its own words. That's why you can call `Count()` on it.
+cs-yield: At `yield return` the method pauses until somebody wants the next number. So there's never a whole list, only the number it has got to.
+cs-exceptions: Dividing whole numbers by zero throws, and it jumps to the `catch` with that name. By naming it, you don't hide other mistakes.
+cs-files: `Range(1, 5)` starts at 1 and gives 5 numbers. `WriteAllLines` wants texts, so each is turned into text first, and it closes the file for you.
+cs-json: The names in the JSON are matched with those of the record, and the types come out right: 7 is an int and true a bool. The `!` is there because the text could also have been `null`.
+cs-math-lib: `Next(1, 7)` goes up to but not including 7, so 1 to 6. About one in six is a six, so around 167. Make the `Random` once, and not again for each roll.
+cs-time: `AddDays` knows how long every month is. It gives a new date, and `start` stays as it was.
+cs-regex: `^` and `$` are the start and the end, so there can't be anything around it. With the `@` in front, a backslash is just a backslash.
+cs-threads: `count++` is really three steps: read, add, write. Two threads can read the same number, and then one of the two is lost. `Interlocked.Increment` does it in one go.

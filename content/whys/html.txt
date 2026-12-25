@@ -1,0 +1,50 @@
+html-first ?0: `<p>` starts the paragraph and `</p>` ends it. The slash is the only difference.
+html-first: `h1` is the big heading and `p` is a paragraph. Each gets a line of its own, because both are blocks.
+html-page: The `title` is for the browser's tab and the `h1` is on the page itself. They live in different places, so you write it twice.
+html-text ?0: The number is about how the page is built up, like chapters and sections. How big it looks is CSS's job.
+html-text: `<` and `&` mean something in HTML, so you write `&lt;` and `&amp;` to show the characters themselves. `>` is usually fine on its own, but `&gt;` is neater.
+html-lists: `ol` is an ordered list, so the browser does the counting. Put a step in between and the numbers fix themselves.
+html-links: `href` says where the link goes, and `target="_blank"` opens that in a new tab. Only the word between the tags can be tapped.
+html-images ?0: A screen reader reads the `alt` aloud, a search engine uses it to know what's in the picture, and everybody sees it when the picture doesn't load.
+html-images: Whatever is between `<a>` and `</a>` becomes the link, and that can be a picture just as well as a word. With a width and height the page doesn't jump when the picture arrives.
+html-structure: It looks the same as with divs, but now the names say what each part is. Screen readers use them to jump straight to the menu or the main part.
+html-tables: A table is built row by row: every `tr` is a row, with `th` for headings and `td` for ordinary cells.
+html-forms: `for="city"` points to `id="city"`, so tapping the label goes to the field. The `name` is what the server gets to see: `city=...`.
+html-inputs: Radio buttons with the same `name` are one group, and only one of a group can be on. `checked` turns blue on at the start.
+html-validation: The browser checks `required`, `min` and `max` by itself and won't send the form until it's right. `type="number"` also gives phones the number keyboard.
+html-media ?0: Browsers block sound that nobody asked for. A muted video bothers nobody, so that one may start by itself.
+html-interactive: The browser opens and closes `details` by itself. Only the `summary` shows while it's closed, and it would start open if you wrote `<details open>`.
+html-a11y: A screen reader can only read what's written down: `alt` for the picture, a label for the field, `aria-label` for a button that only has a symbol. A real `button` also works with the keyboard, and a div doesn't.
+html-head ?0: The `head` isn't shown on the page. The title turns up in the tab, in bookmarks and in search results.
+css-basics ?0: CSS never stops with an error. It skips the line it doesn't understand and goes on with the next, which is why a typing mistake can be hard to spot.
+css-basics: A rule is a selector with properties between the braces. `h1` picks every h1 on the page, and `p` every paragraph.
+css-selectors: The dot means "everything with this class". You write the rule once and hand the class to as many elements as you like.
+css-colors ?0: The six digits are red, green and blue, two each. `00 ff 00` is no red, all the green there is, and no blue.
+css-colors: Light is mixed differently from paint: full red (`ff`) and full green (`ff`) without blue make yellow.
+css-text: `line-height: 2` has no unit on purpose: it means twice the size of the letters, so it still fits if you change the size later.
+css-box ?0: From the inside out it's content, padding, border, margin. The background goes up to the border, and the margin is see-through.
+css-box: Normally `width` is only the content, and padding and border come on top. With `border-box` they're part of the 200. The margin is always outside it.
+css-corners: The corners are rounded with half of the width and height, so nothing straight is left. It's only a real circle because the picture is a square.
+css-display: `max-width` lets it shrink on a small screen, which `width` wouldn't. `auto` on the left and right shares out the space that's left, so it ends up in the middle.
+css-flex ?0: A gap only comes between two things, never before the first or after the last. For space around the outside you use padding.
+css-flex: `justify-content` works along the row and `align-items` across it. `space-between` puts all the free space between the two, so they end up at the ends.
+css-flex-more: `flex: 1` means "I'll take what's left". The button doesn't have it, so it stays as big as its text.
+css-grid ?0: The 100px goes off first, which leaves 400. That's shared out over 4 parts of 100: one for the second column and three for the third.
+css-grid: `repeat(3, 1fr)` is short for `1fr 1fr 1fr`: three equal shares. Everything fills up the cells in order, until `span 3` takes a whole row.
+css-grid-areas: Every text between quotes is a row, and saying `head` twice lets it cover two columns. The order in the HTML doesn't matter any more.
+css-position ?0: It looks outwards for the first element that has a `position` of its own. Only if there isn't any does it use the page.
+css-position: `position: relative` doesn't move the box. It only makes it the thing that `top` and `left` are measured from.
+css-overflow: With `max-height` a short list still stays short. `auto` lets you scroll only when something doesn't fit.
+css-responsive: The rules outside `@media` always count, so they're the phone version. From 600px wide the one inside comes later and wins.
+css-combine: `tbody` keeps the heading row out of it, and there the counting starts again at 1. A space means "somewhere inside", and `:nth-child(odd)` takes 1, 3, 5...
+css-states: `::before` makes a piece in front of what's in the element, and `content` says what's in it. Without `content` nothing appears.
+css-specificity ?0: One id beats any number of classes, and one class beats any number of tag names.
+css-specificity: `#box p` has an id and a tag. `#box .warning` has an id and a class, and a class counts for more than a tag. Only `.warning` would lose, because it has no id.
+css-variables: `:root` is the whole page, so `var(--team)` works everywhere. Change that one line and every place follows.
+css-modern ?0: The same card can be in a wide column and in a narrow one on the same screen. `@container` looks at the room the card itself has.
+css-transform: `deg` stands for degrees, and it turns around the middle. The space it takes up on the page stays the old square, so the corners can stick out over the neighbours.
+css-transition: The transition is on the box itself, not on the `:checked` rule, so it's smooth both ways. `+` picks the element right after the checkbox.
+css-animation: You only say what's different halfway. For the start and the end the browser uses how the text normally looks.
+css-svg: `cx` and `cy` are the middle of a circle, and `r` goes from there to the edge. Later shapes are drawn on top, so the box has to come first.
+css-project-card: `rgb(0 0 0 / 15%)` is black you can almost see through, which looks more like a real shadow than gray does. The three values are to the side, down, and how blurry.
+css-project-page: `auto-fit` works out how many columns of at least 120px fit, and `1fr` lets them share what's left. `sticky` needs a `top` to know where to stop.

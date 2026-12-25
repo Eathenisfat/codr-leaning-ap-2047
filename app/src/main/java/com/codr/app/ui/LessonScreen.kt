@@ -136,7 +136,7 @@ fun LessonScreen(state: AppState, language: String, lessonId: String) {
 
             val tryCode: ((String) -> Unit)? = if (canRun) { code -> state.go(Screen.Playground(language, code)) } else null
             val tryPage: ((String) -> Unit) = { code -> state.go(Screen.Playground("html", code)) }
-            for (block in lesson.body) BlockView(block, language, if (block is com.codr.app.data.Block.Code && block.lang == "html") tryPage else tryCode, onExplainCode = { c ->
+            for (block in lesson.body) BlockView(block, language, if (block is com.codr.app.data.Block.Code && block.lang == "html") tryPage else tryCode, onExplainCode = if (!state.claudeSettings.hasKey) null else { c -> // only Bit can explain these
                 explaining = ExplainRequest.Code(c, language, lesson.title)
             }, onOpen = { code, how -> state.go(Screen.Workspace(code = code, start = if (how == "play") "play" else "run", title = lesson.title)) })
 

@@ -1,0 +1,86 @@
+py-print: Each `print` makes a line of its own. With a comma you give it two texts, and it puts a space between them.
+py-comments: Python is strict about small things: `print` in small letters, and every quote and bracket has to be closed. The last line of the message says what's wrong, and above it is where.
+py-print-more: `sep` is what goes between the values, instead of the usual space. It isn't put after the last one.
+py-variables: `coins += 15` is short for `coins = coins + 15`: first the right side is worked out, then it's stored under the same name.
+py-numbers: `//` divides and throws away what's behind the point, and `%` gives what's left over: 23 - 5 × 4 is 3.
+py-types: `+` sticks texts together, so without `int` you'd get `3012`. `int` makes real numbers of them first.
+py-fstrings: The `%` at the end multiplies by 100 and adds the sign, and `.1` is the one decimal. The variable itself stays 0.875.
+py-input: `input()` always gives text, and you can't multiply two texts. `int` turns each into a number as it comes in.
+py-bool ?0: `=` puts something in a variable. `==` asks a question, and the answer is `True` or `False`.
+py-bool: With `and` both sides have to be true. `height >= 140` already is `True` or `False`, so you don't need an `if`.
+py-if: The conditions are tried from top to bottom, and the first true one wins. That's why the highest score comes first.
+py-truthy: An empty list counts as false, so `not bag` is true. The same goes for empty text, 0 and `None`.
+py-while: You can't know beforehand how many rounds it takes, and that's what `while` is for. After 6 weeks it's 90, after 7 it's 105, and then `saved < 100` isn't true any more.
+py-loops: `range` stops before its last number, so to get 1 to 5 you write `range(1, 6)`.
+py-break: `continue` skips the rest of this round, and `break` leaves the loop. So the 100 after the 0 is never looked at: 5 + 8 + 3 is 16.
+py-nested: A text times a number repeats it. Every line has one space less and two stars more, which makes both sides slope equally.
+py-match: The cases are tried in order, and `_` matches anything. `(0, 0)` has to come first, because the two below it would match that too.
+py-functions ?0: `return` hands back the answer and leaves the function straight away. That's why you often don't need an `else` after it.
+py-functions: If `a` is bigger, the first `return` ends the function. You only get to the last line when it wasn't.
+py-arguments: `char="-"` is only used when you don't give a character. With names, as in `char="*"`, the order doesn't matter.
+py-args: The star collects all values in a tuple. If it's empty you'd divide by `len` 0 and get an error, so that comes first.
+py-scope: The `score` in the function is another one than the `score` outside; it only has the same name. The new value gets out through `return`. Now you can see at the call what it changes.
+py-docs: Python doesn't check the hints when it runs. They're for you and for your editor, and the docstring is what `help(half)` shows.
+py-recursion ?0: Without it the function calls itself for ever, or really until Python stops it after about a thousand calls.
+py-recursion: 5! is 5 times 4!, and that's 4 times 3!, down to 0!, where the answer is known. Then all the waiting multiplications get their turn.
+py-strings: `[::-1]` goes through the text in steps of -1, so from back to front. If that gives the same word, it's a palindrome.
+py-string-methods: Each method gives a new text, so you can put the next one straight after it. `title` makes the first letter of every word big and the rest small.
+py-split-join: `split` gives a list of three pieces, and each gets its own name. `join` belongs to the text that goes in between, so that's where you write it.
+py-chars: `ord` gives the number of a character. Take the one of `a` off and you have 0 to 25, and `% 26` makes x, y and z go back to the start.
+py-lists: `append` adds at the end. `remove` looks for the value itself, so you don't need to know its place.
+py-list-more: `sorted` gives a new list and leaves `scores` alone. `[:3]` takes the first three, and there's no error if there are fewer.
+py-copies: A slice always makes a new list. `pop` or `del` would change the caller's list, because `items` is only a second name for it.
+py-tuples ?0: A tuple stays as it is. That makes it safe to share, and you can use it as a key in a dictionary.
+py-tuples: `return first, last` makes a tuple, and `first, last = ...` takes it apart again. There have to be as many names as values.
+py-dicts: The first time a letter comes by it isn't in there yet, and `counts[letter]` would give an error. `get(letter, 0)` gives 0 instead.
+py-dict-more: `setdefault` gives the list of that colour, and makes an empty one first if there wasn't any. Either way you can `append` to it.
+py-sets: A set holds every letter once, and `&` keeps what's in both. Sets have no order, so `sorted` has to put them in line.
+py-comprehensions: It reads like a sentence: n, for every n from 1 to 30, if this is true. A number that divides by both 3 and 5 divides by 15, and `% 10` is the last digit.
+py-sorting: Python can't compare two dictionaries, so `key` tells it what to look at: the age. `reverse=True` turns the order around.
+py-zip: `zip` pairs 3 with 8, 8 with 6, and so on, and stops at the shortest list. So the last number has no partner, and that's just right.
+py-errors ?0: Whether it goes well, fails, or returns early, `finally` runs. That's why it's the place for tidying up.
+py-errors: `int("seven")` gives a `ValueError`, and then Python jumps to the `except` with that name. By naming it, you don't hide other mistakes.
+py-raise: `raise` stops the function at once, so the balance never gets below 0. Whoever called it decides what happens next, here by printing it.
+py-files: `with` closes the file when the block ends, even after an error. `max` with `key=len` compares the lengths but gives back the line itself.
+py-pathlib: `/` puts a folder and a name together, with the right slash for every computer. `stem` is the name without the last part, so without `.mp3`.
+py-json: `loads` makes a real dictionary of the text (the s stands for string), so you can add to the level. `dumps` turns it into text again.
+py-modules: `isqrt` gives a whole number, where `math.sqrt` would give 12.0. After `import math` everything in it is behind `math.`.
+py-pip ?0: One project may need an old version of a package and another a new one. With an environment each, they don't get in each other's way.
+py-classes ?0: With `rex.bark()`, `self` is `rex`. Python fills it in for you, so you don't write it between the brackets when you call.
+py-classes: Every account has its own `self.balance`. The check sits in `withdraw`, so nobody who uses the class can forget it.
+py-class-attributes: `Ticket.last` belongs to the class, so all tickets share it. `self.last += 1` would give every ticket a `last` of its own, and all would be number 1.
+py-repr: `print` asks the object for its `__str__`. `:02` means at least two places, filled up with zeros.
+py-inheritance ?0: `super()` lets you use the version from above, for example to add something to it, when your own class has a method with the same name.
+py-inheritance: `super().__init__(side, side)` lets `Rectangle` store the sides. `area` comes along by itself, because a `Square` is a `Rectangle`.
+py-properties: Only the celsius is stored. The fahrenheit is worked out when you ask, and worked back when you set it, so the two can never disagree.
+py-dataclasses: From the names and types, `@dataclass` writes the `__init__` and a readable `__repr__`. That's why `print` shows `Song(title='Short one', seconds=95)`.
+py-enums: The members of an enum can be keys of a dictionary, so the order is a little table. A typing mistake like `Light.GREN` gives an error, where the text `"gren"` would slip through.
+py-operators: `sum` starts with `0 + Money(250)`. An int doesn't know what to do with that, so Python tries `__radd__` of `Money`. `min` only needs `__lt__`.
+py-abstract ?0: The class itself may be unfinished, because another one can build on it. Making an object of it is where it goes wrong.
+py-lambda: A function is a value, so it can be in a dictionary. `tools[op]` gets the right one, and the brackets after it call it. For division you only add one line.
+py-closures: `try_it` remembers the `wrong` it was made with. Without `nonlocal`, `wrong += 1` would try to make a new variable, and give an error.
+py-decorators: `@safe` puts `wrapper` in the place of `divide`. `*args, **kwargs` passes on whatever it gets, so it fits any function. In a real program you'd rather name the error, because `except Exception` hides mistakes too.
+py-functools: Your last move was 1, 2 or 3 steps, so you add up the ways to get to each of those places. The same numbers come back millions of times, and `@cache` works each out only once.
+py-generators: At `yield` the function pauses until the loop wants the next number. That's why `while True` is no problem here: the `break` simply stops asking.
+py-itertools: `combinations` gives every group of three once. The order doesn't count, so 12, 50, 38 doesn't come back as 38, 12, 50.
+py-random: You can throw 7 in six ways (1+6, 2+5, 3+4 and the other way round), but 2 only with 1+1. With 10000 throws, luck can't make up for that.
+py-datetime: Taking one date from another gives a `timedelta`, and `.days` is the number in it. It knows how long every month is, and about leap years.
+py-time ?0: A list or tuple has to be looked through from the start. A set goes straight to the right place, however big it is.
+py-collections: `Counter` counts everything you give it, and `most_common(3)` sorts it with the most first. Each result is a pair, so you can use two names in the `for`.
+py-regex: `\w+` is one or more letters, digits or underscores. With brackets in the pattern, `findall` only gives what's between them, so the `#` stays behind.
+py-exact: A float can't hold 0.1 exactly, so small mistakes add up. Make the `Decimal` from text: from a float, the mistake would already be in it.
+py-os: A name without dashes has to be there, and one with `--` can be left out. `type=int` makes the number for you, and gives a clear message if it isn't one.
+py-sqlite: You say what you want and the database works out how: sorted by minutes, longest first, only one. `fetchone` gives a row, so `[0]` is still needed to get the title out.
+py-text-tools: It compares how much the words have in common, and puts the best match first. If nothing looks like it the list is empty, and then `[0]` would give an error.
+py-async: `gather` starts all three, and while one waits the others go on. So it takes as long as the slowest, 0.2 seconds, and not 0.6.
+py-threads ?0: Normally only one thread at a time runs Python. But while one waits for a page or a file, another can go on.
+py-with: Everything before `yield` happens when the `with` starts, and what's after it when it ends. With `finally` the old value also comes back after an error.
+py-testing: With an even number of values there isn't one in the middle, so you take the average of the two. The tests caught it because one of them has four numbers.
+py-debugging: The counting has to happen in the same place as the adding: 3 + 4 + 5 is 12, shared by 3 numbers. Printing `total` and `count` in the loop shows quickly which one is wrong.
+py-typing ?0: Hints are notes for people and tools. Python itself doesn't look at them while it runs.
+py-groups ?0: You can write something down or tidy up, and then let whoever called you deal with the error after all.
+py-inside: Python only calls `__getattr__` when it can't find the attribute. After `setattr` it is there, so the next time it's found without your method.
+py-run-code ?0: `eval` and `exec` run anything somebody types, even code that deletes your files. The other two only read values.
+py-project-adventure: The game itself didn't have to change: the cellar is only more data. The way back is a separate one, so the cellar needs its own `up`.
+py-project-life: `Counter` counts for every spot how many living neighbours it has. The middle of the blinker has two and lives on, the ends have one and die, and the spots beside the middle have three and come alive.
+py-project-maze: The queue does everything that's one jump away first, then two, and so on. So the first time you reach a square is also the shortest way there.

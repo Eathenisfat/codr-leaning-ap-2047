@@ -81,6 +81,9 @@ Course file format (one file per language, or a folder of files read in name ord
 
 content/hunts/<language>.txt holds the bug hunts: "=== hunt id | level | title", what somebody noticed, and an exercise.
 
+content/whys/<language>.txt holds the whys that aren't in the lesson itself ("why:" in an exercise, "!" under a question):
+"lesson-id: why the solution works" and "lesson-id ?0: why the answer to its first question is right".
+
 Usage: build_content.py [--verify] [@language ...] [lesson-id-start ...]
   --verify  also runs every exercise solution and checks it passes.
 """
@@ -389,7 +392,35 @@ def parse_course(path):
     ids = [l["id"] for l in course["lessons"] + course["hunts"]]
     if len(ids) != len(set(ids)):
         raise ParseError(f"{path}: duplicate lesson ids")
+    add_whys(course, os.path.join(SRC, "whys", os.path.basename(path).removesuffix(".txt") + ".txt"))
     return course
+
+
+def add_whys(course, path):
+    """Fills in the whys from content/whys. The app always offers "Explain why", so every exercise and question needs one."""
+    whys = {}
+    for line in open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else []:
+        if line.strip():
+            key, _, text = line.partition(": ")
+            if not text.strip() or key in whys:
+                raise ParseError(f"{path}: empty or double: {key}")
+            whys[key] = text.strip()
+    missing = []
+    for l in course["lessons"] + course["hunts"]:
+        spots = [(l["id"], l["exercise"], "why")] if "exercise" in l else []
+        spots += [(f"{l['id']} ?{i}", q, "explain") for i, q in enumerate(l.get("quiz", []))]
+        for key, thing, field in spots:
+            if key in whys and thing.get(field):
+                raise ParseError(f"{path}: {key} has two whys")
+            if key in whys:
+                thing[field] = whys.pop(key)
+            if not thing.get(field):
+                missing.append(key)
+    missing += [q["q"] for q in course["placement"] if not q.get("explain")]
+    if missing:
+        raise ParseError(f"{path}: no why for {', '.join(missing)}")
+    if whys:
+        raise ParseError(f"{path}: whys for nothing: {', '.join(whys)}")
 
 
 # ---- verification --------------------------------------------------------------------
@@ -840,7 +871,7 @@ def main():
     index = []
     failures = 0
     for name in sorted(os.listdir(SRC)):
-        if name == "hunts" or not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
+        if name in ("hunts", "whys") or not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
             continue
         course = parse_course(os.path.join(SRC, name))
         lang = course["language"]

@@ -1,0 +1,70 @@
+js-console ?0: Visitors don't see it. On a computer you open the console with F12, and in Codr it's shown under your code.
+js-console: With commas you give `console.log` more than one value, and it puts a space between them. Each `console.log` starts a new line.
+js-errors-first: JavaScript is strict about small things: capitals matter, and every quote and bracket you open has to be closed. The message says on which line it got stuck.
+js-variables ?0: `const` stops you from giving it a new value by accident. `let` is for things that change, and `var` is the old way.
+js-variables: It has to be `let`, because the value changes. `coins += 15` is short for `coins = coins + 15`: first the right side is worked out, then it's stored.
+js-numbers: 23 / 4 is 5.75, and `Math.floor` rounds it down to 5. `%` gives what's left after sharing out: 23 - 5 × 4 is 3.
+js-text ?0: As soon as one side of a `+` is text, the other becomes text too, and they're stuck together.
+js-text: Between `${` and `}` you can put anything with a value, even a sum. That only works between backticks, not between quotes.
+js-types: `+` sticks texts together, so without `Number` you'd get `3012`. `Number` makes real numbers of them first.
+js-nothing: `?.` stops and gives `undefined` when there's nothing before it, where a plain `.` would give an error. `??` then fills in the replacement.
+js-if: The conditions are tried from top to bottom, and the first true one wins. That's why the highest score comes first.
+js-truthy: Lists and objects always count as true, even empty ones. So you ask for the `length`, and that's 0 here.
+js-switch: Without a `break` it runs on into the next case, and prints that too. The `break` jumps out of the switch.
+js-loops: `i` starts at 1 and goes up by one each round, for as long as `i <= 5` is true. With `<` it would stop at 4.
+js-for-of: `total` has to be made before the loop, or it would start again at 0 each round. `for...of` gives you the prices themselves, not their places.
+js-functions: `a > b ? a : b` reads as "is a bigger? then a, otherwise b". `return` sends that back to where the function was called.
+js-arrows: Without braces, whatever comes after `=>` is returned by itself. As soon as you use braces, you have to write `return` again.
+js-rest: `...words` collects everything after the separator in a list, however much there is. It has to be the last parameter, because it takes all that's left.
+js-scope ?0: `let` makes a variable for the block it's in. After the loop's closing brace it's gone.
+js-recursion: Each call gets a shorter text, until it's empty and there's nothing left to turn around. The first letter goes behind the rest, so it ends up last.
+js-arrays ?0: Think of the p in s-p-lice as "pull out": it changes the list itself. `slice` leaves the list alone and gives you a piece.
+js-arrays: `push` adds at the end and `shift` takes from the start. `const` doesn't stop that: the name stays with the same list, but what's in the list may change.
+js-array-methods: `filter` keeps some of the players, `map` turns each one into something else. Both give a new list, so you can put one after the other.
+js-reduce: `sum` is what you have so far, and whatever you return is the `sum` of the next round. The `0` at the end is where it starts: 0, 10, 16, 36.
+js-sort: A negative number puts `a` first, so `b - a` sorts from high to low. With equal points that's 0, which counts as false, and then `||` goes on to the names.
+js-objects: `this` is the object in front of the dot. That's why it says `C3` after you change the name, which a fixed text wouldn't.
+js-object-tools: `Object.entries` gives pairs of a name and a value, and `[thing, price]` takes a pair apart. The first thing is always the best so far, because there's nothing to compare it with yet.
+js-destructuring: The braces in the parameters pull `name` and `sound` out of the object. The `=` is only used when there's no `sound` at all.
+js-copies: `...pet` copies everything into a new object, and `age` after it replaces the old one. The order matters: with `...pet` last, the old age would win.
+js-map-set: The first time a letter comes by, `get` gives `undefined`, and `?? 0` makes that a 0. Every letter is in the Map once, so its `size` is the number of different letters.
+js-json: `JSON.parse` makes a real object of the text, so you can do sums with the level. `JSON.stringify` turns it back into text to save or send.
+js-strings ?0: Text never changes. `toUpperCase` gives a new text, and here nobody keeps it.
+js-strings: Text has no `reverse`, but a list does. So: `split` into letters, `reverse`, and `join` again.
+js-unicode: Take 97 off and `a` to `z` become 0 to 25. Then `% 26` makes 26 a 0 again, so x, y and z go back to the start.
+js-regex: `^` and `$` are the start and the end, so there can't be anything around it. `[0-5]` allows no minutes above 59. The hours aren't checked any further: `99:59` would still pass.
+js-dates: Taking one date from another gives milliseconds. Divide by the milliseconds in a day and you have days. Dates written like this count as UTC, so summer time doesn't get in the way.
+js-classes: Every account has its own `balance`, and `this` is the account you're using. The check sits in `withdraw`, so nobody can forget it.
+js-private: Only the celsius is stored. `get` works out the fahrenheit whenever you ask, and `set` works it back, so the two can never disagree.
+js-inheritance: `super(side, side)` runs the constructor of `Rectangle` with the same number twice. `area` comes along by itself.
+js-this: A `function` gets a `this` of its own, but an arrow function uses the one from around it. So in the arrow function `this` is still the team.
+js-prototypes ?0: An object can point to another one, its prototype. JavaScript follows that trail until it finds the name or there's nothing left, and then you get `undefined`.
+js-errors: `NaN` isn't even equal to itself, so `n === NaN` never works and you need `Number.isNaN`. After `throw` nothing else in the function runs; it goes straight to the `catch`.
+js-debugging: The counting has to happen in the same place as the adding: 3 + 4 + 5 is 12, shared by 3 numbers. Printing `total` and `count` before the last line shows quickly which one is wrong.
+js-closures: `done` and `answer` belong to this one call of `once`, and the function you get back can still reach them. Nobody else can.
+js-generators: At `yield` the function pauses until somebody wants the next number. That's why `while (true)` is no problem here: the `break` outside simply stops asking.
+js-timers: The function runs every 100 ms until `clearInterval`. The count has to be outside it, or it would start at 0 each time.
+js-promises: `resolve` is how you say "here's the value". Both timers start straight away, so the shortest is first, whatever the order in the code.
+js-async: `await` pauses only this function, and the loop goes on when the promise is ready. The rest of the program can carry on meanwhile.
+js-parallel ?0: First all the ordinary code finishes: C. Then the promises get their turn: B. Timers come after that, even with 0 ms.
+js-parallel: `map(load)` starts all three before anybody waits. `Promise.all` is ready when the slowest is, so after about 200 ms and not 600, and it keeps the order.
+js-bigint-bits: Ordinary numbers are only exact up to about 9 quadrillion (16 digits), and 30! has 33. The `n` makes it a BigInt, which can be as long as it has to be.
+js-symbols-proxies: The proxy sits in front of the list and hears about every key you ask for. Below 0 it counts from the end: 3 + -1 is 2. All else, like `length`, goes on to the list.
+js-node ?0: `document` only exists where there's a page, and `readFile` where there are files to get at. Timers are in both.
+js-dom ?0: `querySelector` stops at the first one it finds. For all of them there's `querySelectorAll`.
+js-dom: `#score` finds the element with that `id`. Whatever you put in `textContent` replaces all the text that was in it.
+js-events: The number lives in `lives`; the page only shows it. So: change the variable first, then the text. The `if` keeps it from going below 0.
+js-inputs: What's typed is always text, so without `Number` you'd see `23` and not `5`. You read the fields inside the listener, because you want what's in them at the moment of the click.
+js-classlist: `toggle` adds the class if it's missing and takes it away if it's there. What `hidden` looks like stays in the CSS.
+js-create: A new element is nowhere until you `append` it. With `textContent` a name is always shown as text, even if somebody puts HTML in it.
+js-event-object: A click on a button is also a click on everything around it, so `#keys` hears them all. `event.target` is what was really tapped, and `matches` skips the space in between.
+js-forms: A form normally loads a new page, and `preventDefault` stops that. `trim` takes the spaces off, so a field with only spaces counts as empty too.
+js-storage: `localStorage` keeps text, so `Number` is needed to compare. The first time there's nothing, and `?? 0` makes that 0. `Math.max` keeps the best of the two.
+js-fetch: There are two waits: one until the answer starts coming in, and one until all of it has been read as JSON. After that it's an ordinary list.
+js-browser: `URL` takes the address apart for you, so you don't have to look for `?` and `&` yourself. `get` gives `null` when it isn't there, and `??` replaces that.
+js-canvas: `fillStyle` is the colour of everything you draw after it, until you change it. The four numbers are x, y, width and height, so the right half starts at x = 100.
+js-animation: Not every screen is equally fast. By using the time since the last frame, the box goes 100 pixels a second on all of them. `Math.min` keeps it from shooting past 150.
+js-sound ?0: Otherwise every page could start making noise. After a click or a tap the browser knows that you're there and did it yourself.
+js-components: `connectedCallback` runs when the element lands on the page, and by then its attributes can be read. The name needs a hyphen, so it never clashes with a tag that HTML gets later.
+js-project-quiz: `show` is one function for everything: both fields call it, and you call it once yourself so it's right at the start. `toFixed(2)` makes it text with two decimals.
+js-project-game: Two rectangles touch when each starts before the other ends, from left to right and from top to bottom. All four have to be true. With `<=` sharing an edge would count too.
