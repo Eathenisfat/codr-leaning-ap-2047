@@ -7,7 +7,7 @@ Not published anywhere; build it yourself and sideload the APK.
 
 | Language | Lessons | Runs on the phone? |
 |---|---|---|
-| Luau (Roblox) | 184 | Yes: real Luau 0.751 plus a Roblox API that knows every class and enum |
+| Luau (Roblox) | 259 | Yes: real Luau 0.751 plus a Roblox API that knows every class and enum |
 | Python | 81 | Yes: Python 3.13 through Chaquopy |
 | JavaScript | 64 | Yes: the phone's built-in JavaScript engine (Android System WebView), in a worker that can be stopped, and in web pages |
 | HTML & CSS | 40 | Yes: live preview, with a console; exercises are checked on the page itself |

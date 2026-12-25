@@ -23,3 +23,10 @@ target_link_libraries(codrluau log)
 # starts .NET for C#
 add_library(codrnet SHARED dotnet/host.cpp)
 target_link_libraries(codrnet dl)
+
+# raylib, for games in Python, Java and C#. C++ and JavaScript use the WebAssembly version from tools/raylib
+set(R ${CMAKE_CURRENT_SOURCE_DIR}/raylib)
+add_library(raylib SHARED ${R}/rcore.c ${R}/rshapes.c ${R}/rtextures.c ${R}/rtext.c ${R}/rmodels.c ${R}/raudio.c ${R}/utils.c ${R}/codr_native.c ${R}/codr_java.c)
+target_compile_definitions(raylib PRIVATE PLATFORM_CODR GRAPHICS_API_OPENGL_ES3 _GNU_SOURCE)
+target_compile_options(raylib PRIVATE -O2 -w)
+target_link_libraries(raylib android log EGL GLESv3 OpenSLES m)
