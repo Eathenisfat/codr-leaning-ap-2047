@@ -126,7 +126,7 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                 if (language in readsInput) {
                     OutlinedButton(onClick = { showInput = !showInput }) { Text(if (showInput) "Hide input" else "Input") }
                 }
-                if (runner is com.codr.app.run.StepRunner && !code.several && code.head == null) {
+                if (runner is com.codr.app.run.StepRunner && !code.several && code.head == null && !com.codr.app.run.isGame(code.text)) {
                     OutlinedButton(enabled = !running, onClick = { state.go(Screen.Steps(language, code.text, input)) }) { Text("Steps") }
                 }
                 if (language == "luau") {

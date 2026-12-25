@@ -547,6 +547,8 @@ Vector3Scale
 Vector3Multiply
 Vector3CrossProduct
 Vector3Perpendicular
+Vector3Length
+Vector3LengthSqr
 Vector3DotProduct
 Vector3Distance
 Vector3DistanceSqr

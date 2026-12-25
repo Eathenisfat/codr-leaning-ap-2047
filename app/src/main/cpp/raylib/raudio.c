@@ -457,6 +457,13 @@ void UntrackAudioBuffer(AudioBuffer *buffer);
 // Module Functions Definition - Audio Device initialization and Closing
 //----------------------------------------------------------------------------------
 // Initialize audio device
+// Codr: no sound while the app is in the background
+void CodrQuiet(bool quiet)
+{
+    if (!AUDIO.System.isReady) return;
+    if (quiet) ma_device_stop(&AUDIO.System.device); else ma_device_start(&AUDIO.System.device);
+}
+
 #if defined(PLATFORM_CODR_WEB)
 // Codr: in a browser there are no threads and no sound card; the page asks for sound with every picture (CodrPump)
 __attribute__((import_module("codr_game"), import_name("audioNeed"))) int gameAudioNeed(void);

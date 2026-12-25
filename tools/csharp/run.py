@@ -4,14 +4,28 @@
     run.py --jobs jobs.json       [{ id, code, input }] in, a line of JSON for each out: { id, ok, out, all }"""
 import json, os, subprocess, sys, threading
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../raylib"))
+from player import Play
+
 W = os.environ.get("CODR_NET") or sys.exit("set CODR_NET to the folder tools/csharp/build.sh was given")
 
 
 class Net:
     p = None
 
-    def start(self):
-        self.p = subprocess.Popen([W + "/host", W + "/net", W + "/hostout", "run"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def start(self, **more):
+        self.p = subprocess.Popen([W + "/host", W + "/net", W + "/hostout", "run"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **more)
+
+    def play(self, code, script):
+        """A game gets a process of its own: raylib and the window stay in it."""
+        with Play(script) as play:
+            net = Net()
+            net.start(env=play.env, cwd=play.folder)
+            r = net.run(code, limit=25)
+            if net.p.poll() is None:
+                net.p.kill()
+                net.p.wait()
+            return r | {"mark": play.mark()}
 
     def run(self, code, given="", limit=15, steps=None):
         """With a list for steps, it's gone through step by step and each row is added to it."""
@@ -52,7 +66,7 @@ if __name__ == "__main__":
     net = Net()
     if sys.argv[1] == "--jobs":
         for j in json.load(open(sys.argv[2])):
-            print(json.dumps({"id": j["id"], **net.run(j["code"], j.get("input", ""))}), flush=True)
+            print(json.dumps({"id": j["id"], **(net.play(j["code"], j["play"]) if "play" in j else net.run(j["code"], j.get("input", "")))}), flush=True)
     else:
         r = net.run(open(sys.argv[1]).read(), "" if sys.stdin.isatty() else sys.stdin.read())
         print(r["all"], end="")

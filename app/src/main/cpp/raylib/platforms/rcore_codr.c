@@ -219,6 +219,15 @@ static void CodrWant(int key)
     HostTell(line);
 }
 
+// Whoever asks which letters were typed gets a keyboard
+static void CodrTyping(void)
+{
+    static double told = -1;
+    if (!CORE.Window.ready || told == codrStart) return;
+    told = codrStart;
+    HostTell("typing");
+}
+
 static void CodrGesture(int action)
 {
 #if defined(SUPPORT_GESTURES_SYSTEM)

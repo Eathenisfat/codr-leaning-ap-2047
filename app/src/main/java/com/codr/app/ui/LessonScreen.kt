@@ -261,6 +261,8 @@ fun ExerciseView(state: AppState, course: String, lessonId: String, ex: Exercise
                 val whole = LessonScripts.inWorld(ex.world, if (check) checkedCode(ex, code.text, language) else code.text)
                 if (runner is com.codr.app.run.LuauRunner && (ex.run != null || check && ex.check != null)) {
                     com.codr.app.workspace.runExercise(runner, state, whole, ex.run, sink) || mark != null
+                } else if (check && ex.play != null) {
+                    runner.check(whole, ex.input.orEmpty(), ex.play, sink) || mark != null
                 } else runner.run(whole, ex.input.orEmpty(), sink) || mark != null
             } catch (e: Throwable) {
                 output.add(com.codr.app.run.OutKind.ERROR, (e.message ?: e.toString()) + "\n")
@@ -270,7 +272,7 @@ fun ExerciseView(state: AppState, course: String, lessonId: String, ex: Exercise
             running = false
             if (check) {
                 var r = checkExercise(ex, code.text, output.printed(), ok)
-                if ((ex.check != null || ex.run != null) && ok && mark != "ok") {
+                if ((ex.check != null || ex.run != null || ex.play != null) && ok && mark != "ok") {
                     r = CheckResult(false, r.problems + (mark ?: "Your code didn't get to the end, so it couldn't be checked. Is something waiting for ever?"))
                 }
                 finished(r)
@@ -293,7 +295,7 @@ fun ExerciseView(state: AppState, course: String, lessonId: String, ex: Exercise
         if (ex.run != null && ex.run != "page") TextButton(onClick = {
             state.go(Screen.Workspace(code = LessonScripts.inWorld(ex.world, code.text), start = if (ex.run == "play") "play" else "run", title = "Exercise"))
         }) { Text("See it") }
-        if (runner is com.codr.app.run.StepRunner && ex.run == null && ex.world == null && !code.several && code.head == null) {
+        if (runner is com.codr.app.run.StepRunner && ex.run == null && ex.play == null && ex.world == null && !code.several && code.head == null) {
             TextButton(enabled = !running, onClick = { state.go(Screen.Steps(language, code.text, ex.input.orEmpty())) }) { Text("Step through") }
         }
         TextButton(onClick = {

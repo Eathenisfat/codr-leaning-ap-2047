@@ -58,7 +58,7 @@ def functions():
     for ret, name, ps in re.findall(r"^RMAPI (\w+) (\w+)\(([^)]*)\)", math, re.M):
         params = [{"type": p.rsplit(" ", 1)[0].replace("*", " *").strip() + (" *" if "*" in p.rsplit(" ", 1)[1] else ""), "name": p.rsplit(" ", 1)[1].strip("*")}
                   for p in ps.split(", ") if p != "void"]
-        params = [{"type": re.sub(r"\s+", " ", p["type"]), "name": p["name"]} for p in params]
+        params = [{"type": re.sub(r"^const (Vector\d)$", r"\1", re.sub(r"\s+", " ", p["type"])), "name": p["name"]} for p in params]
         all_.append({"name": name, "returnType": ret, "params": params, "description": "", "math": True})
     for f in all_:
         r = f["returnType"]
@@ -98,7 +98,12 @@ def layout(name, pointer):
 
 
 USED = [s for s in STRUCTS if s not in SKIP_STRUCTS]
-snake = lambda s: re.sub(r"_+", "_", re.sub(r"(?<=[a-z])([A-Z])|(?<=[A-Z0-9])([A-Z][a-z])", r"_\1\2", s).lower())
+def snake(s):
+    """The names that the raylib package has on a computer (pyray)."""
+    for a, b in ((r"([23])D$", r"_\1d"), (r"([A-Z]+)([A-Z][a-z])", r"\1_\2"), (r"([a-z\d])([A-Z])", r"\1_\2")):
+        s = re.sub(a, b, s)
+    return s.lower()
+
 
 # ------------------------------------------------------------------------------------------------ Python
 CT = {"int": "c_int", "unsigned int": "c_uint", "float": "c_float", "bool": "c_bool", "unsigned char": "c_ubyte", "char": "c_char", "double": "c_double", "long": "c_long", "pointer": "c_void_p"}

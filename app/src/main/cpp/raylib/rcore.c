@@ -3197,6 +3197,7 @@ bool IsKeyUp(int key)
 // Get the last key pressed
 int GetKeyPressed(void)
 {
+    CodrTyping();
     int value = 0;
 
     if (CORE.Input.Keyboard.keyPressedQueueCount > 0)
@@ -3219,6 +3220,7 @@ int GetKeyPressed(void)
 // Get the last char pressed
 int GetCharPressed(void)
 {
+    CodrTyping();
     int value = 0;
 
     if (CORE.Input.Keyboard.charPressedQueueCount > 0)

@@ -49,6 +49,9 @@ interface CodeRunner {
      */
     suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean
 
+    /** The same for a game that's checked: [play] is what gets pressed and looked for, see cpp/raylib/platforms/rcore_codr.c. */
+    suspend fun check(code: String, input: String, play: String, onOutput: (OutKind, String) -> Unit): Boolean = run(code, input, onOutput)
+
     /** Asks a running script to stop. */
     fun stop()
 }
@@ -142,6 +145,15 @@ class LuauRunner(private val context: Context) : StepRunner {
 // ---------------------------------------------------------------------------------------------
 
 class PythonRunner(private val context: Context) : StepRunner {
+    /** Programs with a game screen run in another process: a mistake in how raylib is used can end it. */
+    private val games by lazy { ProcessRunner(context.applicationContext, PythonService::class.java, "Python") }
+    @Volatile private var playing = false
+
+    override suspend fun check(code: String, input: String, play: String, onOutput: (OutKind, String) -> Unit): Boolean {
+        playing = true
+        try { return games.check(code, input, play, onOutput) } finally { playing = false }
+    }
+
     private var module: PyObject? = null
 
     /** Called from Python. Must stay public with this exact signature. */
@@ -163,7 +175,7 @@ class PythonRunner(private val context: Context) : StepRunner {
     }
 
     override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean =
-        withContext(Dispatchers.Default) {
+        if (isGame(code)) check(code, input, "", onOutput) else withContext(Dispatchers.Default) {
             module().callAttr("run", code, Sink(onOutput), input, 10.0).toBoolean()
         }
 
@@ -173,6 +185,7 @@ class PythonRunner(private val context: Context) : StepRunner {
         }
 
     override fun stop() {
+        if (playing) return games.stop()
         module?.callAttr("cancel")
     }
 }
@@ -182,14 +195,18 @@ class PythonRunner(private val context: Context) : StepRunner {
 // up-to-date JavaScript engine. A worker can be killed, which handles infinite loops.
 // ---------------------------------------------------------------------------------------------
 
-class JsRunner(private val context: Context) : StepRunner {
+class JsRunner(private val context: Context) : StepRunner, GameOwner {
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var ready: CompletableDeferred<Unit>? = null
     @Volatile private var current: Job? = null
 
-    private class Job(val sink: (OutKind, String) -> Unit, val step: ((Step) -> Unit)?) {
+    override val page: WebView? get() = webView
+    override fun event(type: Int, id: Int, x: Float, y: Float) { webView?.evaluateJavascript("GamePage.event($type,$id,$x,$y)", null) }
+
+    private class Job(val sink: (OutKind, String) -> Unit, val step: ((Step) -> Unit)?, val play: String) {
         val done = CompletableDeferred<Boolean>()
+        @Volatile var game: Game? = null
         var failed = false
     }
 
@@ -212,6 +229,12 @@ class JsRunner(private val context: Context) : StepRunner {
         }
 
         @JavascriptInterface
+        fun game(line: String) {
+            val job = current ?: return
+            job.game = Game.hear(line, job.game, this@JsRunner, job.play.isNotEmpty())
+        }
+
+        @JavascriptInterface
         fun done() {
             val job = current ?: return
             job.done.complete(!job.failed)
@@ -225,8 +248,11 @@ class JsRunner(private val context: Context) : StepRunner {
                 ready = deferred
                 val wv = WebView(context.applicationContext)
                 wv.settings.javaScriptEnabled = true
+                wv.settings.mediaPlaybackRequiresUserGesture = false
                 wv.addJavascriptInterface(Bridge(), "CodrHost")
                 wv.webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = fromAssets(context, request)
+
                     // Android can end the page to get memory back. Without this the whole app would go with it.
                     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                         view.destroy()
@@ -242,7 +268,7 @@ class JsRunner(private val context: Context) : StepRunner {
                     }
                 }
                 fun asset(name: String) = context.assets.open("js/$name").bufferedReader().use { it.readText() }
-                val html = asset("host.html").replace("//ACORN", asset("acorn.js")).replace("//STEPS", asset("steps.js"))
+                val html = asset("host.html").replace("//ACORN", asset("acorn.js")).replace("//STEPS", asset("steps.js")).replace("//GAMEPAGE", asset("gamepage.js"))
                 wv.loadDataWithBaseURL("https://codr.invalid/", html, "text/html", "utf-8", null)
                 webView = wv
             }
@@ -252,10 +278,12 @@ class JsRunner(private val context: Context) : StepRunner {
 
     override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean = start(code, onOutput, null)
 
+    override suspend fun check(code: String, input: String, play: String, onOutput: (OutKind, String) -> Unit): Boolean = start(code, onOutput, null, play)
+
     override suspend fun steps(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: (Step) -> Unit): Boolean = start(code, onOutput, onStep)
 
-    private suspend fun start(code: String, onOutput: (OutKind, String) -> Unit, onStep: ((Step) -> Unit)?): Boolean {
-        val job = Job(onOutput, onStep)
+    private suspend fun start(code: String, onOutput: (OutKind, String) -> Unit, onStep: ((Step) -> Unit)?, play: String = ""): Boolean {
+        val job = Job(onOutput, onStep, play)
         try {
             warmUp()
         } catch (e: IllegalStateException) {
@@ -265,10 +293,14 @@ class JsRunner(private val context: Context) : StepRunner {
         }
         current = job
         withContext(Dispatchers.Main) {
-            webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, 10000, ${onStep != null})", null)
+            webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, ${if (play.isEmpty()) 10_000 else 20_000}, ${onStep != null}, ${JSONObject.quote(play)})", null)
         }
         // the page enforces the 10 s limit itself; this is a safety net
-        val ok = withTimeoutOrNull(15_000) { job.done.await() }
+        val ok = try {
+            withTimeoutOrNull(if (play.isEmpty()) 15_000 else 25_000) { job.done.await() } ?: if (job.game != null && play.isEmpty()) job.done.await() else null
+        } finally {
+            job.game?.let { Game.over(it); if (!job.done.isCompleted) stop() }
+        }
         current = null
         return ok ?: false
     }
@@ -283,15 +315,35 @@ class JsRunner(private val context: Context) : StepRunner {
 // WebView; files whose name ends in .bin are gzipped and are asked for without it.
 // ---------------------------------------------------------------------------------------------
 
-class CompilerRunner(private val context: Context, private val folder: String, private val name: String) : StepRunner {
+/** Files for the pages above. */
+private fun fromAssets(context: Context, request: WebResourceRequest): WebResourceResponse {
+    val path = request.url.path.orEmpty().trimStart('/')
+    val type = when (path.substringAfterLast('.')) {
+        "html" -> "text/html"
+        "js", "mjs" -> "text/javascript"
+        "json" -> "application/json"
+        "wasm" -> "application/wasm"
+        else -> "application/octet-stream"
+    }
+    val file = runCatching { context.assets.open(path) }
+        .recoverCatching { GZIPInputStream(context.assets.open("$path.bin"), 1 shl 16) }
+        .getOrNull() ?: return WebResourceResponse(type, null, 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+    return WebResourceResponse(type, if (type.startsWith("text")) "utf-8" else null, file)
+}
+
+class CompilerRunner(private val context: Context, private val folder: String, private val name: String) : StepRunner, GameOwner {
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     /** Completes with null once the compiler can be used, or with what went wrong. */
     @Volatile private var ready: CompletableDeferred<String?>? = null
     @Volatile private var current: Job? = null
 
-    private class Job(val sink: (OutKind, String) -> Unit, val step: ((Step) -> Unit)?) {
+    override val page: WebView? get() = webView
+    override fun event(type: Int, id: Int, x: Float, y: Float) { webView?.evaluateJavascript("GamePage.event($type,$id,$x,$y)", null) }
+
+    private class Job(val sink: (OutKind, String) -> Unit, val step: ((Step) -> Unit)?, val play: String) {
         val done = CompletableDeferred<Boolean>()
+        @Volatile var game: Game? = null
     }
 
     inner class Bridge {
@@ -316,26 +368,19 @@ class CompilerRunner(private val context: Context, private val folder: String, p
         }
 
         @JavascriptInterface
+        fun game(line: String) {
+            val job = current ?: return
+            job.game = Game.hear(line, job.game, this@CompilerRunner, job.play.isNotEmpty())
+        }
+
+        @JavascriptInterface
         fun done(ok: Boolean) {
             current?.done?.complete(ok)
         }
     }
 
     private inner class Page : WebViewClient() {
-        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
-            val path = request.url.path.orEmpty().trimStart('/')
-            val type = when (path.substringAfterLast('.')) {
-                "html" -> "text/html"
-                "js", "mjs" -> "text/javascript"
-                "json" -> "application/json"
-                "wasm" -> "application/wasm"
-                else -> "application/octet-stream"
-            }
-            val file = runCatching { context.assets.open(path) }
-                .recoverCatching { GZIPInputStream(context.assets.open("$path.bin"), 1 shl 16) }
-                .getOrNull() ?: return WebResourceResponse(type, null, 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-            return WebResourceResponse(type, if (type.startsWith("text")) "utf-8" else null, file)
-        }
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = fromAssets(context, request)
 
         // Android can end the page to get memory back. Without this the whole app would go with it.
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -359,6 +404,7 @@ class CompilerRunner(private val context: Context, private val folder: String, p
                 ready = deferred
                 val wv = WebView(context.applicationContext)
                 wv.settings.javaScriptEnabled = true
+                wv.settings.mediaPlaybackRequiresUserGesture = false
                 wv.addJavascriptInterface(Bridge(), "CodrHost")
                 wv.webViewClient = Page()
                 wv.loadUrl("https://codr.invalid/$folder/host.html")
@@ -380,10 +426,12 @@ class CompilerRunner(private val context: Context, private val folder: String, p
 
     override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean = start(code, input, onOutput, null)
 
+    override suspend fun check(code: String, input: String, play: String, onOutput: (OutKind, String) -> Unit): Boolean = start(code, input, onOutput, null, play)
+
     override suspend fun steps(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: (Step) -> Unit): Boolean = start(code, input, onOutput, onStep)
 
-    private suspend fun start(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: ((Step) -> Unit)?): Boolean {
-        val job = Job(onOutput, onStep)
+    private suspend fun start(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: ((Step) -> Unit)?, play: String = ""): Boolean {
+        val job = Job(onOutput, onStep, play)
         current = job
         try {
             if (ready?.isCompleted != true) onOutput(OutKind.INFO, "Starting the $name compiler. The first time takes a little while.\n")
@@ -393,12 +441,13 @@ class CompilerRunner(private val context: Context, private val folder: String, p
             }
             if (job.done.isCompleted) return false
             withContext(Dispatchers.Main) {
-                webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, ${JSONObject.quote(input)}, ${Patience.of(10_000)}, ${Patience.of(60_000)}, ${onStep != null})", null)
+                webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, ${JSONObject.quote(input)}, ${Patience.of(if (play.isEmpty()) 10_000 else 20_000)}, ${Patience.of(60_000)}, ${onStep != null}, ${JSONObject.quote(play)})", null)
                     ?: job.done.complete(false)
             }
             // the page has limits of its own; this is a safety net
-            return withTimeoutOrNull(Patience.of(90_000)) { job.done.await() } ?: false
+            return withTimeoutOrNull(Patience.of(90_000)) { job.done.await() } ?: (job.game != null && play.isEmpty() && job.done.await())
         } finally {
+            job.game?.let { Game.over(it); if (!job.done.isCompleted) stop() }
             if (current === job) current = null
         }
     }

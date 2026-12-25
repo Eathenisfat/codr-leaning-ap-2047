@@ -103,6 +103,9 @@ COMPILED = ("cpp", "java", "csharp")
 LEVELS = ("beginner", "intermediate", "advanced")
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "raylib"))
+import lessons as games  # noqa: E402
+
 class ParseError(Exception):
     pass
 
@@ -222,7 +225,7 @@ def parse_exercise(lines):
         if after:
             ex["after"] = float(after.group(1))
             s = "check:"
-        key = s.rstrip(":") if s.endswith(":") and s[:-1] in ("starter", "solution", "output", "contains", "check", "code", "input") else None
+        key = s.rstrip(":") if s.endswith(":") and s[:-1] in ("starter", "solution", "output", "contains", "check", "code", "input", "play") else None
         if key:
             i += 1
             while i < len(lines) and not lines[i].strip():
@@ -238,8 +241,8 @@ def parse_exercise(lines):
                     raise ParseError("no comments in check: it's joined into one line")
                 code = " ".join(l.strip() for l in code.split("\n"))
             if key == "code":
-                mark = "//" if lang in COMPILED or lang == "javascript" else "--"
-                gap = re.compile(r"^([ \t]*)(?:--|//)<[ ]?([^\n]*)\n(.*?)^[ \t]*(?:--|//)>\n?", re.M | re.S)
+                mark = "//" if lang in COMPILED or lang == "javascript" else "#" if lang == "python" else "--"
+                gap = re.compile(r"^([ \t]*)(?:--|//|#)<[ ]?([^\n]*)\n(.*?)^[ \t]*(?:--|//|#)>\n?", re.M | re.S)
                 if not gap.search(code + "\n"):
                     raise ParseError("code: needs a gap, from --< to -->")
                 ex["starter"] = gap.sub(lambda m: (f"{m[1]}{mark} {m[2]}\n" if m[2] else "") + "\n", code + "\n").rstrip("\n")
@@ -284,7 +287,7 @@ def parse_exercise(lines):
     ex.setdefault("starter", "")
     if not ex["require"]:
         del ex["require"]
-    if not {"output", "contains", "require", "check"} & set(ex):
+    if not {"output", "contains", "require", "check", "play"} & set(ex):
         raise ParseError("exercise needs output:, contains:, check: or require:")
     return ex
 
@@ -325,7 +328,16 @@ def merge_scripts(base, new):
 def parse_course(path):
     hunts = os.path.join(SRC, "hunts", os.path.basename(path).removesuffix(".txt") + ".txt")
     files = [os.path.join(path, f) for f in sorted(os.listdir(path)) if f.endswith(".txt")] if os.path.isdir(path) else [path]
-    lines = "\n".join(open(f, encoding="utf-8").read() for f in files + [hunts] * os.path.exists(hunts)).split("\n")
+    texts = [open(f, encoding="utf-8").read() for f in files]
+    lang = os.path.basename(path)
+    if lang in games.LANGS:  # the lessons that are the same for all of these
+        shared = os.path.join(SRC, "raylib")
+        for f in sorted(os.listdir(shared)):
+            try:
+                texts.append(games.lesson_text(open(os.path.join(shared, f), encoding="utf-8").read(), lang))
+            except games.Problem as e:
+                raise ParseError(f"raylib/{f}, {e}") from None
+    lines = "\n".join(texts + [open(hunts, encoding="utf-8").read()] * os.path.exists(hunts)).split("\n")
     course = {"lessons": [], "placement": [], "hunts": []}
     sections = []  # (header, lines)
     cur = None
@@ -523,6 +535,8 @@ CPP_USES = re.findall(r'\["([\w.]+)", "([^"]+)"(?:, \[([^\]]*)\])?\]', open(os.p
 
 def whole_program(lang, code, before=""):
     """Puts the statements of a short example into main, and adds what it needs at the top."""
+    if is_game(code):
+        return code
     if re.search(r"\b[mM]ain\s*\(", code):
         return code
     code = before + "\n" + code if before else code
@@ -731,6 +745,51 @@ def verify_compiled(lang, lessons, run=None):
         yield l["id"], probs
 
 
+def is_game(code):
+    return re.search(r"\b(InitWindow|init_window)\(", code) is not None
+
+
+def verify_games(lang, lessons):
+    """The lessons with raylib: every example has to run for a second, and exercises are played like in the app."""
+    jobs = []
+    for l in lessons:
+        ex = l.get("exercise")
+        for n, b in enumerate(l["body"] + (ex["prompt"] if ex else [])):
+            if b["t"] == "code" and b["lang"] in (lang, lang + " error"):
+                jobs.append((l["id"], b["lang"][len(lang) + 1:] or "example", b["text"], "1 no text ~~~"))
+        if ex:
+            jobs += [(l["id"], which, ex[which], ex["play"]) for which in ("solution", "starter")]
+    tools = os.path.join(ROOT, "tools")
+
+    def part(some):
+        if lang in ("java", "csharp"):
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+                json.dump([{"id": i, "code": c, "play": p} for i, (_, _, c, p) in enumerate(some)], f)
+            p = subprocess.run([sys.executable, os.path.join(tools, lang, "run.py"), "--jobs", f.name], capture_output=True, text=True)
+            os.unlink(f.name)
+            rows = [json.loads(x) for x in p.stdout.splitlines()]
+        else:
+            command = [sys.executable, os.path.join(tools, "python_host.py")] if lang == "python" else ["node", os.path.join(tools, "web_host.js")]
+            p = subprocess.run(command, input=json.dumps([{{"cpp": "cpp", "javascript": "js"}.get(lang, "code"): c, "play": p} for _, _, c, p in some]), capture_output=True, text=True)
+            rows = json.loads(p.stdout or "[]")
+            for r in rows:
+                r["all"] = "".join(t + "\n" * (lang == "javascript") for _, t in r["out"])
+        if p.returncode or len(rows) != len(some):
+            raise RuntimeError(p.stderr[-3000:])
+        return rows
+    n = 1 if lang in ("cpp", "javascript") else min(3, len(jobs))
+    results = [None] * len(jobs)
+    with concurrent.futures.ThreadPoolExecutor(n or 1) as pool:
+        for k, rows in enumerate(pool.map(part, [jobs[k::n] for k in range(n)])):
+            results[k::n] = rows
+    bad = {}
+    for (lid, what, code, _), r in zip(jobs, results):
+        good = r.get("mark") == "ok" and (r["ok"] or lang in ("cpp", "javascript"))
+        if good == (what in ("error", "starter")) or what != "starter" and "warning:" in r["all"]:
+            bad.setdefault(lid, []).append("starter code already passes" if what == "starter" else f"{what}: {r.get('mark')}\n{r['all'][:1200]}")
+    return [(l["id"], bad.get(l["id"])) for l in lessons]
+
+
 def verify_on(lang, only, run):
     """Everything in a course's examples and exercises, run by something else (on_phone.py). Gives the exit code."""
     lessons = json.load(open(os.path.join(OUT, lang + ".json"), encoding="utf-8"))["lessons"]
@@ -871,7 +930,7 @@ def main():
     index = []
     failures = 0
     for name in sorted(os.listdir(SRC)):
-        if name in ("hunts", "whys") or not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
+        if name in ("hunts", "whys", "raylib") or not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
             continue
         course = parse_course(os.path.join(SRC, name))
         lang = course["language"]
@@ -902,7 +961,9 @@ def main():
         if verify and course["runnable"] and (not langs or lang in langs):
             todo = [l for l in course["lessons"] + course["hunts"] if not only or any(l["id"].startswith(o) for o in only)]
             if lang != "luau":
-                for lid, probs in verify_compiled(lang, todo) if lang in COMPILED else verify_scripts(lang, todo, shots):
+                played = [l for l in todo if l["id"].startswith(lang + "-ray-")]
+                todo = [l for l in todo if l not in played]
+                for lid, probs in [*(verify_games(lang, played) if played else []), *(() if not todo else verify_compiled(lang, todo) if lang in COMPILED else verify_scripts(lang, todo, shots))]:
                     if probs:
                         failures += 1
                         print(f"  FAIL {lid}: " + "\n    ".join(probs))

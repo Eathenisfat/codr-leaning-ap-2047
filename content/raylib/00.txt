@@ -1,0 +1,816 @@
+=== unit raylib: first steps | Your own window, with a real game engine
+
+=== lesson window | beginner | A game window
+**raylib** is a free engine for making games. It opens a window, draws, plays sounds and reads keys and touches. People have made and sold games with it, and it's the same raylib on a computer as here in Codr.
+
+```ray
+init_window(800, 450, "My game")
+set_target_fps(60)
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(SKYBLUE)
+    draw_text("Hello raylib!", 250, 200, 40, WHITE)
+    end_drawing()
+
+close_window()
+```
+
+Press **Run**. The game fills your screen until you close it with the X. What each part does:
+
+- `InitWindow` opens a window: 800 wide, 450 high, with a title.
+- `SetTargetFPS` asks for 60 pictures a second.
+- The loop runs until you close the window. Each time round draws one picture, called a **frame**.
+- `ClearBackground` wipes the old frame. Draw after it, or you wipe your own drawing.
+- `EndDrawing` puts the finished frame on the screen.
+
+[cpp] `#include "raylib.h"` at the top brings all of this in.
+[python] `from pyray import *` at the top brings all of this in. pyray is raylib for Python; on a computer you get it with `pip install raylib`.
+[java] The two `import static` lines at the top bring all of this in, so you can write `InitWindow` without a class in front of it.
+[csharp] The two `using` lines at the top bring all of this in. Raylib-cs is raylib for C#; on a computer you add it to a project with `dotnet add package Raylib-cs`.
+[javascript] The words are already there in Codr, so nothing has to be imported. Mind the `await` in front of `EndDrawing`: the program waits there until the screen has shown the frame. Without it the loop would never let go.
+
+> Everything in this unit works the same in C++, C#, Java, JavaScript and Python. Only the spelling changes.
+
+--- exercise
+Fill in the frame: make the background `DARKBLUE`, and write `Ready?` on it in `YELLOW` at 300, 200, with size 40.
+code:
+```ray
+init_window(800, 450, "Ready")
+set_target_fps(60)
+
+while not window_should_close():
+    begin_drawing()
+    #< the background, then the text
+    clear_background(DARKBLUE)
+    draw_text("Ready?", 300, 200, 40, YELLOW)
+    #>
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.2 pixel 20 20 DARKBLUE | The background should be DARKBLUE, all of it
+0.2 pixel 780 430 DARKBLUE | The background should be DARKBLUE, all of it
+0.2 text Ready? | I can't find the text Ready?
+0.2 area YELLOW 300 4000 in 295 195 170 50 | The text should be yellow, size 40, at 300, 200
+```
+hint: `ClearBackground` takes only a colour. `DrawText` takes the text, x, y, the size and a colour.
+why: The background has to come first. Everything you draw goes on top of what's already there, like paint, so clearing after the text would cover it up.
+
+--- quiz
+? What's a frame?
+* One picture of the many shown each second
+- The border of the window
+- The whole game
+! At 60 frames a second, 60 slightly different pictures look like movement.
+? What if you draw the text before `ClearBackground`?
+* The text disappears
+- The text blinks
+- It makes no difference
+! Clearing paints over everything that was drawn so far in this frame.
+
+=== lesson shapes | beginner | Shapes and places
+A place on the screen is two numbers. **x** counts from the left. **y** counts from the top, so a bigger y is further *down*.
+
+```ray
+init_window(800, 450, "Shapes")
+set_target_fps(60)
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle(50, 50, 200, 100, RED)             # x, y, width, height
+    draw_rectangle_lines(50, 200, 200, 100, BLACK)    # only the edge
+    draw_circle(400, 100, 50, BLUE)                   # the middle, then the radius
+    draw_ellipse(400, 250, 90, 40, PURPLE)
+    draw_line(550, 50, 750, 150, DARKGREEN)
+    draw_triangle(Vector2(650, 200), Vector2(560, 330), Vector2(740, 330), ORANGE)
+    draw_text("0, 0 is up here", 5, 5, 20, GRAY)
+    end_drawing()
+
+close_window()
+```
+
+A rectangle starts at its top left corner. A circle is placed by its middle.
+
+A `Vector2` is an x and a y in one. `DrawTriangle` wants three of them, and they have to go round **against** the clock: top, left, right. The other way round you see nothing.
+
+--- exercise
+Draw a traffic light. The box is there already. Put three circles in it with radius 40, all at x 400: `RED` at y 100, `YELLOW` at y 200 and `GREEN` at y 300.
+code:
+```ray
+init_window(800, 450, "Traffic light")
+set_target_fps(60)
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle(340, 40, 120, 320, BLACK)
+    #< three circles
+    draw_circle(400, 100, 40, RED)
+    draw_circle(400, 200, 40, YELLOW)
+    draw_circle(400, 300, 40, GREEN)
+    #>
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at RED 400 100 6 | The red light should be at 400, 100
+0.1 at YELLOW 400 200 6 | The yellow light should be at 400, 200
+0.1 at GREEN 400 300 6 | The green light should be at 400, 300
+0.1 area RED 4500 5500 | The radius of the red light should be 40
+0.1 area GREEN 4500 5500 | The radius of the green light should be 40
+0.1 pixel 345 50 BLACK | The box should still be black around the lights
+```
+hint: `DrawCircle(400, 100, 40, RED)`, and then two more with another y and colour.
+why: A circle is placed by its middle, so three circles with the same x stand exactly under each other. They come after the rectangle because later things cover earlier ones.
+
+--- quiz
+? Where is 0, 0?
+- In the middle
+- At the bottom left
+* At the top left
+! x grows to the right and y grows downwards.
+? A rectangle is at x 100 with width 50. Where's its right side?
+- 100
+- 125
+* 150
+! x is the left side, so the right side is x plus the width.
+
+=== lesson colours | beginner | Colours of your own
+raylib has names for 26 colours, from `LIGHTGRAY` to `RAYWHITE`. All other colours you mix yourself, from red, green and blue between 0 and 255. The fourth number is how solid it is: 255 is solid, 0 can't be seen at all.
+
+```ray
+init_window(800, 450, "Colours")
+set_target_fps(60)
+
+sea = Color(20, 90, 120, 255)
+sand = Color(240, 210, 150, 255)
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(sea)
+    draw_circle(400, 520, 220, sand)
+    # see-through circles on top of each other
+    draw_circle(300, 150, 80, Color(255, 0, 0, 120))
+    draw_circle(380, 150, 80, Color(0, 255, 0, 120))
+    draw_circle(340, 220, 80, Color(0, 0, 255, 120))
+    # the same colour, but fainter
+    for i in range(8):
+        draw_rectangle(550 + i * 25, 100, 25, 100, fade(WHITE, i / 8.0))
+    end_drawing()
+
+close_window()
+```
+
+`Fade` gives a colour that's partly see-through: 1 is solid, 0 is gone. It's handy for shadows and for things that disappear slowly.
+
+--- exercise
+Make a night sky: the background is the colour 10, 10, 40. The moon is a circle at 600, 120 with radius 60 and the colour 240, 240, 200.
+code:
+```ray
+init_window(800, 450, "Night")
+set_target_fps(60)
+
+#< two colours: night and moon
+night = Color(10, 10, 40, 255)
+moon = Color(240, 240, 200, 255)
+#>
+
+while not window_should_close():
+    begin_drawing()
+    #< the sky and the moon
+    clear_background(night)
+    draw_circle(600, 120, 60, moon)
+    #>
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 pixel 50 400 10,10,40 | The sky should be 10, 10, 40
+0.1 pixel 600 120 240,240,200 | The moon should be 240, 240, 200, at 600, 120
+0.1 pixel 600 175 240,240,200 | The moon's radius should be 60
+0.1 no pixel 600 188 240,240,200 | The moon's radius should be 60
+```
+hint: The fourth number of both colours is 255: solid.
+why: Red, green and blue are light, so low numbers are dark and high ones bright. A little more blue than red and green makes the black look like night, and slightly less blue than the others makes white look warm.
+
+--- quiz
+? What colour is 255, 255, 0?
+* Yellow
+- Purple
+- White
+! Red light and green light together look yellow.
+? What does the fourth number do?
+- It sets how bright it is
+* It sets how solid it is
+- Nothing
+! It's called alpha: 0 is invisible and 255 is solid.
+
+=== lesson text | beginner | Text in the right place
+Text can show values that change. Build the text new in every frame, and it's always up to date.
+
+```ray
+init_window(800, 450, "Text")
+set_target_fps(60)
+frames = 0
+
+while not window_should_close():
+    frames += 1
+
+    begin_drawing()
+    clear_background(BLACK)
+    draw_text(f"Frame {frames}", 20, 20, 30, GREEN)
+    draw_text(f"{get_time():.1f} seconds", 20, 60, 30, GREEN)
+
+    # in the middle: half of what's left over
+    title = "STAR QUEST"
+    width = measure_text(title, 60)
+    draw_text(title, (800 - width) // 2, 180, 60, GOLD)
+    end_drawing()
+
+close_window()
+```
+
+[cpp] `TextFormat` works like `printf`: `%i` is a whole number, `%.1f` a number with one digit after the point.
+[python] In an f-string `:.1f` means: one digit after the point.
+[java] `String.format` with `%.1f` gives one digit after the point.
+[csharp] In a `$` string `:F1` means: one digit after the point.
+[javascript] `toFixed(1)` gives one digit after the point.
+
+`MeasureText` tells how wide a text will be at that size. Take it from the width of the window, halve what's left, and the text stands in the middle.
+
+--- exercise
+Put `GAME OVER` in the middle of the screen, from left to right: size 50, y 150, colour `RED`. Measure it first.
+code:
+```ray
+init_window(800, 450, "The end")
+set_target_fps(60)
+score = 120
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(BLACK)
+    #< GAME OVER in the middle, and under it at y 230 "Score: " with the score, size 30, WHITE, at x 330
+    width = measure_text("GAME OVER", 50)
+    draw_text("GAME OVER", (800 - width) // 2, 150, 50, RED)
+    draw_text(f"Score: {score}", 330, 230, 30, WHITE)
+    #>
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 text GAME OVER | I can't find GAME OVER
+0.1 text Score: 120 | I can't find Score: 120
+0.1 at RED 400 172 14 | GAME OVER should be in the middle, at y 150
+0.1 area WHITE 200 5000 in 325 225 200 40 | The score should be white, at 330, 230
+```
+hint: x is (800 - width) / 2, and you get the width from `MeasureText("GAME OVER", 50)`.
+why: What's left over is 800 minus the width of the text. Half of it goes on the left, and then the other half is on the right by itself. Because the text is measured, it stays in the middle when you change the words or the size.
+
+--- quiz
+? Why measure text instead of guessing x?
+* It stays in the middle when the text changes
+- It draws faster
+- `DrawText` needs it
+! "Score: 5" and "Score: 5000" aren't equally wide.
+
+=== lesson move | beginner | Making things move
+To move something, keep its place in a variable and change it a little in every frame.
+
+```ray
+init_window(800, 450, "Moving")
+set_target_fps(60)
+x = 0.0
+speed = 200.0    # pixels a second
+
+while not window_should_close():
+    # 1. change things
+    x += speed * get_frame_time()
+    if x > 800:
+        x = -100
+
+    # 2. draw them
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle(int(x), 175, 100, 100, RED)
+    end_drawing()
+
+close_window()
+```
+
+`GetFrameTime` is how long the last frame took, about 0.016 seconds. Speed times time is the way it went. That makes 200 pixels a second on every phone and computer, fast or slow. If you just wrote `x += 3`, your game would run twice as fast on a screen with 120 frames a second.
+
+Every game has these two halves: first change things, then draw them.
+
+--- exercise
+Let the ball fall: its `y` starts at 0 and grows by 150 pixels a second.
+code:
+```ray
+init_window(800, 450, "Falling")
+set_target_fps(60)
+y = 0.0
+
+while not window_should_close():
+    #< move the ball down
+    y += 150 * get_frame_time()
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_circle(400, int(y), 30, BLUE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.5 below of BLUE 50 | The ball isn't falling
+1 at BLUE 400 150 8 | After one second the ball should be at y 150
+2 at BLUE 400 300 8 | After two seconds the ball should be at y 300
+```
+hint: `y += speed * GetFrameTime()`
+why: Each frame adds the bit that belongs to its own length. All the bits of one second together make exactly 150, however many frames there were.
+
+--- quiz
+? Why multiply by `GetFrameTime`?
+* So it's equally fast on every device
+- So it moves more smoothly
+- To count the frames
+! A device with twice the frames makes steps half as big, so the speed stays the same.
+? What happens if you never change `x`, only draw?
+- The program stops
+* Everything stands still
+- It moves by itself
+! raylib draws what you tell it to. The movement is in your variables.
+
+=== lesson bounce | beginner | Bouncing
+A speed can be below zero: then it goes left, or up. To bounce, turn the speed around.
+
+```ray
+init_window(800, 450, "Bounce")
+set_target_fps(60)
+x = 100.0
+y = 100.0
+speed_x = 250.0
+speed_y = 180.0
+radius = 25
+
+while not window_should_close():
+    x += speed_x * get_frame_time()
+    y += speed_y * get_frame_time()
+    if x < radius or x > 800 - radius:
+        speed_x = -speed_x
+    if y < radius or y > 450 - radius:
+        speed_y = -speed_y
+
+    begin_drawing()
+    clear_background(DARKGRAY)
+    draw_circle(int(x), int(y), radius, YELLOW)
+    end_drawing()
+
+close_window()
+```
+
+`x` is the middle of the ball, but its edge should touch the wall. That's why the radius is in there.
+
+This has a weak spot. If the ball is still outside after turning around, it turns around again, and again: it's stuck in the wall. It's safer to ask which way it goes, or to put it back first:
+
+```ray part
+#: x: float, radius: int, speed_x: float
+if x > 800 - radius:
+    x = 800.0 - radius
+    speed_x = -speed_x
+```
+
+--- exercise
+The ball bounces off the top and bottom already. Make it bounce off the left and right walls too, with its edge.
+code:
+```ray
+init_window(800, 450, "Bounce")
+set_target_fps(60)
+x = 650.0
+y = 225.0
+speed_x = 300.0
+speed_y = 100.0
+radius = 30
+
+while not window_should_close():
+    x += speed_x * get_frame_time()
+    y += speed_y * get_frame_time()
+    if y < radius or y > 450 - radius:
+        speed_y = -speed_y
+    #< bounce off the left and right walls
+    if x < radius or x > 800 - radius:
+        speed_x = -speed_x
+    #>
+
+    begin_drawing()
+    clear_background(DARKGRAY)
+    draw_circle(int(x), int(y), radius, YELLOW)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.3 right of YELLOW 720 | The ball should start by moving to the right
+1 left of YELLOW 740 | The ball should bounce off the right wall
+1.4 left of YELLOW 620 | The ball should bounce off the right wall
+3.6 area YELLOW 2300 3300 | The ball should bounce off the left wall too
+4 area YELLOW 2300 3300 | The ball should bounce off the left wall too
+```
+hint: It's the same as for y, but with 800.
+why: The middle of the ball is one radius away from its edge. So the edge touches the wall at x = radius on the left and at x = 800 - radius on the right.
+
+--- quiz
+? A ball moves with `speed_x` -100. Where does it go?
+- Right
+* Left
+- Up
+! x gets smaller, and small x is on the left.
+
+=== lesson keys | beginner | Keys
+`IsKeyDown` is true for as long as a key is held. Use it for walking. `IsKeyPressed` is true only in the one frame in which the key goes down. Use it for jumping, shooting and menus.
+
+```ray
+init_window(800, 450, "Keys")
+set_target_fps(60)
+x = 400.0
+y = 225.0
+big = False
+
+while not window_should_close():
+    step = 300 * get_frame_time()
+    if is_key_down(KEY_RIGHT):
+        x += step
+    if is_key_down(KEY_LEFT):
+        x -= step
+    if is_key_down(KEY_DOWN):
+        y += step
+    if is_key_down(KEY_UP):
+        y -= step
+    if is_key_pressed(KEY_SPACE):
+        big = not big
+
+    begin_drawing()
+    clear_background(DARKGREEN)
+    draw_circle(int(x), int(y), 60 if big else 30, GOLD)
+    end_drawing()
+
+close_window()
+```
+
+A phone has no arrow keys, so Codr looks which keys your game asks for and puts buttons for them on the screen. With a real keyboard connected, the keys work too.
+
+--- exercise
+Move the player with the left and right arrow, 400 pixels a second, and don't let them leave the screen: x stays between 0 and 700.
+code:
+```ray
+init_window(800, 450, "Walk")
+set_target_fps(60)
+x = 350.0
+
+while not window_should_close():
+    #< the two keys, then the edges
+    if is_key_down(KEY_RIGHT):
+        x += 400 * get_frame_time()
+    if is_key_down(KEY_LEFT):
+        x -= 400 * get_frame_time()
+    if x < 0:
+        x = 0
+    if x > 700:
+        x = 700
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle(int(x), 300, 100, 100, BLUE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at BLUE 400 350 3 | Without a key the player should stand still
+0.2 hold RIGHT
+0.7 at BLUE 600 350 14 | With the right arrow held for half a second, the player should go 200 pixels to the right
+2 at BLUE 750 350 3 | The player should stop at the right edge
+2 release RIGHT
+2 hold LEFT
+3 left of BLUE 400 | The left arrow should move the player left
+5 at BLUE 50 350 3 | The player should stop at the left edge
+```
+hint: Two ifs for the keys, then two ifs for the edges: if x is below 0, make it 0.
+why: Moving first and correcting after it works for any speed. Even if one step would go far over the edge, the player is put back before anything is drawn, so you never see it.
+
+--- quiz
+? Which one do you use for a jump?
+- `IsKeyDown`
+* `IsKeyPressed`
+! With `IsKeyDown` the player would jump again and again while the key is held.
+? Why is every direction its own `if`, instead of one long else chain?
+* So two keys can work at once, for walking diagonally
+- It's shorter
+- Else doesn't work with keys
+! With else, holding right would switch the up key off.
+
+=== lesson touch | beginner | Finger and mouse
+A finger on the screen counts as the mouse. `GetMousePosition` tells where it is, and `IsMouseButtonDown` whether it's touching.
+
+```ray
+init_window(800, 450, "Touch")
+set_target_fps(60)
+taps = 0
+
+while not window_should_close():
+    finger = get_mouse_position()
+    if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        taps += 1
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    if is_mouse_button_down(MOUSE_BUTTON_LEFT):
+        draw_circle_v(finger, 50, ORANGE)
+    draw_text(f"{taps} taps, now at {finger.x}, {finger.y}", 20, 20, 20, DARKGRAY)
+    end_drawing()
+
+close_window()
+```
+
+`IsMouseButtonPressed` is for the moment it goes down, `IsMouseButtonReleased` for the moment it goes up again. `DrawCircleV` is `DrawCircle`, but it takes a `Vector2` instead of an x and a y.
+
+> With several fingers at once, `GetTouchPointCount` counts them and `GetTouchPosition(0)`, `GetTouchPosition(1)` and so on give their places.
+
+--- exercise
+The square should go to where the finger is, as long as it's touching: the finger is in the *middle* of the square, which is 80 wide and high.
+code:
+```ray
+init_window(800, 450, "Drag")
+set_target_fps(60)
+x = 100.0
+y = 100.0
+
+while not window_should_close():
+    #< while the finger touches, put the square under it
+    if is_mouse_button_down(MOUSE_BUTTON_LEFT):
+        finger = get_mouse_position()
+        x = finger.x - 40
+        y = finger.y - 40
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle(int(x), int(y), 80, 80, VIOLET)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at VIOLET 140 140 3 | Before the first touch, the square should stay where it is
+0.2 touch 500 300
+0.4 at VIOLET 500 300 4 | The middle of the square should be under the finger
+0.5 drag 300 200
+0.7 at VIOLET 300 200 4 | The square should follow the finger
+0.8 lift
+1 at VIOLET 300 200 4 | The square should stay when the finger lets go
+```
+hint: The left side of the square is 40 to the left of the finger, and its top 40 above it.
+why: A rectangle is placed by its top left corner. Half the size to the left and half the size up from the finger puts the middle of the square exactly under it.
+
+--- quiz
+? When is `IsMouseButtonPressed` true?
+- As long as the finger touches
+* Only in the frame when the finger goes down
+- When the finger lets go
+! It's the same difference as between `IsKeyDown` and `IsKeyPressed`.
+
+=== lesson hit | beginner | Do they touch?
+Nearly every game asks all the time: does this touch that? A `Rectangle` holds x, y, width and height together, and `CheckCollisionRecs` tells whether two of them overlap.
+
+```ray
+init_window(800, 450, "Hit")
+set_target_fps(60)
+player = Rectangle(100, 200, 60, 60)
+wall = Rectangle(400, 125, 80, 200)
+
+while not window_should_close():
+    step = 250 * get_frame_time()
+    if is_key_down(KEY_RIGHT):
+        player.x += step
+    if is_key_down(KEY_LEFT):
+        player.x -= step
+    hit = check_collision_recs(player, wall)
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle_rec(wall, RED if hit else GRAY)
+    draw_rectangle_rec(player, BLUE)
+    if hit:
+        draw_text("Ouch!", 20, 20, 40, RED)
+    end_drawing()
+
+close_window()
+```
+
+There's one for other shapes too:
+
+- `CheckCollisionCircles`: two circles, each by its middle and radius
+- `CheckCollisionCircleRec`: a circle and a rectangle
+- `CheckCollisionPointRec`: a point and a rectangle, like a finger on a button
+- `GetCollisionRec`: the part where two rectangles overlap
+
+--- exercise
+Catch the coin: when the player touches it, `score` goes up by 1 and the coin jumps to a new place, 200 further to the right.
+code:
+```ray
+init_window(800, 450, "Coin")
+set_target_fps(60)
+player = Rectangle(50, 200, 60, 60)
+coin = Vector2(250, 230)
+score = 0
+
+while not window_should_close():
+    if is_key_down(KEY_RIGHT):
+        player.x += 300 * get_frame_time()
+    #< when a circle with radius 20 at the coin touches the player
+    if check_collision_circle_rec(coin, 20, player):
+        score += 1
+        coin.x += 200
+    #>
+
+    begin_drawing()
+    clear_background(DARKBLUE)
+    draw_circle_v(coin, 20, GOLD)
+    draw_rectangle_rec(player, SKYBLUE)
+    draw_text(f"Coins: {score}", 20, 20, 30, WHITE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 text Coins: 0 | At the start there should be 0 coins
+0.1 at GOLD 250 230 3 | The first coin should be at 250, 230
+0.1 hold RIGHT
+0.9 text Coins: 1 | Touching the coin should count, just once
+0.9 at GOLD 450 230 3 | The coin should jump 200 to the right
+1.5 text Coins: 2 | The second coin should count too
+```
+hint: `CheckCollisionCircleRec(coin, 20, player)`
+why: The coin jumps away in the same frame in which it's caught. So in the next frame the player doesn't touch it any more, and it counts only once.
+
+--- quiz
+? Which one checks if a finger is on a button?
+- `CheckCollisionRecs`
+* `CheckCollisionPointRec`
+- `CheckCollisionCircles`
+! A finger is a point, and the button is a rectangle.
+? A coin doesn't move when it's caught. What happens to the score?
+* It goes up in every frame while they touch
+- It goes up by 1
+- Nothing
+! The game asks 60 times a second, and each time the answer is yes.
+
+=== lesson pong | beginner | Project: Pong
+Now you know enough for one of the first video games ever. This is a whole game for two players on one phone: W and S on the left, the arrows on the right.
+
+```ray
+init_window(800, 450, "Pong")
+set_target_fps(60)
+left = Rectangle(30, 175, 15, 100)
+right = Rectangle(755, 175, 15, 100)
+ball = Vector2(400, 225)
+speed = Vector2(300, 200)
+left_score = 0
+right_score = 0
+
+while not window_should_close():
+    dt = get_frame_time()
+    # the paddles
+    if is_key_down(KEY_W) and left.y > 0:
+        left.y -= 350 * dt
+    if is_key_down(KEY_S) and left.y < 350:
+        left.y += 350 * dt
+    if is_key_down(KEY_UP) and right.y > 0:
+        right.y -= 350 * dt
+    if is_key_down(KEY_DOWN) and right.y < 350:
+        right.y += 350 * dt
+
+    # the ball
+    ball.x += speed.x * dt
+    ball.y += speed.y * dt
+    if ball.y < 10 and speed.y < 0 or ball.y > 440 and speed.y > 0:
+        speed.y = -speed.y
+    if speed.x < 0 and check_collision_circle_rec(ball, 10, left):
+        speed.x = -speed.x * 1.05
+    if speed.x > 0 and check_collision_circle_rec(ball, 10, right):
+        speed.x = -speed.x * 1.05
+
+    # past a paddle: a point, and back to the middle
+    if ball.x < 0:
+        right_score += 1
+        ball = Vector2(400, 225)
+        speed = Vector2(300, 200)
+    if ball.x > 800:
+        left_score += 1
+        ball = Vector2(400, 225)
+        speed = Vector2(-300, 200)
+
+    begin_drawing()
+    clear_background(BLACK)
+    draw_line(400, 0, 400, 450, DARKGRAY)
+    draw_text(f"{left_score}", 300, 20, 60, GRAY)
+    draw_text(f"{right_score}", 470, 20, 60, GRAY)
+    draw_rectangle_rec(left, WHITE)
+    draw_rectangle_rec(right, WHITE)
+    draw_circle_v(ball, 10, YELLOW)
+    end_drawing()
+
+close_window()
+```
+
+Look at the paddle hits: the ball only turns around when it's coming *towards* the paddle. So it can never get stuck in one. And with each hit it gets 5% faster.
+
+--- exercise
+Play against the computer. Give the right paddle a mind of its own: it follows the ball, up or down with 250 pixels a second. The middle of the paddle is at `right.y + 50`. Leave 10 pixels where it does nothing, or it trembles.
+code:
+```ray
+init_window(800, 450, "Pong")
+set_target_fps(60)
+left = Rectangle(30, 175, 15, 100)
+right = Rectangle(755, 20, 15, 100)
+ball = Vector2(400, 225)
+speed = Vector2(300, 200)
+score = 0
+
+while not window_should_close():
+    dt = get_frame_time()
+    if is_key_down(KEY_UP) and left.y > 0:
+        left.y -= 350 * dt
+    if is_key_down(KEY_DOWN) and left.y < 350:
+        left.y += 350 * dt
+
+    middle = right.y + 50
+    #< if the ball is more than 10 above the middle, go up; more than 10 below it, go down
+    if ball.y < middle - 10:
+        right.y -= 250 * dt
+    elif ball.y > middle + 10:
+        right.y += 250 * dt
+    #>
+
+    ball.x += speed.x * dt
+    ball.y += speed.y * dt
+    if ball.y < 10 and speed.y < 0 or ball.y > 440 and speed.y > 0:
+        speed.y = -speed.y
+    if speed.x < 0 and check_collision_circle_rec(ball, 10, left):
+        speed.x = -speed.x
+        score += 1
+    if speed.x > 0 and check_collision_circle_rec(ball, 10, right):
+        speed.x = -speed.x
+    if ball.x < 0 or ball.x > 800:
+        ball = Vector2(400, 225)
+        score = 0
+
+    begin_drawing()
+    clear_background(BLACK)
+    draw_text(f"{score}", 380, 20, 60, DARKGRAY)
+    draw_rectangle_rec(left, SKYBLUE)
+    draw_rectangle_rec(right, RED)
+    draw_circle_v(ball, 10, YELLOW)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 area RED 1200 1700 | The right paddle should still be there
+0.8 below of RED 180 | The paddle should go down when the ball is below it
+1.15 below of RED 290 | The paddle should keep following the ball
+1.6 left of YELLOW 735 | The paddle should hit the ball back
+2.2 left of YELLOW 560 | The paddle should hit the ball back
+2.2 area RED 1200 1700 | The paddle shouldn't leave the screen
+```
+hint: `ball.y < middle - 10` means the ball is higher. Then `right.y` has to get smaller.
+why: The paddle can't see into the future. It only compares two numbers in each frame, and that already looks like somebody is playing. Its speed decides how hard it is to beat: make it 150 and you'll win often.
+
+--- quiz
+? Why does the ball check `speed.x < 0` before it bounces off the left paddle?
+* So it can't turn around twice in the same paddle
+- To make it faster
+- Because the paddle is on the left side
+! After the bounce the ball may still touch the paddle for a frame, but it's already moving away.
+? How do you make the computer easier to beat?
+- Make the ball yellow
+* Give its paddle a lower speed
+- Give it more frames
+! A slow paddle doesn't always arrive in time.

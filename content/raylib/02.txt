@@ -1,0 +1,1207 @@
+=== unit raylib: worlds | Jumping, maps and a camera that follows
+
+=== lesson jump | intermediate | Jumping
+Gravity isn't a speed. It *changes* the speed, a bit more downwards in every frame. A jump is one strong push up, and gravity does the rest.
+
+```ray
+init_window(800, 450, "Jump")
+set_target_fps(60)
+hero = load_texture("hero.png")
+y = 300.0
+speed = 0.0
+on_ground = True
+
+while not window_should_close():
+    dt = get_frame_time()
+    if on_ground and is_key_pressed(KEY_SPACE):
+        speed = -600    # up
+        on_ground = False
+    speed += 1500 * dt  # gravity
+    y += speed * dt
+    if y > 300:
+        y = 300
+        speed = 0
+        on_ground = True
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    draw_rectangle(0, 364, 800, 86, DARKGREEN)
+    draw_texture_ex(hero, Vector2(360, y), 0, 4, WHITE)
+    end_drawing()
+
+unload_texture(hero)
+close_window()
+```
+
+The order matters: first the speed, then the place, then the ground. When the hero has sunk into the ground, put them back on top and set the speed to 0. Otherwise the speed keeps growing while they stand there.
+
+`on_ground` makes sure nobody jumps in the air. Two numbers decide how a jump feels: more gravity makes it snappy, less makes it float like on the moon.
+
+--- exercise
+Add the gravity: 1200 a second. Then the box moves, and lands on the ground at y 320.
+code:
+```ray
+init_window(800, 450, "Jump")
+set_target_fps(60)
+y = 320.0
+speed = 0.0
+on_ground = True
+
+while not window_should_close():
+    dt = get_frame_time()
+    if on_ground and is_key_pressed(KEY_SPACE):
+        speed = -600
+        on_ground = False
+
+    #< gravity changes the speed, the speed changes y, and the ground stops both
+    speed += 1200 * dt
+    y += speed * dt
+    if y > 320:
+        y = 320
+        speed = 0
+        on_ground = True
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle(0, 380, 800, 70, BROWN)
+    draw_rectangle(370, int(y), 60, 60, RED)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.2 at RED 400 350 3 | The box should stand on the ground at the start
+0.3 tap SPACE
+0.8 at RED 400 200 12 | Half a second after the jump the box should be at its highest point, 150 above the ground
+0.8 tap SPACE
+1.5 at RED 400 350 3 | After a second it should be back on the ground, and it can't jump in the air
+1.6 tap SPACE
+2.1 at RED 400 200 12 | It should be able to jump again after landing
+```
+hint: Three steps: `speed += 1200 * dt`, `y += speed * dt`, and then the if for the ground.
+why: The jump starts with 600 upwards, and gravity takes away 1200 a second. So after half a second the speed is 0: that's the top. From there it falls faster and faster, just like a real ball.
+
+--- quiz
+? What does gravity do in each frame?
+- It adds to y
+* It adds to the speed
+- It sets the speed to 0
+! That's why things fall faster and faster.
+? Why set the speed to 0 on the ground?
+* Or it keeps growing while you stand there
+- So the box gets lighter
+- To be able to walk
+! Then the first step over an edge would shoot you down at a huge speed.
+
+=== lesson platforms | intermediate | Standing on things
+With more than one platform, the ground isn't a number any more. Check against each one, and do it **for one direction at a time**: move sideways, put it right, then move down, put it right.
+
+```ray
+init_window(800, 450, "Platforms")
+set_target_fps(60)
+walls = [Rectangle(0, 400, 800, 50), Rectangle(200, 300, 150, 30), Rectangle(450, 210, 150, 30), Rectangle(650, 120, 40, 280)]
+player = Rectangle(50, 340, 40, 40)
+fall = 0.0
+on_ground = False
+
+while not window_should_close():
+    dt = get_frame_time()
+    # sideways
+    step = 0.0
+    if is_key_down(KEY_LEFT):
+        step = -250 * dt
+    if is_key_down(KEY_RIGHT):
+        step = 250 * dt
+    player.x += step
+    for w in walls:
+        if check_collision_recs(player, w):
+            player.x = w.x - player.width if step > 0 else w.x + w.width
+
+    # up and down
+    if on_ground and is_key_pressed(KEY_UP):
+        fall = -620
+    fall += 1500 * dt
+    player.y += fall * dt
+    on_ground = False
+    for w in walls:
+        if check_collision_recs(player, w):
+            if fall > 0:
+                player.y = w.y - player.height    # landed on it
+                on_ground = True
+            else:
+                player.y = w.y + w.height         # bumped the head
+            fall = 0
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    for w in walls:
+        draw_rectangle_rec(w, DARKGREEN)
+    draw_rectangle_rec(player, RED)
+    end_drawing()
+
+close_window()
+```
+
+If you moved both ways at once, you couldn't tell whether the player ran into the side or landed on top. One direction at a time, there's only one possible answer: put them back where they came from.
+
+--- exercise
+Write the landing. After moving down, look at each platform: if the player touches it while falling (`fall` is above 0), they stand on top of it, `fall` becomes 0, and `on_ground` is true.
+code:
+```ray
+init_window(800, 450, "Landing")
+set_target_fps(60)
+platforms = [Rectangle(0, 400, 800, 50), Rectangle(100, 200, 200, 30), Rectangle(400, 300, 200, 30)]
+player = Rectangle(180, 20, 40, 40)
+fall = 0.0
+on_ground = False
+
+while not window_should_close():
+    dt = get_frame_time()
+    if is_key_down(KEY_RIGHT):
+        player.x += 250 * dt
+    if on_ground and is_key_pressed(KEY_UP):
+        fall = -500
+
+    fall += 1200 * dt
+    player.y += fall * dt
+    on_ground = False
+    #< land on the platforms
+    for p in platforms:
+        if fall > 0 and check_collision_recs(player, p):
+            player.y = p.y - player.height
+            fall = 0
+            on_ground = True
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    for p in platforms:
+        draw_rectangle_rec(p, DARKGREEN)
+    draw_rectangle_rec(player, RED)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+1 at RED 200 180 4 | The player should land on the first platform and stand on it
+1.1 tap UP
+1.4 above of RED 120 | The player should be able to jump from the platform
+2.2 at RED 200 180 4 | After the jump the player should land on the platform again
+2.3 hold RIGHT
+3.3 release RIGHT
+4 at RED 450 280 8 | Walking off the edge, the player should fall onto the second platform
+4 hold RIGHT
+4.8 release RIGHT
+5.6 at RED 650 380 10 | In the end the player should stand on the ground
+```
+hint: The top of a platform is `p.y`. The player stands on it when `player.y` is their own height above that.
+why: Asking for `fall > 0` means that you only land when you come from above. While jumping up, `fall` is negative, so you pass through the platform and land on it on the way down. Many games do it exactly like that.
+
+--- quiz
+? Why move and check sideways first, and then up and down?
+* So it's clear which side was touched
+- It's faster
+- Because x comes before y
+! After a sideways step a touch can only mean a wall at the side.
+
+=== lesson tiles | intermediate | A map made of letters
+Nobody wants to type in a hundred rectangles. Draw the level as text instead, one letter for each square, called a **tile**. You can see the whole level right in the code, and change it in seconds.
+
+```ray
+init_window(800, 480, "Tiles")
+set_target_fps(60)
+grass = load_texture("grass.png")
+crate = load_texture("crate.png")
+tree = load_texture("tree.png")
+level = [
+    "................",
+    "................",
+    "............T...",
+    "....C......###..",
+    "...###..........",
+    "................",
+    ".T....CC........",
+    "########..######",
+]
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(SKYBLUE)
+    for row in range(len(level)):
+        for col in range(len(level[row])):
+            place = Vector2(col * 48, row * 48)
+            if level[row][col] == "#":
+                draw_texture_ex(grass, place, 0, 3, WHITE)
+            elif level[row][col] == "C":
+                draw_texture_ex(crate, place, 0, 3, WHITE)
+            elif level[row][col] == "T":
+                draw_texture_ex(tree, place, 0, 3, WHITE)
+    end_drawing()
+
+unload_texture(grass)
+unload_texture(crate)
+unload_texture(tree)
+close_window()
+```
+
+Row and column become a place by multiplying with the size of a tile. Dividing goes the other way: which tile is at this place? The tile at x 100 with 48 wide tiles is column 100 / 48, so 2.
+
+With that, a wall is found without any list: calculate the tile, and look which letter is there.
+
+--- exercise
+Finish `solid`: it's true when the tile at x, y is a `#`. Tiles are 50 wide and high. With it the player can't walk through walls.
+code:
+```ray
+level = [
+    "################",
+    "#..............#",
+    "#....#.........#",
+    "#....#....######",
+    "#....#.........#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################",
+]
+
+def solid(x: float, y: float) -> bool:
+    #< which row and which column is that? Is there a # in the map?
+    row = int(y) // 50
+    col = int(x) // 50
+    return level[row][col] == "#"
+    #>
+
+init_window(800, 450, "Walls")
+set_target_fps(60)
+x = 125.0
+y = 175.0
+
+while not window_should_close():
+    step = 300 * get_frame_time()
+    if is_key_down(KEY_RIGHT) and not solid(x + 20, y):
+        x += step
+    if is_key_down(KEY_LEFT) and not solid(x - 20, y):
+        x -= step
+    if is_key_down(KEY_DOWN) and not solid(x, y + 20):
+        y += step
+    if is_key_down(KEY_UP) and not solid(x, y - 20):
+        y -= step
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    for row in range(9):
+        for col in range(16):
+            if level[row][col] == "#":
+                draw_rectangle(col * 50, row * 50, 50, 50, DARKGRAY)
+    draw_circle(int(x), int(y), 20, RED)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at RED 125 175 3 | The player should start at 125, 175
+0.1 hold RIGHT
+1.1 at RED 232 175 6 | The wall at x 250 should stop the player
+1.1 release RIGHT
+1.1 hold DOWN
+2.1 at RED 232 382 6 | The wall at the bottom should stop the player
+2.1 release DOWN
+2.1 hold RIGHT
+2.8 right of RED 380 | Under the wall there's a way to the right
+4.5 at RED 732 382 6 | The wall on the right should stop the player
+```
+hint: Divide x and y by 50 and keep the whole number. y gives the row, x gives the column.
+why: Every place from 250 up to 299 belongs to column 5, because dividing by 50 and cutting off the rest gives 5 for all of them. So one look into the map is enough, however big the level is.
+
+--- quiz
+? Tiles are 32 wide. Which column is x 100 in?
+- 2
+* 3
+- 32
+! 100 / 32 is a little more than 3. Column 3 goes from 96 to 127.
+? Why `level[row][col]` and not `level[col][row]`?
+* The list holds rows, and each row holds letters
+- Because x is more important
+- It doesn't matter
+! First you choose the line of text, then the letter in it.
+
+=== lesson camera | intermediate | A world bigger than the screen
+A `Camera2D` shows part of a big world. You draw everything where it is in the world, and the camera moves the picture.
+
+```ray
+init_window(800, 450, "Camera")
+set_target_fps(60)
+hero = load_texture("hero.png")
+tree = load_texture("tree.png")
+x = 400.0
+camera = Camera2D(Vector2(400, 300), Vector2(400, 300), 0, 1)
+
+while not window_should_close():
+    if is_key_down(KEY_RIGHT):
+        x += 300 * get_frame_time()
+    if is_key_down(KEY_LEFT):
+        x -= 300 * get_frame_time()
+    if is_key_down(KEY_UP):
+        camera.zoom = min(3.0, camera.zoom + get_frame_time())
+    if is_key_down(KEY_DOWN):
+        camera.zoom = max(0.3, camera.zoom - get_frame_time())
+    camera.target = Vector2(x, 300)
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    begin_mode_2d(camera)
+    draw_rectangle(-1000, 350, 5000, 400, DARKGREEN)
+    for i in range(20):
+        draw_texture_ex(tree, Vector2(i * 200, 286), 0, 4, WHITE)
+    draw_texture_ex(hero, Vector2(x - 32, 286), 0, 4, WHITE)
+    end_mode_2d()
+    draw_text(f"You are at {int(x)}", 20, 20, 24, WHITE)
+    end_drawing()
+
+unload_texture(hero)
+unload_texture(tree)
+close_window()
+```
+
+A camera has four parts:
+
+- `offset`: where on the *screen* the target is shown, mostly the middle
+- `target`: which place in the *world* it looks at
+- `rotation`: turned by how many degrees
+- `zoom`: 1 is normal, 2 is twice as big
+
+Between `BeginMode2D` and `EndMode2D` you draw in the world. After it you draw on the screen: points and lives belong there, or they'd fly off with the world.
+
+> A finger touches the screen, not the world. `GetScreenToWorld2D(finger, camera)` tells which place in the world is under it.
+
+--- exercise
+Let the camera follow the player: its target is the player. The score should stay on the screen, so draw it after the camera's part ends.
+code:
+```ray
+init_window(800, 450, "Follow")
+set_target_fps(60)
+x = 400.0
+camera = Camera2D(Vector2(400, 225), Vector2(400, 225), 0, 1)
+
+while not window_should_close():
+    if is_key_down(KEY_RIGHT):
+        x += 500 * get_frame_time()
+    #< the camera looks at x, 225
+    camera.target = Vector2(x, 225)
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    #< start the camera's part
+    begin_mode_2d(camera)
+    #>
+    draw_rectangle(1000, 100, 100, 100, BLUE)
+    draw_circle(int(x), 225, 30, RED)
+    #< end the camera's part
+    end_mode_2d()
+    #>
+    draw_text(f"Way: {int(x)}", 20, 20, 30, BLACK)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at RED 400 225 3 | At the start the player should be in the middle
+0.1 hold RIGHT
+1.1 at RED 400 225 3 | The player should stay in the middle of the screen, and the world moves
+1.1 at BLUE 550 150 12 | After a second the blue box should have come into view, 150 to the right of the player
+1.1 area BLACK 100 4000 in 15 15 250 40 | The text should stay at the top left
+1.3 left of BLUE 480 | The blue box should move past the player
+```
+hint: `BeginMode2D(camera)` before the box and the player, `EndMode2D()` after them.
+why: The player really moves to the right, from 400 to 900 and more. The camera moves the same way, so on the screen the player stands still and everything else goes past to the left. That's how every side-scroller works.
+
+--- quiz
+? Where do you draw the score?
+- Between `BeginMode2D` and `EndMode2D`
+* After `EndMode2D`
+! It belongs to the screen, not to the world.
+? What does zoom 0.5 do?
+* It shows more of the world, smaller
+- It shows less, but bigger
+- It halves the speed
+! Everything is drawn half as big, so twice as much fits on the screen.
+
+=== lesson smooth | intermediate | Smooth moves and a shaking screen
+Movement that starts and stops at once looks like a machine. One function makes nearly everything softer: `Lerp(a, b, t)` gives the place between a and b, where t is how far: 0 is a, 1 is b, 0.5 the middle.
+
+Go a part of the *remaining* way in each frame, and it starts fast and slows down as it arrives:
+
+```ray
+init_window(800, 450, "Smooth")
+set_target_fps(60)
+goal = Vector2(400, 225)
+x = 400.0
+y = 225.0
+shake = 0.0
+time = 0.0
+
+while not window_should_close():
+    dt = get_frame_time()
+    time += dt
+    if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        goal = get_mouse_position()
+        shake = 12
+    x = lerp(x, goal.x, 8 * dt)
+    y = lerp(y, goal.y, 8 * dt)
+
+    # the camera trembles, less and less
+    shake = lerp(shake, 0, 6 * dt)
+    camera = Camera2D(Vector2(shake * sin(time * 70), shake * cos(time * 53)), Vector2(0, 0), 0, 1)
+
+    begin_drawing()
+    clear_background(DARKPURPLE)
+    begin_mode_2d(camera)
+    for i in range(9):
+        draw_line(i * 100, 0, i * 100, 450, PURPLE)
+    draw_circle(int(x), int(y), 40, PINK)
+    end_mode_2d()
+    draw_text("Tap somewhere", 20, 20, 24, WHITE)
+    end_drawing()
+
+close_window()
+```
+
+Use it for a camera that follows softly, a life bar that shrinks instead of jumping, or a menu that slides in. A short shake when something explodes makes a hit feel heavy.
+
+[cpp] `Lerp` is in raylib's second header, `raymath.h`, together with many functions for vectors.
+[csharp] `Lerp` is in raylib's second class, `Raymath`, together with many functions for vectors.
+[java javascript python] It comes with many functions for vectors, like `Vector2Distance`, `Vector2Normalize` and `Vector2Rotate`.
+
+--- exercise
+The life bar should shrink smoothly. In each frame, bring `shown` closer to `life` with `Lerp`, by `5 * dt` of the way that's left.
+code:
+```ray
+init_window(800, 450, "Life")
+set_target_fps(60)
+life = 100.0
+shown = 100.0
+
+while not window_should_close():
+    dt = get_frame_time()
+    if is_key_pressed(KEY_SPACE):
+        life -= 50
+    #< bring shown closer to life
+    shown = lerp(shown, life, 5 * dt)
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle(100, 200, 600, 50, LIGHTGRAY)
+    draw_rectangle(100, 200, int(shown * 6), 50, RED)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at RED 400 225 4 | At the start the bar should be full
+0.2 tap SPACE
+0.25 pixel 600 225 RED | The bar shouldn't jump: right after the hit it should still be nearly full
+0.6 no pixel 600 225 RED | The bar should shrink after a hit
+0.6 pixel 390 225 RED | The bar should shrink to half, and not further
+2.5 at RED 250 225 6 | In the end the bar should be half full
+```
+hint: `shown = Lerp(shown, life, 5 * dt)`
+why: Each frame covers the same *part* of what's left, not the same way. A big gap means a big step and a small gap a small one, so it slows down by itself. `life` changes at once, which is right for the rules; only what's shown takes its time.
+
+--- quiz
+? What's `Lerp(10, 20, 0.5)`?
+- 10.5
+* 15
+- 30
+! Halfway between 10 and 20.
+? Why keep `life` and `shown` apart?
+* The rules need the true value, only the picture is slow
+- One of them is a backup
+- `Lerp` needs three variables
+! Otherwise you'd survive a hit only because the bar hasn't arrived yet.
+
+=== lesson stick | intermediate | A joystick for the thumb
+On a phone, games often have a joystick on the screen: put your thumb down anywhere, and pull it the way you want to go. That's a start, an end, and what's between them.
+
+```ray
+init_window(800, 450, "Joystick")
+set_target_fps(60)
+start = Vector2(0, 0)
+x = 400.0
+y = 225.0
+
+while not window_should_close():
+    finger = get_mouse_position()
+    pull = Vector2(0, 0)
+    if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        start = Vector2(finger.x, finger.y)
+    if is_mouse_button_down(MOUSE_BUTTON_LEFT):
+        pull = Vector2((finger.x - start.x) / 60, (finger.y - start.y) / 60)
+        length = sqrt(pull.x * pull.x + pull.y * pull.y)
+        if length > 1:    # not faster than full speed
+            pull = Vector2(pull.x / length, pull.y / length)
+    x += pull.x * 300 * get_frame_time()
+    y += pull.y * 300 * get_frame_time()
+
+    begin_drawing()
+    clear_background(DARKGREEN)
+    draw_circle(int(x), int(y), 25, GOLD)
+    if is_mouse_button_down(MOUSE_BUTTON_LEFT):
+        draw_circle_lines(int(start.x), int(start.y), 60, WHITE)
+        draw_circle_v(Vector2(start.x + pull.x * 60, start.y + pull.y * 60), 25, fade(WHITE, 0.6))
+    end_drawing()
+
+close_window()
+```
+
+How long is the pull? That's Pythagoras: the root of x times x plus y times y. If it's longer than 1, dividing by the length makes it exactly 1 long, in the same direction. Without that, going diagonally would be faster than going straight.
+
+> With two fingers you can have two sticks, or a stick and a fire button: go through `GetTouchPointCount()` fingers, and look at which side of the screen each `GetTouchPosition(i)` is.
+
+--- exercise
+Here the joystick has a fixed place at 120, 330. `dx` and `dy` are how far the finger is from there. If that's further than 60, shorten both, so that the length is exactly 60.
+code:
+```ray
+init_window(800, 450, "Stick")
+set_target_fps(60)
+x = 400.0
+y = 200.0
+
+while not window_should_close():
+    dx = 0.0
+    dy = 0.0
+    if is_mouse_button_down(MOUSE_BUTTON_LEFT):
+        dx = get_mouse_position().x - 120
+        dy = get_mouse_position().y - 330
+        #< the length; if it's more than 60, shorten dx and dy
+        length = sqrt(dx * dx + dy * dy)
+        if length > 60:
+            dx = dx / length * 60
+            dy = dy / length * 60
+        #>
+    x += dx * 4 * get_frame_time()
+    y += dy * 4 * get_frame_time()
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_circle(120, 330, 60, LIGHTGRAY)
+    draw_circle(int(120 + dx), int(330 + dy), 25, BLUE)
+    draw_circle(int(x), int(y), 25, RED)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at BLUE 120 330 3 | Without a finger the stick should be in the middle
+0.2 touch 150 330
+0.4 at BLUE 150 330 3 | A short pull shouldn't be changed
+0.5 drag 420 330
+0.7 at BLUE 180 330 3 | A long pull should stop at the edge, 60 from the middle
+0.8 drag 320 130
+1 at BLUE 162 288 4 | Diagonally the stick should be 60 from the middle too
+1.1 lift
+1.3 at BLUE 120 330 3 | When the finger lets go, the stick should go back
+```
+hint: The length is the root of `dx * dx + dy * dy`. Dividing by it gives length 1, times 60 gives length 60.
+why: Dividing both by the length keeps the direction and makes the length 1. That's called normalizing, and you'll meet it wherever something should go in a direction at a fixed speed.
+
+--- quiz
+? You press right and down at once, each 300 a second. How fast do you go diagonally if nothing is corrected?
+- 300
+* About 424
+- 600
+! The root of 300 * 300 + 300 * 300. Many old games really had this bug.
+
+=== lesson small | intermediate | Big pixels
+Pixel art looks best when *everything* on the screen has the same big pixels. Draw the game on a small picture first, and then draw that picture as big as the window. The small one is called a **render texture**: a texture you can draw on.
+
+```ray
+init_window(800, 480, "Big pixels")
+set_target_fps(60)
+small = load_render_texture(160, 96)
+ship = load_texture("ship.png")
+rock = load_texture("rock.png")
+time = 0.0
+
+while not window_should_close():
+    time += get_frame_time()
+
+    begin_texture_mode(small)
+    clear_background(Color(20, 20, 40, 255))
+    for i in range(30):
+        draw_pixel(i * 37 % 160, (i * 53 + int(time * 20)) % 96, GRAY)
+    draw_texture(ship, 72 + int(40 * sin(time)), 70, WHITE)
+    draw_texture(rock, 40, int(time * 30) % 120 - 16, WHITE)
+    draw_text("LEVEL 1", 4, 4, 10, YELLOW)
+    end_texture_mode()
+
+    begin_drawing()
+    # the height is negative: a render texture is upside down
+    draw_texture_pro(small.texture, Rectangle(0, 0, 160, -96), Rectangle(0, 0, 800, 480), Vector2(0, 0), 0, WHITE)
+    end_drawing()
+
+unload_render_texture(small)
+unload_texture(ship)
+unload_texture(rock)
+close_window()
+```
+
+The minus is needed because the graphics card counts the rows of such a picture from the bottom. With a negative height raylib turns it over.
+
+A render texture is good for more: a small map in the corner, a mirror, or the whole picture getting darker for a pause menu.
+
+--- exercise
+Draw the small picture on the window: all of `small.texture`, 200 by 112, turned the right way up, as big as the window.
+code:
+```ray
+init_window(800, 448, "Big pixels")
+set_target_fps(60)
+small = load_render_texture(200, 112)
+
+while not window_should_close():
+    begin_texture_mode(small)
+    clear_background(DARKBLUE)
+    draw_circle(50, 28, 10, YELLOW)
+    draw_rectangle(0, 92, 200, 20, LIME)
+    end_texture_mode()
+
+    begin_drawing()
+    clear_background(BLACK)
+    #< the small picture, as big as the window
+    draw_texture_pro(small.texture, Rectangle(0, 0, 200, -112), Rectangle(0, 0, 800, 448), Vector2(0, 0), 0, WHITE)
+    #>
+    end_drawing()
+
+unload_render_texture(small)
+close_window()
+```
+play:
+```
+0.1 no pixel 790 20 BLACK | The picture should be as big as the window
+0.1 pixel 400 420 LIME | The green ground should be at the bottom. Is the height negative?
+0.1 at YELLOW 200 112 8 | The sun should be at the top left, 4 times as big
+0.1 area YELLOW 4000 6500 | The sun should be 4 times as big
+```
+hint: The first rectangle is `Rectangle(0, 0, 200, -112)`, the second 0, 0, 800, 448.
+why: Everything was drawn 4 times smaller and is then made 4 times bigger, so each small pixel becomes a block of 4 by 4. The graphics card counts the rows from the bottom, which is why the picture has to be turned over.
+
+--- quiz
+? What's a render texture?
+* A picture you can draw on
+- A picture from a file
+- A very fast texture
+! Between `BeginTextureMode` and `EndTextureMode` everything goes onto it instead of the window.
+
+=== lesson snake | intermediate | Project: Snake
+In Snake nothing slides. Every 0.15 seconds the snake makes one step from tile to tile. Its body is a list: each part takes the place of the one before it, and the head takes a new one.
+
+```ray
+@dataclass
+class Cell:
+    x: int
+    y: int
+
+init_window(800, 480, "Snake")
+set_target_fps(60)
+snake: list[Cell] = []
+for i in range(4):
+    snake.append(Cell(8 - i, 6))
+food = Cell(15, 6)
+way_x = 1
+way_y = 0
+timer = 0.0
+alive = True
+
+while not window_should_close():
+    if is_key_pressed(KEY_RIGHT) and way_x == 0:
+        way_x = 1
+        way_y = 0
+    elif is_key_pressed(KEY_LEFT) and way_x == 0:
+        way_x = -1
+        way_y = 0
+    elif is_key_pressed(KEY_DOWN) and way_y == 0:
+        way_x = 0
+        way_y = 1
+    elif is_key_pressed(KEY_UP) and way_y == 0:
+        way_x = 0
+        way_y = -1
+
+    timer += get_frame_time()
+    if alive and timer > 0.15:
+        timer = 0
+        last = Cell(snake[len(snake) - 1].x, snake[len(snake) - 1].y)
+        # from the tail to the neck: everyone takes the place in front of them
+        for i in range(len(snake) - 1, 0, -1):
+            snake[i].x = snake[i - 1].x
+            snake[i].y = snake[i - 1].y
+        head = snake[0]
+        head.x += way_x
+        head.y += way_y
+        if head.x == food.x and head.y == food.y:
+            snake.append(last)
+            food = Cell(get_random_value(0, 19), get_random_value(0, 11))
+        if head.x < 0 or head.x > 19 or head.y < 0 or head.y > 11:
+            alive = False
+        for i in range(1, len(snake)):
+            if snake[i].x == head.x and snake[i].y == head.y:
+                alive = False
+
+    begin_drawing()
+    clear_background(Color(30, 40, 30, 255))
+    draw_rectangle(food.x * 40 + 5, food.y * 40 + 5, 30, 30, RED)
+    for c in snake:
+        draw_rectangle(c.x * 40 + 1, c.y * 40 + 1, 38, 38, LIME if alive else GRAY)
+    draw_text(f"{len(snake) - 4}", 20, 20, 30, WHITE)
+    end_drawing()
+
+close_window()
+```
+
+`way_x == 0` in the key checks means: turning right only works while going up or down. Without it you could turn around on the spot and bite your own neck.
+
+When it eats, the snake gets longer at the place where its tail has just been.
+
+--- exercise
+Write the step. From the last part to the second (index 1), each one takes the place of the part before it. Then the head, `snake[0]`, moves by `way_x` and `way_y`.
+code:
+```ray
+@dataclass
+class Cell:
+    x: int
+    y: int
+
+init_window(800, 480, "Snake")
+set_target_fps(60)
+snake: list[Cell] = []
+for i in range(4):
+    snake.append(Cell(5 - i, 5))
+way_x = 1
+way_y = 0
+timer = 0.0
+
+while not window_should_close():
+    if is_key_pressed(KEY_DOWN):
+        way_x = 0
+        way_y = 1
+    if is_key_pressed(KEY_RIGHT):
+        way_x = 1
+        way_y = 0
+
+    timer += get_frame_time()
+    if timer > 0.2:
+        timer -= 0.2
+        #< first the body, from the tail to the neck, then the head
+        for i in range(len(snake) - 1, 0, -1):
+            snake[i].x = snake[i - 1].x
+            snake[i].y = snake[i - 1].y
+        snake[0].x += way_x
+        snake[0].y += way_y
+        #>
+
+    begin_drawing()
+    clear_background(BLACK)
+    for c in snake:
+        draw_rectangle(c.x * 40, c.y * 40, 40, 40, LIME)
+    draw_rectangle(snake[0].x * 40, snake[0].y * 40, 40, 40, YELLOW)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at YELLOW 220 220 4 | The head should start at 5, 5
+0.3 at YELLOW 260 220 4 | After the first step the head should be one tile further
+0.3 at LIME 180 220 4 | The body should follow the head
+0.7 at YELLOW 340 220 4 | After three steps the head should be three tiles further
+0.7 tap DOWN
+0.9 at YELLOW 340 260 4 | After a turn the head should go down
+0.9 pixel 340 220 LIME | The body should go around the corner, through the place where the head was
+1.5 at LIME 340 300 4 | After four steps down the whole body should be around the corner
+```
+hint: Go backwards: i from `length - 1` down to 1. The part in front of `snake[i]` is `snake[i - 1]`.
+why: Going backwards, everyone copies a place that hasn't changed yet. Forwards, the second part would take the head's place, the third would then take the *new* place of the second, and the whole snake would end up in one tile.
+
+--- quiz
+? Why does the loop go from the tail to the neck?
+* So every part copies a place that hasn't been changed yet
+- The tail is the slowest
+- Lists have to be read backwards
+! It's the same as moving books along a shelf: start at the free end.
+
+=== lesson bricks | intermediate | Project: Breakout
+One paddle, one ball, a wall of bricks. You know all the parts: a list, a bounce, touches, and a mark for what's gone. Drag your finger to move the paddle.
+
+```ray
+@dataclass
+class Brick:
+    x: float
+    y: float
+    row: int
+    gone: bool = False
+
+init_window(800, 450, "Breakout")
+init_audio_device()
+set_target_fps(60)
+bounce = load_sound("bounce.wav")
+hit = load_sound("hit.wav")
+colours = [RED, ORANGE, GOLD, LIME, SKYBLUE]
+bricks: list[Brick] = []
+for row in range(5):
+    for col in range(10):
+        bricks.append(Brick(col * 78 + 12, row * 28 + 50, row))
+paddle = Rectangle(340, 410, 120, 16)
+ball = Vector2(400, 380)
+speed = Vector2(180, -280)
+lives = 3
+
+while not window_should_close():
+    dt = get_frame_time()
+    if is_mouse_button_down(MOUSE_BUTTON_LEFT):
+        paddle.x = lerp(paddle.x, get_mouse_position().x - 60, min(1.0, 20 * dt))
+
+    if lives > 0:
+        ball.x += speed.x * dt
+        ball.y += speed.y * dt
+    if ball.x < 8 and speed.x < 0 or ball.x > 792 and speed.x > 0:
+        speed.x = -speed.x
+        play_sound(bounce)
+    if ball.y < 8 and speed.y < 0:
+        speed.y = -speed.y
+        play_sound(bounce)
+    if speed.y > 0 and check_collision_circle_rec(ball, 8, paddle):
+        speed.y = -speed.y
+        speed.x = (ball.x - paddle.x - 60) * 6    # where it hits decides where it goes
+        play_sound(bounce)
+    if ball.y > 460 and lives > 0:
+        lives -= 1
+        ball = Vector2(400, 300)
+        speed = Vector2(100, -280)
+
+    for b in bricks:
+        if not b.gone and check_collision_circle_rec(ball, 8, Rectangle(b.x, b.y, 74, 24)):
+            b.gone = True
+            speed.y = -speed.y
+            play_sound(hit)
+            break
+    bricks = [b for b in bricks if not b.gone]
+
+    begin_drawing()
+    clear_background(Color(25, 20, 40, 255))
+    for b in bricks:
+        draw_rectangle(int(b.x), int(b.y), 74, 24, colours[b.row])
+    draw_rectangle_rounded(paddle, 1, 8, WHITE)
+    draw_circle_v(ball, 8, WHITE)
+    draw_text(f"Lives: {lives}", 20, 15, 20, WHITE)
+    if len(bricks) == 0:
+        draw_text("You did it!", 290, 220, 40, GOLD)
+    elif lives == 0:
+        draw_text("Game over", 295, 220, 40, RED)
+    end_drawing()
+
+unload_sound(bounce)
+unload_sound(hit)
+close_audio_device()
+close_window()
+```
+
+The line that makes it a game of skill is `speed.x = (ball.x - paddle.x - 60) * 6`. A hit in the middle sends the ball straight up, a hit near the edge sends it far to the side. So the player can aim.
+
+The `break` after a hit is there on purpose: one brick per frame. If the ball touched two at once, it would turn around twice and fly straight on.
+
+--- exercise
+Build the wall of bricks: 4 rows and 8 columns. The brick in column `col` and row `row` is at x `col * 90 + 50` and y `row * 35 + 60`.
+code:
+```ray
+@dataclass
+class Brick:
+    x: float
+    y: float
+    gone: bool = False
+
+init_window(800, 450, "Bricks")
+set_target_fps(60)
+bricks: list[Brick] = []
+#< two loops, one inside the other
+for row in range(4):
+    for col in range(8):
+        bricks.append(Brick(col * 90 + 50, row * 35 + 60))
+#>
+ball = Vector2(120, 400)
+
+while not window_should_close():
+    ball.y -= 300 * get_frame_time()
+    for b in bricks:
+        if check_collision_circle_rec(ball, 8, Rectangle(b.x, b.y, 80, 25)):
+            b.gone = True
+    bricks = [b for b in bricks if not b.gone]
+
+    begin_drawing()
+    clear_background(BLACK)
+    for b in bricks:
+        draw_rectangle(int(b.x), int(b.y), 80, 25, ORANGE)
+    draw_circle_v(ball, 8, WHITE)
+    draw_text(f"{len(bricks)} bricks", 20, 15, 24, WHITE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 text 32 bricks | There should be 32 bricks
+0.1 pixel 90 72 ORANGE | The first brick should be at 50, 60
+0.1 pixel 720 177 ORANGE | The last brick should be at 680, 165
+0.1 at ORANGE 405 125 4 | The bricks should fill 4 rows and 8 columns
+1.5 text 28 bricks | The ball goes up through one column, so 4 bricks should be gone
+```
+hint: A loop for the rows, in it a loop for the columns, and in that one `Brick(col * 90 + 50, row * 35 + 60)` goes into the list.
+why: The inner loop runs completely for each round of the outer one: 8 columns for row 0, then 8 for row 1. That makes 4 times 8, and each brick knows its own place.
+
+--- quiz
+? Where the ball hits the paddle changes its direction. Why?
+* So the player can aim
+- Because balls are round
+- To make the ball faster
+! Without it the ball would always fly at the same angle, and you couldn't do anything about it.
+
+=== lesson platformer | advanced | Project: A platform game
+A whole level from a map: ground, coins, slimes and a camera. Walk with the arrows, jump with the space key. Jumping on a slime squashes it, running into one hurts.
+
+```ray
+@dataclass
+class Slime:
+    x: float
+    y: float
+    speed: float = 60.0
+    gone: bool = False
+
+@dataclass
+class Coin:
+    x: float
+    y: float
+    taken: bool = False
+
+TILE = 48
+level = [
+    "........................................",
+    "........................................",
+    "...............o.o......................",
+    "..............#####..........o..........",
+    "........o...................###.........",
+    ".......###.........o...o..........o.....",
+    "...................##.##.......s........",
+    ".....o....s..........................o..",
+    "############..#####.........############",
+    "############..#####..s..o...############",
+    "############..##############################",
+]
+
+def solid(x: float, y: float) -> bool:
+    row = int(y) // TILE
+    col = int(x) // TILE
+    if x < 0:
+        return True
+    if row < 0 or row >= len(level) or col >= len(level[row]):
+        return False
+    return level[row][col] == "#"
+
+# is any corner of a box inside something solid?
+def blocked(x: float, y: float, w: float, h: float) -> bool:
+    return solid(x, y) or solid(x + w, y) or solid(x, y + h) or solid(x + w, y + h) or solid(x, y + h / 2) or solid(x + w, y + h / 2)
+
+init_window(800, 450, "Platformer")
+init_audio_device()
+set_target_fps(60)
+hero = load_texture("hero.png")
+grass = load_texture("grass.png")
+slime = load_texture("slime.png")
+coin = load_texture("coin.png")
+jump = load_sound("jump.wav")
+ring = load_sound("coin.wav")
+squash = load_sound("hit.wav")
+
+coins: list[Coin] = []
+slimes: list[Slime] = []
+for row in range(len(level)):
+    for col in range(len(level[row])):
+        if level[row][col] == "o":
+            coins.append(Coin(col * TILE, row * TILE))
+        if level[row][col] == "s":
+            slimes.append(Slime(col * TILE, row * TILE))
+
+x = 60.0
+y = 300.0
+fall = 0.0
+facing = 1
+time = 0.0
+score = 0
+camera = Camera2D(Vector2(400, 225), Vector2(400, 300), 0, 1)
+
+while not window_should_close():
+    dt = min(get_frame_time(), 0.05)
+    time += dt
+
+    # the hero is a box of 30 by 46
+    way = 0
+    if is_key_down(KEY_RIGHT):
+        way = 1
+    if is_key_down(KEY_LEFT):
+        way = -1
+    if way != 0:
+        facing = way
+        if not blocked(x + way * 220 * dt, y, 30, 46):
+            x += way * 220 * dt
+    on_ground = blocked(x, y + 2, 30, 46)
+    if on_ground and is_key_pressed(KEY_SPACE):
+        fall = -640
+        play_sound(jump)
+    fall += 1600 * dt
+    if blocked(x, y + fall * dt, 30, 46):
+        fall = 0
+    else:
+        y += fall * dt
+
+    me = Rectangle(x, y, 30, 46)
+    for c in coins:
+        if check_collision_recs(me, Rectangle(c.x + 8, c.y + 8, 32, 32)):
+            c.taken = True
+            score += 1
+            play_sound(ring)
+    hurt = y > 700
+    for s in slimes:
+        # they turn around at walls and at edges
+        ahead = s.x + (46 if s.speed > 0 else 2)
+        if solid(ahead, s.y + 24) or not solid(ahead, s.y + 50):
+            s.speed = -s.speed
+        s.x += s.speed * dt
+        if check_collision_recs(me, Rectangle(s.x + 4, s.y + 16, 40, 32)):
+            if fall > 100:
+                s.gone = True
+                fall = -400
+                play_sound(squash)
+            else:
+                hurt = True
+    if hurt:    # back to the start
+        x = 60
+        y = 300
+        fall = 0
+        play_sound(squash)
+    coins = [c for c in coins if not c.taken]
+    slimes = [s for s in slimes if not s.gone]
+    camera.target.x = lerp(camera.target.x, max(400.0, x), 6 * dt)
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    begin_mode_2d(camera)
+    for row in range(len(level)):
+        for col in range(len(level[row])):
+            if level[row][col] == "#":
+                draw_texture_ex(grass, Vector2(col * TILE, row * TILE), 0, 3, WHITE)
+    for c in coins:
+        draw_texture_pro(coin, Rectangle(int(time * 10) % 4 * 16, 0, 16, 16), Rectangle(c.x, c.y, 48, 48), Vector2(0, 0), 0, WHITE)
+    for s in slimes:
+        draw_texture_pro(slime, Rectangle(int(time * 4) % 2 * 16, 0, 16, 16), Rectangle(s.x, s.y, 48, 48), Vector2(0, 0), 0, WHITE)
+    frame = 0
+    if not on_ground:
+        frame = 3
+    elif way != 0:
+        frame = 1 + int(time * 9) % 3
+    draw_texture_pro(hero, Rectangle(frame * 16, 0, 16 * facing, 16), Rectangle(x - 9, y - 1, 48, 48), Vector2(0, 0), 0, WHITE)
+    end_mode_2d()
+    draw_text(f"Coins: {score}", 20, 20, 24, WHITE)
+    if len(coins) == 0:
+        draw_text("All of them! Well done.", 230, 180, 30, GOLD)
+    end_drawing()
+
+unload_texture(hero)
+unload_texture(grass)
+unload_texture(slime)
+unload_texture(coin)
+unload_sound(jump)
+unload_sound(ring)
+unload_sound(squash)
+close_audio_device()
+close_window()
+```
+
+It's long, but look at it piece by piece: you've seen each of them. The new idea is that the map also says where coins and slimes *start*. At the beginning they go into lists of their own, because they move and disappear, and the ground doesn't.
+
+Now it's yours. Draw your own level first. Then try a second level when all coins are taken, moving platforms, or a slime that jumps.
+
+--- exercise
+Teach the slime to walk on its platform. `ahead` is the point in front of it. If there's a wall at `ahead`, `y + 24`, or **no** ground at `ahead`, `y + 50`, it turns around. Then it moves by its speed.
+code:
+```ray
+level = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "...#............",
+    "...########.....",
+    "................",
+    "................",
+    "################",
+]
+
+def solid(x: float, y: float) -> bool:
+    row = int(y) // 48
+    col = int(x) // 48
+    return level[row][col] == "#"
+
+init_window(768, 432, "Slime")
+set_target_fps(60)
+x = 300.0
+y = 192.0
+speed = 120.0
+
+while not window_should_close():
+    dt = get_frame_time()
+    ahead = x + (46 if speed > 0 else 2)
+    #< turn around at a wall or an edge, then move
+    if solid(ahead, y + 24) or not solid(ahead, y + 50):
+        speed = -speed
+    x += speed * dt
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    for row in range(9):
+        for col in range(16):
+            if level[row][col] == "#":
+                draw_rectangle(col * 48, row * 48, 48, 48, BROWN)
+    draw_rectangle(int(x), int(y) + 8, 48, 40, LIME)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.5 right of LIME 360 | The slime should walk to the right first
+1.4 left of LIME 512 | The slime should turn around at the edge
+2.5 left of LIME 420 | After the edge the slime should walk back to the left
+3.8 right of LIME 212 | The slime should turn around at the wall
+4.8 right of LIME 250 | After the wall the slime should walk to the right again
+9 at LIME 360 220 160 | It should stay on its platform for ever
+```
+hint: `solid(ahead, y + 24)` is a wall. `!solid(ahead, y + 50)`, in Python `not solid(...)`, is an edge.
+why: The slime doesn't know its platform. It feels one step ahead, like somebody with a stick: is there something in front of me, and is there still ground? With these two questions it can walk on any platform in any level.
+
+--- quiz
+? Why do coins get a list of their own instead of staying in the map?
+* They can disappear, and the map stays as it is
+- Lists are faster
+- Letters can't be drawn
+! The map tells how the level starts. What changes during the game lives in lists.
+? `dt = min(GetFrameTime(), 0.05)`. What's that for?
+* After a hiccup nobody falls through the floor
+- It limits the game to 20 frames a second
+- It makes jumps higher
+! If one frame takes a whole second, a step would be so big that it goes right through a wall.

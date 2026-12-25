@@ -55,6 +55,8 @@ data class Exercise(
     val world: String? = null,
     /** What the program reads. */
     val input: String? = null,
+    /** For a game: what the check presses and looks for, see cpp/raylib/platforms/rcore_codr.c. */
+    val play: String? = null,
 )
 
 data class Lesson(
@@ -166,6 +168,7 @@ class CourseRepository(private val context: Context) {
         after = if (o.has("after")) o.getDouble("after") else null,
         world = o.optStringOrNull("world"),
         input = o.optStringOrNull("input"),
+        play = o.optStringOrNull("play"),
     )
 
     private fun parseQuestion(o: JSONObject): Question {

@@ -156,6 +156,7 @@ fun CodrApp(state: AppState) {
             }
             if (state.stack.size == 1 && state.isTab(state.current)) BottomTabs(state)
             }
+            com.codr.app.run.Game.now?.let { GameView(it) }
         }
     }
 }

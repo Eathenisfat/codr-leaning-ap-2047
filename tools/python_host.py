@@ -21,10 +21,34 @@ class Sink:
                 self.out.append([kind, text])
 
 
+def play(job):
+    """A game, in a process of its own."""
+    import subprocess
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "raylib"))
+    from player import Play
+    with Play(job["play"]) as p:
+        try:
+            r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "game"], input=json.dumps(job), capture_output=True, text=True, env=p.env, cwd=p.folder, timeout=25)
+        except subprocess.TimeoutExpired:
+            return {"out": [[2, "time limit"]], "ok": False, "mark": None}
+        if r.returncode:
+            return {"out": [[2, "ended suddenly: " + r.stderr[-500:]]], "ok": False, "mark": p.mark()}
+        return json.loads(r.stdout) | {"mark": p.mark()}
+
+
+if sys.argv[1:] == ["game"]:
+    job, sink = json.load(sys.stdin), Sink()
+    ok = codr_runner.run(job["code"], sink, "", None)
+    json.dump({"out": sink.out, "ok": ok}, sys.stdout)
+    sys.exit()
+
 with tempfile.TemporaryDirectory() as folder:
     tempfile.tempdir = folder  # so that several of these can run at once
     results = []
     for job in json.load(sys.stdin):
+        if "play" in job:
+            results.append(play(job))
+            continue
         sink = Sink()
         ok = codr_runner.run(job["code"], sink, job.get("input", ""), 10.0)
         results.append({"out": sink.out, "ok": ok, "mark": sink.mark})

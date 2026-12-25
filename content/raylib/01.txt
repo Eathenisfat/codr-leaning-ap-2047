@@ -1,0 +1,1030 @@
+=== unit raylib: making it a game | Pictures, sounds, and many things at once
+
+=== lesson many | intermediate | Many things at once
+A game with fifty snowflakes doesn't have fifty variables called x. Describe what *one* flake has, and keep a list of them.
+
+```ray
+@dataclass
+class Flake:
+    x: float
+    y: float
+    size: float
+
+init_window(800, 450, "Snow")
+set_target_fps(60)
+flakes: list[Flake] = []
+for i in range(150):
+    flakes.append(Flake(get_random_value(0, 800), get_random_value(0, 450), get_random_value(2, 6)))
+
+while not window_should_close():
+    for f in flakes:
+        f.y += f.size * 25 * get_frame_time()    # big ones fall faster
+        if f.y > 450:
+            f.y = -10
+            f.x = get_random_value(0, 800)
+
+    begin_drawing()
+    clear_background(DARKBLUE)
+    for f in flakes:
+        draw_circle_v(Vector2(f.x, f.y), f.size, WHITE)
+    end_drawing()
+
+close_window()
+```
+
+`GetRandomValue(0, 800)` gives a whole number from 0 up to and including 800.
+
+A flake that falls out at the bottom comes back at the top. So 150 flakes are enough for snow that never ends.
+
+[cpp] Mind the `&` in `for (Flake& f : flakes)`. Without it `f` is a copy, and the flake in the list stays where it is.
+
+--- exercise
+Let bubbles rise. Each one goes up by its own `speed` per second. When it's above the top (y below -20), it comes back at the bottom, at y 470.
+code:
+```ray
+@dataclass
+class Bubble:
+    x: float
+    y: float
+    speed: float
+
+init_window(800, 450, "Bubbles")
+set_target_fps(60)
+bubbles: list[Bubble] = []
+for i in range(8):
+    bubbles.append(Bubble(50 + i * 100, 300, 60 + i * 20))
+
+while not window_should_close():
+    #< every bubble goes up, and starts again at the bottom when it's out
+    for b in bubbles:
+        b.y -= b.speed * get_frame_time()
+        if b.y < -20:
+            b.y = 470
+    #>
+
+    begin_drawing()
+    clear_background(DARKBLUE)
+    for b in bubbles:
+        draw_circle_v(Vector2(b.x, b.y), 20, SKYBLUE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 area SKYBLUE 9000 11000 | There should be eight bubbles
+1 pixel 50 240 SKYBLUE | After a second the first bubble should be 60 higher, at y 240
+1 pixel 750 100 SKYBLUE | After a second the last bubble should be 200 higher, at y 100
+2.2 area SKYBLUE 1 4000 in 600 300 200 150 | A bubble that's out at the top should come back at the bottom
+```
+hint: Go through the list with a loop. Up means y gets smaller.
+why: The loop doesn't know or care how many bubbles there are. Each one brings its own place and speed, so the same three lines work for eight or for eight thousand.
+
+--- quiz
+? Why does each flake keep its own size and speed?
+* So they can all be different, with the same code
+- Lists need three values
+- To save memory
+! The code is the same for all of them, only the values differ.
+? Why bring a flake back to the top instead of making a new one?
+* Then there are always equally many
+- raylib can't draw more than 150
+- New ones would be another colour
+! If you only added new ones, the list would grow for as long as the game runs.
+
+=== lesson timer | intermediate | Every now and then
+Some things should happen now and then: a new enemy every second, a bonus after ten. Count time up in a variable, and act when it's enough.
+
+```ray
+@dataclass
+class Rock:
+    x: float
+    y: float
+
+init_window(800, 450, "Rocks")
+set_target_fps(60)
+rocks: list[Rock] = []
+timer = 0.0
+
+while not window_should_close():
+    timer += get_frame_time()
+    if timer > 0.4:
+        timer -= 0.4
+        rocks.append(Rock(get_random_value(20, 780), -20))
+
+    for r in rocks:
+        r.y += 200 * get_frame_time()
+    rocks = [r for r in rocks if r.y < 480]    # keep those that are still on the screen
+
+    begin_drawing()
+    clear_background(BLACK)
+    for r in rocks:
+        draw_circle_v(Vector2(r.x, r.y), 20, BROWN)
+    draw_text(f"{len(rocks)} rocks", 20, 20, 20, WHITE)
+    end_drawing()
+
+close_window()
+```
+
+The number of rocks settles at about six: as many go as come. Things you can't see any more should leave the list, or it gets longer and longer and the game slower and slower.
+
+> For something that happens by chance, ask for a random number: `GetRandomValue(1, 6) == 6` is true one time out of six.
+
+--- exercise
+A lamp that blinks: count the time, and every 0.5 seconds switch `on` over to the opposite.
+code:
+```ray
+init_window(800, 450, "Blink")
+set_target_fps(60)
+timer = 0.0
+on = False
+
+while not window_should_close():
+    #< count, and switch when 0.5 seconds have passed
+    timer += get_frame_time()
+    if timer > 0.5:
+        timer -= 0.5
+        on = not on
+    #>
+
+    begin_drawing()
+    clear_background(BLACK)
+    draw_circle(400, 225, 80, YELLOW if on else DARKGRAY)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.3 pixel 400 225 DARKGRAY | The lamp should be off for the first half second
+0.75 pixel 400 225 YELLOW | After half a second the lamp should be on
+1.25 pixel 400 225 DARKGRAY | After a whole second it should be off again
+1.75 pixel 400 225 YELLOW | And then on again
+```
+hint: Turning a true or false around: `on = !on`, or `not on` in Python.
+why: The timer collects the time of all frames. Taking away 0.5 instead of setting it to 0 keeps the little bit that was over, so the lamp doesn't fall behind over time.
+
+--- quiz
+? Why remove rocks that left the screen?
+* The list would grow forever
+- They'd come back
+- They'd still be drawn on the edge
+! You can't see them, but the game would still move and draw every one of them.
+? `timer -= 0.4` or `timer = 0`: what's the difference?
+- There's none
+* The first keeps the bit of time that was left over
+- The second is faster
+! With 0 you lose up to a frame each time. It adds up when things have to stay in time, like a beat.
+
+=== lesson shoot | intermediate | Shooting
+A shot is a thing in a list too. Pressing the key adds one, and it leaves the list when it flies out or hits.
+
+```ray
+@dataclass
+class Shot:
+    x: float
+    y: float
+    hit: bool = False
+
+init_window(800, 450, "Shoot")
+set_target_fps(60)
+shots: list[Shot] = []
+x = 400.0
+target = Rectangle(350, 40, 100, 40)
+hits = 0
+
+while not window_should_close():
+    dt = get_frame_time()
+    if is_key_down(KEY_LEFT):
+        x -= 350 * dt
+    if is_key_down(KEY_RIGHT):
+        x += 350 * dt
+    if is_key_pressed(KEY_SPACE):
+        shots.append(Shot(x, 380))
+
+    for s in shots:
+        s.y -= 600 * dt
+        if check_collision_point_rec(Vector2(s.x, s.y), target):
+            s.hit = True
+            hits += 1
+    shots = [s for s in shots if not s.hit and s.y > -20]
+
+    begin_drawing()
+    clear_background(BLACK)
+    draw_rectangle_rec(target, RED)
+    for s in shots:
+        draw_rectangle(int(s.x) - 2, int(s.y), 4, 15, YELLOW)
+    draw_triangle(Vector2(x, 380), Vector2(x - 20, 420), Vector2(x + 20, 420), SKYBLUE)
+    draw_text(f"Hits: {hits}", 20, 400, 20, WHITE)
+    end_drawing()
+
+close_window()
+```
+
+Don't take things out of a list in the middle of a loop over it: some get skipped, and some languages stop with an error. Mark them, here with `hit`, and clear them out after the loop.
+
+--- exercise
+Make it an automatic gun: while the space key is *held*, it fires a shot every 0.2 seconds, and at once when the key goes down. `wait` is how long until the next shot is allowed. Lower it by the frame time, and set it to 0.2 after a shot.
+code:
+```ray
+@dataclass
+class Shot:
+    x: float
+    y: float
+
+init_window(800, 450, "Automatic")
+set_target_fps(60)
+shots: list[Shot] = []
+wait = 0.0
+
+while not window_should_close():
+    dt = get_frame_time()
+    #< count wait down; when space is held and wait is 0 or less, shoot from 400, 380
+    wait -= dt
+    if is_key_down(KEY_SPACE) and wait <= 0:
+        shots.append(Shot(400, 380))
+        wait = 0.2
+    #>
+    for s in shots:
+        s.y -= 400 * dt
+    shots = [s for s in shots if s.y > -20]
+
+    begin_drawing()
+    clear_background(BLACK)
+    for s in shots:
+        draw_circle_v(Vector2(s.x, s.y), 8, YELLOW)
+    draw_circle(400, 400, 20, SKYBLUE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.4 area YELLOW 0 0 | Without the key there should be no shots
+0.5 hold SPACE
+0.6 area YELLOW 100 260 | The first shot should come right away, and just one
+0.95 area YELLOW 500 680 | While space is held, there should be a shot every 0.2 seconds
+1 release SPACE
+2.3 area YELLOW 0 0 | It should stop when the key is let go
+```
+hint: Two things have to be true at once: the key is down, and `wait` is 0 or less.
+why: `wait` runs down all the time, also while you're not shooting. So the first shot always comes at once, and after that at most one every 0.2 seconds, however long you hold the key.
+
+--- quiz
+? Why mark a shot as `hit` and remove it later?
+* Taking it out in the middle of the loop would upset the loop
+- To draw it red first
+- Lists can't get shorter
+! First go through all of them, then clear up in one go.
+
+=== lesson screens | intermediate | Title, game, game over
+A real game has more than one screen. Remember which one you're on, and ask for it in both halves of the loop.
+
+```ray
+init_window(800, 450, "Screens")
+set_target_fps(60)
+screen = "title"
+time_left = 0.0
+score = 0
+
+while not window_should_close():
+    # change things
+    if screen == "title":
+        if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+            screen = "game"
+            time_left = 5.0
+            score = 0
+    elif screen == "game":
+        time_left -= get_frame_time()
+        if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+            score += 1
+        if time_left <= 0:
+            screen = "end"
+    elif is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        screen = "title"
+
+    # draw
+    begin_drawing()
+    if screen == "title":
+        clear_background(DARKBLUE)
+        draw_text("TAP RACE", 270, 140, 50, GOLD)
+        draw_text("Tap to start", 325, 240, 24, WHITE)
+    elif screen == "game":
+        clear_background(DARKGREEN)
+        draw_text(f"{score}", 370, 160, 90, WHITE)
+        draw_text(f"{time_left:.1f}", 20, 20, 30, WHITE)
+    else:
+        clear_background(MAROON)
+        draw_text(f"{score} taps!", 300, 160, 50, WHITE)
+    end_drawing()
+
+close_window()
+```
+
+When a new round starts, everything has to go back to its beginning: the score, the time, the list of enemies. Forgetting one of them is a famous bug.
+
+--- exercise
+Finish the game's rules. On `title`, a tap goes to `game` with 3 lives. In `game`, each tap costs a life, and with 0 lives it goes to `end`. On `end`, a tap goes back to `title`.
+code:
+```ray
+init_window(800, 450, "Lives")
+set_target_fps(60)
+screen = "title"
+lives = 3
+
+while not window_should_close():
+    if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        #< what a tap does on each of the three screens
+        if screen == "title":
+            screen = "game"
+            lives = 3
+        elif screen == "game":
+            lives -= 1
+            if lives == 0:
+                screen = "end"
+        else:
+            screen = "title"
+        #>
+
+    begin_drawing()
+    clear_background(BLACK)
+    if screen == "title":
+        draw_text("Tap to start", 300, 200, 30, WHITE)
+    elif screen == "game":
+        draw_text(f"Lives: {lives}", 300, 200, 30, GREEN)
+    else:
+        draw_text("Game over", 300, 200, 30, RED)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 text Tap to start | It should start with the title
+0.2 click 400 200
+0.3 text Lives: 3 | A tap on the title should start the game with 3 lives
+0.4 click 400 200
+0.5 text Lives: 2 | A tap in the game should cost a life
+0.6 click 400 200
+0.7 text Lives: 1 | A tap in the game should cost a life
+0.8 click 400 200
+0.9 text Game over | With no lives left it should be over
+1 click 400 200
+1.1 text Tap to start | A tap at the end should go back to the title
+1.2 click 400 200
+1.3 text Lives: 3 | The second round should start with 3 lives again
+```
+hint: Use if and else if. With separate ifs, one tap could go through two screens at once.
+why: Only one branch of an if / else if chain runs. So one tap makes one step, even though the first branch changes `screen` to what the second one looks for.
+
+--- quiz
+? Your second round starts with the enemies of the first. What did you forget?
+* To empty their list when a round starts
+- To close the window
+- To make the screen black
+! A new round means setting everything back that the last one changed.
+
+=== lesson pictures | intermediate | Pictures
+A picture on the graphics card is called a **texture**. Load it once *before* the loop, draw it as often as you like, and let go of it at the end.
+
+```ray
+init_window(800, 450, "Pictures")
+set_target_fps(60)
+ship = load_texture("ship.png")
+rock = load_texture("rock.png")
+turn = 0.0
+
+while not window_should_close():
+    turn += 60 * get_frame_time()
+
+    begin_drawing()
+    clear_background(BLACK)
+    draw_texture(ship, 50, 50, WHITE)                               # as big as it is: 16 by 16
+    draw_texture_ex(ship, Vector2(150, 50), 0, 6, WHITE)            # 6 times as big
+    draw_texture_ex(ship, Vector2(300, 50), 0, 6, RED)              # with a tint
+    # part of the picture, where it goes, the point it turns around, and how far
+    draw_texture_pro(rock, Rectangle(0, 0, 16, 16), Rectangle(550, 250, 160, 160), Vector2(80, 80), turn, WHITE)
+    end_drawing()
+
+unload_texture(ship)
+unload_texture(rock)
+close_window()
+```
+
+The colour at the end is a tint: `WHITE` leaves the picture as it is.
+
+These pictures come with Codr, and your games can load them by name: `hero.png`, `ship.png`, `enemy.png`, `rock.png`, `coin.png`, `slime.png`, `crate.png`, `grass.png`, `brick.png`, `heart.png` and `tree.png`. They're small on purpose: that's pixel art, and it looks right when it's drawn 3 to 6 times as big. In your own project on a computer you put your own pictures next to the program.
+
+> Never load inside the loop. It would load the picture again 60 times a second, until the memory is full.
+
+--- exercise
+Show the lives as hearts: `lives` times the picture `heart.png`, 3 times as big. The first is at 20, 20 and each next one is 60 further to the right.
+code:
+```ray
+init_window(800, 450, "Hearts")
+set_target_fps(60)
+heart = load_texture("heart.png")
+lives = 4
+
+while not window_should_close():
+    if is_key_pressed(KEY_SPACE):
+        lives -= 1
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    #< a heart for each life
+    for i in range(lives):
+        draw_texture_ex(heart, Vector2(20 + i * 60, 20), 0, 3, WHITE)
+    #>
+    end_drawing()
+
+unload_texture(heart)
+close_window()
+```
+play:
+```
+0.1 area 217,72,59 1500 5500 | I can't see the hearts. Are they 3 times as big?
+0.1 pixel 44 44 217,72,59 | The first heart should be at 20, 20
+0.1 pixel 224 44 217,72,59 | The fourth heart should be at 200, 20
+0.1 pixel 284 44 SKYBLUE | There should be only four hearts
+0.2 tap SPACE
+0.4 pixel 224 44 SKYBLUE | With three lives there should be three hearts
+0.4 pixel 164 44 217,72,59 | With three lives there should be three hearts
+```
+hint: A loop that runs `lives` times. In round i the x is 20 + i * 60.
+why: The picture was loaded only once, and it's drawn four times. Because the loop asks for `lives` in every frame, a heart disappears by itself when a life is lost.
+
+--- quiz
+? Where does `LoadTexture` belong?
+* Before the loop
+- At the start of every frame
+- Between `BeginDrawing` and `EndDrawing`
+! Loading takes long and uses memory. Drawing what's loaded is fast.
+? What does the tint `WHITE` do?
+- It makes the picture white
+* It leaves the picture as it is
+- It puts white behind it
+! The tint is multiplied with the picture's colours, and white is like multiplying by 1.
+
+=== lesson animation | intermediate | Walking and spinning
+An animation is a few pictures shown one after another. They're usually side by side in one file, a **sprite sheet**. `hero.png` has four pictures of 16 by 16 next to each other: standing, and three for walking.
+
+```ray
+init_window(800, 450, "Animation")
+set_target_fps(60)
+hero = load_texture("hero.png")
+x = 350.0
+time = 0.0
+facing = 1
+
+while not window_should_close():
+    frame = 0
+    way = 0
+    if is_key_down(KEY_RIGHT):
+        way = 1
+    if is_key_down(KEY_LEFT):
+        way = -1
+    if way != 0:
+        facing = way
+        x += way * 200 * get_frame_time()
+        time += get_frame_time()
+        frame = 1 + int(time * 8) % 3    # 1, 2, 3, 1, 2, 3, 8 times a second
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    draw_rectangle(0, 330, 800, 120, DARKGREEN)
+    piece = Rectangle(frame * 16, 0, 16 * facing, 16)    # a width below 0 turns it around
+    draw_texture_pro(hero, piece, Rectangle(x, 234, 96, 96), Vector2(0, 0), 0, WHITE)
+    end_drawing()
+
+unload_texture(hero)
+close_window()
+```
+
+`DrawTexturePro` takes two rectangles: which part of the picture, and where on the screen it goes. The part moves along the sheet, 16 further for each frame.
+
+The trick with the time: `time * 8` counts up 8 times a second, cut off to a whole number. The rest after dividing by 3 goes 0, 1, 2, 0, 1, 2.
+
+--- exercise
+Spin the coin. `coin.png` has four pictures of 16 by 16 side by side. Show ten a second, one after another, and then from the start.
+code:
+```ray
+init_window(800, 450, "Coin")
+set_target_fps(60)
+coin = load_texture("coin.png")
+time = 0.0
+frame = 0
+
+while not window_should_close():
+    time += get_frame_time()
+    #< which of the four pictures is it now?
+    frame = int(time * 10) % 4
+    #>
+
+    begin_drawing()
+    clear_background(DARKBLUE)
+    draw_texture_pro(coin, Rectangle(frame * 16, 0, 16, 16), Rectangle(320, 145, 160, 160), Vector2(0, 0), 0, WHITE)
+    end_drawing()
+
+unload_texture(coin)
+close_window()
+```
+play:
+```
+0.05 pixel 365 190 247,207,77 | It should start with the first picture, the wide coin
+0.05 remember
+0.15 changed | The picture should change after 0.1 seconds
+0.25 pixel 365 190 DARKBLUE | After 0.2 seconds it should be the third picture, the narrow coin
+0.45 pixel 365 190 247,207,77 | After 0.4 seconds it should be the first picture again
+0.45 same | After 0.4 seconds it should be the first picture again
+```
+hint: Turn time * 10 into a whole number, then take the rest after dividing by 4.
+why: The whole number of `time * 10` goes up by one every tenth of a second. The rest after dividing by 4 is never more than 3, so it goes round and round through the four pictures.
+
+--- quiz
+? A sheet has pictures 32 wide. Where does number 3 start, if the first one is number 0?
+- At 3
+- At 64
+* At 96
+! 3 times 32 is 96. Three pictures come before it.
+? Why does `time` only grow while the hero walks?
+* So the legs stand still when the hero does
+- To save battery
+- Because the key is slow
+! No walking, no time, no next picture.
+
+=== lesson sound | intermediate | Sounds and music
+Sounds work like pictures: load before the loop, play when something happens. The sound system has to be switched on first with `InitAudioDevice`.
+
+```ray
+init_window(800, 450, "Sounds")
+init_audio_device()
+set_target_fps(60)
+jump = load_sound("jump.wav")
+coin = load_sound("coin.wav")
+music = load_music_stream("music.ogg")
+set_music_volume(music, 0.5)
+play_music_stream(music)
+
+while not window_should_close():
+    update_music_stream(music)
+    if is_key_pressed(KEY_SPACE):
+        play_sound(jump)
+    if is_key_pressed(KEY_C):
+        set_sound_pitch(coin, get_random_value(8, 12) / 10.0)    # a little different each time
+        play_sound(coin)
+
+    begin_drawing()
+    clear_background(PURPLE)
+    draw_text("Space: jump    C: coin", 250, 200, 24, WHITE)
+    end_drawing()
+
+unload_sound(jump)
+unload_sound(coin)
+unload_music_stream(music)
+close_audio_device()
+close_window()
+```
+
+A `Sound` is short and completely in memory. `Music` is long, so raylib reads it bit by bit. That's why `UpdateMusicStream` has to run in every frame, or the music stops after a moment. It starts again by itself at the end.
+
+These come with Codr: `jump.wav`, `coin.wav`, `shoot.wav`, `hit.wav`, `explosion.wav`, `bounce.wav`, `win.wav`, `lose.wav` and `music.ogg`.
+
+--- exercise
+The ball should make a sound each time it hits the floor. Play `bounce` there.
+code:
+```ray
+init_window(800, 450, "Ball")
+init_audio_device()
+set_target_fps(60)
+bounce = load_sound("bounce.wav")
+y = 100.0
+speed = 0.0
+
+while not window_should_close():
+    speed += 900 * get_frame_time()
+    y += speed * get_frame_time()
+    if y > 370:
+        y = 370
+        speed = -speed
+        #< the sound
+        play_sound(bounce)
+        #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_rectangle(0, 400, 800, 50, BROWN)
+    draw_circle(400, int(y), 30, ORANGE)
+    end_drawing()
+
+unload_sound(bounce)
+close_audio_device()
+close_window()
+```
+play:
+```
+0.6 no sound | There shouldn't be a sound while the ball is still falling
+1 sound | There should be a sound when the ball hits the floor
+1.2 no sound | There should be one sound for each bounce, not more
+2.6 sound | The second bounce should make a sound too
+```
+hint: `PlaySound(bounce)`
+why: The code in that `if` runs in exactly the one frame when the ball reaches the floor. A sound belongs where the thing happens, not in the drawing part, where it would start again in every frame.
+
+--- quiz
+? Why does music need `UpdateMusicStream` in every frame?
+* It's read from the file bit by bit
+- To make it louder
+- To keep it in tune
+! A whole song would take a lot of memory, so only the next bit is loaded.
+? Changing the pitch a little each time a coin rings. Why?
+* The same sound over and over gets boring
+- It's louder
+- The file gets smaller
+! Small differences make a game sound alive.
+
+=== lesson particles | intermediate | Sparks and explosions
+Fire, smoke, sparks and dust are all the same trick: many small things that fly apart and fade away. They're called **particles**.
+
+```ray
+@dataclass
+class Spark:
+    x: float
+    y: float
+    speed_x: float
+    speed_y: float
+    life: float
+
+init_window(800, 450, "Tap for sparks")
+set_target_fps(60)
+sparks: list[Spark] = []
+
+while not window_should_close():
+    dt = get_frame_time()
+    if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        p = get_mouse_position()
+        for i in range(60):
+            angle = radians(get_random_value(0, 360))
+            speed = get_random_value(50, 350)
+            sparks.append(Spark(p.x, p.y, cos(angle) * speed, sin(angle) * speed, 1.0))
+
+    for s in sparks:
+        s.x += s.speed_x * dt
+        s.y += s.speed_y * dt
+        s.speed_y += 300 * dt    # they fall
+        s.life -= dt
+    sparks = [s for s in sparks if s.life > 0]
+
+    begin_drawing()
+    clear_background(BLACK)
+    for s in sparks:
+        draw_circle_v(Vector2(s.x, s.y), 4 * s.life, fade(ORANGE, s.life))
+    draw_text("Tap anywhere", 20, 20, 20, GRAY)
+    end_drawing()
+
+close_window()
+```
+
+`cos` and `sin` turn an angle into a direction: across and down. Multiplied by a speed, that's how the spark flies. They count angles in another unit, radians.
+
+[python] `radians` turns degrees into them.
+[-python] Multiply degrees by `DEG2RAD` to get them.
+
+`life` runs from 1 to 0. It's used three times: when to remove the spark, how big it is, and how solid.
+
+--- exercise
+Make an explosion that gets old. In each frame a particle moves by its speed, and loses `dt` of its life. Then keep only those with life left.
+code:
+```ray
+@dataclass
+class Spark:
+    x: float
+    y: float
+    speed_x: float
+    speed_y: float
+    life: float
+
+init_window(800, 450, "Boom")
+set_target_fps(60)
+sparks: list[Spark] = []
+for i in range(36):
+    angle = radians(i * 10)
+    sparks.append(Spark(400, 225, cos(angle) * 150, sin(angle) * 150, 1.2))
+
+while not window_should_close():
+    dt = get_frame_time()
+    #< move them all, let them get older, and remove the dead ones
+    for s in sparks:
+        s.x += s.speed_x * dt
+        s.y += s.speed_y * dt
+        s.life -= dt
+    sparks = [s for s in sparks if s.life > 0]
+    #>
+
+    begin_drawing()
+    clear_background(BLACK)
+    for s in sparks:
+        draw_circle_v(Vector2(s.x, s.y), 6, ORANGE)
+    draw_text(f"{len(sparks)} sparks", 20, 20, 20, WHITE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 text 36 sparks | There should be 36 sparks at the start
+1 pixel 550 225 ORANGE | After a second the first spark should have moved 150 to the right
+1 pixel 400 375 ORANGE | After a second a spark should be 150 below the middle
+1 at ORANGE 400 225 6 | The sparks should fly apart in all directions
+1.5 text 0 sparks | After 1.2 seconds all the sparks should be gone
+```
+hint: It's the same as in the example, just without falling.
+why: The angles go once around the circle in steps of 10 degrees, so the 36 sparks make a ring. All of them move with the same two lines, because the direction is already in `speed_x` and `speed_y`.
+
+--- quiz
+? What makes a spark disappear softly?
+* Its life also sets how solid it's drawn
+- It leaves the screen
+- raylib does that by itself
+! `Fade` with a life that goes from 1 to 0 makes it fainter and fainter.
+
+=== lesson button | intermediate | Your own buttons
+raylib has no buttons, but a button is only a rectangle, a text and a question: did a finger go down in it? Put that in a function and you can have as many as you want.
+
+```ray
+def button(x: float, y: float, text: str) -> bool:
+    area = Rectangle(x, y, 200, 60)
+    over = check_collision_point_rec(get_mouse_position(), area)
+    draw_rectangle_rounded(area, 0.4, 8, SKYBLUE if over else BLUE)
+    draw_text(text, int(x) + 100 - measure_text(text, 24) // 2, int(y) + 18, 24, WHITE)
+    return over and is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+init_window(800, 450, "Buttons")
+set_target_fps(60)
+money = 10
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_text(f"Money: {money}", 320, 60, 30, DARKGRAY)
+    if button(150, 200, "Earn 5"):
+        money += 5
+    if button(450, 200, "Spend 3") and money >= 3:
+        money -= 3
+    end_drawing()
+
+close_window()
+```
+
+The function draws the button *and* tells whether it was pressed. That's called an immediate mode interface, and many tools for making games are built that way. There's an add-on for raylib, raygui, with sliders, lists and text boxes made like this.
+
+--- exercise
+Write the answer of `button`: it's true when the finger is in `area` and has just gone down.
+code:
+```ray
+def button(x: float, y: float, text: str) -> bool:
+    area = Rectangle(x, y, 160, 60)
+    draw_rectangle_rec(area, DARKGREEN)
+    draw_text(text, int(x) + 20, int(y) + 18, 24, WHITE)
+    #< true if a finger has just gone down in the area
+    return check_collision_point_rec(get_mouse_position(), area) and is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+    #>
+
+init_window(800, 450, "Counter")
+set_target_fps(60)
+count = 0
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(RAYWHITE)
+    draw_text(f"Count: {count}", 330, 60, 30, DARKGRAY)
+    if button(150, 200, "Less"):
+        count -= 1
+    if button(450, 200, "More"):
+        count += 1
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 text Count: 0
+0.2 touch 500 230
+0.6 lift
+0.8 text Count: 1 | One tap on More should count once, even if the finger stays for a while
+0.9 click 500 230
+1.1 text Count: 2 | A second tap on More should count too
+1.2 click 700 400
+1.4 text Count: 2 | A tap beside the buttons should do nothing
+1.5 click 200 230
+1.7 text Count: 1 | Less should count down
+```
+hint: `CheckCollisionPointRec` for the place, and `IsMouseButtonPressed` for the moment.
+why: Both have to be true at once. With only the first the button would work without a tap, and with only the second a tap anywhere on the screen would press all the buttons.
+
+--- quiz
+? What if `button` used `IsMouseButtonDown` instead?
+* It would count in every frame while the finger stays
+- It would never work
+- Nothing would change
+! 60 times a second the answer would be yes.
+
+=== lesson shooter | intermediate | Project: Space shooter
+Pictures, lists, timers, screens, sounds and sparks: here they are all together. Read it once from top to bottom, and then play it.
+
+```ray
+@dataclass
+class Thing:
+    x: float
+    y: float
+    speed_x: float
+    speed_y: float
+    life: float = 1.0
+
+init_window(800, 450, "Space")
+init_audio_device()
+set_target_fps(60)
+ship = load_texture("ship.png")
+enemy = load_texture("enemy.png")
+shoot = load_sound("shoot.wav")
+boom = load_sound("explosion.wav")
+lose = load_sound("lose.wav")
+stars: list[Thing] = []
+for i in range(80):
+    stars.append(Thing(get_random_value(0, 800), get_random_value(0, 450), 0, get_random_value(20, 120)))
+shots: list[Thing] = []
+enemies: list[Thing] = []
+sparks: list[Thing] = []
+x = 376.0
+score = 0
+next_enemy = 0.0
+playing = True
+
+while not window_should_close():
+    dt = get_frame_time()
+    for s in stars:
+        s.y += s.speed_y * dt
+        if s.y > 450:
+            s.y = 0
+
+    if playing:
+        if is_key_down(KEY_LEFT) and x > 0:
+            x -= 350 * dt
+        if is_key_down(KEY_RIGHT) and x < 752:
+            x += 350 * dt
+        if is_key_pressed(KEY_SPACE):
+            shots.append(Thing(x + 24, 380, 0, -600))
+            play_sound(shoot)
+
+        # enemies come faster and faster
+        next_enemy -= dt
+        if next_enemy <= 0:
+            next_enemy = max(0.3, 1.2 - score * 0.02)
+            enemies.append(Thing(get_random_value(0, 750), -50, get_random_value(-60, 60), 90 + score * 2))
+    elif is_key_pressed(KEY_SPACE):
+        playing = True
+        score = 0
+        enemies = []
+
+    for s in shots:
+        s.y += s.speed_y * dt
+    for e in enemies:
+        e.x += e.speed_x * dt
+        e.y += e.speed_y * dt
+        area = Rectangle(e.x, e.y, 48, 48)
+        for s in shots:
+            if s.life > 0 and e.life > 0 and check_collision_point_rec(Vector2(s.x, s.y), area):
+                s.life = 0
+                e.life = 0
+                score += 1
+                play_sound(boom)
+                for i in range(20):
+                    sparks.append(Thing(e.x + 24, e.y + 24, get_random_value(-200, 200), get_random_value(-200, 200)))
+        if playing and check_collision_recs(area, Rectangle(x + 8, 390, 32, 40)):
+            playing = False
+            play_sound(lose)
+    for p in sparks:
+        p.x += p.speed_x * dt
+        p.y += p.speed_y * dt
+        p.life -= dt * 2
+    shots = [s for s in shots if s.life > 0 and s.y > -20]
+    enemies = [e for e in enemies if e.life > 0 and e.y < 460]
+    sparks = [p for p in sparks if p.life > 0]
+
+    begin_drawing()
+    clear_background(BLACK)
+    for s in stars:
+        draw_rectangle(int(s.x), int(s.y), 2, 2, GRAY)
+    for s in shots:
+        draw_rectangle(int(s.x) - 2, int(s.y), 4, 16, YELLOW)
+    for e in enemies:
+        draw_texture_ex(enemy, Vector2(e.x, e.y), 0, 3, WHITE)
+    for p in sparks:
+        draw_circle_v(Vector2(p.x, p.y), 5 * p.life, fade(ORANGE, p.life))
+    if playing:
+        draw_texture_ex(ship, Vector2(x, 384), 0, 3, WHITE)
+    else:
+        draw_text("GAME OVER", 270, 160, 45, RED)
+        draw_text("Space: play again", 300, 220, 24, WHITE)
+    draw_text(f"Score: {score}", 20, 20, 24, WHITE)
+    end_drawing()
+
+unload_texture(ship)
+unload_texture(enemy)
+unload_sound(shoot)
+unload_sound(boom)
+unload_sound(lose)
+close_audio_device()
+close_window()
+```
+
+One kind of thing is enough for stars, shots, enemies and sparks, because all of them have a place, a speed and a life.
+
+To make it yours: enemies that shoot back, a stronger one every 20 points, a heart that falls down and gives you a second life, or two fingers for two players.
+
+--- exercise
+In this smaller version an enemy that's hit should disappear and count. For each enemy, go through the shots. When a shot is inside the enemy's area and both still have life, set the life of both to 0 and add 1 to the score.
+code:
+```ray
+@dataclass
+class Thing:
+    x: float
+    y: float
+    life: float = 1.0
+
+init_window(800, 450, "Space")
+set_target_fps(60)
+enemy = load_texture("enemy.png")
+shots: list[Thing] = []
+enemies: list[Thing] = []
+for i in range(5):
+    enemies.append(Thing(100 + i * 130, 60))
+x = 254.0
+score = 0
+
+while not window_should_close():
+    dt = get_frame_time()
+    if is_key_down(KEY_RIGHT):
+        x += 260 * dt
+    if is_key_down(KEY_LEFT):
+        x -= 260 * dt
+    if is_key_pressed(KEY_SPACE):
+        shots.append(Thing(x, 380))
+    for s in shots:
+        s.y -= 500 * dt
+
+    for e in enemies:
+        area = Rectangle(e.x, e.y, 48, 48)
+        #< look for a shot in the area
+        for s in shots:
+            if s.life > 0 and e.life > 0 and check_collision_point_rec(Vector2(s.x, s.y), area):
+                s.life = 0
+                e.life = 0
+                score += 1
+        #>
+    shots = [s for s in shots if s.life > 0 and s.y > -20]
+    enemies = [e for e in enemies if e.life > 0]
+
+    begin_drawing()
+    clear_background(BLACK)
+    for e in enemies:
+        draw_texture_ex(enemy, Vector2(e.x, e.y), 0, 3, WHITE)
+    for s in shots:
+        draw_circle_v(Vector2(s.x, s.y), 5, YELLOW)
+    draw_rectangle(int(x) - 20, 390, 40, 30, SKYBLUE)
+    draw_text(f"Score: {score}", 20, 400, 24, WHITE)
+    end_drawing()
+
+unload_texture(enemy)
+close_window()
+```
+play:
+```
+0.1 text Score: 0 | The score should start at 0
+0.1 tap SPACE
+0.3 text Score: 0 | The shot hasn't arrived yet, so the score should still be 0
+1 text Score: 1 | The first shot hits the second enemy, so the score should be 1
+1 area 154,98,196 1 20000 | The other enemies should still be there
+1 area 154,98,196 0 0 in 225 50 60 70 | The enemy that was hit should be gone
+1 area YELLOW 0 0 | The shot should be gone too
+1.1 tap SPACE
+2.2 text Score: 1 | Where the enemy was, there's nothing left to hit
+2.2 hold RIGHT
+2.7 release RIGHT
+2.8 tap SPACE
+3.8 text Score: 2 | The third enemy should count too
+```
+hint: `CheckCollisionPointRec(Vector2(s.x, s.y), area)` tells whether the shot is in there.
+why: Asking for the life of both makes sure that one shot hits only one enemy, and one enemy counts only once, even if two shots arrive in the same frame. The lists are cleared up after the loops, not inside them.
+
+--- quiz
+? Why does the shooter ask `e.life > 0` before counting a hit?
+* Two shots could hit the same enemy in one frame
+- The enemy could be behind the ship
+- To make it harder
+! The enemy only leaves the list after the loop. Until then a second shot would find it again.
+? What makes the game harder over time?
+- The ship gets slower
+* `next_enemy` gets shorter as the score grows
+- There are more stars
+! The pause between enemies depends on the score, but it never goes below 0.3 seconds.

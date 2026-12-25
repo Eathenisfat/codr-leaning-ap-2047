@@ -14,7 +14,7 @@
   "blurb": "Readable and used everywhere: automation, data, AI, websites, games.",
   "runnable": true,
   "order": 2,
-  "lessons": 81,
+  "lessons": 111,
   "hunts": 8
  },
  {
@@ -23,7 +23,7 @@
   "blurb": "The language of the web. Runs in every browser, and on servers with Node.js.",
   "runnable": true,
   "order": 3,
-  "lessons": 64,
+  "lessons": 94,
   "hunts": 8
  },
  {
@@ -41,7 +41,7 @@
   "blurb": "Used for Android apps, Minecraft mods and big business software.",
   "runnable": true,
   "order": 5,
-  "lessons": 58,
+  "lessons": 88,
   "hunts": 8
  },
  {
@@ -50,7 +50,7 @@
   "blurb": "Fast and powerful. Used for game engines, Unreal Engine and performance-heavy apps.",
   "runnable": true,
   "order": 6,
-  "lessons": 99,
+  "lessons": 129,
   "hunts": 8
  },
  {
@@ -59,7 +59,7 @@
   "blurb": "Microsoft's language, used for Unity games and Windows apps.",
   "runnable": true,
   "order": 7,
-  "lessons": 56,
+  "lessons": 86,
   "hunts": 8
  }
 ]

@@ -126,7 +126,7 @@ def run(code, sink, stdin_text, budget_seconds, steps=False):
         sink.onOutput(INFO, value + "\n")  # shown, but it isn't something the program printed
         return value
 
-    deadline = time.monotonic() + budget_seconds
+    deadline = time.monotonic() + (1e9 if budget_seconds is None else budget_seconds)
     counter = [0]
 
     def tracer(frame, event, arg):
@@ -174,7 +174,7 @@ def run(code, sink, stdin_text, budget_seconds, steps=False):
 
     old = sys.stdout, sys.stderr, builtins.input, threading.excepthook, sys.argv, time.sleep, sys.stdin
     real_sleep = time.sleep
-    folder, before = _fresh_folder(), list(sys.path)
+    folder, before = os.getcwd() if budget_seconds is None else _fresh_folder(), list(sys.path)
     here = os.getcwd()
     sys.stdout, sys.stderr, builtins.input = out, err, fake_input
     threading.excepthook, sys.argv, time.sleep = thread_crashed, ["main.py"], nap
@@ -194,8 +194,10 @@ def run(code, sink, stdin_text, budget_seconds, steps=False):
         main.__builtins__ = builtins
         real_main, sys.modules["__main__"] = sys.modules.get("__main__"), main
         env = main.__dict__
-        threading.settrace(tracer)
-        sys.settrace(tracer)
+        # a game has no time limit and a process of its own, which can just be ended
+        if budget_seconds is not None:
+            threading.settrace(tracer)
+            sys.settrace(tracer)
         try:
             exec(compiled, env)
         finally:

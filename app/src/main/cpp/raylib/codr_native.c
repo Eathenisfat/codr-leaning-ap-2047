@@ -13,6 +13,7 @@
 #endif
 
 #define API __attribute__((visibility("default")))
+void CodrQuiet(bool quiet);
 typedef void (*Teller)(const char *line);
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -27,6 +28,7 @@ static EGLDisplay display;
 static EGLContext context;
 static EGLConfig config;
 static EGLSurface surface = EGL_NO_SURFACE;
+static double held = 0;   // no time goes by for a game in the background
 static bool open = false, hurry = false;
 
 API void CodrTeller(Teller t) { teller = t; }
@@ -82,7 +84,7 @@ double HostClock(void)
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec + t.tv_nsec*1e-9;
+    return t.tv_sec + t.tv_nsec*1e-9 - held;
 }
 
 void HostWait(double seconds)
@@ -98,7 +100,14 @@ void *HostGl(const char *name) { return (void *)eglGetProcAddress(name); }
 static void Attach(void)
 {
     pthread_mutex_lock(&lock);
-    while (!window) pthread_cond_wait(&arrived, &lock);
+    if (!window)
+    {
+        double since = HostClock();
+        if (open) CodrQuiet(true);
+        while (!window) pthread_cond_wait(&arrived, &lock);
+        if (open) CodrQuiet(false);
+        held += HostClock() - since;
+    }
     EGLNativeWindowType now = window;
     if (now != drawing) ANativeWindow_acquire(now);
     pthread_mutex_unlock(&lock);
@@ -128,8 +137,11 @@ JNIEXPORT void JNICALL Java_com_codr_app_run_GameLink_surface(JNIEnv *env, jclas
     if (old) ANativeWindow_release(old);
 }
 JNIEXPORT void JNICALL Java_com_codr_app_run_GameLink_event(JNIEnv *env, jclass c, jint type, jint id, jfloat x, jfloat y) { CodrEvent(type, id, x, y); }
-JNIEXPORT void JNICALL Java_com_codr_app_run_GameLink_play(JNIEnv *env, jclass c, jstring text)
+JNIEXPORT void JNICALL Java_com_codr_app_run_GameLink_play(JNIEnv *env, jclass c, jstring text, jstring folder)
 {
+    const char *where = (*env)->GetStringUTFChars(env, folder, NULL);
+    chdir(where);
+    (*env)->ReleaseStringUTFChars(env, folder, where);
     const char *t = (*env)->GetStringUTFChars(env, text, NULL);
     CodrPlay(t);
     (*env)->ReleaseStringUTFChars(env, text, t);

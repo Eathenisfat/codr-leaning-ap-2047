@@ -45,6 +45,7 @@
 #endif
 
 #include <stdlib.h>                     // Required for: exit()
+#include "platforms/codr_host.h"
 #include <stdio.h>                      // Required for: FILE, fopen(), fseek(), ftell(), fread(), fwrite(), fprintf(), vprintf(), fclose()
 #include <stdarg.h>                     // Required for: va_list, va_start(), va_end()
 #include <string.h>                     // Required for: strcpy(), strcat()
@@ -146,8 +147,15 @@ void TraceLog(int logType, const char *text, ...)
     unsigned int textSize = (unsigned int)strlen(text);
     memcpy(buffer + strlen(buffer), text, (textSize < (MAX_TRACELOG_MSG_LENGTH - 12))? textSize : (MAX_TRACELOG_MSG_LENGTH - 12));
     strcat(buffer, "\n");
+#if defined(PLATFORM_CODR) && !defined(PLATFORM_CODR_WEB)
+    // Codr: a phone app has no stdout, and the learner should see that a file wasn't found
+    char line[1024] = "say ";
+    vsnprintf(line + 4, sizeof(line) - 4, buffer, args);
+    HostTell(line);
+#else
     vprintf(buffer, args);
     fflush(stdout);
+#endif
 #endif
 
     va_end(args);

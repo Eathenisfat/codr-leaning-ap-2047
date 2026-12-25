@@ -1977,190 +1977,194 @@ public class Raylib {
 
     public static Vector3 Vector3Perpendicular(Vector3 v) { v.put(0); Native.call(548, 0); return new Vector3().get(0); }
 
-    public static float Vector3DotProduct(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(549, 0); return mem.getFloat(0); }
+    public static float Vector3Length(Vector3 v) { v.put(0); Native.call(549, 0); return mem.getFloat(0); }
 
-    public static float Vector3Distance(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(550, 0); return mem.getFloat(0); }
+    public static float Vector3LengthSqr(Vector3 v) { v.put(0); Native.call(550, 0); return mem.getFloat(0); }
 
-    public static float Vector3DistanceSqr(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(551, 0); return mem.getFloat(0); }
+    public static float Vector3DotProduct(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(551, 0); return mem.getFloat(0); }
 
-    public static float Vector3Angle(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(552, 0); return mem.getFloat(0); }
+    public static float Vector3Distance(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(552, 0); return mem.getFloat(0); }
 
-    public static Vector3 Vector3Negate(Vector3 v) { v.put(0); Native.call(553, 0); return new Vector3().get(0); }
+    public static float Vector3DistanceSqr(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(553, 0); return mem.getFloat(0); }
 
-    public static Vector3 Vector3Divide(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(554, 0); return new Vector3().get(0); }
+    public static float Vector3Angle(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(554, 0); return mem.getFloat(0); }
 
-    public static Vector3 Vector3Normalize(Vector3 v) { v.put(0); Native.call(555, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Negate(Vector3 v) { v.put(0); Native.call(555, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Project(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(556, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Divide(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(556, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Reject(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(557, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Normalize(Vector3 v) { v.put(0); Native.call(557, 0); return new Vector3().get(0); }
 
-    public static void Vector3OrthoNormalize(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(558, 0); v1.get(0); v2.get(16); }
+    public static Vector3 Vector3Project(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(558, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Transform(Vector3 v, Matrix mat) { v.put(0); mat.put(16); Native.call(559, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Reject(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(559, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3RotateByQuaternion(Vector3 v, Vector4 q) { v.put(0); q.put(16); Native.call(560, 0); return new Vector3().get(0); }
+    public static void Vector3OrthoNormalize(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(560, 0); v1.get(0); v2.get(16); }
 
-    public static Vector3 Vector3RotateByAxisAngle(Vector3 v, Vector3 axis, float angle) { v.put(0); axis.put(16); mem.putFloat(32, angle); Native.call(561, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Transform(Vector3 v, Matrix mat) { v.put(0); mat.put(16); Native.call(561, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3MoveTowards(Vector3 v, Vector3 target, float maxDistance) { v.put(0); target.put(16); mem.putFloat(32, maxDistance); Native.call(562, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3RotateByQuaternion(Vector3 v, Vector4 q) { v.put(0); q.put(16); Native.call(562, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Lerp(Vector3 v1, Vector3 v2, float amount) { v1.put(0); v2.put(16); mem.putFloat(32, amount); Native.call(563, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3RotateByAxisAngle(Vector3 v, Vector3 axis, float angle) { v.put(0); axis.put(16); mem.putFloat(32, angle); Native.call(563, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3CubicHermite(Vector3 v1, Vector3 tangent1, Vector3 v2, Vector3 tangent2, float amount) { v1.put(0); tangent1.put(16); v2.put(32); tangent2.put(48); mem.putFloat(64, amount); Native.call(564, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3MoveTowards(Vector3 v, Vector3 target, float maxDistance) { v.put(0); target.put(16); mem.putFloat(32, maxDistance); Native.call(564, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Reflect(Vector3 v, Vector3 normal) { v.put(0); normal.put(16); Native.call(565, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Lerp(Vector3 v1, Vector3 v2, float amount) { v1.put(0); v2.put(16); mem.putFloat(32, amount); Native.call(565, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Min(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(566, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3CubicHermite(Vector3 v1, Vector3 tangent1, Vector3 v2, Vector3 tangent2, float amount) { v1.put(0); tangent1.put(16); v2.put(32); tangent2.put(48); mem.putFloat(64, amount); Native.call(566, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Max(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(567, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Reflect(Vector3 v, Vector3 normal) { v.put(0); normal.put(16); Native.call(567, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Barycenter(Vector3 p, Vector3 a, Vector3 b_, Vector3 c) { p.put(0); a.put(16); b_.put(32); c.put(48); Native.call(568, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Min(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(568, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Unproject(Vector3 source, Matrix projection, Matrix view) { source.put(0); projection.put(16); view.put(80); Native.call(569, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Max(Vector3 v1, Vector3 v2) { v1.put(0); v2.put(16); Native.call(569, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Invert(Vector3 v) { v.put(0); Native.call(570, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Barycenter(Vector3 p, Vector3 a, Vector3 b_, Vector3 c) { p.put(0); a.put(16); b_.put(32); c.put(48); Native.call(570, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Clamp(Vector3 v, Vector3 min, Vector3 max) { v.put(0); min.put(16); max.put(32); Native.call(571, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Unproject(Vector3 source, Matrix projection, Matrix view) { source.put(0); projection.put(16); view.put(80); Native.call(571, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3ClampValue(Vector3 v, float min, float max) { v.put(0); mem.putFloat(16, min); mem.putFloat(24, max); Native.call(572, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3Invert(Vector3 v) { v.put(0); Native.call(572, 0); return new Vector3().get(0); }
 
-    public static int Vector3Equals(Vector3 p, Vector3 q) { p.put(0); q.put(16); Native.call(573, 0); return mem.getInt(0); }
+    public static Vector3 Vector3Clamp(Vector3 v, Vector3 min, Vector3 max) { v.put(0); min.put(16); max.put(32); Native.call(573, 0); return new Vector3().get(0); }
 
-    public static Vector3 Vector3Refract(Vector3 v, Vector3 n, float r) { v.put(0); n.put(16); mem.putFloat(32, r); Native.call(574, 0); return new Vector3().get(0); }
+    public static Vector3 Vector3ClampValue(Vector3 v, float min, float max) { v.put(0); mem.putFloat(16, min); mem.putFloat(24, max); Native.call(574, 0); return new Vector3().get(0); }
 
-    public static Vector4 Vector4Zero() { Native.call(575, 0); return new Vector4().get(0); }
+    public static int Vector3Equals(Vector3 p, Vector3 q) { p.put(0); q.put(16); Native.call(575, 0); return mem.getInt(0); }
 
-    public static Vector4 Vector4One() { Native.call(576, 0); return new Vector4().get(0); }
+    public static Vector3 Vector3Refract(Vector3 v, Vector3 n, float r) { v.put(0); n.put(16); mem.putFloat(32, r); Native.call(576, 0); return new Vector3().get(0); }
 
-    public static Vector4 Vector4Add(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(577, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Zero() { Native.call(577, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4AddValue(Vector4 v, float add) { v.put(0); mem.putFloat(16, add); Native.call(578, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4One() { Native.call(578, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4Subtract(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(579, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Add(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(579, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4SubtractValue(Vector4 v, float add) { v.put(0); mem.putFloat(16, add); Native.call(580, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4AddValue(Vector4 v, float add) { v.put(0); mem.putFloat(16, add); Native.call(580, 0); return new Vector4().get(0); }
 
-    public static float Vector4Length(Vector4 v) { v.put(0); Native.call(581, 0); return mem.getFloat(0); }
+    public static Vector4 Vector4Subtract(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(581, 0); return new Vector4().get(0); }
 
-    public static float Vector4LengthSqr(Vector4 v) { v.put(0); Native.call(582, 0); return mem.getFloat(0); }
+    public static Vector4 Vector4SubtractValue(Vector4 v, float add) { v.put(0); mem.putFloat(16, add); Native.call(582, 0); return new Vector4().get(0); }
 
-    public static float Vector4DotProduct(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(583, 0); return mem.getFloat(0); }
+    public static float Vector4Length(Vector4 v) { v.put(0); Native.call(583, 0); return mem.getFloat(0); }
 
-    public static float Vector4Distance(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(584, 0); return mem.getFloat(0); }
+    public static float Vector4LengthSqr(Vector4 v) { v.put(0); Native.call(584, 0); return mem.getFloat(0); }
 
-    public static float Vector4DistanceSqr(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(585, 0); return mem.getFloat(0); }
+    public static float Vector4DotProduct(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(585, 0); return mem.getFloat(0); }
 
-    public static Vector4 Vector4Scale(Vector4 v, float scale) { v.put(0); mem.putFloat(16, scale); Native.call(586, 0); return new Vector4().get(0); }
+    public static float Vector4Distance(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(586, 0); return mem.getFloat(0); }
 
-    public static Vector4 Vector4Multiply(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(587, 0); return new Vector4().get(0); }
+    public static float Vector4DistanceSqr(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(587, 0); return mem.getFloat(0); }
 
-    public static Vector4 Vector4Negate(Vector4 v) { v.put(0); Native.call(588, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Scale(Vector4 v, float scale) { v.put(0); mem.putFloat(16, scale); Native.call(588, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4Divide(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(589, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Multiply(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(589, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4Normalize(Vector4 v) { v.put(0); Native.call(590, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Negate(Vector4 v) { v.put(0); Native.call(590, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4Min(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(591, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Divide(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(591, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4Max(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(592, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Normalize(Vector4 v) { v.put(0); Native.call(592, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4Lerp(Vector4 v1, Vector4 v2, float amount) { v1.put(0); v2.put(16); mem.putFloat(32, amount); Native.call(593, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Min(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(593, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4MoveTowards(Vector4 v, Vector4 target, float maxDistance) { v.put(0); target.put(16); mem.putFloat(32, maxDistance); Native.call(594, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Max(Vector4 v1, Vector4 v2) { v1.put(0); v2.put(16); Native.call(594, 0); return new Vector4().get(0); }
 
-    public static Vector4 Vector4Invert(Vector4 v) { v.put(0); Native.call(595, 0); return new Vector4().get(0); }
+    public static Vector4 Vector4Lerp(Vector4 v1, Vector4 v2, float amount) { v1.put(0); v2.put(16); mem.putFloat(32, amount); Native.call(595, 0); return new Vector4().get(0); }
 
-    public static int Vector4Equals(Vector4 p, Vector4 q) { p.put(0); q.put(16); Native.call(596, 0); return mem.getInt(0); }
+    public static Vector4 Vector4MoveTowards(Vector4 v, Vector4 target, float maxDistance) { v.put(0); target.put(16); mem.putFloat(32, maxDistance); Native.call(596, 0); return new Vector4().get(0); }
 
-    public static float MatrixDeterminant(Matrix mat) { mat.put(0); Native.call(597, 0); return mem.getFloat(0); }
+    public static Vector4 Vector4Invert(Vector4 v) { v.put(0); Native.call(597, 0); return new Vector4().get(0); }
 
-    public static float MatrixTrace(Matrix mat) { mat.put(0); Native.call(598, 0); return mem.getFloat(0); }
+    public static int Vector4Equals(Vector4 p, Vector4 q) { p.put(0); q.put(16); Native.call(598, 0); return mem.getInt(0); }
 
-    public static Matrix MatrixTranspose(Matrix mat) { mat.put(0); Native.call(599, 0); return new Matrix().get(0); }
+    public static float MatrixDeterminant(Matrix mat) { mat.put(0); Native.call(599, 0); return mem.getFloat(0); }
 
-    public static Matrix MatrixInvert(Matrix mat) { mat.put(0); Native.call(600, 0); return new Matrix().get(0); }
+    public static float MatrixTrace(Matrix mat) { mat.put(0); Native.call(600, 0); return mem.getFloat(0); }
 
-    public static Matrix MatrixIdentity() { Native.call(601, 0); return new Matrix().get(0); }
+    public static Matrix MatrixTranspose(Matrix mat) { mat.put(0); Native.call(601, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixAdd(Matrix left, Matrix right) { left.put(0); right.put(64); Native.call(602, 0); return new Matrix().get(0); }
+    public static Matrix MatrixInvert(Matrix mat) { mat.put(0); Native.call(602, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixSubtract(Matrix left, Matrix right) { left.put(0); right.put(64); Native.call(603, 0); return new Matrix().get(0); }
+    public static Matrix MatrixIdentity() { Native.call(603, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixMultiply(Matrix left, Matrix right) { left.put(0); right.put(64); Native.call(604, 0); return new Matrix().get(0); }
+    public static Matrix MatrixAdd(Matrix left, Matrix right) { left.put(0); right.put(64); Native.call(604, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixTranslate(float x, float y, float z) { mem.putFloat(0, x); mem.putFloat(8, y); mem.putFloat(16, z); Native.call(605, 0); return new Matrix().get(0); }
+    public static Matrix MatrixSubtract(Matrix left, Matrix right) { left.put(0); right.put(64); Native.call(605, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixRotate(Vector3 axis, float angle) { axis.put(0); mem.putFloat(16, angle); Native.call(606, 0); return new Matrix().get(0); }
+    public static Matrix MatrixMultiply(Matrix left, Matrix right) { left.put(0); right.put(64); Native.call(606, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixRotateX(float angle) { mem.putFloat(0, angle); Native.call(607, 0); return new Matrix().get(0); }
+    public static Matrix MatrixTranslate(float x, float y, float z) { mem.putFloat(0, x); mem.putFloat(8, y); mem.putFloat(16, z); Native.call(607, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixRotateY(float angle) { mem.putFloat(0, angle); Native.call(608, 0); return new Matrix().get(0); }
+    public static Matrix MatrixRotate(Vector3 axis, float angle) { axis.put(0); mem.putFloat(16, angle); Native.call(608, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixRotateZ(float angle) { mem.putFloat(0, angle); Native.call(609, 0); return new Matrix().get(0); }
+    public static Matrix MatrixRotateX(float angle) { mem.putFloat(0, angle); Native.call(609, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixRotateXYZ(Vector3 angle) { angle.put(0); Native.call(610, 0); return new Matrix().get(0); }
+    public static Matrix MatrixRotateY(float angle) { mem.putFloat(0, angle); Native.call(610, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixRotateZYX(Vector3 angle) { angle.put(0); Native.call(611, 0); return new Matrix().get(0); }
+    public static Matrix MatrixRotateZ(float angle) { mem.putFloat(0, angle); Native.call(611, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixScale(float x, float y, float z) { mem.putFloat(0, x); mem.putFloat(8, y); mem.putFloat(16, z); Native.call(612, 0); return new Matrix().get(0); }
+    public static Matrix MatrixRotateXYZ(Vector3 angle) { angle.put(0); Native.call(612, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixFrustum(double left, double right, double bottom, double top, double nearPlane, double farPlane) { mem.putDouble(0, left); mem.putDouble(8, right); mem.putDouble(16, bottom); mem.putDouble(24, top); mem.putDouble(32, nearPlane); mem.putDouble(40, farPlane); Native.call(613, 0); return new Matrix().get(0); }
+    public static Matrix MatrixRotateZYX(Vector3 angle) { angle.put(0); Native.call(613, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixPerspective(double fovY, double aspect, double nearPlane, double farPlane) { mem.putDouble(0, fovY); mem.putDouble(8, aspect); mem.putDouble(16, nearPlane); mem.putDouble(24, farPlane); Native.call(614, 0); return new Matrix().get(0); }
+    public static Matrix MatrixScale(float x, float y, float z) { mem.putFloat(0, x); mem.putFloat(8, y); mem.putFloat(16, z); Native.call(614, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixOrtho(double left, double right, double bottom, double top, double nearPlane, double farPlane) { mem.putDouble(0, left); mem.putDouble(8, right); mem.putDouble(16, bottom); mem.putDouble(24, top); mem.putDouble(32, nearPlane); mem.putDouble(40, farPlane); Native.call(615, 0); return new Matrix().get(0); }
+    public static Matrix MatrixFrustum(double left, double right, double bottom, double top, double nearPlane, double farPlane) { mem.putDouble(0, left); mem.putDouble(8, right); mem.putDouble(16, bottom); mem.putDouble(24, top); mem.putDouble(32, nearPlane); mem.putDouble(40, farPlane); Native.call(615, 0); return new Matrix().get(0); }
 
-    public static Matrix MatrixLookAt(Vector3 eye, Vector3 target, Vector3 up) { eye.put(0); target.put(16); up.put(32); Native.call(616, 0); return new Matrix().get(0); }
+    public static Matrix MatrixPerspective(double fovY, double aspect, double nearPlane, double farPlane) { mem.putDouble(0, fovY); mem.putDouble(8, aspect); mem.putDouble(16, nearPlane); mem.putDouble(24, farPlane); Native.call(616, 0); return new Matrix().get(0); }
 
-    public static Vector4 QuaternionAdd(Vector4 q1, Vector4 q2) { q1.put(0); q2.put(16); Native.call(617, 0); return new Vector4().get(0); }
+    public static Matrix MatrixOrtho(double left, double right, double bottom, double top, double nearPlane, double farPlane) { mem.putDouble(0, left); mem.putDouble(8, right); mem.putDouble(16, bottom); mem.putDouble(24, top); mem.putDouble(32, nearPlane); mem.putDouble(40, farPlane); Native.call(617, 0); return new Matrix().get(0); }
 
-    public static Vector4 QuaternionAddValue(Vector4 q, float add) { q.put(0); mem.putFloat(16, add); Native.call(618, 0); return new Vector4().get(0); }
+    public static Matrix MatrixLookAt(Vector3 eye, Vector3 target, Vector3 up) { eye.put(0); target.put(16); up.put(32); Native.call(618, 0); return new Matrix().get(0); }
 
-    public static Vector4 QuaternionSubtract(Vector4 q1, Vector4 q2) { q1.put(0); q2.put(16); Native.call(619, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionAdd(Vector4 q1, Vector4 q2) { q1.put(0); q2.put(16); Native.call(619, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionSubtractValue(Vector4 q, float sub) { q.put(0); mem.putFloat(16, sub); Native.call(620, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionAddValue(Vector4 q, float add) { q.put(0); mem.putFloat(16, add); Native.call(620, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionIdentity() { Native.call(621, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionSubtract(Vector4 q1, Vector4 q2) { q1.put(0); q2.put(16); Native.call(621, 0); return new Vector4().get(0); }
 
-    public static float QuaternionLength(Vector4 q) { q.put(0); Native.call(622, 0); return mem.getFloat(0); }
+    public static Vector4 QuaternionSubtractValue(Vector4 q, float sub) { q.put(0); mem.putFloat(16, sub); Native.call(622, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionNormalize(Vector4 q) { q.put(0); Native.call(623, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionIdentity() { Native.call(623, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionInvert(Vector4 q) { q.put(0); Native.call(624, 0); return new Vector4().get(0); }
+    public static float QuaternionLength(Vector4 q) { q.put(0); Native.call(624, 0); return mem.getFloat(0); }
 
-    public static Vector4 QuaternionMultiply(Vector4 q1, Vector4 q2) { q1.put(0); q2.put(16); Native.call(625, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionNormalize(Vector4 q) { q.put(0); Native.call(625, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionScale(Vector4 q, float mul) { q.put(0); mem.putFloat(16, mul); Native.call(626, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionInvert(Vector4 q) { q.put(0); Native.call(626, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionDivide(Vector4 q1, Vector4 q2) { q1.put(0); q2.put(16); Native.call(627, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionMultiply(Vector4 q1, Vector4 q2) { q1.put(0); q2.put(16); Native.call(627, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionLerp(Vector4 q1, Vector4 q2, float amount) { q1.put(0); q2.put(16); mem.putFloat(32, amount); Native.call(628, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionScale(Vector4 q, float mul) { q.put(0); mem.putFloat(16, mul); Native.call(628, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionNlerp(Vector4 q1, Vector4 q2, float amount) { q1.put(0); q2.put(16); mem.putFloat(32, amount); Native.call(629, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionDivide(Vector4 q1, Vector4 q2) { q1.put(0); q2.put(16); Native.call(629, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionSlerp(Vector4 q1, Vector4 q2, float amount) { q1.put(0); q2.put(16); mem.putFloat(32, amount); Native.call(630, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionLerp(Vector4 q1, Vector4 q2, float amount) { q1.put(0); q2.put(16); mem.putFloat(32, amount); Native.call(630, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionCubicHermiteSpline(Vector4 q1, Vector4 outTangent1, Vector4 q2, Vector4 inTangent2, float t) { q1.put(0); outTangent1.put(16); q2.put(32); inTangent2.put(48); mem.putFloat(64, t); Native.call(631, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionNlerp(Vector4 q1, Vector4 q2, float amount) { q1.put(0); q2.put(16); mem.putFloat(32, amount); Native.call(631, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionFromVector3ToVector3(Vector3 from, Vector3 to) { from.put(0); to.put(16); Native.call(632, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionSlerp(Vector4 q1, Vector4 q2, float amount) { q1.put(0); q2.put(16); mem.putFloat(32, amount); Native.call(632, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionFromMatrix(Matrix mat) { mat.put(0); Native.call(633, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionCubicHermiteSpline(Vector4 q1, Vector4 outTangent1, Vector4 q2, Vector4 inTangent2, float t) { q1.put(0); outTangent1.put(16); q2.put(32); inTangent2.put(48); mem.putFloat(64, t); Native.call(633, 0); return new Vector4().get(0); }
 
-    public static Matrix QuaternionToMatrix(Vector4 q) { q.put(0); Native.call(634, 0); return new Matrix().get(0); }
+    public static Vector4 QuaternionFromVector3ToVector3(Vector3 from, Vector3 to) { from.put(0); to.put(16); Native.call(634, 0); return new Vector4().get(0); }
 
-    public static Vector4 QuaternionFromAxisAngle(Vector3 axis, float angle) { axis.put(0); mem.putFloat(16, angle); Native.call(635, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionFromMatrix(Matrix mat) { mat.put(0); Native.call(635, 0); return new Vector4().get(0); }
 
-    public static void QuaternionToAxisAngle(Vector4 q, Vector3 outAxis, float[] outAngle) { q.put(0); outAxis.put(16); int at = 48; mem.putInt(32, at); int outAngleAt = at; for (int i = 0; i < outAngle.length; i++) mem.putFloat(at + i * 4, outAngle[i]); at = (at + outAngle.length * 4 + 15) & ~15; Native.call(636, 0); outAxis.get(16); for (int i = 0; i < outAngle.length; i++) outAngle[i] = mem.getFloat(outAngleAt + i * 4); }
+    public static Matrix QuaternionToMatrix(Vector4 q) { q.put(0); Native.call(636, 0); return new Matrix().get(0); }
 
-    public static Vector4 QuaternionFromEuler(float pitch, float yaw, float roll) { mem.putFloat(0, pitch); mem.putFloat(8, yaw); mem.putFloat(16, roll); Native.call(637, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionFromAxisAngle(Vector3 axis, float angle) { axis.put(0); mem.putFloat(16, angle); Native.call(637, 0); return new Vector4().get(0); }
 
-    public static Vector3 QuaternionToEuler(Vector4 q) { q.put(0); Native.call(638, 0); return new Vector3().get(0); }
+    public static void QuaternionToAxisAngle(Vector4 q, Vector3 outAxis, float[] outAngle) { q.put(0); outAxis.put(16); int at = 48; mem.putInt(32, at); int outAngleAt = at; for (int i = 0; i < outAngle.length; i++) mem.putFloat(at + i * 4, outAngle[i]); at = (at + outAngle.length * 4 + 15) & ~15; Native.call(638, 0); outAxis.get(16); for (int i = 0; i < outAngle.length; i++) outAngle[i] = mem.getFloat(outAngleAt + i * 4); }
 
-    public static Vector4 QuaternionTransform(Vector4 q, Matrix mat) { q.put(0); mat.put(16); Native.call(639, 0); return new Vector4().get(0); }
+    public static Vector4 QuaternionFromEuler(float pitch, float yaw, float roll) { mem.putFloat(0, pitch); mem.putFloat(8, yaw); mem.putFloat(16, roll); Native.call(639, 0); return new Vector4().get(0); }
 
-    public static int QuaternionEquals(Vector4 p, Vector4 q) { p.put(0); q.put(16); Native.call(640, 0); return mem.getInt(0); }
+    public static Vector3 QuaternionToEuler(Vector4 q) { q.put(0); Native.call(640, 0); return new Vector3().get(0); }
 
-    public static void MatrixDecompose(Matrix mat, Vector3 translation, Vector4 rotation, Vector3 scale) { mat.put(0); translation.put(64); rotation.put(80); scale.put(96); Native.call(641, 0); translation.get(64); rotation.get(80); scale.get(96); }
+    public static Vector4 QuaternionTransform(Vector4 q, Matrix mat) { q.put(0); mat.put(16); Native.call(641, 0); return new Vector4().get(0); }
+
+    public static int QuaternionEquals(Vector4 p, Vector4 q) { p.put(0); q.put(16); Native.call(642, 0); return mem.getInt(0); }
+
+    public static void MatrixDecompose(Matrix mat, Vector3 translation, Vector4 rotation, Vector3 scale) { mat.put(0); translation.put(64); rotation.put(80); scale.put(96); Native.call(643, 0); translation.get(64); rotation.get(80); scale.get(96); }
     public static String TextFormat(String text, Object... args) { return String.format(text, args); }
 }

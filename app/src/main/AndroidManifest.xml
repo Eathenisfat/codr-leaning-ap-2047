@@ -39,6 +39,10 @@
             android:exported="false"
             android:process=":java" />
         <service
+            android:name=".run.PythonService"
+            android:exported="false"
+            android:process=":python" />
+        <service
             android:name=".csharp.CSharpService"
             android:exported="false"
             android:process=":csharp" />
