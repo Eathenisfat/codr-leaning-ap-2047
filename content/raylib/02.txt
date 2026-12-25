@@ -26,7 +26,7 @@ while not window_should_close():
     begin_drawing()
     clear_background(SKYBLUE)
     draw_rectangle(0, 364, 800, 86, DARKGREEN)
-    draw_texture_ex(hero, Vector2(360, y), 0, 4, WHITE)
+    draw_texture_pro(hero, Rectangle(0, 0, 16, 16), Rectangle(360, y, 64, 64), Vector2(0, 0), 0, WHITE)
     end_drawing()
 
 unload_texture(hero)
@@ -357,7 +357,7 @@ while not window_should_close():
     draw_rectangle(-1000, 350, 5000, 400, DARKGREEN)
     for i in range(20):
         draw_texture_ex(tree, Vector2(i * 200, 286), 0, 4, WHITE)
-    draw_texture_ex(hero, Vector2(x - 32, 286), 0, 4, WHITE)
+    draw_texture_pro(hero, Rectangle(0, 0, 16, 16), Rectangle(x - 32, 286, 64, 64), Vector2(0, 0), 0, WHITE)
     end_mode_2d()
     draw_text(f"You are at {int(x)}", 20, 20, 24, WHITE)
     end_drawing()
