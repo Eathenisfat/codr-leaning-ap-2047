@@ -5,11 +5,11 @@ cs-hello
 - It adds a space
 ! `Console.Write` stays on the same line.
 cs-comments
-? An error says `(4,13)`. What's that?
-* Line 4, 13th character
-- Error 4 of 13
-- 4 errors in 13 lines
-! The mistake is there, or just before it. A forgotten `;` often shows up on the next line.
+? What's the 4 in `main.cs:4: error CS1002`?
+* The line where it went wrong
+- The number of mistakes
+- How bad it is
+! Look there first, and then at the line above it. CS1002 is a forgotten `;`.
 cs-variables
 ? `int coins = 10;` and later `coins = "ten";`. What happens?
 * It doesn't compile

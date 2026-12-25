@@ -247,11 +247,13 @@ code:
 local Grid = {}
 
 function Grid.spot(place)
+	local spot = CFrame.new(35, 2, 20) -- the first one
 	--< which row, which side, and where that is
 	local row = (place - 1) // 2
 	local side = (place - 1) % 2
-	return CFrame.new(35 + side * 10, 2, 20 + row * 14)
+	spot = CFrame.new(35 + side * 10, 2, 20 + row * 14)
 	-->
+	return spot
 end
 
 return Grid
@@ -404,13 +406,14 @@ function Positions.progress(player)
 end
 
 function Positions.order(players)
+	local list = {}
 	--< a copy, sorted
-	local list = table.clone(players)
+	list = table.clone(players)
 	table.sort(list, function(a, b)
 		return Positions.progress(a) > Positions.progress(b)
 	end)
-	return list
 	-->
+	return list
 end
 
 return Positions

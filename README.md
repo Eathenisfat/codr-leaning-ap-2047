@@ -8,18 +8,20 @@ Not published anywhere; build it yourself and sideload the APK.
 | Language | Lessons | Runs on the phone? |
 |---|---|---|
 | Luau (Roblox) | 259 | Yes: real Luau 0.751 plus a Roblox API that knows every class and enum |
-| Python | 81 | Yes: Python 3.13 through Chaquopy |
-| JavaScript | 64 | Yes: the phone's built-in JavaScript engine (Android System WebView), in a worker that can be stopped, and in web pages |
+| Python | 120 | Yes: Python 3.13 through Chaquopy |
+| JavaScript | 103 | Yes: the phone's built-in JavaScript engine (Android System WebView), in a worker that can be stopped, and in web pages |
 | HTML & CSS | 40 | Yes: live preview, with a console; exercises are checked on the page itself |
-| Java | 58 | Yes: Java 25, compiled on the phone |
-| C++ | 99 | Yes: C++23 with Clang 22, compiled on the phone |
-| C# | 56 | Yes: C# 15 on .NET 11, compiled on the phone |
+| Java | 97 | Yes: Java 25, compiled on the phone |
+| C++ | 138 | Yes: C++23 with Clang 22, compiled on the phone |
+| C# | 95 | Yes: C# 15 on .NET 11, compiled on the phone |
 
-- Beginner, intermediate and advanced lessons per language, each with an exercise that gets checked and/or a short quiz
+- Beginner, intermediate and advanced lessons per language, each with an exercise that gets checked and a short quiz
 - The Luau course covers the whole language, every library function and Roblox from the first lesson, and ends with
   21 games built step by step: an obby, a tycoon, a simulator, a round-based game, a pet game, a shop that saves, tower
   defense, horror, racing, fighting, a murder mystery, fishing, farming, mining, zombie survival, capture the flag, tag,
   a restaurant, block building, a dungeon and party minigames
+- Games with raylib in Python, JavaScript, Java, C++ and C#: 39 lessons in each, from a first window to pong, a shooter, a
+  platformer, 3D and shaders, with real windows, touch, keys and sound on the phone. The playground can start a game too
 - Lessons can hold several scripts (server, client, modules), with the server and the client kept apart as in Roblox
 - A reference of the whole Roblox API: every class, property, method, event and enum, offline
 - Bug hunts: 8 broken programs per language to repair
@@ -80,7 +82,7 @@ CODR_LUAU_HOST=/tmp/luauhost/codr_luau_host python3 tools/build_content.py --ver
 Parts a lesson needs go in a hidden ```` ```luau world ```` block, not in the script: they become real parts in the
 project's Workspace. The examples in `assets/luau/examples` do the same with `--== World`.
 
-Bug hunts are in `content/hunts/`. Python runs with the app's own runner (`tools/python_host.py`, which needs Python 3.13),
+Bug hunts are in `content/hunts/`, explanations in `content/whys/` and more questions in `content/quizzes/`. Python runs with the app's own runner (`tools/python_host.py`, which needs Python 3.13),
 JavaScript and web pages in Chromium (`tools/web_host.js`, which needs Node.js with Playwright); every example runs, not only the solutions.
 `--shots=folder` also saves pictures of all web pages. `@python` checks only that language.
 
@@ -138,6 +140,17 @@ files or a whole course in the debug app on a phone or emulator. `build_content.
 example and solution of these three courses; set `CODR_JAVA` and `CODR_NET` to the folders given to the build scripts.
 With `CODR_NEWER=1`, Java runs with the stand-ins everywhere, as it would on an old phone.
 
+## raylib
+
+raylib itself is in `cpp/raylib`, with a platform file of Codr's own (`platforms/`) that draws into `GameView`. Python, Java
+and C# use it as a native library; for C++ and JavaScript it's WebAssembly (`tools/raylib/build.sh`), which needs a
+WebView of version 137 or newer. `tools/raylib/bind.py` makes the names each language uses from raylib's own list.
+
+The lessons are written **once**, in `content/raylib/*.txt`, in a small part of Python with types, and
+`tools/raylib/lessons.py` turns them into the five languages. An exercise is checked by playing it: its `play:` lines
+press keys, tap, and look at the picture and the text that's drawn (described in `build_content.py`). `--verify` plays every
+example and every solution. The pictures and sounds are Codr's own, made by `tools/raylib/assets.py`.
+
 ## Publishing to Roblox
 
 Roblox doesn't let apps create games or log in with your password. You need an existing experience,
@@ -152,6 +165,6 @@ Jolt Physics: MIT. rbx-dom (property data): MIT. Roblox creator-docs: text CC BY
 reference come from there, shortened. rbx_mesh (mesh format): MIT/Apache.
 Clang, LLD, libc++ and compiler-rt: Apache 2.0 with LLVM exceptions; built for WebAssembly by YoWASP (ISC). wasi-libc: MIT/Apache.
 browser_wasi_shim: MIT/Apache.
-Acorn: MIT (`licenses/`).
+Acorn: MIT (`licenses/`). raylib: zlib (`app/src/main/cpp/raylib/LICENSE`).
 Eclipse compiler for Java: EPL 2.0. D8/R8: BSD. .NET runtime and Roslyn: MIT.
 Chaquopy: MIT. Codr is not affiliated with Roblox.

@@ -743,8 +743,10 @@ end
 delay = function(t, f)
 	task.delay(t, f)
 end
+-- the time of day at CLOCK() == 0: two clocks read at once would jump when only one of them starts a new second
+local dayStart = os.time() - CLOCK()
 tick = function()
-	return os.time() + (CLOCK() % 1)
+	return dayStart + CLOCK()
 end
 time = function()
 	return CLOCK()
@@ -1705,6 +1707,7 @@ defineClass("BasePart", "PVInstance", {
 			return {}
 		end,
 		PivotTo = function(self, c)
+			if typeof(c) ~= "CFrame" then error("PivotTo needs a CFrame, not " .. typeof(c), 2) end
 			self.CFrame = c
 		end,
 		GetPivot = function(self)
@@ -1760,6 +1763,7 @@ defineClass("Model", "PVInstance", {
 			return cf(avg[1], avg[2], avg[3])
 		end,
 		PivotTo = function(self, target)
+			if typeof(target) ~= "CFrame" then error("PivotTo needs a CFrame, not " .. typeof(target), 2) end
 			local pivot = self:GetPivot()
 			local delta = target * pivot:Inverse()
 			for _, d in self:GetDescendants() do
@@ -3205,7 +3209,7 @@ do
 	end
 	DateTime = {
 		now = function()
-			return fromMs(os.time() * 1000)
+			return fromMs(math.floor(tick() * 1000))
 		end,
 		fromUnixTimestamp = function(s)
 			return fromMs(s * 1000)

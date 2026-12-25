@@ -262,6 +262,7 @@ local toolOf -- (character) the Tool it holds
 				return self.CFrame * self.PivotOffset
 			end,
 			PivotTo = function(self, c)
+				if typeof(c) ~= "CFrame" then error("PivotTo needs a CFrame, not " .. typeof(c), 2) end
 				self.CFrame = c * self.PivotOffset:Inverse()
 			end,
 			SetNetworkOwner = function() end,
@@ -926,6 +927,7 @@ local toolOf -- (character) the Tool it holds
 		return c
 	end
 	local function modelPivotTo(self, target)
+		if typeof(target) ~= "CFrame" then error("PivotTo needs a CFrame, not " .. typeof(target), 2) end
 		local st = state[self]
 		local pivot = modelPivot(self)
 		local parts = baseParts(self)

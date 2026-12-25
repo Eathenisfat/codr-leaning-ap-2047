@@ -356,6 +356,7 @@
 				return self.CFrame
 			end,
 			PivotTo = function(self, c)
+				if typeof(c) ~= "CFrame" then error("PivotTo needs a CFrame, not " .. typeof(c), 2) end
 				self.CFrame = c
 			end,
 			GetRenderCFrame = function(self)
