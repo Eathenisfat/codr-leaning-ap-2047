@@ -173,7 +173,7 @@ func trouble(where: String, file: String, line: int, code: String, why: String, 
 	var text := (why if why else code).trim_prefix("Parse Error: ").trim_prefix("Compile Error: ")
 	if file.begins_with("res://codr/") or not files.has(name):
 		# the engine itself complains: worth showing, but it isn't on one of the learner's lines
-		if kind == Logger.ERROR_TYPE_WARNING or "Failed to load script" in text or over:
+		if kind == Logger.ERROR_TYPE_WARNING or "Failed to load script" in text or over or file.contains("drivers/") or file.contains("servers/rendering/") or file.begins_with("platform/"):
 			return
 		say("w", text)
 		return

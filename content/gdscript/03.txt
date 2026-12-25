@@ -307,6 +307,7 @@ func _ready():
 		#< make a button, give it its text, connect it and add it to $Box
 		var button = Button.new()
 		button.text = "%s: %d" % [thing, goods[thing]]
+		button.add_theme_font_size_override("font_size", 32)
 		button.pressed.connect(buy.bind(thing))
 		$Box.add_child(button)
 		#>

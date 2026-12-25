@@ -15,7 +15,7 @@ extends Area2D
 
 signal crashed
 
-var speed = 0.0
+var speed = -480.0      # (a push at the start, so there's time to get ready)
 
 func _process(delta):
 	#< gravity, the push up, and moving
@@ -109,7 +109,7 @@ check:
 find("Timer").stop()
 var bird = find("Bird")
 var y = bird.position.y
-await wait(0.25)
+await wait(0.95)
 await check(bird.position.y > y + 15, "The bird should fall")
 await hold("jump", 0.05)
 await check(bird.speed < -300, "A press should give a push up")
@@ -191,7 +191,7 @@ func _draw():
 	draw_circle((Vector2(food) + Vector2(0.5, 0.5)) * SIZE, SIZE * 0.4, Color.TOMATO)
 	for i in snake.size():
 		draw_rect(Rect2(Vector2(snake[i]) * SIZE, Vector2(SIZE - 2, SIZE - 2)), Color.YELLOW_GREEN if i else Color.GREEN_YELLOW)
-	draw_string(ThemeDB.fallback_font, Vector2(20, 40), "Length %d" % snake.size() + ("   Game over, press E" if over else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
+	draw_string(ThemeDB.fallback_font, Vector2(20, 40), "Length %d" % snake.size() + ("   Game over, press Use" if over else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
 ```
 check:
 ```gdscript
@@ -698,7 +698,7 @@ func _on_player_area_entered(area):
 
 func _process(delta):
 	if over:
-		$Label.text = "%d metres. Press E" % (time * 15)
+		$Label.text = "%d metres. Press Use" % (time * 15)
 		if Input.is_action_just_pressed("use"):
 			get_tree().reload_current_scene()
 	else:
@@ -708,7 +708,7 @@ func _process(delta):
 Main: Node3D (main.gd)
   Camera3D  position=Vector3(0, 4, 7) rotation_degrees=Vector3(-20, 0, 0)
   Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0) shadow_enabled=true
-  World: WorldEnvironment  environment=Environment(background_mode=1, background_color=Color(0.55, 0.75, 0.9), fog_enabled=true, fog_light_color=Color(0.55, 0.75, 0.9), fog_density=0.02)
+  World: WorldEnvironment  environment=Environment(background_mode=1, background_color=Color(0.55, 0.75, 0.9), ambient_light_source=2, ambient_light_color=Color(1, 1, 1), ambient_light_energy=0.35, fog_enabled=true, fog_light_color=Color(0.55, 0.75, 0.9), fog_sun_scatter=0.0, fog_density=0.012)
   Ground: MeshInstance3D  position=Vector3(0, -0.05, -40) mesh=BoxMesh(size=Vector3(8, 0.1, 100), material=StandardMaterial3D(albedo_color=Color(0.35, 0.4, 0.45)))
   Player: Area3D (player.gd)  position=Vector3(0, 0.5, 0)
     MeshInstance3D  mesh=BoxMesh(size=Vector3(1, 1, 1), material=StandardMaterial3D(albedo_color=Color(0.95, 0.8, 0.2)))

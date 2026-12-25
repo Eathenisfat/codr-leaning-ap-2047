@@ -14,6 +14,7 @@ Not published anywhere; build it yourself and sideload the APK.
 | Java | 97 | Yes: Java 25, compiled on the phone |
 | C++ | 138 | Yes: C++23 with Clang 22, compiled on the phone |
 | C# | 95 | Yes: C# 15 on .NET 11, compiled on the phone |
+| Godot (GDScript) | 65 | Yes: the real Godot 4.8, on Android 11 or newer |
 
 - Beginner, intermediate and advanced lessons per language, each with an exercise that gets checked and a short quiz
 - The Luau course covers the whole language, every library function and Roblox from the first lesson, and ends with
@@ -22,6 +23,8 @@ Not published anywhere; build it yourself and sideload the APK.
   a restaurant, block building, a dungeon and party minigames
 - Games with raylib in Python, JavaScript, Java, C++ and C#: 39 lessons in each, from a first window to pong, a shooter, a
   platformer, 3D and shaders, with real windows, touch, keys and sound on the phone. The playground can start a game too
+- A Godot course: GDScript, nodes and scenes, physics, sound, menus, 3D, a space shooter in five steps and six whole games.
+  In the playground you choose between raylib and Godot
 - Lessons can hold several scripts (server, client, modules), with the server and the client kept apart as in Roblox
 - A reference of the whole Roblox API: every class, property, method, event and enum, offline
 - Bug hunts: 8 broken programs per language to repair
@@ -151,6 +154,17 @@ The lessons are written **once**, in `content/raylib/*.txt`, in a small part of 
 press keys, tap, and look at the picture and the text that's drawn (described in `build_content.py`). `--verify` plays every
 example and every solution. The pictures and sounds are Codr's own, made by `tools/raylib/assets.py`.
 
+## Godot
+
+The engine is Godot's own Android library (`org.godotengine:godot-debug`, the build that explains mistakes while a program
+runs), in a process of its own: `run/GodotRunner.kt`. It starts the small project in `tools/godot/project`, which loads what
+the learner wrote, shows on-screen buttons for the actions it uses, and plays the checks. After changing that project, run
+`GODOT=path/to/godot tools/godot/build.sh` to put it into the app's assets.
+
+Lessons are in `content/gdscript`. Several files stand under lines such as `#== player.gd`, and scenes are written as a tree
+(`scene_text.gd` turns it into a real `.tscn`). `CODR_GODOT=path/to/godot python3 tools/build_content.py --verify @gdscript`
+runs every example, solution and starter; the path has to be Godot 4.8.
+
 ## Publishing to Roblox
 
 Roblox doesn't let apps create games or log in with your password. You need an existing experience,
@@ -165,6 +179,6 @@ Jolt Physics: MIT. rbx-dom (property data): MIT. Roblox creator-docs: text CC BY
 reference come from there, shortened. rbx_mesh (mesh format): MIT/Apache.
 Clang, LLD, libc++ and compiler-rt: Apache 2.0 with LLVM exceptions; built for WebAssembly by YoWASP (ISC). wasi-libc: MIT/Apache.
 browser_wasi_shim: MIT/Apache.
-Acorn: MIT (`licenses/`). raylib: zlib (`app/src/main/cpp/raylib/LICENSE`).
+Acorn: MIT (`licenses/`). Godot Engine: MIT (`licenses/godot-LICENSE.txt`). raylib: zlib (`app/src/main/cpp/raylib/LICENSE`).
 Eclipse compiler for Java: EPL 2.0. D8/R8: BSD. .NET runtime and Roslyn: MIT.
 Chaquopy: MIT. Codr is not affiliated with Roblox.

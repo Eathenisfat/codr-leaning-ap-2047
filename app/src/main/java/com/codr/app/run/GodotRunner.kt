@@ -141,12 +141,16 @@ class GodotRunner(private val context: Context) : CodeRunner, GameOwner {
         }
         try {
             val limit = if (window && check == null) Long.MAX_VALUE else Patience.of(if (check != null) 40_000 else 20_000)
-            val ok = withTimeoutOrNull(limit) {
+            // the clock only runs once the engine has started
+            withTimeoutOrNull(Patience.of(45_000)) { while (!out.exists() && !over.isCompleted) delay(60) }
+            val started = out.exists() || over.isCompleted
+            val ok = withTimeoutOrNull(if (started) limit else 1) {
                 while (!over.isCompleted) { read(); if (!over.isCompleted) delay(60) }
                 over.await()
             }
             read()
-            if (ok == null) say(OutKind.ERROR, "\nTime limit reached. Is there a loop that never ends?\n")
+            if (!started) say(OutKind.ERROR, "\nGodot didn't start.\n")
+            else if (ok == null) say(OutKind.ERROR, "\nTime limit reached. Is there a loop that never ends?\n")
             else if (!ok && !ended && link != null && !window) say(OutKind.INFO, "Stopped\n")
             fine && (ok == true || window && check == null)
         } finally {
@@ -158,10 +162,9 @@ class GodotRunner(private val context: Context) : CodeRunner, GameOwner {
 
     companion object {
         private val WAITS = Regex("""\bawait\b|\b_process\b|\b_physics_process\b|\btimeout\b""")
-        private val NOTHING_TO_SEE = setOf("Node", "RefCounted", "Resource", "Object")
+        private val VISIBLE = Regex("""\b_draw\b|\w*(Sprite|Label|Button|Rect\b|Mesh|Particles|Slider|Panel|Audio|Container|Edit\b|Bar\b|Light\dD|TileMap|Line2D|Polygon2D)\w*""")
 
-        /** Whether there's something to look at, or only text. */
-        fun drawsGodot(code: String) = ".tscn" in code || "add_child(" in code ||
-            Regex("""^(?:class_name\s+\w+\s+)?extends\s+(\w+)""", RegexOption.MULTILINE).findAll(code).any { it.groupValues[1] !in NOTHING_TO_SEE && it.groupValues[1][0].isUpperCase() && !Regex("""class_name\s+${it.groupValues[1]}\b""").containsMatchIn(code) }
+        /** Whether there's something to look at (or listen to), or only text. */
+        fun drawsGodot(code: String) = VISIBLE.containsMatchIn(code.lines().joinToString("\n") { it.substringBefore("# ") })
     }
 }

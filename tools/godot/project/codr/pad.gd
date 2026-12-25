@@ -9,16 +9,21 @@ func _ready() -> void:
 	if not DisplayServer.is_touchscreen_available():
 		return
 	var asks := func(names: Array) -> bool: return names.any(func(n: String) -> bool: return '"%s"' % n in code)
+	# a cross like on a gamepad: left, down, right, and up above the middle
+	var up: bool = asks.call(["up", "ui_up"])
+	var down: bool = asks.call(["down", "ui_down"])
 	var x := 40.0
-	for side in [["left", "ui_left", "◀"], ["right", "ui_right", "▶"]]:
-		if asks.call([side[0], side[1]]):
-			button(Vector2(x, 500), side)
-			x += 130
-	var middle := x - 130 if x > 170 else 40.0
-	if asks.call(["up", "ui_up"]):
-		button(Vector2(middle / 2 + 20 if x > 170 else 40.0, 390), ["up", "ui_up", "▲"])
-	if asks.call(["down", "ui_down"]):
+	if asks.call(["left", "ui_left"]):
+		button(Vector2(x, 500), ["left", "ui_left", "◀"])
+		x += 130
+	var middle := x
+	if down:
 		button(Vector2(x, 500), ["down", "ui_down", "▼"])
+		x += 130
+	if asks.call(["right", "ui_right"]):
+		button(Vector2(x, 500), ["right", "ui_right", "▶"])
+	if up:
+		button(Vector2(middle if down or middle == 40.0 else 105.0, 380), ["up", "ui_up", "▲"])
 	x = 1152 - 150
 	for act in [["jump", "ui_accept", "Jump"], ["shoot", "ui_select", "Shoot"], ["use", "ui_cancel", "Use"]]:
 		if asks.call([act[0], act[1]]):

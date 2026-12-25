@@ -55,8 +55,8 @@ fun SettingsScreen(state: AppState) {
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("About", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Codr runs Luau 0.751, Python 3.13 (through Chaquopy), JavaScript (on the phone's built-in web engine), C++23 (Clang 22), Java 25 (the Eclipse compiler) and C# 15 (.NET 11) offline on your phone. " +
-                    "Fonts: JetBrains Mono and Nunito (SIL Open Font License). Luau is MIT licensed by Roblox, and Jolt Physics by Jorrit Rouwe. Stepping through JavaScript uses Acorn (MIT). Games are made with raylib by Ramon Santamaria (zlib). " +
+                "Codr runs Luau 0.751, Python 3.13 (through Chaquopy), JavaScript (on the phone's built-in web engine), C++23 (Clang 22), Java 25 (the Eclipse compiler) C# 15 (.NET 11) and Godot 4.8 offline on your phone. " +
+                    "Fonts: JetBrains Mono and Nunito (SIL Open Font License). Luau is MIT licensed by Roblox, and Jolt Physics by Jorrit Rouwe. Stepping through JavaScript uses Acorn (MIT). Games are made with raylib by Ramon Santamaria (zlib), or with Godot Engine by Juan Linietsky, Ariel Manzur and contributors (MIT, godotengine.org/license). " +
                     "Clang, LLD and libc++ come from the LLVM project (Apache 2.0 with LLVM exceptions), built for WebAssembly by YoWASP, with wasi-libc. The Eclipse compiler is under the EPL 2.0, D8 under a BSD license, and .NET and its C# compiler are MIT licensed by Microsoft. " +
                     "The Roblox reference is based on Roblox's creator documentation (CC BY 4.0), shortened, and on rbx-dom (MIT). " +
                     "Codr is not made by or affiliated with Roblox.",

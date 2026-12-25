@@ -21,8 +21,8 @@ android {
         applicationId = "com.codr.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
 
         ndk {
             // Phones are arm64; x86_64 is for the Android emulator on a computer.
