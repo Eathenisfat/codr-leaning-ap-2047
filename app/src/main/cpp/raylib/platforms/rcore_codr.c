@@ -329,7 +329,7 @@ void CodrNeedWindow(void)
 
 bool WindowShouldClose(void)
 {
-    if (!CORE.Window.ready) return true;
+    CodrNeedWindow();
     bool close = CORE.Window.shouldClose || codrClosing;
     CORE.Window.shouldClose = false;
     return close;

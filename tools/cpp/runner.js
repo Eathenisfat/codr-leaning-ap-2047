@@ -1,9 +1,11 @@
 // Runs one compiled C++ program in a worker that can be stopped at any time. It has its own folder of files in memory.
 import { WASI, File, OpenFile, ConsoleStdout, PreopenDirectory } from "@bjorn3/browser_wasi_shim";
+import { makeGame, canPause, OLD_WEBVIEW } from "../raylib/game.js";
 
 const MOST = 200000, STEPS = 2000;
 
-export async function runProgram(module, input, say, tellStep) {
+/** [screen]: { canvas, play, files, post, ready(game) } for a program with raylib. */
+export async function runProgram(module, input, say, tellStep, screen) {
   let total = 0, held = "", kind = 0, last = 0;
   // sent in bigger pieces: a message for every number a loop prints is slow
   const flush = () => { if (held) say(kind, held); held = ""; last = performance.now(); };
@@ -17,7 +19,7 @@ export async function runProgram(module, input, say, tellStep) {
     });
   };
   const wasi = new WASI(["program"], [], [
-    new OpenFile(new File(new TextEncoder().encode(input))), pipe(0), pipe(2), new PreopenDirectory(".", new Map()),
+    new OpenFile(new File(new TextEncoder().encode(input))), pipe(0), pipe(2), new PreopenDirectory(".", new Map(Object.entries(screen?.files ?? {}).map(([n, b]) => [n, new File(b)]))),
   ], { debug: false });
   let memory;
   const calls = { ...wasi.wasiImport };
@@ -59,7 +61,13 @@ export async function runProgram(module, input, say, tellStep) {
     tellStep(lastStep);
     return 0;
   };
-  const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: calls, codr: { step } });
+  let game;
+  if (screen) {
+    if (!canPause()) { say(2, OLD_WEBVIEW); return false; }
+    game = makeGame({ memory: () => memory, say: (k, s) => { flush(); say(k, s); }, post: screen.post, end: () => { ended ??= 134; }, canvas: screen.canvas, play: screen.play });
+    screen.ready(game);
+  }
+  const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: calls, codr: { step }, ...game?.imports });
   memory = instance.exports.memory;
   const end = (code) => {
     flush();
@@ -68,7 +76,11 @@ export async function runProgram(module, input, say, tellStep) {
     return code !== 134;
   };
   try {
-    return end(wasi.start(instance));
+    if (!game) return end(wasi.start(instance));
+    wasi.inst = instance;
+    const pump = setInterval(flush, 100);
+    try { await WebAssembly.promising(instance.exports._start)(); } finally { clearInterval(pump); }
+    return end(0);
   } catch (e) {
     if (over()) return end(ended);
     flush();
@@ -84,6 +96,7 @@ export async function runProgram(module, input, say, tellStep) {
 }
 
 if (typeof WorkerGlobalScope !== "undefined") self.onmessage = async ({ data }) => {
-  const ok = await runProgram(data.module, data.input, (k, s) => postMessage({ k, s }), (step) => postMessage({ step }));
+  const screen = data.canvas && { ...data, post: (m, give) => postMessage(m, give), ready: (game) => { self.onmessage = (m) => game.event(m.data.event); } };
+  const ok = await runProgram(data.module, data.input, (k, s) => postMessage({ k, s }), (step) => postMessage({ step }), screen);
   postMessage({ done: true, ok });
 };

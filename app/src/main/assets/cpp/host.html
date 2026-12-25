@@ -2,6 +2,7 @@
 <html>
 <head><meta charset="utf-8"></head>
 <body>
+<script src="/js/gamepage.js"></script>
 <script>
 // Compiles C++ in one worker and runs the result in another, which can be stopped.
 // Talks to the app through window.CodrHost (ready, broken, out, step, done). Sources: tools/cpp.
@@ -36,10 +37,17 @@ async function start() {
   }
 }
 
-let input = "", limit = 10000, waiting = false;
+let input = "", limit = 10000, waiting = false, play = "", files = null;
 
-function runCode(code, stdin, limitMs, compileMs = 60000, steps = false) {
+/** The files a game can load. */
+async function loadFiles() {
+  const list = new TextDecoder().decode(await need("/game/files.txt")).split("\n").filter(Boolean);
+  return Object.fromEntries(await Promise.all(list.map(async (n) => [n, new Uint8Array(await need("/game/" + n))])));
+}
+
+function runCode(code, stdin, limitMs, compileMs = 60000, steps = false, script = "") {
   stopRunner();
+  play = script;
   input = stdin; limit = limitMs; waiting = true;
   compiler.postMessage({ id: ++job, code, steps });
   timer = setTimeout(() => { Host.out(2, "This takes too long to compile.\n"); restart(); finish(false); }, compileMs);
@@ -53,12 +61,15 @@ function compiled(m) {
   if (m.broken) { Host.out(2, "The compiler stopped: " + m.broken + "\n"); restart(); return finish(false); }
   if (!m.wasm) { Host.out(2, m.errors); return finish(false); }
   if (m.warnings) Host.out(1, m.warnings);
-  WebAssembly.compile(m.wasm).then((module) => {
+  WebAssembly.compile(m.wasm).then(async (module) => {
+    const game = WebAssembly.Module.imports(module).some((i) => i.module === "codr_game");
+    if (game) files ??= await loadFiles();
     if (m.id !== job) return;
     runner = new Worker("runner.js");
-    runner.onmessage = (e) => e.data.done ? finish(e.data.ok) : e.data.step !== undefined ? Host.step(e.data.step) : Host.out(e.data.k, e.data.s);
+    runner.onmessage = (e) => GamePage.hear(e.data) ? !play && /^open /.test(e.data.game) && clearTimeout(timer) : e.data.done ? finish(e.data.ok) : e.data.step !== undefined ? Host.step(e.data.step) : Host.out(e.data.k, e.data.s);
     runner.onerror = (e) => { e.preventDefault(); Host.out(2, e.message + "\n"); finish(false); };
-    runner.postMessage({ module, input });
+    const canvas = game ? GamePage.canvas(runner) : null;
+    runner.postMessage({ module, input, canvas, play, files }, game ? [canvas] : []);
     timer = setTimeout(() => {
       Host.out(2, "\nTime limit reached (" + limit / 1000 + "s). Is there a loop that never ends?\n");
       finish(false);
@@ -67,7 +78,7 @@ function compiled(m) {
 }
 
 function restart() { compiler.terminate(); startCompiler(); }
-function stopRunner() { clearTimeout(timer); if (runner) { runner.terminate(); runner = null; } }
+function stopRunner() { clearTimeout(timer); if (runner) { runner.terminate(); runner = null; GamePage.over(); } }
 function finish(ok) { stopRunner(); waiting = false; Host.done(ok); }
 function stopCode() {
   if (!waiting && !runner) return;

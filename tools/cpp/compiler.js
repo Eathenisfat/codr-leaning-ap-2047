@@ -7,6 +7,10 @@ import { StepWriter } from "./steps.js";
 const WARN = ["-Wall", "-Wno-unused-variable", "-Wno-unused-but-set-variable", "-ftemplate-backtrace-limit=3", "-include-pch", "/usr/include/codr.pch"];
 const LINK = ["/usr/lib/wasm32-wasip1/wrap.o", "-lunwind", "-Wl,--wrap=__main_void", "-Wl,-z,stack-size=524288", "-Wl,--export=__stack_pointer", "-o", "a.wasm"];
 
+const GAME = ["-lraylib", "-lwasi-emulated-signal", "-lwasi-emulated-process-clocks"];
+/** Whether this program uses raylib. */
+export const isGame = (code) => /^\s*#\s*include\s*[<"](raylib|rlgl)\.h[">]/m.test(code);
+
 const tidy = (said) => said.replace(/^clang.*: warning: .*\n/gm, "")
   .replace(/^\d+ (warning|error)s?( and \d+ errors?)? generated\.\n/gm, "").replace(/\/usr\/include\/(c\+\+\/v1\/|wasm32-wasip1\/)?/g, "")
   .replace(/^wasm-ld: error: .*undefined symbol: (.*)$/gm, (_, s) => s === "main" || s === "__main_void"
@@ -31,12 +35,12 @@ export async function compile(code, steps = false) {
   if (lost) return { errors: lost };
   if (!/\bmain\s*\(/.test(code)) return { errors: "error: there's no main function. Every program starts at int main().\n" };
   let note = "";
-  if (steps) {
+  if (steps && !isGame(code)) {
     const made = await withSteps(code);
     if (made) return made;
     note = "This program can't be gone through step by step, so it just ran.\n";
   }
-  const { files, out, said } = await clang([...WARN, "-ferror-limit=6", "main.cpp", ...LINK], code);
+  const { files, out, said } = await clang([...WARN, "-ferror-limit=6", "main.cpp", ...(isGame(code) ? [...LINK, ...GAME] : LINK)], code);
   return files ? { wasm: files["a.wasm"], warnings: tidy(out + said) + note } : { errors: tidy(out + said) };
 }
 

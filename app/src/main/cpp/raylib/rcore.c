@@ -723,6 +723,9 @@ void InitWindow(int width, int height, const char *title)
 // Close window and unload OpenGL context
 void CloseWindow(void)
 {
+#if defined(PLATFORM_CODR)
+    if (!CORE.Window.ready) return;   // Codr: closing twice is harmless
+#endif
 #if defined(SUPPORT_GIF_RECORDING)
     if (gifRecording)
     {

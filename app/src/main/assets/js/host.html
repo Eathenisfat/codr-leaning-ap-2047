@@ -9,6 +9,9 @@
 //STEPS
 </script>
 <script>
+//GAMEPAGE
+</script>
+<script>
 // Runs learner JavaScript in a Web Worker so it can be stopped at any time.
 // Talks to the app through window.CodrHost (out, done, ready).
 const Host = window.CodrHost;
@@ -19,10 +22,10 @@ const __post = (k, s) => postMessage({ t: "out", k, s });
 const __timers = new Set();
 const __st = self.setTimeout.bind(self), __ct = self.clearTimeout.bind(self);
 const __si = self.setInterval.bind(self), __ci = self.clearInterval.bind(self);
-let __doneSent = false;
+let __doneSent = false, __playing = false;
 function __check() {
   __st(() => {
-    if (__timers.size === 0 && !__doneSent) { __doneSent = true; postMessage({ t: "done" }); }
+    if (__timers.size === 0 && !__playing && !__doneSent) { __doneSent = true; postMessage({ t: "done" }); }
   }, 15); // a short delay lets unhandled promise rejections report first
 }
 self.setTimeout = (fn, ms, ...args) => {
@@ -158,11 +161,37 @@ self.__s = (line, fn, vars) => {
   }
   postMessage({ t: "step", s: row });
 };
+// a program with raylib is one async function, so that it can have await anywhere
+function __startGame(url) {
+  self.onmessage = async (first) => {
+    const { module, canvas, play, files } = first.data;
+    __playing = true;
+    let game;
+    self.onmessage = (m) => game?.event(m.data.event);
+    const over = () => { __playing = false; postMessage({ t: "done" }); };
+    try {
+      game = await Raylib.start(self, module, canvas, play, files, { say: __post, post: (m, give) => postMessage(m, give), end: over });
+      if (!game) return over();
+    } catch (e) { __post(2, "raylib didn't start: " + e); return over(); }
+    if (!__start(url)) return;
+    try { await __game(); } catch (e) { __caught(e); return over(); }
+    __playing = false;
+    __check();
+  };
+}
 function __start(url) {
   __userUrl = url;
   try {
     importScripts(url);
   } catch (e) {
+    __caught(e);
+    postMessage({ t: "done" });
+    return false;
+  }
+  if (!__playing) __check();
+  return true;
+}
+function __caught(e) {
     if (e instanceof Error) {
       const line = __lineOf(e);
       const msg = e.message.replace(/^Failed to execute 'importScripts' on 'WorkerGlobalScope': /, "");
@@ -170,10 +199,6 @@ function __start(url) {
     } else {
       __post(2, "Uncaught " + __inspect(e, 1, new Set()));
     }
-    postMessage({ t: "done" });
-    return;
-  }
-  __check();
 }
 `;
 
@@ -183,6 +208,18 @@ let timer = null;
 function cleanup() {
   if (timer) { clearTimeout(timer); timer = null; }
   if (worker) { worker.terminate(); worker = null; }
+  GamePage.over();
+}
+
+/** Whether this program opens a game screen. */
+const isGame = (code) => /\bInitWindow\s*\(/.test(code);
+let raylib = null; // { script, module, files }, once a game has needed it
+async function loadRaylib() {
+  const need = async (n) => { const r = await fetch("/js/" + n); if (!r.ok) throw new Error(n + " is missing from the app"); return r; };
+  const [script, wasm, list] = await Promise.all([need("raylib.js").then((r) => r.text()), need("raylib.wasm").then((r) => r.arrayBuffer()), need("../game/files.txt").then((r) => r.text())]);
+  const files = {};
+  await Promise.all(list.split("\n").filter(Boolean).map(async (n) => { files[n] = new Uint8Array(await (await need("../game/" + n)).arrayBuffer()); }));
+  return { script, module: await WebAssembly.compile(wasm), files };
 }
 
 function finish() {
@@ -190,17 +227,28 @@ function finish() {
   Host.done();
 }
 
-function runCode(code, limitMs, steps) {
+let turn = 0;
+async function runCode(code, limitMs, steps, play) {
   cleanup();
+  const mine = ++turn, game = isGame(code);
+  if (game) {
+    steps = false;
+    code = "const __game = async () => {" + code + "\n};";
+    try { raylib ??= await loadRaylib(); } catch (e) { Host.out(2, String(e.message)); return Host.done(); }
+    if (mine !== turn) return;
+  }
   if (steps) {
     try { code = addSteps(code); } catch (e) { /* the engine explains the mistake better */ }
   }
   const userUrl = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
-  const src = PRELUDE + "\n__start(" + JSON.stringify(userUrl) + ");\n";
+  const src = (game ? raylib.script : "") + PRELUDE + (game ? "\n__startGame(" : "\n__start(") + JSON.stringify(userUrl) + ");\n";
   worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
   worker.onmessage = (e) => {
     const m = e.data;
-    if (m.t === "out") Host.out(m.k, m.s);
+    if (GamePage.hear(m)) {
+      // a game goes on until it's closed
+      if (!play && /^open /.test(m.game)) { clearTimeout(timer); timer = null; }
+    } else if (m.t === "out") Host.out(m.k, m.s);
     else if (m.t === "step") Host.step(m.s);
     else if (m.t === "done") finish();
   };
@@ -217,9 +265,14 @@ function runCode(code, limitMs, steps) {
     Host.out(2, "Time limit reached (" + limitMs / 1000 + "s). Is there a loop that never ends?");
     finish();
   }, limitMs);
+  if (game) {
+    const canvas = GamePage.canvas(worker);
+    worker.postMessage({ module: raylib.module, canvas, play: play || "", files: raylib.files }, [canvas]);
+  }
 }
 
 function stopCode() {
+  turn++;
   if (!worker) return;
   Host.out(3, "Stopped");
   finish();

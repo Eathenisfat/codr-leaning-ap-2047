@@ -4156,6 +4156,16 @@ unsigned int rlCompileShader(const char *shaderCode, int type)
 
 #if defined(GRAPHICS_API_OPENGL_33) || defined(GRAPHICS_API_OPENGL_ES2)
     shader = glCreateShader(type);
+#if defined(GRAPHICS_API_OPENGL_ES3)
+    // Codr: a shader written for a computer nearly always works here too, with another first line
+    const char *version = strstr(shaderCode, "#version 330");
+    if (version != NULL)
+    {
+        const char *parts[2] = { "#version 300 es\nprecision highp float;\nprecision highp int;\n#line 1\n", version + 12 };
+        glShaderSource(shader, 2, parts, NULL);
+    }
+    else
+#endif
     glShaderSource(shader, 1, &shaderCode, NULL);
 
     GLint success = 0;

@@ -1,12 +1,21 @@
 // Runs JavaScript programs and web pages the way the app does, in Chromium, for build_content.py --verify.
-// stdin: [{js: code} | {page: html, check?: code, shot?: file, width?: n}, ...]
+// stdin: [{js: code, play?: script} | {cpp: code, play?: script, input?: text} | {page: html, check?: code, shot?: file, width?: n}, ...]
 // stdout: [{out: [[kind, text], ...], ok, mark}, ...]
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const assets = path.join(__dirname, "..", "app", "src", "main", "assets");
 const read = (f) => fs.readFileSync(path.join(assets, f), "utf8");
-const host = read("js/host.html").replace("//ACORN", () => read("js/acorn.js")).replace("//STEPS", () => read("js/steps.js"));
+const host = read("js/host.html").replace("//ACORN", () => read("js/acorn.js")).replace("//STEPS", () => read("js/steps.js")).replace("//GAMEPAGE", () => read("js/gamepage.js"));
+// files the app hands to its own pages; the ones ending in .bin are gzipped there
+const asset = (r) => {
+  const f = path.join(assets, new URL(r.request().url()).pathname);
+  if (!f.startsWith(assets)) return r.abort();
+  const type = { ".js": "text/javascript", ".wasm": "application/wasm", ".html": "text/html" }[path.extname(f)] || "application/octet-stream";
+  if (fs.existsSync(f)) return r.fulfill({ contentType: type, body: fs.readFileSync(f) });
+  if (fs.existsSync(f + ".bin")) return r.fulfill({ contentType: type, body: require("zlib").gunzipSync(fs.readFileSync(f + ".bin")) });
+  return r.fulfill({ status: 404, body: "" });
+};
 
 const wrap = (code) => /<html/i.test(code) ? code
   : `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>${code}</body></html>`;
@@ -35,10 +44,12 @@ async function main() {
     await engine.addInitScript(() => {
       window.CodrHost = { ready() {}, out: (k, s) => codrSend("out", k, s), step() {}, done: () => codrSend("done") };
     });
-    await engine.route("**/*", (r) => r.request().url() === "https://codr.invalid/" ? r.fulfill({ contentType: "text/html", body: host }) : r.abort());
+    await engine.route("**/*", (r) => r.request().url() === "https://codr.invalid/" ? r.fulfill({ contentType: "text/html", body: host }) : asset(r));
     await engine.goto("https://codr.invalid/");
     while (next < jobs.length) {
-      const i = next++, job = jobs[i], res = (results[i] = { out: [], ok: true, mark: null });
+      const i = next++, job = jobs[i];
+      if (job.cpp !== undefined) continue;
+      const res = (results[i] = { out: [], ok: true, mark: null });
       if (job.js !== undefined) {
         await new Promise((done) => {
           const limit = setTimeout(() => { res.out.push([2, "never finished"]); res.ok = false; done(); }, 15000);
@@ -49,7 +60,7 @@ async function main() {
             clearTimeout(limit);
             engine.evaluate("stopCode()").then(done);
           };
-          engine.evaluate((c) => runCode(c, 10000), job.js);
+          engine.evaluate(([c, p]) => { runCode(c, 10000, false, p); }, [job.js, job.play || ""]);
         });
         sink = null;
         continue;
@@ -83,7 +94,32 @@ async function main() {
       await context.close();
     }
   }
-  await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+  // C++ games: the whole compiler in the page, so fewer at a time
+  const compiled = jobs.map((_, i) => i).filter((i) => jobs[i].cpp !== undefined);
+  async function compiler() {
+    const page = await browser.newPage();
+    let heard = () => {};
+    await page.exposeFunction("codrSend", (...a) => heard(...a));
+    await page.addInitScript(() => { window.CodrHost = { ready: () => codrSend("ready"), broken: (w) => codrSend("broken", w), out: (k, s) => codrSend("out", k, s), step() {}, done: (ok) => codrSend("done", ok) }; });
+    await page.route("**/*", asset);
+    const up = new Promise((ok, no) => { heard = (what, why) => what === "ready" ? ok() : no(new Error(why)); });
+    await page.goto("https://codr.invalid/cpp/host.html");
+    await up;
+    while (compiled.length) {
+      const i = compiled.shift(), res = (results[i] = { out: [], ok: true, mark: null });
+      await new Promise((done) => {
+        heard = (what, k, s) => {
+          if (res.mark !== null) return;
+          if (what === "out" && s.startsWith("\u0001")) { res.mark = s.slice(1).trim(); page.evaluate("stopCode()").then(done); return; }
+          if (what === "out") return res.out.push([k, s]);
+          res.ok = k;
+          done();
+        };
+        page.evaluate(([c, input, p]) => runCode(c, input, 15000, 60000, false, p), [jobs[i].cpp, jobs[i].input || "", jobs[i].play || ""]);
+      });
+    }
+  }
+  await Promise.all([...Array.from({ length: Math.min(4, jobs.filter((j) => j.cpp === undefined).length) }, worker), ...Array.from({ length: Math.min(2, compiled.length) }, compiler)]);
   await browser.close();
   process.stdout.write(JSON.stringify(results));
 }

@@ -2,8 +2,8 @@
 """Writes the parts that let Python, Java and JavaScript use raylib, from raylib's own description of itself (api.json,
 made by raylib's parser) and the function heads in raymath.h. C++ uses raylib.h, and C# the Raylib-cs package.
 
-    bind.py        writes python/pyray.py, java com/raylib/*.java, cpp/raylib/codr_java.c, assets/js/raylib.js and
-                   tools/raylib/exports.txt (what the WebAssembly version has to offer)
+    bind.py        writes python/pyray.py, java com/raylib/*.java, cpp/raylib/codr_java.c, tools/raylib/js_api.json
+                   and exports.txt (what the WebAssembly version has to offer)
 """
 import json, os, re
 
@@ -278,14 +278,12 @@ def javascript():
     sizes = {s: layout(s, 4)[1] for s in USED}
     data = {"structs": structs, "sizes": sizes, "alias": ALIAS, "colors": dict(COLORS), "enums": [[n, dict(v)] for n, v in ENUMS], "more": dict(MORE),
             "functions": [[n, "text" if r == "const char *" else "" if r == "void" else r if r in SMALL else real(r), [[p, k, e] for p, (k, e) in ps]] for n, r, ps, _ in FUNCS]}
-    glue = open(os.path.join(HERE, "glue.js")).read()
-    open(os.path.join(MAIN, "assets/js/raylib.js"), "w").write(glue.replace("/*API*/null", json.dumps(data, separators=(",", ":"))))
+    open(os.path.join(HERE, "js_api.json"), "w").write(json.dumps(data, separators=(",", ":")))
     open(os.path.join(HERE, "exports.txt"), "w").write("\n".join(n for n, *_ in FUNCS) + "\n")
 
 
 if __name__ == "__main__":
     python()
     java()
-    if os.path.exists(os.path.join(HERE, "glue.js")):
-        javascript()
+    javascript()
     print(len(FUNCS), "functions")

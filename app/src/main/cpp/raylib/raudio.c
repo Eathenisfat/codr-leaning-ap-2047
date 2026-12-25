@@ -457,13 +457,55 @@ void UntrackAudioBuffer(AudioBuffer *buffer);
 // Module Functions Definition - Audio Device initialization and Closing
 //----------------------------------------------------------------------------------
 // Initialize audio device
+#if defined(PLATFORM_CODR_WEB)
+// Codr: in a browser there are no threads and no sound card; the page asks for sound with every picture (CodrPump)
+__attribute__((import_module("codr_game"), import_name("audioNeed"))) int gameAudioNeed(void);
+__attribute__((import_module("codr_game"), import_name("audio"))) void gameAudio(const float *samples, int frames);
+static ma_result CodrNothing(ma_device *device) { return MA_SUCCESS; }
+static ma_result CodrContextGone(ma_context *context) { return MA_SUCCESS; }
+static ma_result CodrDevices(ma_context *context, ma_enum_devices_callback_proc callback, void *data) { return MA_SUCCESS; }
+static ma_result CodrDeviceInfo(ma_context *context, ma_device_type type, const ma_device_id *id, ma_device_info *info) { return MA_SUCCESS; }
+static ma_result CodrDeviceInit(ma_device *device, const ma_device_config *config, ma_device_descriptor *out, ma_device_descriptor *in)
+{
+    out->format = ma_format_f32;
+    out->channels = 2;
+    out->sampleRate = 44100;
+    ma_channel_map_init_standard(ma_standard_channel_map_default, out->channelMap, ma_countof(out->channelMap), 2);
+    out->periodSizeInFrames = 1024;
+    out->periodCount = 2;
+    return MA_SUCCESS;
+}
+static ma_result CodrContext(ma_context *context, const ma_context_config *config, ma_backend_callbacks *calls)
+{
+    *calls = (ma_backend_callbacks){ .onContextInit = CodrContext, .onContextUninit = CodrContextGone, .onContextEnumerateDevices = CodrDevices, .onContextGetDeviceInfo = CodrDeviceInfo,
+        .onDeviceInit = CodrDeviceInit, .onDeviceUninit = CodrNothing, .onDeviceStart = CodrNothing, .onDeviceStop = CodrNothing };
+    return MA_SUCCESS;
+}
+void CodrPump(void)
+{
+    static float samples[1024*2];
+    if (!AUDIO.System.isReady) return;
+    for (int n = gameAudioNeed(); n > 0; n -= 1024)
+    {
+        ma_device_handle_backend_data_callback(&AUDIO.System.device, samples, NULL, 1024);
+        gameAudio(samples, 1024);
+    }
+}
+#endif
+
 void InitAudioDevice(void)
 {
     // Init audio context
     ma_context_config ctxConfig = ma_context_config_init();
     ma_log_callback_init(OnLog, NULL);
 
+#if defined(PLATFORM_CODR_WEB)
+    ma_backend own = ma_backend_custom;
+    ctxConfig.custom.onContextInit = CodrContext;
+    ma_result result = ma_context_init(&own, 1, &ctxConfig, &AUDIO.System.context);
+#else
     ma_result result = ma_context_init(NULL, 0, &ctxConfig, &AUDIO.System.context);
+#endif
     if (result != MA_SUCCESS)
     {
         TRACELOG(LOG_WARNING, "AUDIO: Failed to initialize context");
