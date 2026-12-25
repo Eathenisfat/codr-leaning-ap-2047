@@ -1,0 +1,807 @@
+=== unit Build a tower defense game | Waves, towers and a base to protect
+
+=== lesson td-1 | intermediate | 1. Down the road
+Enemies walk down a road, towers shoot them, and nothing may reach your base. The road comes first.
+
+It's in the Workspace already, with a folder `Points` next to it. In there are invisible parts called `1`, `2`, `3` and so on: the corners. An enemy goes from corner to corner in a straight line.
+
+You could use a tween for every stretch. But a tower will want to know **how far** each enemy has come, and maybe slow it down halfway. So the enemy moves a little every frame, and we count the studs.
+
+```luau
+local from, to = Vector3.new(0, 0, 0), Vector3.new(0, 0, -20)
+for studs = 0, 20, 5 do
+	print(from:Lerp(to, studs / 20)) -- 0 is the start, 1 is the end
+end
+```
+
+`Lerp` gives the point in between: 0.5 is halfway.
+
+--- exercise
+Finish `walk`. Every frame, add `Speed` times the time that passed to `gone`, and put the enemy that far along the stretch from `from` to `to`.
+```luau world
+local ROAD = Color3.fromRGB(190, 165, 120)
+workspace.Baseplate.Color = Color3.fromRGB(95, 145, 85)
+part("Spawn", Vector3.new(10, 1, 10), Vector3.new(45, 0.5, 0), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local points = Instance.new("Folder")
+points.Name = "Points"
+points.Parent = workspace
+local corners = { Vector3.new(-40, 0, 40), Vector3.new(-40, 0, 0), Vector3.new(0, 0, 0), Vector3.new(0, 0, -40), Vector3.new(30, 0, -40) }
+for i, at in corners do
+	part(tostring(i), Vector3.new(1, 1, 1), at + Vector3.new(0, 2, 0), nil, { Transparency = 1, CanCollide = false, Parent = points })
+	local before = corners[i - 1]
+	if before then
+		local size = Vector3.new(math.abs(at.X - before.X) + 6, 0.2, math.abs(at.Z - before.Z) + 6)
+		part("Road" .. i, size, (at + before) / 2 + Vector3.new(0, 0.1 + i * 0.01, 0), ROAD, { Material = Enum.Material.Sand })
+	end
+end
+local base = part("Base", Vector3.new(10, 12, 10), Vector3.new(36, 6, -40), Color3.fromRGB(90, 130, 210), { Material = Enum.Material.Brick })
+part("Roof", Vector3.new(12, 2, 12), Vector3.new(36, 13, -40), Color3.fromRGB(60, 90, 160))
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Enemies
+local Enemies = {}
+local points = workspace.Points
+
+Enemies.kinds = {
+	Slime = { health = 30, speed = 8, size = 3, reward = 5, color = Color3.fromRGB(110, 210, 100) },
+	Bat = { health = 20, speed = 16, size = 2, reward = 7, color = Color3.fromRGB(150, 110, 200) },
+	Ogre = { health = 220, speed = 5, size = 5, reward = 40, color = Color3.fromRGB(200, 110, 80) },
+}
+local folder = Instance.new("Folder")
+folder.Name = "Enemies"
+folder.Parent = workspace
+Enemies.folder = folder
+
+local function walk(enemy)
+	for i = 2, #points:GetChildren() do
+		local from = points[tostring(i - 1)].Position
+		local to = points[tostring(i)].Position
+		local length = (to - from).Magnitude
+		local gone = 0
+		while gone < length do
+			local passed = task.wait()
+			if not enemy.Parent then
+				return false -- it was shot on the way
+			end
+			--< add to gone, and put the enemy in the right place
+			gone += enemy:GetAttribute("Speed") * passed
+			enemy.Position = from:Lerp(to, math.min(gone / length, 1))
+			-->
+			enemy:SetAttribute("Way", (i - 1) * 1000 + gone) -- the higher, the further
+		end
+	end
+	return true
+end
+
+function Enemies.spawn(kindName)
+	local kind = Enemies.kinds[kindName]
+	local enemy = Instance.new("Part")
+	enemy.Name = kindName
+	enemy.Shape = Enum.PartType.Ball
+	enemy.Size = Vector3.one * kind.size
+	enemy.Color = kind.color
+	enemy.Anchored = true
+	enemy.CanCollide = false
+	enemy.Position = points["1"].Position
+	enemy:SetAttribute("Health", kind.health)
+	enemy:SetAttribute("Speed", kind.speed)
+	enemy:SetAttribute("Way", 0)
+	enemy.Parent = folder
+	task.spawn(function()
+		if walk(enemy) then
+			enemy:Destroy()
+		end
+	end)
+	return enemy
+end
+
+return Enemies
+--== Script in ServerScriptService called Game
+local Enemies = require(script.Parent.Enemies)
+while true do
+	Enemies.spawn("Slime")
+	task.wait(3)
+end
+```
+run: play
+check after 0.2:
+```
+local Enemies = require(game.ServerScriptService.Enemies)
+local e = Enemies.spawn("Bat")
+task.wait(1)
+local z = e.Position.Z
+check(z < 30 and z > 14, `A bat goes 16 studs a second. After one second it should be near Z = 24. It's at {math.round(z)}.`)
+check(math.abs(e.Position.X + 40) < 0.5, "It left the road")
+e:SetAttribute("Speed", 200)
+task.wait(1.5)
+check(e.Parent == nil, "It never got to the end of the road")
+```
+hint: gone += enemy:GetAttribute("Speed") * passed, then from:Lerp(to, gone / length). math.min keeps it from going past the corner.
+why: Speed times time is distance, so it goes just as fast on a slow phone as on a fast computer. With a fixed step for every frame, more frames would mean faster enemies.
+
+--- quiz
+? Why does `walk` read `Speed` from the attribute every frame?
+* So a tower can slow the enemy down on the way
+- Attributes are faster than variables
+- Because speed changes at every corner
+! Whoever changes the attribute changes the enemy, right away.
+
+=== lesson td-2 | intermediate | 2. Waves
+One slime every three seconds is boring. A good wave has a shape: easy ones, a rush, something big at the end.
+
+Write the waves down as **data**. The code only reads the list, and you can balance the whole game without touching a line of it.
+
+```luau
+local WAVES = {
+	{ { "Slime", 5, 1.2 } },
+	{ { "Slime", 6, 1 }, { "Bat", 4, 0.6 } },
+}
+for number, wave in WAVES do
+	for _, group in wave do
+		print(number, group[1], group[2])
+	end
+end
+```
+
+Each group says who, how many, and how many seconds between them.
+
+--- exercise
+Finish `playWave`: go through the groups, spawn the right number of enemies with the right gap, and then wait until `Enemies.folder` is empty. An enemy that reaches the base takes `Lives` off it: that part is done.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Waves
+return {
+	{ { "Slime", 5, 1.2 } },
+	{ { "Slime", 6, 1 }, { "Bat", 4, 0.6 } },
+	{ { "Bat", 12, 0.4 } },
+	{ { "Slime", 10, 0.6 }, { "Ogre", 1, 1 } },
+	{ { "Ogre", 3, 3 }, { "Bat", 15, 0.3 }, { "Ogre", 2, 1 } },
+}
+--== ModuleScript in ServerScriptService called Enemies
+local Enemies = {}
+local points = workspace.Points
+
+Enemies.kinds = {
+	Slime = { health = 30, speed = 8, size = 3, reward = 5, color = Color3.fromRGB(110, 210, 100) },
+	Bat = { health = 20, speed = 16, size = 2, reward = 7, color = Color3.fromRGB(150, 110, 200) },
+	Ogre = { health = 220, speed = 5, size = 5, reward = 40, color = Color3.fromRGB(200, 110, 80) },
+}
+local folder = Instance.new("Folder")
+folder.Name = "Enemies"
+folder.Parent = workspace
+Enemies.folder = folder
+
+local function walk(enemy)
+	for i = 2, #points:GetChildren() do
+		local from = points[tostring(i - 1)].Position
+		local to = points[tostring(i)].Position
+		local length = (to - from).Magnitude
+		local gone = 0
+		while gone < length do
+			local passed = task.wait()
+			if not enemy.Parent then
+				return false -- it was shot on the way
+			end
+			gone += enemy:GetAttribute("Speed") * passed
+			enemy.Position = from:Lerp(to, math.min(gone / length, 1))
+			enemy:SetAttribute("Way", (i - 1) * 1000 + gone) -- the higher, the further
+		end
+	end
+	return true
+end
+
+function Enemies.spawn(kindName)
+	local kind = Enemies.kinds[kindName]
+	local enemy = Instance.new("Part")
+	enemy.Name = kindName
+	enemy.Shape = Enum.PartType.Ball
+	enemy.Size = Vector3.one * kind.size
+	enemy.Color = kind.color
+	enemy.Anchored = true
+	enemy.CanCollide = false
+	enemy.Position = points["1"].Position
+	enemy:SetAttribute("Health", kind.health)
+	enemy:SetAttribute("Speed", kind.speed)
+	enemy:SetAttribute("Way", 0)
+	enemy.Parent = folder
+	task.spawn(function()
+		if walk(enemy) then
+			local lives = workspace.Base:GetAttribute("Lives")
+			workspace.Base:SetAttribute("Lives", math.max(lives - 1, 0))
+			enemy:Destroy()
+		end
+	end)
+	return enemy
+end
+
+return Enemies
+--== ModuleScript in ServerScriptService called Director
+local Enemies = require(script.Parent.Enemies)
+local Director = {}
+
+function Director.playWave(wave)
+	--< spawn every group, then wait until nobody is left
+	for _, group in wave do
+		local kind, count, gap = group[1], group[2], group[3]
+		for i = 1, count do
+			Enemies.spawn(kind)
+			task.wait(gap)
+		end
+	end
+	while #Enemies.folder:GetChildren() > 0 do
+		task.wait(0.1)
+	end
+	-->
+end
+
+return Director
+--== Script in ServerScriptService called Game
+local Waves = require(script.Parent.Waves)
+local Director = require(script.Parent.Director)
+workspace.Base:SetAttribute("Lives", 20)
+task.wait(5)
+for number, wave in Waves do
+	workspace:SetAttribute("Wave", number)
+	Director.playWave(wave)
+	task.wait(4)
+end
+```
+run: play
+check after 0.2:
+```
+local Enemies = require(game.ServerScriptService.Enemies)
+local Director = require(game.ServerScriptService.Director)
+Enemies.kinds.Bat.speed = 100
+local seen, over = {}, false
+Enemies.folder.ChildAdded:Connect(function(e) table.insert(seen, e.Name) end)
+task.spawn(function() Director.playWave({ { "Slime", 2, 0.1 }, { "Bat", 3, 0.1 } }) over = true end)
+task.wait(1)
+check(table.concat(seen, " ") == "Slime Slime Bat Bat Bat", `Two slimes and then three bats should have come. It was: {table.concat(seen, " ")}`)
+check(not over, "There are still enemies on the road, so the wave isn't over")
+task.wait(1.5)
+check(workspace.Base:GetAttribute("Lives") == 17, "Three bats reached the base, so 17 lives should be left")
+Enemies.folder:ClearAllChildren()
+task.wait(0.4)
+check(over, "The folder is empty now, so playWave should be done")
+```
+hint: A loop over the groups with a loop of `count` inside. Then: while #Enemies.folder:GetChildren() > 0 do task.wait(0.1) end
+why: `playWave` only comes back once the wave is over, so the game itself can be a simple list: wave, pause, wave, pause. The folder does the counting, and nobody can forget to lower a number.
+
+--- quiz
+? You want a sixth wave. What do you change?
+- `playWave`
+* Only the list in `Waves`
+- The number of points on the road
+! That's what you get for keeping data and code apart.
+
+=== lesson td-3 | intermediate | 3. Choose, aim, fire
+A tower does the same thing again and again: look for a target, shoot, wait.
+
+Which target? The nearest one is a bad choice: it could be the last of the row, while the first one walks into your base. Good towers shoot the enemy that's **furthest along**. That's what `Way` is for.
+
+```luau
+local best, far = nil, -1
+for name, way in { Tom = 1010, Kim = 2004, Bo = 1500 } do
+	if way > far then
+		best, far = name, way
+	end
+end
+print(best)
+```
+
+--- exercise
+Finish `findTarget`: of all enemies within `range` studs of `from`, return the one with the highest `Way`. If there's none, return `nil`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Towers
+local Debris = game:GetService("Debris")
+local Enemies = require(script.Parent.Enemies)
+local Towers = {}
+
+function Towers.findTarget(from, range)
+	local best, far = nil, -1
+	for _, enemy in Enemies.folder:GetChildren() do
+		--< close enough, and further along than the best so far?
+		local distance = (enemy.Position - from).Magnitude
+		local way = enemy:GetAttribute("Way")
+		if distance <= range and way > far then
+			best, far = enemy, way
+		end
+		-->
+	end
+	return best
+end
+
+local function beam(from, to)
+	local line = Instance.new("Part")
+	line.Anchored = true
+	line.CanCollide = false
+	line.Material = Enum.Material.Neon
+	line.Color = Color3.fromRGB(255, 220, 110)
+	line.Size = Vector3.new(0.3, 0.3, (to - from).Magnitude)
+	line.CFrame = CFrame.lookAt((from + to) / 2, to)
+	line.Parent = workspace
+	Debris:AddItem(line, 0.08)
+end
+
+function Towers.hit(enemy, damage)
+	local health = enemy:GetAttribute("Health") - damage
+	enemy:SetAttribute("Health", health)
+	if health <= 0 then
+		enemy:Destroy()
+	end
+end
+
+function Towers.build(at)
+	local tower = Instance.new("Part")
+	tower.Name = "Tower"
+	tower.Size = Vector3.new(4, 9, 4)
+	tower.Anchored = true
+	tower.Material = Enum.Material.Brick
+	tower.Color = Color3.fromRGB(140, 140, 155)
+	tower.Position = at + Vector3.new(0, 4.5, 0)
+	tower:SetAttribute("Damage", 10)
+	tower:SetAttribute("Range", 24)
+	tower:SetAttribute("Every", 0.6)
+	tower.Parent = workspace
+	task.spawn(function()
+		local top = tower.Position + Vector3.new(0, 5, 0)
+		while tower.Parent do
+			local enemy = Towers.findTarget(tower.Position, tower:GetAttribute("Range"))
+			if enemy then
+				beam(top, enemy.Position)
+				Towers.hit(enemy, tower:GetAttribute("Damage"))
+			end
+			task.wait(tower:GetAttribute("Every"))
+		end
+	end)
+	return tower
+end
+
+return Towers
+--== Script in ServerScriptService called Game
+local Waves = require(script.Parent.Waves)
+local Director = require(script.Parent.Director)
+local Towers = require(script.Parent.Towers)
+workspace.Base:SetAttribute("Lives", 20)
+Towers.build(Vector3.new(-30, 0, 10))
+task.wait(5)
+for number, wave in Waves do
+	workspace:SetAttribute("Wave", number)
+	Director.playWave(wave)
+	task.wait(4)
+end
+```
+run: play
+check after 0.2:
+```
+local Enemies = require(game.ServerScriptService.Enemies)
+local Towers = require(game.ServerScriptService.Towers)
+local function fake(name, x, way) local p = Instance.new("Part") p.Anchored = true p.Name = name p.Position = Vector3.new(x, 100, 0) p:SetAttribute("Way", way) p:SetAttribute("Health", 30) p.Parent = Enemies.folder return p end
+local near, first, far = fake("near", 2, 1000), fake("first", 15, 3000), fake("far", 60, 9000)
+local here = Vector3.new(0, 100, 0)
+check(Towers.findTarget(here, 20) ~= far, "That enemy is out of range")
+check(Towers.findTarget(here, 20) == first, "Take the one with the highest Way, not the nearest one")
+check(Towers.findTarget(here, 5) == near, "Only the near one is within 5 studs")
+check(Towers.findTarget(here, 1) == nil, "With nobody in range it should give nil")
+Enemies.folder:ClearAllChildren()
+Towers.build(Vector3.new(-30, 0, 30))
+local slime = Enemies.spawn("Slime")
+task.wait(3.2)
+check(slime.Parent == nil, "The tower didn't shoot the slime")
+```
+hint: if (enemy.Position - from).Magnitude <= range and way > far then best, far = enemy, way end
+why: It's the usual way to find the biggest of something: remember the best one so far, and swap when a better one comes by. `far` starts at -1, so the first enemy always wins from nobody.
+
+--- quiz
+? Three enemies are in range. Which one gets shot?
+- The nearest
+- The weakest
+* The one that's furthest down the road
+! It's the most dangerous one. Some games let the player choose; that would only be another function to compare with.
+
+=== lesson td-4 | intermediate | 4. Money and building spots
+Now the player decides. Next to the road are six building spots, in the folder `Spots`. Each gets a **ProximityPrompt**: walk up to it, press the button, and there's your tower.
+
+Prompts are good for shops. `Triggered` runs on the **server** and says which player it was, so there's no remote anybody could abuse.
+
+```luau
+local PRICE = 50
+local function tryBuy(money)
+	if money < PRICE then
+		return money, false
+	end
+	return money - PRICE, true
+end
+print(tryBuy(30))
+print(tryBuy(80))
+```
+
+--- exercise
+Finish what happens when a prompt is used: if the player has at least `PRICE` money, take it, build a tower at the spot, and remove the prompt.
+builds on: last
+```luau world
+local spots = Instance.new("Folder")
+spots.Name = "Spots"
+spots.Parent = workspace
+for i, at in { Vector3.new(-30, 0, 24), Vector3.new(-50, 0, 10), Vector3.new(-20, 0, 10), Vector3.new(-12, 0, -12), Vector3.new(12, 0, -16), Vector3.new(12, 0, -52) } do
+	part("Spot" .. i, Vector3.new(6, 0.4, 6), at + Vector3.new(0, 0.2, 0), Color3.fromRGB(220, 220, 225), { Parent = spots })
+end
+```
+code:
+```luau
+--== Script in ServerScriptService called Money
+game:GetService("Players").PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local money = Instance.new("IntValue", leaderstats)
+	money.Name = "Money"
+	money.Value = 100
+	leaderstats.Parent = player
+end)
+--== Script in ServerScriptService called Building
+local Towers = require(script.Parent.Towers)
+local PRICE = 50
+
+for _, spot in workspace.Spots:GetChildren() do
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = "Tower"
+	prompt.ActionText = `Build (${PRICE})`
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = spot
+	prompt.Triggered:Connect(function(player)
+		local money = player.leaderstats.Money
+		--< enough money? Pay, build, and take the prompt away
+		if money.Value < PRICE then
+			return
+		end
+		money.Value -= PRICE
+		prompt:Destroy()
+		Towers.build(spot.Position)
+		-->
+	end)
+end
+--== Script in ServerScriptService called Game
+local Waves = require(script.Parent.Waves)
+local Director = require(script.Parent.Director)
+workspace.Base:SetAttribute("Lives", 20)
+task.wait(10) -- time to build something
+for number, wave in Waves do
+	workspace:SetAttribute("Wave", number)
+	Director.playWave(wave)
+	task.wait(4)
+end
+```
+run: play
+check after 0.3:
+```
+local ana = __test.join("Ana")
+task.wait(0.2)
+local money = ana.leaderstats.Money
+local spots = workspace.Spots
+local function towers() local n = 0 for _, p in workspace:GetChildren() do if p.Name == "Tower" then n += 1 end end return n end
+money.Value = 60
+__test.use(spots.Spot1.ProximityPrompt, ana)
+check(towers() == 1, "Ana has 60, so she should get a tower")
+check(money.Value == 10, `A tower costs 50, so 10 should be left. It's {money.Value}.`)
+check(not spots.Spot1:FindFirstChildOfClass("ProximityPrompt"), "There's a tower now, so the prompt should be gone")
+__test.use(spots.Spot2.ProximityPrompt, ana)
+check(towers() == 1 and money.Value == 10, "With 10 money you can't buy a tower")
+check(spots.Spot2:FindFirstChildOfClass("ProximityPrompt"), "Nobody bought spot 2, so its prompt should stay")
+```
+hint: if money.Value < PRICE then return end. Then money.Value -= PRICE, prompt:Destroy() and Towers.build(spot.Position).
+why: By stopping early you keep the rest simple: after the `return`, it's certain that there's enough money. The prompt goes before the tower comes, so a second press can't build two on one spot.
+
+--- quiz
+? Why is a prompt safer than a remote here?
+* The server says itself who used it and which spot it was
+- Exploiters can't see prompts
+- Prompts are slower
+! With a remote you'd have to check whether the player is even near that spot.
+
+=== lesson td-5 | intermediate | 5. Rewards and upgrades
+Money has to come from somewhere: every enemy you beat pays its `reward`. In this game everyone works together, so everyone gets it.
+
+And money has to go somewhere. An upgrade is only a table of levels, and the tower copies the numbers of its level.
+
+```luau
+local LEVELS = {
+	{ price = 50, Damage = 10, Range = 24, Every = 0.6 },
+	{ price = 80, Damage = 22, Range = 28, Every = 0.5 },
+	{ price = 200, Damage = 60, Range = 34, Every = 0.4 },
+}
+local level = 1
+local up = LEVELS[level + 1]
+print(up.price, LEVELS[4])
+```
+
+After the last level there's nothing: `LEVELS[4]` is `nil`. That's how you know it's finished.
+
+--- exercise
+Finish `setLevel` in `Towers`: put `Damage`, `Range` and `Every` of that level on the tower as attributes, and `Level` itself as well.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Towers
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local Enemies = require(script.Parent.Enemies)
+local Towers = {}
+
+Towers.LEVELS = {
+	{ price = 50, Damage = 10, Range = 24, Every = 0.6, color = Color3.fromRGB(140, 140, 155) },
+	{ price = 80, Damage = 22, Range = 28, Every = 0.5, color = Color3.fromRGB(110, 150, 200) },
+	{ price = 200, Damage = 60, Range = 34, Every = 0.4, color = Color3.fromRGB(220, 170, 70) },
+}
+
+function Towers.findTarget(from, range)
+	local best, far = nil, -1
+	for _, enemy in Enemies.folder:GetChildren() do
+		local distance = (enemy.Position - from).Magnitude
+		local way = enemy:GetAttribute("Way")
+		if distance <= range and way > far then
+			best, far = enemy, way
+		end
+	end
+	return best
+end
+
+local function beam(from, to)
+	local line = Instance.new("Part")
+	line.Anchored = true
+	line.CanCollide = false
+	line.Material = Enum.Material.Neon
+	line.Color = Color3.fromRGB(255, 220, 110)
+	line.Size = Vector3.new(0.3, 0.3, (to - from).Magnitude)
+	line.CFrame = CFrame.lookAt((from + to) / 2, to)
+	line.Parent = workspace
+	Debris:AddItem(line, 0.08)
+end
+
+function Towers.hit(enemy, damage)
+	local health = enemy:GetAttribute("Health") - damage
+	enemy:SetAttribute("Health", health)
+	if health <= 0 then
+		local reward = Enemies.kinds[enemy.Name].reward
+		enemy:Destroy()
+		for _, player in Players:GetPlayers() do
+			player.leaderstats.Money.Value += reward
+		end
+	end
+end
+
+function Towers.setLevel(tower, number)
+	local level = Towers.LEVELS[number]
+	tower.Color = level.color
+	--< the four attributes
+	tower:SetAttribute("Level", number)
+	tower:SetAttribute("Damage", level.Damage)
+	tower:SetAttribute("Range", level.Range)
+	tower:SetAttribute("Every", level.Every)
+	-->
+end
+
+function Towers.build(at)
+	local tower = Instance.new("Part")
+	tower.Name = "Tower"
+	tower.Size = Vector3.new(4, 9, 4)
+	tower.Anchored = true
+	tower.Material = Enum.Material.Brick
+	tower.Position = at + Vector3.new(0, 4.5, 0)
+	Towers.setLevel(tower, 1)
+	tower.Parent = workspace
+	task.spawn(function()
+		local top = tower.Position + Vector3.new(0, 5, 0)
+		while tower.Parent do
+			local enemy = Towers.findTarget(tower.Position, tower:GetAttribute("Range"))
+			if enemy then
+				beam(top, enemy.Position)
+				Towers.hit(enemy, tower:GetAttribute("Damage"))
+			end
+			task.wait(tower:GetAttribute("Every"))
+		end
+	end)
+	return tower
+end
+
+return Towers
+--== Script in ServerScriptService called Building
+local Towers = require(script.Parent.Towers)
+
+for _, spot in workspace.Spots:GetChildren() do
+	local tower, level = nil, 0
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = "Tower"
+	prompt.ActionText = `Build (${Towers.LEVELS[1].price})`
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = spot
+	prompt.Triggered:Connect(function(player)
+		local money = player.leaderstats.Money
+		local new = Towers.LEVELS[level + 1]
+		if not new or money.Value < new.price then
+			return
+		end
+		money.Value -= new.price
+		level += 1
+		if tower then
+			Towers.setLevel(tower, level)
+		else
+			tower = Towers.build(spot.Position)
+		end
+		local after = Towers.LEVELS[level + 1]
+		if after then
+			prompt.ActionText = `Upgrade (${after.price})`
+		else
+			prompt:Destroy()
+		end
+	end)
+end
+```
+run: play
+check after 0.3:
+```
+local Enemies = require(game.ServerScriptService.Enemies)
+local Towers = require(game.ServerScriptService.Towers)
+local ana = __test.join("Ana")
+task.wait(0.2)
+local money, prompt = ana.leaderstats.Money, workspace.Spots.Spot3.ProximityPrompt
+money.Value = 400
+__test.use(prompt, ana)
+local tower = workspace:FindFirstChild("Tower")
+check(tower and tower:GetAttribute("Damage") == 10, "A new tower should have the Damage of level 1")
+__test.use(prompt, ana)
+check(tower:GetAttribute("Level") == 2 and tower:GetAttribute("Damage") == 22, "The upgrade should set Level to 2 and Damage to 22")
+check(tower:GetAttribute("Range") == 28 and tower:GetAttribute("Every") == 0.5, "Range and Every belong to the level too")
+check(money.Value == 270, `50 and 80 from 400 leaves 270. It's {money.Value}.`)
+__test.use(prompt, ana)
+check(tower:GetAttribute("Damage") == 60 and money.Value == 70, "Level 3 costs 200")
+local slime = Enemies.spawn("Slime")
+Towers.hit(slime, 1000)
+check(money.Value == 75, "A slime pays 5")
+```
+hint: tower:SetAttribute("Damage", level.Damage), and the same for Range, Every and Level.
+why: The loop of the tower reads its attributes before every shot, so an upgrade works from the next shot on. Nothing has to be stopped or built again.
+
+--- quiz
+? A tower is at the highest level. What does `Towers.LEVELS[level + 1]` give?
+- The first level again
+- An error
+* `nil`
+! So `not new` is true, and nobody pays for an upgrade that doesn't exist.
+
+=== lesson td-6 | intermediate | 6. Win, lose, play again
+A game needs an end. Out of lives: lost. All waves beaten: won. After a few seconds everything is cleaned up and it starts again.
+
+Watch out: `playWave` waits for the last enemy. When the base falls halfway through a wave, you don't want to sit out the rest. Clearing the folder of enemies solves half of it, and `playWave` has to stop spawning too.
+
+```luau
+local lives = 0
+local function spawnAll(count)
+	for i = 1, count do
+		if lives <= 0 then
+			return "lost"
+		end
+		print("enemy", i)
+	end
+	return "won"
+end
+print(spawnAll(5))
+```
+
+--- exercise
+Finish `play` in `Game`: play the waves one after the other. Return `false` as soon as the base has no `Lives` left after a wave, and `true` if they all went by.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Director
+local Enemies = require(script.Parent.Enemies)
+local Director = {}
+
+local function lost()
+	return workspace.Base:GetAttribute("Lives") <= 0
+end
+
+function Director.playWave(wave)
+	for _, group in wave do
+		local kind, count, gap = group[1], group[2], group[3]
+		for i = 1, count do
+			if lost() then
+				break
+			end
+			Enemies.spawn(kind)
+			task.wait(gap)
+		end
+	end
+	while #Enemies.folder:GetChildren() > 0 and not lost() do
+		task.wait(0.1)
+	end
+	if lost() then
+		Enemies.folder:ClearAllChildren()
+	end
+end
+
+return Director
+--== ModuleScript in ServerScriptService called Match
+local Director = require(script.Parent.Director)
+local Match = {}
+
+function Match.play(waves, pause)
+	workspace.Base:SetAttribute("Lives", 20)
+	--< every wave, until the base is lost
+	for number, wave in waves do
+		workspace:SetAttribute("Wave", number)
+		Director.playWave(wave)
+		if workspace.Base:GetAttribute("Lives") <= 0 then
+			return false
+		end
+		task.wait(pause)
+	end
+	return true
+	-->
+end
+
+return Match
+--== Script in ServerScriptService called Game
+local Waves = require(script.Parent.Waves)
+local Match = require(script.Parent.Match)
+workspace.Base:SetAttribute("Lives", 20)
+workspace:SetAttribute("Message", "Build your towers!")
+task.wait(10)
+while true do
+	workspace:SetAttribute("Message", nil)
+	local won = Match.play(Waves, 4)
+	workspace:SetAttribute("Message", if won then "You did it!" else "The base has fallen")
+	task.wait(6)
+end
+--== LocalScript in StarterPlayerScripts called Screen
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "GameLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.7, 0, 0, 38)
+label.BackgroundColor3 = Color3.fromRGB(30, 36, 48)
+label.BackgroundTransparency = 0.15
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 19
+label.Parent = gui
+Instance.new("UICorner", label)
+
+local base = workspace:WaitForChild("Base")
+local function show()
+	label.Text = workspace:GetAttribute("Message")
+		or `Wave {workspace:GetAttribute("Wave") or 1}   Lives {base:GetAttribute("Lives") or 0}`
+end
+workspace.AttributeChanged:Connect(show)
+base.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.3:
+```
+local Match = require(game.ServerScriptService.Match)
+local Enemies = require(game.ServerScriptService.Enemies)
+Enemies.kinds.Bat.speed = 400
+local quick = { { { "Bat", 2, 0.05 } }, { { "Bat", 1, 0.05 } } }
+check(Match.play(quick, 0.05) == true, "All waves are over and there are lives left: that should give true")
+check(workspace:GetAttribute("Wave") == 2, "Set the attribute Wave to the number of the wave")
+check(workspace.Base:GetAttribute("Lives") == 17, "Three bats got through, so 17 lives should be left")
+local many = { { { "Bat", 25, 0.02 } }, { { "Slime", 1, 0.05 } } }
+check(Match.play(many, 0.05) == false, "The base lost all its lives, so it should give false")
+check(workspace:GetAttribute("Wave") == 1, "After losing in wave 1, wave 2 shouldn't start")
+check(__test.gui("GameLabel").Text ~= "", "The screen is empty")
+```
+hint: for number, wave in waves do: set Wave, Director.playWave(wave), and if Lives <= 0 then return false end. After the loop: return true.
+why: A `return` inside the loop ends the whole function at once, so the later waves never start. Only when the loop gets to its end without losing do you reach `return true`.
+
+--- quiz
+? What could you add next with the least work?
+* A new enemy: one line in `kinds`
+- Another road for every wave
+- Multiplayer: it doesn't work yet
+! And a freezing tower would only have to lower the attribute `Speed` for a moment.

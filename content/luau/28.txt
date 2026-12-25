@@ -1,0 +1,786 @@
+=== unit Build a racing game | Cars, laps, positions and a best time
+
+=== lesson ra-1 | intermediate | 1. A car that drives
+A `VehicleSeat` is a chair with a steering wheel. When somebody sits in it, it tells you what they want: `ThrottleFloat` goes from -1 (back) to 1 (forward), and `SteerFloat` from -1 (left) to 1 (right).
+
+What the car does with that is up to you. Real wheels and springs are hard to get right. Arcade racers cheat: one block, pushed in the direction it's facing.
+
+```luau
+local speed, wanted = 0, 60
+for i = 1, 5 do
+	speed += (wanted - speed) * 0.3 -- a bit closer every time
+	print(math.round(speed))
+end
+```
+
+That's how you make a car pull away smoothly instead of jumping to top speed.
+
+--- exercise
+Finish `drive`: let `speed` go towards `throttle * TOP`, set the body's `AssemblyLinearVelocity` to that speed in the direction it faces (keep the Y it has, or it can't fall), and turn it with `AssemblyAngularVelocity`.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(90, 150, 80)
+part("Spawn", Vector3.new(10, 1, 10), Vector3.new(60, 0.5, 30), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local ROAD = Color3.fromRGB(70, 72, 80)
+for i, info in {
+	{ Vector3.new(24, 0.2, 150), Vector3.new(40, 0.1, 0) },
+	{ Vector3.new(104, 0.2, 24), Vector3.new(0, 0.11, -63) },
+	{ Vector3.new(24, 0.2, 150), Vector3.new(-40, 0.1, 0) },
+	{ Vector3.new(104, 0.2, 24), Vector3.new(0, 0.11, 63) },
+} do
+	part("Road" .. i, info[1], info[2], ROAD, { Material = Enum.Material.Asphalt })
+end
+part("Grass", Vector3.new(52, 3, 98), Vector3.new(0, 1.5, 0), Color3.fromRGB(70, 125, 65), { Material = Enum.Material.Grass })
+part("StartLine", Vector3.new(24, 0.1, 3), Vector3.new(40, 0.26, 10), Color3.new(1, 1, 1))
+local car = Instance.new("Model")
+car.Name = "Car"
+local body = part("Body", Vector3.new(6, 2, 11), Vector3.new(0, 0, 0), Color3.fromRGB(220, 70, 60), { Anchored = false, Parent = car, CustomPhysicalProperties = PhysicalProperties.new(0.7, 0, 0) })
+local seat = part("Seat", Vector3.new(2, 1, 2), Vector3.new(0, 1.5, 1), Color3.fromRGB(40, 40, 45), { ClassName = "VehicleSeat", Anchored = false, Parent = car })
+local nose = part("Nose", Vector3.new(5, 0.6, 3), Vector3.new(0, 1.2, -3.5), Color3.fromRGB(245, 245, 245), { Anchored = false, Massless = true, Parent = car })
+for _, p in { seat, nose } do
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = body, p
+	weld.Parent = body
+end
+car.PrimaryPart = body
+car.Parent = game:GetService("ServerStorage")
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Cars
+local ServerStorage = game:GetService("ServerStorage")
+local Cars = {}
+local TOP, TURN = 70, 2
+
+local function drive(car)
+	local body, seat = car.Body, car.Seat
+	local speed = 0
+	while car.Parent do
+		local passed = task.wait()
+		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+		--< speed, forward, turning
+		speed += (throttle * TOP - speed) * math.min(passed * 1.5, 1)
+		local forward = body.CFrame.LookVector * speed
+		body.AssemblyLinearVelocity = Vector3.new(forward.X, body.AssemblyLinearVelocity.Y, forward.Z)
+		body.AssemblyAngularVelocity = Vector3.new(0, -steer * TURN * math.clamp(speed / 20, -1, 1), 0)
+		-->
+	end
+end
+
+function Cars.spawn(at)
+	local car = ServerStorage.Car:Clone()
+	car:PivotTo(at)
+	car.Parent = workspace
+	task.spawn(drive, car)
+	return car
+end
+
+return Cars
+--== Script in ServerScriptService called Game
+local Cars = require(script.Parent.Cars)
+game:GetService("Players").PlayerAdded:Connect(function(player)
+	local character = player.Character or player.CharacterAdded:Wait()
+	task.wait(1)
+	local car = Cars.spawn(CFrame.new(36, 2, 20))
+	car.Seat:Sit(character:WaitForChild("Humanoid"))
+end)
+```
+run: play
+check after 0.2:
+```
+local Cars = require(game.ServerScriptService.Cars)
+local car = Cars.spawn(CFrame.new(-40, 2, 60))
+task.wait(0.5)
+local z = car.Body.Position.Z
+check(math.abs(z - 60) < 1.5, "Nobody touched the pedals, and the car drove off")
+car.Seat.ThrottleFloat = 1
+task.wait(1.5)
+local went = z - car.Body.Position.Z
+check(went > 20, `With the throttle at 1 it should drive forward, to a smaller Z. It went {math.round(went)} studs.`)
+check(math.abs(car.Body.Position.X + 40) < 3, "It should go straight on without steering")
+car.Seat.SteerFloat = 1
+task.wait(0.4)
+check(car.Body.CFrame.LookVector.X > 0.2, "Steering right (1) should turn it towards +X")
+car:Destroy()
+```
+hint: speed += (throttle * TOP - speed) * math.min(passed * 1.5, 1). Then forward = body.CFrame.LookVector * speed. Turning is -steer around Y.
+why: The speed only goes part of the way to what you want every frame, so it pulls away and slows down smoothly. Turning is multiplied by the speed, so a parked car can't spin around on the spot.
+
+--- quiz
+? Why keep the Y of the old velocity?
+* So gravity can still pull the car down
+- So it goes faster
+- Because Y is always 0
+! Set it to 0 every frame and the car hangs in the air after its first bump.
+
+=== lesson ra-2 | intermediate | 2. Checkpoints and laps
+Why can't you count a lap at the finish line? Because then everyone would drive back and forth over it.
+
+So there are checkpoints around the track, and they only count **in order**. Your next one is always the last one plus 1, and after the last comes the first again: that's a lap.
+
+```luau
+local COUNT = 4
+local at = 1
+for i = 1, 5 do
+	local next_ = at % COUNT + 1
+	print(at, "->", next_)
+	at = next_
+end
+```
+
+`at % COUNT + 1` goes around: 1, 2, 3, 4, 1. You'll need that a lot.
+
+--- exercise
+Finish `pass(player, number)`. If `number` isn't the next checkpoint for this player, do nothing. Otherwise it becomes their `Checkpoint`, and if it's checkpoint 1, that's one more `Lap`.
+builds on: last
+```luau world
+local gates = Instance.new("Folder")
+gates.Name = "Gates"
+gates.Parent = workspace
+for i, info in {
+	{ Vector3.new(24, 10, 2), Vector3.new(40, 5, 10) },
+	{ Vector3.new(2, 10, 24), Vector3.new(0, 5, -63) },
+	{ Vector3.new(24, 10, 2), Vector3.new(-40, 5, 0) },
+	{ Vector3.new(2, 10, 24), Vector3.new(0, 5, 63) },
+} do
+	part(tostring(i), info[1], info[2], Color3.fromRGB(120, 200, 255), { Transparency = 0.85, CanCollide = false, Parent = gates })
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Track
+local gates = workspace.Gates
+local COUNT = #gates:GetChildren()
+local Track = {}
+
+function Track.start(player)
+	player:SetAttribute("Checkpoint", 1)
+	player:SetAttribute("Lap", 1)
+end
+
+function Track.pass(player, number)
+	--< the next one? Then count it
+	local next_ = player:GetAttribute("Checkpoint") % COUNT + 1
+	if number ~= next_ then
+		return
+	end
+	player:SetAttribute("Checkpoint", number)
+	if number == 1 then
+		player:SetAttribute("Lap", player:GetAttribute("Lap") + 1)
+	end
+	-->
+end
+
+return Track
+--== Script in ServerScriptService called Gates
+local Players = game:GetService("Players")
+local Track = require(script.Parent.Track)
+Players.PlayerAdded:Connect(Track.start)
+for _, gate in workspace.Gates:GetChildren() do
+	gate.Touched:Connect(function(hit)
+		local owner = hit.Parent:GetAttribute("Owner")
+		local player = owner and Players:GetPlayerByUserId(owner)
+		if player then
+			Track.pass(player, tonumber(gate.Name))
+		end
+	end)
+end
+--== Script in ServerScriptService called Game
+local Cars = require(script.Parent.Cars)
+game:GetService("Players").PlayerAdded:Connect(function(player)
+	local character = player.Character or player.CharacterAdded:Wait()
+	task.wait(1)
+	local car = Cars.spawn(CFrame.new(36, 2, 20))
+	car:SetAttribute("Owner", player.UserId)
+	car.Seat:Sit(character:WaitForChild("Humanoid"))
+end)
+```
+run: play
+check after 0.3:
+```
+local Track, ana = require(game.ServerScriptService.Track), __test.join("Ana")
+task.wait(0.1)
+local function at() return ana:GetAttribute("Checkpoint"), ana:GetAttribute("Lap") end
+local function is(c, l, why) local a, b = at() check(a == c and b == l, `{why} It's checkpoint {a}, lap {b}.`) end
+Track.pass(ana, 1)
+is(1, 1, "Crossing the start again shouldn't count.")
+Track.pass(ana, 3)
+is(1, 1, "Checkpoint 3 can't come after 1.")
+Track.pass(ana, 2)
+is(2, 1, "After 1 comes 2.")
+Track.pass(ana, 3)
+Track.pass(ana, 4)
+is(4, 1, "2, 3 and 4 in order should all count, in the same lap.")
+Track.pass(ana, 1)
+is(1, 2, "All the way round: checkpoint 1 of lap 2.")
+```
+hint: local next_ = player:GetAttribute("Checkpoint") % COUNT + 1, and if number ~= next_ then return end
+why: With the order fixed, a shortcut gives you nothing: you'd have to go back for the checkpoint you missed. And driving the wrong way counts for nothing at all.
+
+--- quiz
+? There are 4 checkpoints and you're at 4. What's `4 % 4 + 1`?
+* 1
+- 5
+- 0
+! 4 divided by 4 leaves 0, and 1 more is 1. Back to the start.
+
+=== lesson ra-3 | intermediate | 3. Three, two, one
+Nobody may drive before the light turns green. And in a race everyone starts at the same moment, each on their own spot on the grid.
+
+Two cars on a row, the next row a bit further back:
+
+```luau
+for place = 1, 4 do
+	local row = (place - 1) // 2
+	local side = (place - 1) % 2
+	print(place, "row", row, "side", side)
+end
+```
+
+`//` divides and rounds down, `%` is what's left. Together they turn one number into a row and a side.
+
+--- exercise
+Finish `Grid.spot(place)`: a `CFrame` at X = 35 for the left side and 45 for the right, Y = 2, and Z = 20 for the first row, with 14 more for every row behind it.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Grid
+local Grid = {}
+
+function Grid.spot(place)
+	--< which row, which side, and where that is
+	local row = (place - 1) // 2
+	local side = (place - 1) % 2
+	return CFrame.new(35 + side * 10, 2, 20 + row * 14)
+	-->
+end
+
+return Grid
+--== ModuleScript in ServerScriptService called Cars
+local ServerStorage = game:GetService("ServerStorage")
+local Cars = {}
+local TOP, TURN = 70, 2
+
+local function drive(car)
+	local body, seat = car.Body, car.Seat
+	local speed = 0
+	while car.Parent do
+		local passed = task.wait()
+		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+		if not workspace:GetAttribute("Green") then
+			throttle = 0 -- the light is still red
+		end
+		speed += (throttle * TOP - speed) * math.min(passed * 1.5, 1)
+		local forward = body.CFrame.LookVector * speed
+		body.AssemblyLinearVelocity = Vector3.new(forward.X, body.AssemblyLinearVelocity.Y, forward.Z)
+		body.AssemblyAngularVelocity = Vector3.new(0, -steer * TURN * math.clamp(speed / 20, -1, 1), 0)
+	end
+end
+
+function Cars.spawn(at)
+	local car = ServerStorage.Car:Clone()
+	car:PivotTo(at)
+	car.Body.Color = Color3.fromHSV(math.random(), 0.7, 0.9)
+	car.Parent = workspace
+	task.spawn(drive, car)
+	return car
+end
+
+return Cars
+--== Script in ServerScriptService called Game
+local Players = game:GetService("Players")
+local Cars = require(script.Parent.Cars)
+local Grid = require(script.Parent.Grid)
+local Track = require(script.Parent.Track)
+
+local function prepare()
+	local cars = {}
+	for place, player in Players:GetPlayers() do
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			Track.start(player)
+			local car = Cars.spawn(Grid.spot(place))
+			car:SetAttribute("Owner", player.UserId)
+			car.Seat:Sit(humanoid)
+			table.insert(cars, car)
+		end
+	end
+	return cars
+end
+
+workspace:SetAttribute("Green", false)
+workspace:SetAttribute("Message", "Get ready")
+task.wait(3)
+prepare()
+for left = 3, 1, -1 do
+	workspace:SetAttribute("Message", tostring(left))
+	task.wait(1)
+end
+workspace:SetAttribute("Green", true)
+workspace:SetAttribute("Message", "Go!")
+--== LocalScript in StarterPlayerScripts called Screen
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "RaceLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.6, 0, 0, 40)
+label.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
+label.BackgroundTransparency = 0.2
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 22
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	label.Text = workspace:GetAttribute("Message") or ""
+end
+workspace.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.2:
+```
+local Grid, Cars = require(game.ServerScriptService.Grid), require(game.ServerScriptService.Cars)
+local want = { Vector3.new(35, 2, 20), Vector3.new(45, 2, 20), Vector3.new(35, 2, 34), Vector3.new(45, 2, 34), Vector3.new(35, 2, 48) }
+for i, w in want do
+local at = Grid.spot(i)
+check(typeof(at) == "CFrame", "Grid.spot should return a CFrame")
+check((at.Position - w).Magnitude < 0.1, `Place {i} should be at {w}, not at {at.Position}`)
+end
+local car = Cars.spawn(CFrame.new(-40, 2, 60))
+car.Seat.ThrottleFloat = 1
+task.wait(0.8)
+check(math.abs(car.Body.Position.Z - 60) < 2, "The light is red, and the car drove off")
+workspace:SetAttribute("Green", true)
+task.wait(0.8)
+check(car.Body.Position.Z < 54, "The light is green, so it should drive")
+car:Destroy()
+```
+hint: row is (place - 1) // 2 and side is (place - 1) % 2. Then CFrame.new(35 + side * 10, 2, 20 + row * 14).
+why: Counting from 0 makes this easy, so first subtract 1. Every 2 places `//` goes up by one, and `%` swaps between 0 and 1.
+
+--- quiz
+? You want three cars on a row. What do you change?
+- Only the 14
+* Both 2s into a 3
+- `place - 1` into `place - 3`
+! The number after `//` and `%` is how many fit on one row.
+
+=== lesson ra-4 | intermediate | 4. Who's first?
+"You're 2nd" is what makes a race exciting. For that you need one number per player that says how far they've come:
+
+1. Every lap counts for a lot
+2. Every checkpoint within the lap counts for less
+3. And between two checkpoints, whoever is closer to the next one is ahead
+
+```luau
+local function progress(lap, checkpoint, toNext)
+	return lap * 10000 + checkpoint * 1000 - toNext
+end
+print(progress(2, 1, 90), progress(1, 4, 5), progress(2, 1, 40))
+```
+
+Since the distance never gets close to 1000 here, a checkpoint always wins from a distance, and a lap always wins from a checkpoint.
+
+--- exercise
+Finish `Positions.order(players)`: return a **new** list with the same players, sorted by `Positions.progress`, the furthest first.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Positions
+local gates = workspace.Gates
+local COUNT = #gates:GetChildren()
+local Positions = {}
+
+function Positions.progress(player)
+	local checkpoint, lap = player:GetAttribute("Checkpoint") or 1, player:GetAttribute("Lap") or 1
+	local toNext = 0
+	if player.Character then
+		local gate = gates[tostring(checkpoint % COUNT + 1)]
+		toNext = (gate.Position - player.Character:GetPivot().Position).Magnitude
+	end
+	return lap * 10000 + checkpoint * 1000 - toNext
+end
+
+function Positions.order(players)
+	--< a copy, sorted
+	local list = table.clone(players)
+	table.sort(list, function(a, b)
+		return Positions.progress(a) > Positions.progress(b)
+	end)
+	return list
+	-->
+end
+
+return Positions
+--== Script in ServerScriptService called Places
+local Players = game:GetService("Players")
+local Positions = require(script.Parent.Positions)
+while true do
+	for place, player in Positions.order(Players:GetPlayers()) do
+		player:SetAttribute("Place", place)
+	end
+	task.wait(0.25)
+end
+```
+run: play
+check after 0.3:
+```
+local Positions = require(game.ServerScriptService.Positions)
+local a, b, c = __test.join("Ana"), __test.join("Ben"), __test.join("Cas")
+task.wait(0.3)
+local function set(p, lap, cp, at) p:SetAttribute("Lap", lap) p:SetAttribute("Checkpoint", cp) p.Character:PivotTo(CFrame.new(at)) end
+set(a, 1, 4, Vector3.new(0, 4, 60))
+set(b, 2, 1, Vector3.new(40, 4, 0))
+set(c, 2, 1, Vector3.new(20, 4, -60))
+local input = { a, b, c }
+local list = Positions.order(input)
+check(type(list) == "table" and #list == 3, "It should return a list with all three players")
+check(list[1] == c, `Cas is in lap 2 and closest to the next checkpoint, so Cas is first. You have {list[1].Name}.`)
+check(list[3] == a, "Ana is a lap behind, so Ana is last")
+check(input[1] == a and input[2] == b, "Leave the list you were given alone: sort a copy")
+```
+hint: local list = table.clone(players), then table.sort(list, function(a, b) return Positions.progress(a) > Positions.progress(b) end)
+why: By squeezing everything into one number, the sorting gets simple. `>` instead of `<` puts the biggest first. And `table.sort` changes the list itself, so you sort a copy.
+
+--- quiz
+? Player A is in lap 2, checkpoint 1. Player B is in lap 1, checkpoint 4. Who's ahead?
+* A
+- B
+- Whoever is nearer to their next checkpoint
+! 21000 against 14000: a lap weighs more than all the checkpoints together.
+
+=== lesson ra-5 | intermediate | 5. The finish
+After three laps you're done. Your time stops, you get your place, and prizes go to the first three.
+
+The race ends when everyone has finished, or 30 seconds after the winner. Otherwise the whole server waits for the one who's gone to make tea.
+
+```luau
+local PRIZES = { 100, 60, 30 }
+for place = 1, 5 do
+	print(place, PRIZES[place] or 10)
+end
+```
+
+--- exercise
+Finish `Race.finish(player)`. Nobody can finish twice (`list`). Add them to the list, set the attribute `Time` to the seconds since `started`, and give them the prize for their place: `PRIZES[place]`, or 10 if there's none.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Race
+local Race = { LAPS = 3 }
+local PRIZES = { 100, 60, 30 }
+local list, started = {}, 0
+
+function Race.begin()
+	list, started = {}, workspace:GetServerTimeNow()
+end
+
+function Race.finished()
+	return list
+end
+
+function Race.finish(player)
+	--< once only; time, place and prize
+	if table.find(list, player) then
+		return
+	end
+	table.insert(list, player)
+	player:SetAttribute("Time", workspace:GetServerTimeNow() - started)
+	player.leaderstats.Coins.Value += PRIZES[#list] or 10
+	-->
+end
+
+return Race
+--== ModuleScript in ServerScriptService called Track
+local Race = require(script.Parent.Race)
+local gates = workspace.Gates
+local COUNT = #gates:GetChildren()
+local Track = {}
+
+function Track.start(player)
+	player:SetAttribute("Checkpoint", 1)
+	player:SetAttribute("Lap", 1)
+end
+
+function Track.pass(player, number)
+	local next_ = player:GetAttribute("Checkpoint") % COUNT + 1
+	if number ~= next_ then
+		return
+	end
+	player:SetAttribute("Checkpoint", number)
+	if number == 1 then
+		local lap = player:GetAttribute("Lap") + 1
+		player:SetAttribute("Lap", lap)
+		if lap > Race.LAPS then
+			Race.finish(player)
+		end
+	end
+end
+
+return Track
+--== Script in ServerScriptService called Stats
+game:GetService("Players").PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+end)
+--== Script in ServerScriptService called Game
+local Players = game:GetService("Players")
+local Cars = require(script.Parent.Cars)
+local Grid = require(script.Parent.Grid)
+local Track = require(script.Parent.Track)
+local Race = require(script.Parent.Race)
+
+local function prepare()
+	local cars = {}
+	for place, player in Players:GetPlayers() do
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			Track.start(player)
+			local car = Cars.spawn(Grid.spot(place))
+			car:SetAttribute("Owner", player.UserId)
+			car.Seat:Sit(humanoid)
+			table.insert(cars, car)
+		end
+	end
+	return cars
+end
+
+while true do
+	workspace:SetAttribute("Green", false)
+	workspace:SetAttribute("Message", "Next race in 5 seconds")
+	task.wait(5)
+	local cars = prepare()
+	for left = 3, 1, -1 do
+		workspace:SetAttribute("Message", tostring(left))
+		task.wait(1)
+	end
+	Race.begin()
+	workspace:SetAttribute("Green", true)
+	workspace:SetAttribute("Message", nil)
+
+	local wait_ = 180
+	while wait_ > 0 and #Race.finished() < #cars do
+		wait_ -= task.wait(0.5)
+		if #Race.finished() > 0 then
+			wait_ = math.min(wait_, 30) -- there's a winner: the rest gets half a minute
+		end
+	end
+	local winner = Race.finished()[1]
+	workspace:SetAttribute("Message", if winner then `{winner.Name} wins!` else "Nobody made it")
+	task.wait(4)
+	for _, car in cars do
+		car:Destroy()
+	end
+end
+--== LocalScript in StarterPlayerScripts called Screen
+local player = game:GetService("Players").LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "RaceLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.6, 0, 0, 40)
+label.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
+label.BackgroundTransparency = 0.2
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 22
+label.Parent = gui
+Instance.new("UICorner", label)
+local ENDINGS = { "st", "nd", "rd" }
+local function show()
+	local place, lap = player:GetAttribute("Place") or 1, player:GetAttribute("Lap") or 1
+	label.Text = workspace:GetAttribute("Message") or `{place}{ENDINGS[place] or "th"}   Lap {math.min(lap, 3)}/3`
+end
+workspace.AttributeChanged:Connect(show)
+player.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.3:
+```
+local Race, Track = require(game.ServerScriptService.Race), require(game.ServerScriptService.Track)
+local a, b, c, d = __test.join("Ana"), __test.join("Ben"), __test.join("Cas"), __test.join("Dee")
+task.wait(0.2)
+Race.begin()
+task.wait(0.5)
+Race.finish(b)
+Race.finish(b)
+Race.finish(a)
+Race.finish(c)
+Race.finish(d)
+check(#Race.finished() == 4, `Four players finished, one of them twice. The list has {#Race.finished()}.`)
+check(Race.finished()[1] == b, "Ben finished first")
+check(b.leaderstats.Coins.Value == 100, `First place wins 100, once. Ben has {b.leaderstats.Coins.Value}.`)
+check(a.leaderstats.Coins.Value == 60 and c.leaderstats.Coins.Value == 30, "Second gets 60 and third gets 30")
+check(d.leaderstats.Coins.Value == 10, "There's no prize for place 4 in the table, so that's 10")
+local t = b:GetAttribute("Time")
+check(t and t > 0.4 and t < 1.5, `The time should be about half a second. It's {t}.`)
+```
+hint: if table.find(list, player) then return end. After table.insert, #list is their place.
+why: Right after adding somebody, the length of the list is their place. So there's no counter that could go wrong. `or 10` catches every place that isn't in the table.
+
+--- quiz
+? Why isn't the time measured on the player's own device?
+* Because then you could send any time you like
+- Because phones have no clock
+- Because it would be slower
+! The server also decides who passed which checkpoint. It trusts nobody's word for it.
+
+=== lesson ra-6 | advanced | 6. Boosts and the record board
+Two last things: strips on the road that shoot you forward, and a board with the best times ever.
+
+For a list that's sorted and survives when the server closes, there's `OrderedDataStore`. It only stores **whole numbers**. So a time goes in as thousandths of a second:
+
+```luau
+local time_ = 63.4821
+local stored = math.round(time_ * 1000)
+print(stored, stored / 1000)
+```
+
+Save a time only when it's better than the old one. `UpdateAsync` hands you the old value, and what you return gets stored. If you return `nil`, everything stays as it was.
+
+--- exercise
+Finish `Records.save`: with `UpdateAsync`, store `new` if there's no old time or if it's lower. Otherwise return `nil`.
+builds on: last
+```luau world
+for i, info in { { Vector3.new(8, 0.1, 10), Vector3.new(40, 0.27, -30) }, { Vector3.new(8, 0.1, 10), Vector3.new(-40, 0.27, 30) } } do
+	part("Boost" .. i, info[1], info[2], Color3.fromRGB(255, 190, 60), { Material = Enum.Material.Neon }):AddTag("Boost")
+end
+local board = part("Board", Vector3.new(16, 10, 1), Vector3.new(62, 7, -10), Color3.fromRGB(30, 34, 44), { CFrame = CFrame.lookAt(Vector3.new(66, 7, 0), Vector3.new(40, 7, 20)) })
+local gui = Instance.new("SurfaceGui")
+gui.Name = "Gui"
+gui.Face = Enum.NormalId.Front
+gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+gui.PixelsPerStud = 30
+gui.Parent = board
+local label = Instance.new("TextLabel")
+label.Name = "List"
+label.Size = UDim2.fromScale(1, 1)
+label.BackgroundTransparency = 1
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 34
+label.Text = "No records yet"
+label.Parent = gui
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Records
+local store = game:GetService("DataStoreService"):GetOrderedDataStore("BestTimes")
+local Records = {}
+
+function Records.save(name, seconds)
+	local new = math.round(seconds * 1000)
+	local ok, message = pcall(function()
+		store:UpdateAsync(name, function(old)
+			--< only if it's better
+			if old == nil or new < old then
+				return new
+			end
+			return nil
+			-->
+		end)
+	end)
+	if not ok then
+		warn("Not saved:", message)
+	end
+end
+
+function Records.top(count)
+	local ok, pages = pcall(store.GetSortedAsync, store, true, count) -- true: the lowest first
+	return if ok then pages:GetCurrentPage() else {}
+end
+
+return Records
+--== Script in ServerScriptService called Board
+local Players = game:GetService("Players")
+local Records = require(script.Parent.Records)
+local label = workspace.Board.Gui.List
+
+local function refresh()
+	local lines = { "Best times" }
+	for place, entry in Records.top(5) do
+		table.insert(lines, string.format("%d. %s  %.2f", place, entry.key, entry.value / 1000))
+	end
+	label.Text = table.concat(lines, "\n")
+end
+Players.PlayerAdded:Connect(function(player)
+	player:GetAttributeChangedSignal("Time"):Connect(function()
+		Records.save(player.Name, player:GetAttribute("Time"))
+		refresh()
+	end)
+end)
+refresh()
+--== Script in ServerScriptService called Boosts
+for _, strip in game:GetService("CollectionService"):GetTagged("Boost") do
+	strip.Touched:Connect(function(hit)
+		local car = hit.Parent
+		if car:GetAttribute("Owner") then
+			car:SetAttribute("BoostUntil", os.clock() + 1.2)
+		end
+	end)
+end
+--== ModuleScript in ServerScriptService called Cars
+local ServerStorage = game:GetService("ServerStorage")
+local Cars = {}
+local TOP, TURN = 70, 2
+
+local function drive(car)
+	local body, seat = car.Body, car.Seat
+	local speed = 0
+	while car.Parent do
+		local passed = task.wait()
+		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+		if not workspace:GetAttribute("Green") then
+			throttle = 0 -- the light is still red
+		end
+		local boosted = os.clock() < (car:GetAttribute("BoostUntil") or 0)
+		local wanted = if boosted then 120 else throttle * TOP
+		speed += (wanted - speed) * math.min(passed * (if boosted then 6 else 1.5), 1)
+		local forward = body.CFrame.LookVector * speed
+		body.AssemblyLinearVelocity = Vector3.new(forward.X, body.AssemblyLinearVelocity.Y, forward.Z)
+		body.AssemblyAngularVelocity = Vector3.new(0, -steer * TURN * math.clamp(speed / 20, -1, 1), 0)
+	end
+end
+
+function Cars.spawn(at)
+	local car = ServerStorage.Car:Clone()
+	car:PivotTo(at)
+	car.Body.Color = Color3.fromHSV(math.random(), 0.7, 0.9)
+	car.Parent = workspace
+	task.spawn(drive, car)
+	return car
+end
+
+return Cars
+```
+run: play
+check after 0.3:
+```
+local Records, ana = require(game.ServerScriptService.Records), __test.join("Ana")
+task.wait(0.2)
+Records.save("Ben", 50.5)
+Records.save("Ben", 61)
+local store = game:GetService("DataStoreService"):GetOrderedDataStore("BestTimes")
+check(store:GetAsync("Ben") == 50500, `Ben's best is 50.5 seconds, stored as 50500. It's {store:GetAsync("Ben")}.`)
+Records.save("Ben", 48.25)
+check(store:GetAsync("Ben") == 48250, "48.25 is faster, so it should replace the old time")
+ana:SetAttribute("Time", 44)
+task.wait(0.1)
+local text = workspace.Board.Gui.List.Text
+check(text:find("1. Ana  44.00", 1, true) and text:find("2. Ben  48.25", 1, true), `Ana is fastest and Ben second. The board says: {text}`)
+```
+hint: if old == nil or new < old then return new end, and otherwise return nil.
+why: With a time, lower is better, so it's `<`. Checking `old == nil` first also protects the comparison: `new < nil` would be an error.
+
+--- quiz
+? Why `UpdateAsync` and not `GetAsync` followed by `SetAsync`?
+- It's shorter
+* Another server could save something in between
+- `SetAsync` doesn't work in an ordered store
+! `UpdateAsync` tries again with the newest value when that happens, so nobody's record gets lost.

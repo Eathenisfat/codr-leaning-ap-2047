@@ -1,0 +1,737 @@
+=== unit Build a fighting game | Punches, combos, blocking and duels
+
+=== lesson fi-1 | intermediate | 1. The first punch
+You press a button, and whoever is standing in front of you gets hurt. Three jobs, on two sides:
+
+- your device says "I want to punch", and nothing else
+- the **server** looks who's in front of you
+- the server takes off health
+
+If your device said **who** was hit, a cheater could knock out the whole server at once.
+
+Looking who's there goes with a **hitbox**: an invisible box in front of you. `GetPartBoundsInBox` gives every part inside it.
+
+```luau world
+part("Dummy1", Vector3.new(2, 5, 1), Vector3.new(0, 2.5, -4), Color3.fromRGB(220, 120, 90))
+part("Dummy2", Vector3.new(2, 5, 1), Vector3.new(12, 2.5, -4), Color3.fromRGB(220, 120, 90))
+```
+```luau 3d
+local me = CFrame.new(0, 3, 0) -- looks towards -Z
+local box = me * CFrame.new(0, 0, -3.5)
+for _, part in workspace:GetPartBoundsInBox(box, Vector3.new(5, 5, 5)) do
+	print(part.Name)
+end
+```
+
+--- exercise
+Finish `inFront(character)`: return a list of the Humanoids in the box in front of this character. Everybody only once, and never yourself.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(80, 85, 95)
+part("Spawn", Vector3.new(14, 1, 14), Vector3.new(0, 0.5, 30), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+part("Ring", Vector3.new(44, 2, 44), Vector3.new(0, 1, -20), Color3.fromRGB(190, 160, 120), { Material = Enum.Material.WoodPlanks })
+for i, at in { Vector3.new(-21, 5, -41), Vector3.new(21, 5, -41), Vector3.new(-21, 5, 1), Vector3.new(21, 5, 1) } do
+	part("Post" .. i, Vector3.new(2, 6, 2), at, Color3.fromRGB(180, 50, 50))
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Hitbox
+local Hitbox = {}
+local SIZE = Vector3.new(5, 5, 5)
+
+function Hitbox.inFront(character)
+	local box = character:GetPivot() * CFrame.new(0, 0, -3.5)
+	local found = {}
+	for _, part in workspace:GetPartBoundsInBox(box, SIZE) do
+		--< somebody else's Humanoid that isn't on the list yet?
+		local humanoid = part.Parent:FindFirstChildOfClass("Humanoid")
+		if humanoid and part.Parent ~= character and not table.find(found, humanoid) then
+			table.insert(found, humanoid)
+		end
+		-->
+	end
+	return found
+end
+
+return Hitbox
+--== Script in ServerScriptService called Fight
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Hitbox = require(script.Parent.Hitbox)
+local punch = Instance.new("RemoteEvent")
+punch.Name = "Punch"
+punch.Parent = ReplicatedStorage
+
+local COOLDOWN = 0.35
+local last = {}
+punch.OnServerEvent:Connect(function(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local now = os.clock()
+	if not humanoid or humanoid.Health <= 0 or now - (last[player] or 0) < COOLDOWN then
+		return
+	end
+	last[player] = now
+	for _, victim in Hitbox.inFront(character) do
+		victim:TakeDamage(8)
+	end
+end)
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	last[player] = nil
+end)
+--== LocalScript in StarterPlayerScripts called Controls
+local ContextActionService = game:GetService("ContextActionService")
+local punch = game:GetService("ReplicatedStorage"):WaitForChild("Punch")
+ContextActionService:BindAction("Punch", function(_, state)
+	if state == Enum.UserInputState.Begin then
+		punch:FireServer()
+	end
+end, true, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
+ContextActionService:SetTitle("Punch", "Punch")
+ContextActionService:SetPosition("Punch", UDim2.new(1, -150, 1, -90))
+```
+run: play
+check after 0.3:
+```
+local inFront = require(game.ServerScriptService.Hitbox).inFront
+local a, b, c = __test.join("Ana"), __test.join("Ben"), __test.join("Cas")
+task.wait(0.3)
+a.Character:PivotTo(CFrame.new(0, 5, -20))
+b.Character:PivotTo(CFrame.new(0, 5, -24))
+c.Character:PivotTo(CFrame.new(0, 5, -15))
+task.wait(0.1)
+local list = inFront(a.Character)
+check(table.find(list, b.Character.Humanoid), "Ben stands right in front of Ana, and wasn't found")
+check(not table.find(list, a.Character.Humanoid), "Ana hit herself")
+check(not table.find(list, c.Character.Humanoid), "Cas is behind Ana")
+check(#list == 1, `Ben has many parts, but should only be on the list once. It has {#list}.`)
+local punch = game.ReplicatedStorage.Punch
+for i = 1, 5 do __test.fire(a, punch) end
+check(b.Character.Humanoid.Health == 92, `Five punches at once should count as one: 92 health left. It's {b.Character.Humanoid.Health}.`)
+```
+hint: part.Parent:FindFirstChildOfClass("Humanoid"), then three checks: it exists, part.Parent ~= character, and not table.find(found, humanoid).
+why: A character is made of six parts or more, and the box finds all of them. Without `table.find`, one punch would do damage for the arm, the leg and the head.
+
+--- quiz
+? What does the device send along with `Punch`?
+- Who was hit
+- How much damage it did
+* Nothing at all
+! The server already knows who's asking. The rest it finds out by itself.
+
+=== lesson fi-2 | intermediate | 2. One, two, three
+Hammering a button is dull. A **combo** rewards rhythm: hit three times in a row, and the third one is a big one. Wait too long and you start over.
+
+All it takes is remembering two things for each player: which punch they were at, and when.
+
+```luau
+local step, last = 0, -math.huge
+local function next_(now)
+	step = if now - last < 1 then step % 3 + 1 else 1
+	last = now
+	return step
+end
+print(next_(0), next_(0.5), next_(1), next_(1.5), next_(9))
+```
+
+--- exercise
+Finish `Combo.next(player, now)`: within `WINDOW` seconds of the last punch, go to the next step (after the last one comes 1 again). Otherwise start at 1. Remember the step and the time, and return the step.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Combo
+local Combo = {}
+local WINDOW = 1
+Combo.MOVES = {
+	{ damage = 8, push = 0 },
+	{ damage = 8, push = 0 },
+	{ damage = 18, push = 50 }, -- the big one
+}
+local state = {}
+
+function Combo.next(player, now)
+	local old = state[player]
+	--< the next step, or 1
+	local step = 1
+	if old and now - old.at < WINDOW then
+		step = old.step % #Combo.MOVES + 1
+	end
+	state[player] = { step = step, at = now }
+	return step
+	-->
+end
+
+function Combo.forget(player)
+	state[player] = nil
+end
+
+return Combo
+--== Script in ServerScriptService called Fight
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Hitbox = require(script.Parent.Hitbox)
+local Combo = require(script.Parent.Combo)
+local punch = Instance.new("RemoteEvent")
+punch.Name = "Punch"
+punch.Parent = ReplicatedStorage
+
+local COOLDOWN = 0.35
+local last = {}
+punch.OnServerEvent:Connect(function(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local now = os.clock()
+	if not humanoid or humanoid.Health <= 0 or now - (last[player] or 0) < COOLDOWN then
+		return
+	end
+	last[player] = now
+	local move = Combo.MOVES[Combo.next(player, now)]
+	for _, victim in Hitbox.inFront(character) do
+		victim:TakeDamage(move.damage)
+	end
+end)
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	last[player] = nil
+	Combo.forget(player)
+end)
+```
+run: play
+check after 0.3:
+```
+local Combo = require(game.ServerScriptService.Combo)
+local a, b = {}, {}
+local function row(p, ...) local out = {} for _, t in { ... } do table.insert(out, tostring(Combo.next(p, t))) end return table.concat(out, " ") end
+local got = row(a, 10, 10.5, 11, 11.5)
+check(got == "1 2 3 1", `Four quick punches should be 1 2 3 1. It was {got}.`)
+check(Combo.next(a, 14) == 1, "After waiting too long it should start at 1 again")
+check(Combo.next(b, 14.1) == 1, "Somebody else's combo shouldn't carry on with Ana's")
+check(Combo.next(a, 14.9) == 2, "0.9 seconds later still counts")
+```
+hint: local step = 1; if old and now - old.at < WINDOW then step = old.step % #Combo.MOVES + 1 end. Then state[player] = { step = step, at = now }.
+why: `#Combo.MOVES` instead of 3 means you can add a fourth punch to the table and the combo gets longer by itself. The table `state` has a place for each player, so nobody's combo gets mixed up.
+
+--- quiz
+? Why does `Combo.forget` run when somebody leaves?
+* Otherwise the table keeps growing with players who are gone
+- To save their combo
+- So they can't come back
+! A server can run for days. Things you never clean up are called a memory leak.
+
+=== lesson fi-3 | intermediate | 3. Block it
+Without defence the fastest button wins. So: hold **Block**, and a punch does much less. But blocking costs **stamina**, and at zero your guard breaks.
+
+Everything that changes damage goes in one function. That way there's one place to look when something feels unfair.
+
+```luau
+local function damage(base, blocking, stamina)
+	if blocking and stamina > 0 then
+		return base * 0.2
+	end
+	return base
+end
+print(damage(18, true, 50), damage(18, true, 0), damage(18, false, 50))
+```
+
+--- exercise
+Finish `Guard.hit(character, damage)`. If the character has the attribute `Blocking` and `Stamina` above 0: take off 20 stamina (never below 0) and return 20% of the damage. When the stamina hits 0, `Blocking` becomes `false`. In every other case, return the damage as it is.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Guard
+local Guard = {}
+
+function Guard.hit(character, damage)
+	local stamina = character:GetAttribute("Stamina") or 0
+	--< blocked or not
+	if not character:GetAttribute("Blocking") or stamina <= 0 then
+		return damage
+	end
+	stamina = math.max(stamina - 20, 0)
+	character:SetAttribute("Stamina", stamina)
+	if stamina == 0 then
+		character:SetAttribute("Blocking", false)
+	end
+	return damage * 0.2
+	-->
+end
+
+return Guard
+--== Script in ServerScriptService called Blocking
+local Players = game:GetService("Players")
+local block = Instance.new("RemoteEvent")
+block.Name = "Block"
+block.Parent = game:GetService("ReplicatedStorage")
+
+block.OnServerEvent:Connect(function(player, on)
+	local character = player.Character
+	if character and typeof(on) == "boolean" then
+		character:SetAttribute("Blocking", on and character:GetAttribute("Stamina") > 10)
+		character.Humanoid.WalkSpeed = if character:GetAttribute("Blocking") then 7 else 16
+	end
+end)
+Players.PlayerAdded:Connect(function(player)
+	local function ready(character)
+		character:SetAttribute("Stamina", 100)
+		character:SetAttribute("Blocking", false)
+	end
+	player.CharacterAdded:Connect(ready)
+	if player.Character then
+		ready(player.Character)
+	end
+end)
+while true do
+	task.wait(0.5)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		if character and character:GetAttribute("Stamina") and not character:GetAttribute("Blocking") then
+			character:SetAttribute("Stamina", math.min(character:GetAttribute("Stamina") + 5, 100))
+		end
+	end
+end
+--== Script in ServerScriptService called Fight
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Hitbox = require(script.Parent.Hitbox)
+local Combo = require(script.Parent.Combo)
+local Guard = require(script.Parent.Guard)
+local punch = Instance.new("RemoteEvent")
+punch.Name = "Punch"
+punch.Parent = ReplicatedStorage
+
+local COOLDOWN = 0.35
+local last = {}
+punch.OnServerEvent:Connect(function(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local now = os.clock()
+	if not humanoid or humanoid.Health <= 0 or character:GetAttribute("Blocking") or now - (last[player] or 0) < COOLDOWN then
+		return
+	end
+	last[player] = now
+	local move = Combo.MOVES[Combo.next(player, now)]
+	for _, victim in Hitbox.inFront(character) do
+		victim:TakeDamage(Guard.hit(victim.Parent, move.damage))
+	end
+end)
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	last[player] = nil
+	Combo.forget(player)
+end)
+--== LocalScript in StarterPlayerScripts called Controls
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local punch, block = ReplicatedStorage:WaitForChild("Punch"), ReplicatedStorage:WaitForChild("Block")
+
+ContextActionService:BindAction("Punch", function(_, state)
+	if state == Enum.UserInputState.Begin then
+		punch:FireServer()
+	end
+end, true, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
+ContextActionService:SetTitle("Punch", "Punch")
+ContextActionService:SetPosition("Punch", UDim2.new(1, -150, 1, -90))
+ContextActionService:BindAction("Block", function(_, state)
+	block:FireServer(state == Enum.UserInputState.Begin)
+end, true, Enum.KeyCode.G, Enum.KeyCode.ButtonL2)
+ContextActionService:SetTitle("Block", "Block")
+ContextActionService:SetPosition("Block", UDim2.new(1, -150, 1, -170))
+```
+run: play
+check after 0.3:
+```
+local hit = require(game.ServerScriptService.Guard).hit
+local m = Instance.new("Model")
+m:SetAttribute("Stamina", 30)
+m:SetAttribute("Blocking", false)
+check(hit(m, 10) == 10, "Without blocking, all the damage counts")
+check(m:GetAttribute("Stamina") == 30, "Without blocking, no stamina is used")
+m:SetAttribute("Blocking", true)
+check(math.abs(hit(m, 10) - 2) < 0.01, "While blocking, 10 damage should become 2")
+check(m:GetAttribute("Stamina") == 10, "A blocked punch costs 20 stamina")
+hit(m, 10)
+check(m:GetAttribute("Stamina") == 0, "Stamina can't go below 0")
+check(m:GetAttribute("Blocking") == false, "At 0 stamina the guard breaks: Blocking should be false")
+check(hit(m, 10) == 10, "A broken guard stops nothing")
+```
+hint: First the case without a block: if not Blocking or stamina <= 0 then return damage end. After that it's certain that the punch is blocked.
+why: The exception goes first and leaves the function. What's left is the block, without an `else` around it. The server decides all this, so nobody can block without paying for it.
+
+--- quiz
+? Why does the server check `typeof(on) == "boolean"`?
+* A cheater can send anything through a remote
+- Because FireServer turns it into text
+- To make it faster
+! Whatever comes from a player gets checked first, always.
+
+=== lesson fi-4 | advanced | 4. Send them flying
+The third punch has to be felt: the victim flies back.
+
+There's a catch. A player's character is moved by **their own device**, so that walking feels instant. If the server gives it a push, the device may just ignore it. So the server doesn't push, it **asks the victim's device to push itself**, with a remote.
+
+The direction is from the attacker to the victim, flat, with a bit of up added:
+
+```luau
+local attacker, victim = Vector3.new(0, 3, 0), Vector3.new(4, 5, 0)
+local flat = (victim - attacker) * Vector3.new(1, 0, 1)
+local push = flat.Unit * 50 + Vector3.new(0, 25, 0)
+print(push)
+```
+
+(Could a cheater ignore the push? Yes. They'd stay standing, but the damage still counts, and that's the part that matters.)
+
+--- exercise
+Finish `direction(from, to, power)`: the flat direction with length `power`, plus `power / 2` up. When both are in the same spot there's no direction; use `Vector3.new(0, power / 2, 0)` then.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Knockback
+local Players = game:GetService("Players")
+local push = Instance.new("RemoteEvent")
+push.Name = "Push"
+push.Parent = game:GetService("ReplicatedStorage")
+local Knockback = {}
+
+function Knockback.direction(from, to, power)
+	--< flat, with length power, and half of that up
+	local up = Vector3.new(0, power / 2, 0)
+	local flat = (to - from) * Vector3.new(1, 0, 1)
+	if flat.Magnitude < 0.01 then
+		return up
+	end
+	return flat.Unit * power + up
+	-->
+end
+
+function Knockback.apply(attacker, victim, power)
+	local velocity = Knockback.direction(attacker:GetPivot().Position, victim:GetPivot().Position, power)
+	local player = Players:GetPlayerFromCharacter(victim)
+	if player then
+		push:FireClient(player, velocity)
+	else
+		victim.PrimaryPart.AssemblyLinearVelocity = velocity -- an NPC: that one belongs to the server
+	end
+end
+
+return Knockback
+--== Script in ServerScriptService called Fight
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Hitbox = require(script.Parent.Hitbox)
+local Combo = require(script.Parent.Combo)
+local Guard = require(script.Parent.Guard)
+local Knockback = require(script.Parent.Knockback)
+local punch = Instance.new("RemoteEvent")
+punch.Name = "Punch"
+punch.Parent = ReplicatedStorage
+
+local COOLDOWN = 0.35
+local last = {}
+punch.OnServerEvent:Connect(function(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local now = os.clock()
+	if not humanoid or humanoid.Health <= 0 or character:GetAttribute("Blocking") or now - (last[player] or 0) < COOLDOWN then
+		return
+	end
+	last[player] = now
+	local move = Combo.MOVES[Combo.next(player, now)]
+	for _, victim in Hitbox.inFront(character) do
+		local blocked = victim.Parent:GetAttribute("Blocking")
+		victim:TakeDamage(Guard.hit(victim.Parent, move.damage))
+		if move.push > 0 and not blocked then
+			Knockback.apply(character, victim.Parent, move.push)
+		end
+	end
+end)
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	last[player] = nil
+	Combo.forget(player)
+end)
+--== LocalScript in StarterPlayerScripts called Pushed
+local player = game:GetService("Players").LocalPlayer
+game:GetService("ReplicatedStorage"):WaitForChild("Push").OnClientEvent:Connect(function(velocity)
+	local character = player.Character
+	if character and character.PrimaryPart then
+		character.PrimaryPart.AssemblyLinearVelocity = velocity
+	end
+end)
+```
+run: play
+check after 0.3:
+```
+local Knockback = require(game.ServerScriptService.Knockback)
+local v = Knockback.direction(Vector3.new(0, 3, 0), Vector3.new(0, 9, -4), 40)
+check(typeof(v) == "Vector3", "It should return a Vector3")
+check(math.abs(v.X) < 0.01 and math.abs(v.Z + 40) < 0.01, `The victim stands towards -Z, so it's 40 that way, however high they are. You have {v}.`)
+check(math.abs(v.Y - 20) < 0.01, `Half the power goes up: 20. You have {v.Y}.`)
+local same = Knockback.direction(Vector3.one, Vector3.one, 40)
+check(same == same and math.abs(same.Y - 20) < 0.01, "In the same spot there's no direction. Look out for .Unit of nothing.")
+local a, b = __test.join("Ana"), __test.join("Ben")
+task.wait(0.2)
+a.Character:PivotTo(CFrame.new(0, 5, -20))
+b.Character:PivotTo(CFrame.new(0, 5, -24))
+for i = 1, 3 do __test.fire(a, game.ReplicatedStorage.Punch) task.wait(0.4) end
+check(b.Character.Humanoid.Health == 66, `8, 8 and 18 leaves 66 health. It's {b.Character.Humanoid.Health}.`)
+local got = __test.received(b)
+check(#got == 1, "Only the third punch should push Ben away")
+```
+hint: flat = (to - from) * Vector3.new(1, 0, 1). Check flat.Magnitude first, then flat.Unit * power + Vector3.new(0, power / 2, 0).
+why: The `Unit` of a vector without length is "not a number", and a character with that as its speed disappears from the map. That's why the check comes before the `Unit`.
+
+--- quiz
+? Why can't the server simply set the player's speed?
+* Their own device is in charge of their character
+- `AssemblyLinearVelocity` can't be changed
+- It would hurt them twice
+! That's called network ownership. Loose parts and NPCs usually belong to the server, and characters to their player.
+
+=== lesson fi-5 | intermediate | 5. Bars above heads
+You want to see how the other one is doing. A `BillboardGui` hangs above a head and always faces you.
+
+A bar is two frames: a dark one, and a coloured one inside it. The inner one is as wide as the part of the health that's left.
+
+```luau
+local health, most = 35, 100
+local part_ = health / most
+print(UDim2.fromScale(part_, 1))
+print(part_ > 0.5 and "green" or part_ > 0.25 and "orange" or "red")
+```
+
+--- exercise
+Finish `update`: give `fill` the width that belongs to the health, and a colour: `GREEN` above half, `ORANGE` above a quarter, and `RED` below that.
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called HealthBars
+local Players = game:GetService("Players")
+local GREEN, ORANGE, RED = Color3.fromRGB(90, 200, 110), Color3.fromRGB(240, 170, 60), Color3.fromRGB(225, 70, 70)
+
+local function bar(character)
+	local humanoid, head = character:WaitForChild("Humanoid"), character:WaitForChild("Head")
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HealthBar"
+	gui.Size = UDim2.fromScale(4, 0.5)
+	gui.StudsOffset = Vector3.new(0, 2, 0)
+	gui.AlwaysOnTop = true
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+	back.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	gui.Parent = head
+
+	local function update()
+		--< the width and the colour
+		local left = humanoid.Health / humanoid.MaxHealth
+		fill.Size = UDim2.fromScale(left, 1)
+		fill.BackgroundColor3 = if left > 0.5 then GREEN elseif left > 0.25 then ORANGE else RED
+		-->
+	end
+	humanoid.HealthChanged:Connect(update)
+	update()
+end
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(bar)
+	if player.Character then
+		bar(player.Character)
+	end
+end)
+```
+run: play
+check after 0.3:
+```
+local a = __test.join("Ana")
+task.wait(0.3)
+local h, fill = a.Character.Humanoid, a.Character.Head.HealthBar:FindFirstChild("Fill", true)
+check(fill.Size.X.Scale == 1, `With full health the bar should be full. Its width is {fill.Size.X.Scale}.`)
+local green = fill.BackgroundColor3
+h.Health = 40
+task.wait(0.05)
+check(math.abs(fill.Size.X.Scale - 0.4) < 0.02, "At 40 of 100, the bar should be 0.4 wide")
+check(fill.Size.Y.Scale == 1, "The height should stay 1")
+local orange = fill.BackgroundColor3
+h.Health = 10
+task.wait(0.05)
+check(green ~= orange and orange ~= fill.BackgroundColor3, "Full, 40 and 10 health should have three different colours")
+h.MaxHealth = 200
+h.Health = 150
+task.wait(0.05)
+check(math.abs(fill.Size.X.Scale - 0.75) < 0.02, "150 of 200 is 0.75: divide by MaxHealth, not by 100")
+```
+hint: left = humanoid.Health / humanoid.MaxHealth, then UDim2.fromScale(left, 1) and an if-expression for the colour.
+why: By dividing by `MaxHealth`, it also works for a boss with 2000 health. And because `HealthChanged` calls `update`, the bar never has to be kept up by the code that does the damage.
+
+--- quiz
+? Why does `update()` get called once right after connecting?
+* Otherwise the bar is empty until the first time you're hit
+- To test it
+- Because events need it
+! An event only tells you about changes. You set the start yourself.
+
+=== lesson fi-6 | advanced | 6. The duel
+Two players step up, best of three, and the winner's streak goes on the leaderboard.
+
+Waiting players stand in a **queue**: first come, first served. Add at the end, take from the front:
+
+```luau
+local queue = { "Ana", "Ben", "Cas" }
+local first = table.remove(queue, 1)
+local second = table.remove(queue, 1)
+print(first, second, #queue)
+```
+
+--- exercise
+Finish `Duel.round(a, b)`. Put both players on their spot with `place`, then wait until one of them is out (`isOut`), and return the winner. If it takes longer than `LIMIT` seconds, whoever has the most health wins.
+builds on: last
+```luau world
+part("Pad", Vector3.new(8, 0.4, 8), Vector3.new(18, 0.2, 30), Color3.fromRGB(240, 190, 70), { Material = Enum.Material.Neon })
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Duel
+local Duel = {}
+local LIMIT = 45
+local SPOTS = {
+	CFrame.lookAt(Vector3.new(0, 5, -8), Vector3.new(0, 5, -20)),
+	CFrame.lookAt(Vector3.new(0, 5, -32), Vector3.new(0, 5, -20)),
+}
+
+local function humanoidOf(player)
+	return player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+end
+
+local function place(player, number)
+	if not humanoidOf(player) or humanoidOf(player).Health <= 0 then
+		player:LoadCharacter()
+	end
+	humanoidOf(player).Health = humanoidOf(player).MaxHealth
+	player.Character:PivotTo(SPOTS[number])
+end
+
+-- gone, dead, or out of the ring
+local function isOut(player)
+	local humanoid = humanoidOf(player)
+	return player.Parent == nil or not humanoid or humanoid.Health <= 0 or player.Character:GetPivot().Position.Z > 6
+end
+
+function Duel.round(a, b)
+	--< place them, wait for one to be out, and give the winner
+	place(a, 1)
+	place(b, 2)
+	local started = os.clock()
+	while os.clock() - started < LIMIT do
+		if isOut(a) then
+			return b
+		elseif isOut(b) then
+			return a
+		end
+		task.wait(0.1)
+	end
+	return if humanoidOf(a).Health >= humanoidOf(b).Health then a else b
+	-->
+end
+
+function Duel.match(a, b)
+	local wins = { [a] = 0, [b] = 0 }
+	while a.Parent and b.Parent and wins[a] < 2 and wins[b] < 2 do
+		local winner = Duel.round(a, b)
+		wins[winner] += 1
+		workspace:SetAttribute("Message", `{a.Name} {wins[a]} - {wins[b]} {b.Name}`)
+		task.wait(3)
+	end
+	return if wins[a] > wins[b] then a else b
+end
+
+return Duel
+--== Script in ServerScriptService called Queue
+local Players = game:GetService("Players")
+local Duel = require(script.Parent.Duel)
+local queue = {}
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Streak"
+	leaderstats.Parent = player
+end)
+workspace.Pad.Touched:Connect(function(hit)
+	local player = Players:GetPlayerFromCharacter(hit.Parent)
+	if player and not table.find(queue, player) then
+		table.insert(queue, player)
+		workspace:SetAttribute("Message", `{player.Name} wants to fight`)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	local at = table.find(queue, player)
+	if at then
+		table.remove(queue, at)
+	end
+end)
+
+workspace:SetAttribute("Message", "Step on the yellow pad to fight")
+while true do
+	if #queue >= 2 then
+		local a, b = table.remove(queue, 1), table.remove(queue, 1)
+		local winner = Duel.match(a, b)
+		local loser = if winner == a then b else a
+		winner.leaderstats.Streak.Value += 1
+		if loser.Parent then
+			loser.leaderstats.Streak.Value = 0
+		end
+		workspace:SetAttribute("Message", `{winner.Name} wins the duel!`)
+	end
+	task.wait(0.5)
+end
+--== LocalScript in StarterPlayerScripts called Screen
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "FightLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.7, 0, 0, 36)
+label.BackgroundColor3 = Color3.fromRGB(35, 25, 28)
+label.BackgroundTransparency = 0.2
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 18
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	label.Text = workspace:GetAttribute("Message") or ""
+end
+workspace.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.3:
+```
+local Duel = require(game.ServerScriptService.Duel)
+local a, b = __test.join("Ana"), __test.join("Ben")
+task.wait(0.3)
+a.Character.Humanoid.Health = 50
+local won
+task.spawn(function() won = Duel.round(a, b) end)
+task.wait(0.5)
+check(won == nil, "Both are still standing, and the round is already over")
+check(a.Character.Humanoid.Health == 100, "place should have given Ana full health")
+local apart = (a.Character:GetPivot().Position - b.Character:GetPivot().Position).Magnitude
+check(math.abs(apart - 24) < 4, "Put a on spot 1 and b on spot 2")
+b.Character.Humanoid.Health = 0
+task.wait(0.4)
+check(won == a, "Ben is out, so Ana should win the round")
+won = nil
+task.spawn(function() won = Duel.round(a, b) end)
+task.wait(0.5)
+a.Character:PivotTo(CFrame.new(0, 4, 30))
+task.wait(0.4)
+check(won == b, "Ana left the ring, so this one is for Ben")
+```
+hint: place(a, 1), place(b, 2), then a while loop on os.clock() - started < LIMIT with isOut(a) and isOut(b) in it, and a task.wait(0.1).
+why: `isOut` holds every way to lose: leaving the game, dying, and stepping out. The round doesn't care which one it was, so you can add another without touching it.
+
+--- quiz
+? Why does the queue take `table.remove(queue, 1)` twice in a row?
+- The first time doesn't count
+* The second player has moved up to place 1 by then
+- To empty the queue
+! With `1` and then `2` you'd skip somebody.

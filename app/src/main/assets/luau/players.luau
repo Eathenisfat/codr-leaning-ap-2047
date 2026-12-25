@@ -318,6 +318,13 @@
 			hooks.event.key(name .. (if down then " 1" else " 0"))
 			task.wait(0.05)
 		end,
+		-- as if the player used a ProximityPrompt
+		use = function(prompt, player)
+			if prompt.Enabled then
+				fireIf(state[prompt], "Triggered", player or localPlayer)
+				task.wait(0.05)
+			end
+		end,
 		join = join,
 		leave = leave,
 		walk = walk,

@@ -1,0 +1,648 @@
+=== unit Build a horror game | Dark, a locked house and something that hears you
+
+=== lesson ho-1 | intermediate | 1. Lights out
+Horror is mostly about what you **can't** see. So the house starts out dark, and everybody gets a flashlight with a battery that runs down.
+
+The darkness is a few properties of `Lighting`:
+
+```luau 3d
+local Lighting = game:GetService("Lighting")
+Lighting.ClockTime = 0
+Lighting.Brightness = 0
+Lighting.Ambient = Color3.fromRGB(12, 12, 18)
+Lighting.OutdoorAmbient = Color3.fromRGB(12, 12, 18)
+Lighting.FogColor = Color3.fromRGB(5, 5, 8)
+Lighting.FogEnd = 90
+```
+
+The flashlight is a `SpotLight` in the head of your character. It lives on your own device, in a LocalScript, because only you need to see its beam. The battery is a number that goes down while the light is on.
+
+--- exercise
+Finish the loop: while the light is on, `battery` goes down by `DRAIN` times the time that passed. At 0 the light goes off. While it's off, the battery fills up by `FILL` times the time, up to 100.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(45, 55, 45)
+part("Spawn", Vector3.new(10, 1, 10), Vector3.new(0, 0.5, 16), Color3.fromRGB(90, 90, 95), { ClassName = "SpawnLocation" })
+local house = Instance.new("Folder")
+house.Name = "House"
+house.Parent = workspace
+local WALL, WOOD = Color3.fromRGB(95, 85, 80), Color3.fromRGB(80, 58, 42)
+part("Floor", Vector3.new(62, 0.4, 82), Vector3.new(0, 0.2, -50), WOOD, { Material = Enum.Material.WoodPlanks, Parent = house })
+for name, info in {
+	Left = { Vector3.new(1, 12, 82), Vector3.new(-30.5, 6, -50) },
+	Right = { Vector3.new(1, 12, 82), Vector3.new(30.5, 6, -50) },
+	Back = { Vector3.new(62, 12, 1), Vector3.new(0, 6, -90.5) },
+	Front1 = { Vector3.new(26, 12, 1), Vector3.new(-17, 6, -9.5) },
+	Front2 = { Vector3.new(26, 12, 1), Vector3.new(17, 6, -9.5) },
+	Middle1 = { Vector3.new(40, 12, 1), Vector3.new(-10, 6, -50) },
+	Middle2 = { Vector3.new(12, 12, 1), Vector3.new(24, 6, -50) },
+	Half = { Vector3.new(1, 12, 24), Vector3.new(-6, 6, -78) },
+} do
+	part(name, info[1], info[2], WALL, { Material = Enum.Material.Brick, Parent = house })
+end
+```
+code:
+```luau
+--== Script in ServerScriptService called Night
+local Lighting = game:GetService("Lighting")
+Lighting.ClockTime = 0
+Lighting.Brightness = 0.3
+Lighting.Ambient = Color3.fromRGB(28, 28, 38)
+Lighting.OutdoorAmbient = Color3.fromRGB(28, 28, 38)
+Lighting.FogColor = Color3.fromRGB(5, 5, 8)
+Lighting.FogEnd = 110
+--== LocalScript in StarterPlayerScripts called Flashlight
+local player = game:GetService("Players").LocalPlayer
+local DRAIN, FILL = 8, 5
+local battery, on = 100, false
+
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local button = Instance.new("TextButton")
+button.Name = "LightButton"
+button.AnchorPoint = Vector2.new(1, 0.5)
+button.Position = UDim2.new(1, -16, 0.4, 0)
+button.Size = UDim2.fromOffset(96, 52)
+button.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+button.TextColor3 = Color3.fromRGB(250, 235, 180)
+button.TextSize = 16
+button.Parent = gui
+Instance.new("UICorner", button)
+
+local function lamp()
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	if not head then
+		return nil
+	end
+	local light = head:FindFirstChild("Lamp")
+	if not light then
+		light = Instance.new("SpotLight")
+		light.Name = "Lamp"
+		light.Range = 50
+		light.Angle = 55
+		light.Brightness = 3
+		light.Face = Enum.NormalId.Front
+		light.Parent = head
+	end
+	return light
+end
+
+button.Activated:Connect(function()
+	on = not on and battery > 5
+end)
+
+while true do
+	local passed = task.wait()
+	--< down while it's on, up while it's off
+	if on then
+		battery = math.max(battery - DRAIN * passed, 0)
+		if battery == 0 then
+			on = false
+		end
+	else
+		battery = math.min(battery + FILL * passed, 100)
+	end
+	-->
+	local light = lamp()
+	if light then
+		light.Enabled = on
+	end
+	button.Text = `Light {math.ceil(battery)}%`
+end
+```
+run: play
+check after 0.5:
+```
+local button = __test.gui("LightButton")
+local lamp = __test.me().Character.Head:WaitForChild("Lamp", 2)
+check(lamp and not lamp.Enabled, "The light should start off")
+check(button.Text == "Light 100%", `Off from the start, the battery should stay at 100. It says {button.Text}.`)
+__test.press(button)
+task.wait(1.5)
+check(lamp.Enabled, "Pressing the button should turn the light on")
+local left = tonumber(button.Text:match("%d+"))
+check(left < 95 and left > 80, `After 1.5 seconds the battery should be near 88. It's {left}.`)
+__test.press(button)
+task.wait(1)
+check(tonumber(button.Text:match("%d+")) > left, "While it's off, the battery should fill up again")
+```
+hint: if on then battery = math.max(battery - DRAIN * passed, 0), and at 0: on = false. Otherwise math.min(battery + FILL * passed, 100).
+why: Light that runs out turns a tool into a choice: do I look now, or save it? `math.max` and `math.min` keep the battery between 0 and 100, however long a frame takes.
+
+--- quiz
+? Why does the flashlight run in a LocalScript?
+* Each player only needs to see and control their own
+- The server can't make lights
+- So that monsters can't see it
+! If the others should see your beam as well, tell the server when it goes on, and let it make a second light.
+
+=== lesson ho-2 | intermediate | 2. The locked door
+The back of the house is locked, and the key lies somewhere in the front. Finding things is what makes people walk through the dark.
+
+Every door and key gets an attribute `Key` with a name. Your player remembers which keys it has, also as attributes: `Has_Rusty` is `true`. So one script does every door you'll ever add.
+
+```luau
+local pockets = { Has_Rusty = true }
+local function canOpen(door)
+	return pockets["Has_" .. door] == true
+end
+print(canOpen("Rusty"), canOpen("Gold"))
+```
+
+--- exercise
+Finish `use` for doors: without the right key, set the prompt's `ActionText` to `Locked`. With it, make the door open: not solid (`CanCollide`), nearly see-through (`Transparency` 0.8), and the prompt off (`Enabled`).
+builds on: last
+```luau world
+local CollectionService = game:GetService("CollectionService")
+local door = part("Door", Vector3.new(8, 11, 1), Vector3.new(14, 5.9, -50), Color3.fromRGB(120, 60, 40), { Material = Enum.Material.Wood, Parent = workspace.House })
+door:SetAttribute("Key", "Rusty")
+door:AddTag("Door")
+part("AboveDoor", Vector3.new(8, 1, 1), Vector3.new(14, 11.5, -50), Color3.fromRGB(95, 85, 80), { Parent = workspace.House })
+part("Table", Vector3.new(8, 3, 5), Vector3.new(-22, 1.9, -40), Color3.fromRGB(100, 72, 50), { Material = Enum.Material.Wood, Parent = workspace.House })
+local key = part("RustyKey", Vector3.new(1.6, 0.3, 0.6), Vector3.new(-22, 3.6, -40), Color3.fromRGB(190, 120, 60), { Material = Enum.Material.Metal, Parent = workspace.House })
+key:SetAttribute("Key", "Rusty")
+key:AddTag("Key")
+```
+code:
+```luau
+--== Script in ServerScriptService called Doors
+local CollectionService = game:GetService("CollectionService")
+
+local function prompt(part, text)
+	local new = Instance.new("ProximityPrompt")
+	new.ActionText = text
+	new.ObjectText = part:GetAttribute("Key")
+	new.RequiresLineOfSight = false
+	new.HoldDuration = 0.3
+	new.Parent = part
+	return new
+end
+
+for _, key in CollectionService:GetTagged("Key") do
+	prompt(key, "Take").Triggered:Connect(function(player)
+		player:SetAttribute("Has_" .. key:GetAttribute("Key"), true)
+		key:Destroy()
+	end)
+end
+
+for _, door in CollectionService:GetTagged("Door") do
+	local handle = prompt(door, "Open")
+	local function use(player)
+		--< locked, or open it
+		if not player:GetAttribute("Has_" .. door:GetAttribute("Key")) then
+			handle.ActionText = "Locked"
+			return
+		end
+		door.CanCollide = false
+		door.Transparency = 0.8
+		handle.Enabled = false
+		-->
+	end
+	handle.Triggered:Connect(use)
+end
+```
+run: play
+check after 0.3:
+```
+local house, ana = workspace.House, __test.join("Ana")
+task.wait(0.2)
+local handle = house.Door:FindFirstChildOfClass("ProximityPrompt")
+__test.use(handle, ana)
+check(house.Door.CanCollide, "Ana has no key, and the door opened")
+check(handle.ActionText == "Locked", `Without the key it should say Locked. It says {handle.ActionText}.`)
+__test.use(house.RustyKey.ProximityPrompt, ana)
+__test.use(handle, __test.me())
+check(house.Door.CanCollide, "Ana has the key, but somebody else opened the door")
+__test.use(handle, ana)
+check(not house.Door.CanCollide and house.Door.Transparency > 0.7, "Ana has the key now, so the door should open")
+check(not handle.Enabled, "Turn the prompt off once the door is open")
+```
+hint: if not player:GetAttribute("Has_" .. door:GetAttribute("Key")) then ... return end
+why: The door only knows the name of its key, and the player only knows which names they have. Neither knows the other, so ten more doors with ten more keys need no new code.
+
+--- quiz
+? You want a second door with a golden key. What do you do?
+- Copy the script and change the names
+* Put in a door and a key with the tags, and `Key` set to Gold on both
+- Add an `if` for gold to `use`
+! Tags and attributes are data in the Workspace. The script stays as it is.
+
+=== lesson ho-3 | intermediate | 3. Can it see you?
+A monster that always knows where you are is unfair. One that never finds you is no fun. So it gets eyes, with three questions:
+
+1. Are you close enough?
+2. Are you in front of it?
+3. Is there no wall in between?
+
+The second one is the dot product: 1 is straight ahead, 0 is to the side, below 0 is behind.
+
+```luau
+local eyes = CFrame.new(0, 5, 0) -- looks towards -Z
+local ahead = (Vector3.new(0, 5, -10) - eyes.Position).Unit
+local behind = (Vector3.new(0, 5, 10) - eyes.Position).Unit
+print(eyes.LookVector:Dot(ahead), eyes.LookVector:Dot(behind))
+```
+
+The third is a raycast from its eyes to you that ignores characters. If it hits something, that's a wall.
+
+--- exercise
+Finish `canSee(eyes, target)`: `true` when `target` is within `SIGHT` studs, the dot product is above 0.4, and the raycast hits nothing. `params` is ready.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Senses
+local Senses = {}
+local SIGHT = 45
+
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Include
+params.FilterDescendantsInstances = { workspace.House }
+params.RespectCanCollide = true -- an open door doesn't block the view
+
+function Senses.canSee(eyes, target)
+	local way = target - eyes.Position
+	--< near, in front, and nothing in between
+	if way.Magnitude > SIGHT then
+		return false
+	end
+	if eyes.LookVector:Dot(way.Unit) < 0.4 then
+		return false
+	end
+	return workspace:Raycast(eyes.Position, way, params) == nil
+	-->
+end
+
+return Senses
+```
+run: play
+check after 0.3:
+```
+local canSee = require(game.ServerScriptService.Senses).canSee
+local eyes = CFrame.lookAt(Vector3.new(0, 5, -20), Vector3.new(0, 5, -40))
+check(canSee(eyes, Vector3.new(0, 5, -40)) == true, "Someone 20 studs straight ahead can be seen")
+check(canSee(eyes, Vector3.new(0, 5, -12)) == false, "It can't have eyes in the back of its head")
+check(canSee(eyes, Vector3.new(-20, 5, -21)) == false, "Someone right beside it is outside its view")
+check(canSee(eyes, Vector3.new(0, 5, -58)) == false, "There's a wall at Z = -50, so nobody behind it can be seen")
+local out = CFrame.lookAt(Vector3.new(0, 5, -5), Vector3.new(0, 5, 100))
+check(canSee(out, Vector3.new(0, 5, 30)) == true, "Outside there's nothing in the way")
+check(canSee(out, Vector3.new(0, 5, 60)) == false, "65 studs is too far")
+```
+hint: way.Magnitude > SIGHT, eyes.LookVector:Dot(way.Unit) < 0.4, and workspace:Raycast(eyes.Position, way, params) == nil.
+why: The cheap questions come first. A distance costs next to nothing and a raycast costs the most, so it's only done for somebody who's near and in front.
+
+--- quiz
+? The dot product is -0.9. Where are you?
+- Right in front of it
+- To its left
+* Behind it
+! Below 0 means more behind than in front, and -1 is exactly behind.
+
+=== lesson ho-4 | intermediate | 4. It walks
+The monster has three moods:
+
+- **patrol**: walk from point to point
+- **chase**: it sees somebody, so it goes after them, faster
+- **search**: it lost them, so it goes to where it saw them **last**
+
+That last one is what makes it creepy. You hide around the corner, and it comes to have a look.
+
+Its round goes through the locked door. So it's shut in the back of the house, pushing against the wood, until somebody opens up.
+
+```luau
+local function mood(sees, sinceSeen)
+	if sees then
+		return "chase"
+	elseif sinceSeen < 6 then
+		return "search"
+	end
+	return "patrol"
+end
+print(mood(true, 0), mood(false, 2), mood(false, 9))
+```
+
+--- exercise
+Finish `think`. If it sees somebody: remember where (`lastSpot`) and when (`lastSeen`), and return `"chase"`. If that was less than `MEMORY` seconds ago: `"search"`. Otherwise `"patrol"`.
+builds on: last
+```luau world
+local points = Instance.new("Folder")
+points.Name = "Patrol"
+points.Parent = workspace
+for i, at in { Vector3.new(14, 3, -62), Vector3.new(14, 3, -40), Vector3.new(14, 3, -22), Vector3.new(-20, 3, -22), Vector3.new(14, 3, -30), Vector3.new(14, 3, -62), Vector3.new(2, 3, -82) } do
+	part(tostring(i), Vector3.new(1, 1, 1), at, nil, { Transparency = 1, CanCollide = false, Parent = points })
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Brain
+local Players = game:GetService("Players")
+local Senses = require(script.Parent.Senses)
+local Brain = {}
+Brain.__index = Brain
+local MEMORY = 6
+
+function Brain.new()
+	return setmetatable({ lastSeen = -math.huge, lastSpot = nil }, Brain)
+end
+
+function Brain.look(eyes)
+	local nearest, best = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			local at = character:GetPivot().Position
+			local distance = (at - eyes.Position).Magnitude
+			if distance < best and Senses.canSee(eyes, at) then
+				nearest, best = character, distance
+			end
+		end
+	end
+	return nearest
+end
+
+function Brain:think(victim, now)
+	--< chase, search or patrol
+	if victim then
+		self.lastSeen = now
+		self.lastSpot = victim:GetPivot().Position
+		return "chase"
+	elseif now - self.lastSeen < MEMORY then
+		return "search"
+	end
+	return "patrol"
+	-->
+end
+
+return Brain
+--== Script in ServerScriptService called Monster
+local Players = game:GetService("Players")
+local Brain = require(script.Parent.Brain)
+local monster = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+monster.Name = "Monster"
+for _, part in monster:GetDescendants() do
+	if part:IsA("BasePart") then
+		part.Color = Color3.fromRGB(20, 18, 24)
+	end
+end
+monster:PivotTo(CFrame.new(14, 3, -62))
+monster.Parent = workspace
+local humanoid = monster:FindFirstChildOfClass("Humanoid")
+local brain, points, number = Brain.new(), workspace.Patrol, 1
+
+while true do
+	local here = monster:GetPivot()
+	local eyes = here + Vector3.new(0, 1.5, 0)
+	local victim = Brain.look(eyes)
+	local mood = brain:think(victim, os.clock())
+	monster:SetAttribute("Mood", mood)
+	if mood == "patrol" then
+		humanoid.WalkSpeed = 8
+		local point = points[tostring(number)].Position
+		if ((point - here.Position) * Vector3.new(1, 0, 1)).Magnitude < 3 then
+			number = number % #points:GetChildren() + 1
+		end
+		humanoid:MoveTo(point)
+	else
+		humanoid.WalkSpeed = if mood == "chase" then 14 else 11
+		humanoid:MoveTo(brain.lastSpot)
+	end
+	if victim and (victim:GetPivot().Position - here.Position).Magnitude < 4.5 then
+		victim.Humanoid.Health = 0
+		brain.lastSeen = -math.huge
+	end
+	task.wait(0.15)
+end
+```
+run: play
+check after 0.3:
+```
+local Brain = require(game.ServerScriptService.Brain)
+local b, me = Brain.new(), __test.me().Character
+check(b:think(nil, 100) == "patrol", "It has never seen anybody, so it should patrol")
+check(b:think(me, 100) == "chase", "It sees somebody: chase")
+local spot = me:GetPivot().Position
+check(b.lastSpot and (b.lastSpot - spot).Magnitude < 1, "Remember where it saw them, in lastSpot")
+check(b:think(nil, 103) == "search", "Three seconds later it should still be searching")
+check(b:think(nil, 107) == "patrol", "After more than 6 seconds it should give up")
+local monster = workspace:WaitForChild("Monster", 3)
+local z = monster:GetPivot().Position.Z
+task.wait(1.5)
+check(monster:GetAttribute("Mood") == "patrol", "Nobody is in the house, so the monster should be on patrol")
+```
+hint: if victim then set self.lastSeen = now and self.lastSpot, return "chase". elseif now - self.lastSeen < MEMORY then return "search".
+why: `lastSeen` starts at minus infinity, so "never" counts as very long ago and needs no case of its own. The time is handed in as `now`, which makes the function easy to test without waiting.
+
+--- quiz
+? In the mood "search", where does the monster go?
+- To where you are now
+* To where it last saw you
+- Back to the first point
+! It doesn't know where you are now. That's your chance to slip away.
+
+=== lesson ho-5 | intermediate | 5. You feel it coming
+You hear your own heart before you see anything. The closer it gets, the louder and faster, and the edges of the screen turn red.
+
+It all comes from one number: **fear**, 0 when it's far away and 1 when it's right next to you.
+
+```luau
+local function fear(distance)
+	return math.clamp(1 - (distance - 8) / 42, 0, 1)
+end
+print(fear(8), fear(29), fear(80))
+```
+
+This is only for looks, so it belongs in a LocalScript. Nobody can cheat with their own heartbeat.
+
+--- exercise
+Finish `feel(fear)`: the volume of `heart` is `fear`, its `PlaybackSpeed` goes from 0.8 to 1.6, and the `BackgroundTransparency` of `red` goes from 1 (calm) to 0.6 (terrified).
+builds on: last
+code:
+```luau
+--== LocalScript in StarterPlayerScripts called Fear
+local player = game:GetService("Players").LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = player:WaitForChild("PlayerGui")
+local red = Instance.new("Frame")
+red.Name = "Red"
+red.Size = UDim2.fromScale(1, 1)
+red.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+red.BackgroundTransparency = 1
+red.Active = false
+red.Parent = gui
+local heart = Instance.new("Sound")
+heart.Name = "Heart"
+heart.SoundId = "rbxasset://sounds/snap.mp3"
+heart.Looped = true
+heart.Volume = 0
+heart.Parent = gui
+heart:Play()
+
+local function feel(fear)
+	--< the sound and the red
+	heart.Volume = fear
+	heart.PlaybackSpeed = 0.8 + 0.8 * fear
+	red.BackgroundTransparency = 1 - 0.4 * fear
+	-->
+end
+
+while true do
+	local monster = workspace:FindFirstChild("Monster")
+	local character = player.Character
+	if monster and character then
+		local distance = (monster:GetPivot().Position - character:GetPivot().Position).Magnitude
+		feel(math.clamp(1 - (distance - 8) / 42, 0, 1))
+	else
+		feel(0)
+	end
+	task.wait(0.1)
+end
+```
+run: play
+check after 0.4:
+```
+local red, heart = __test.gui("Red"), __test.gui("Heart")
+check(red.BackgroundTransparency > 0.99 and heart.Volume < 0.01, "The monster is far away, so you should be calm")
+game.ServerScriptService.Monster.Enabled = false
+local fake = workspace.Monster
+for _, p in fake:GetDescendants() do if p:IsA("BasePart") then p.Anchored = true end end
+fake:PivotTo(__test.me().Character:GetPivot() + Vector3.new(29, 0, 0))
+task.wait(0.4)
+check(math.abs(heart.Volume - 0.5) < 0.1, `At 29 studs the fear is 0.5, and so should the volume be. It's {heart.Volume}.`)
+check(math.abs(heart.PlaybackSpeed - 1.2) < 0.1, `The speed should be halfway between 0.8 and 1.6. It's {heart.PlaybackSpeed}.`)
+check(math.abs(red.BackgroundTransparency - 0.8) < 0.05, `The red should be halfway between 1 and 0.6. It's {red.BackgroundTransparency}.`)
+```
+hint: From a to b with a number between 0 and 1 is always a + (b - a) * fear.
+why: `a + (b - a) * x` turns any number from 0 to 1 into any range you like. So one value steers the sound, its speed and the colour, and they always fit together.
+
+--- quiz
+? Which `fear` do you get exactly 8 studs away?
+- 0
+- 0.5
+* 1
+! `(8 - 8) / 42` is 0, and 1 minus 0 is 1. Any closer would be more, but `math.clamp` stops it there.
+
+=== lesson ho-6 | intermediate | 6. Get out alive
+Now a goal: four fuses are hidden in the house. Put them all in, and the exit opens. Whoever goes through has made it.
+
+The fuses are for **everyone together**: it doesn't matter who finds one. So the number belongs to the game and not to a player, and it goes in an attribute of the Workspace that every screen can read.
+
+```luau
+local found = 0
+local function take()
+	found += 1
+	return if found == 4 then "The exit is open" else `{found}/4 fuses`
+end
+for i = 1, 4 do
+	print(take())
+end
+```
+
+--- exercise
+Finish what happens when a fuse is taken: remove it, raise the attribute `Fuses` of the Workspace by one, and when it reaches `total`, open the exit with `openExit()`.
+builds on: last
+```luau world
+for i, at in { Vector3.new(24, 1.2, -16), Vector3.new(-26, 1.2, -46), Vector3.new(-24, 1.2, -84), Vector3.new(26, 1.2, -84) } do
+	local fuse = part("Fuse" .. i, Vector3.new(1, 2, 1), at, Color3.fromRGB(90, 200, 230), { Material = Enum.Material.Neon, Parent = workspace.House })
+	fuse:AddTag("Fuse")
+end
+part("Exit", Vector3.new(8, 11, 1), Vector3.new(26, 5.9, -89.8), Color3.fromRGB(60, 65, 70), { Material = Enum.Material.Metal, Parent = workspace.House })
+```
+code:
+```luau
+--== Script in ServerScriptService called Escape
+local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
+local exit = workspace.House.Exit
+local fuses = CollectionService:GetTagged("Fuse")
+local total = #fuses
+workspace:SetAttribute("Fuses", 0)
+workspace:SetAttribute("AllFuses", total)
+
+local function openExit()
+	exit.Color = Color3.fromRGB(110, 230, 140)
+	exit.Material = Enum.Material.Neon
+	exit.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if player and not player:GetAttribute("Escaped") then
+			player:SetAttribute("Escaped", true)
+			player.Character:PivotTo(CFrame.new(0, 4, 40))
+		end
+	end)
+end
+
+for _, fuse in fuses do
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Take"
+	prompt.ObjectText = "Fuse"
+	prompt.HoldDuration = 1
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = fuse
+	prompt.Triggered:Connect(function()
+		--< gone, one more, and maybe the exit
+		fuse:Destroy()
+		local found = workspace:GetAttribute("Fuses") + 1
+		workspace:SetAttribute("Fuses", found)
+		if found == total then
+			openExit()
+		end
+		-->
+	end)
+end
+--== LocalScript in StarterPlayerScripts called Goal
+local player = game:GetService("Players").LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "GoalLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.7, 0, 0, 34)
+label.BackgroundTransparency = 1
+label.TextColor3 = Color3.fromRGB(220, 220, 225)
+label.TextSize = 18
+label.Parent = gui
+local function show()
+	local found, all = workspace:GetAttribute("Fuses") or 0, workspace:GetAttribute("AllFuses") or 4
+	if player:GetAttribute("Escaped") then
+		label.Text = "You made it out."
+	elseif found == all then
+		label.Text = "The exit is open. Run."
+	else
+		label.Text = `Find the fuses: {found}/{all}`
+	end
+end
+workspace.AttributeChanged:Connect(show)
+player.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.4:
+```
+local CS, me = game:GetService("CollectionService"), __test.me()
+local all, exit = CS:GetTagged("Fuse"), workspace.House.Exit
+for i = 1, 3 do __test.use(all[i].ProximityPrompt, me) end
+check(all[1].Parent == nil, "Take the fuse away once somebody has it")
+check(workspace:GetAttribute("Fuses") == 3, `Three fuses were taken, but Fuses is {workspace:GetAttribute("Fuses")}`)
+check(exit.Material == Enum.Material.Metal, "The exit opened with a fuse still missing")
+__test.use(all[4].ProximityPrompt, __test.join("Ana"))
+task.wait(0.1)
+check(exit.Material == Enum.Material.Neon, "All four fuses are in, so call openExit()")
+check(__test.gui("GoalLabel").Text:find("open"), "The screen should say that the exit is open")
+me.Character:PivotTo(CFrame.new(26, 4, -87))
+task.wait(0.8)
+me.Character:PivotTo(CFrame.new(26, 4, -88.5))
+task.wait(0.8)
+check(me:GetAttribute("Escaped"), "Walking into the open exit should count as escaping")
+```
+hint: fuse:Destroy(), then found = workspace:GetAttribute("Fuses") + 1, SetAttribute, and if found == total then openExit() end
+why: `total` comes from counting the tags at the start. Hide a fifth fuse somewhere, and the game asks for five by itself.
+
+--- quiz
+? Where would you keep a number that belongs to one player?
+* On that player, as an attribute or in leaderstats
+- In the Workspace
+- In a global variable
+! Things for everyone in one place, things for one player on that player.
