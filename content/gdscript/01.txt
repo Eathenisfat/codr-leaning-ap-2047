@@ -1,0 +1,809 @@
+=== unit Nodes and scenes | What every Godot game is built of.
+
+=== lesson gd-tree | beginner | A scene is a tree
+Everything in Godot is a node: a picture, a sound, a button, a place where things collide. A **scene** is a tree of them. Nodes further in belong to the one above, and move along with it.
+
+In the Godot editor you click a scene together in the **Scene panel**. Codr shows you the same tree as text, and you can change it:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _ready():
+	print("The scene has ", get_child_count(), " children")
+#== main.tscn
+Main: Node2D (main.gd)
+  Tree: Sprite2D  texture=tree.png position=Vector2(300, 300) scale=Vector2(8, 8)
+  Hero: Sprite2D  texture=hero.png hframes=4 position=Vector2(500, 330) scale=Vector2(6, 6)
+    Heart: Sprite2D  texture=heart.png position=Vector2(0, -12)
+```
+
+- `Hero: Sprite2D` is a node with the name Hero, of the kind Sprite2D: a picture
+- `(main.gd)` puts a script on it
+- What comes after are its properties, the things you'd fill in on the right in the editor, in the **Inspector**
+
+The heart is a child of the hero. So its position counts from the hero, and it gets six times as big as well.
+
+> The pictures you can use: hero, slime, enemy, ship, rock, coin, heart, crate, grass, brick and tree, all `.png`. Three of them are strips with several pictures side by side, for animations. `hframes` says how many: 4 for hero and coin, 2 for slime.
+
+--- exercise
+Put a coin in the scene: a `Sprite2D` called `Coin`, with the texture `coin.png`, at `Vector2(800, 300)`.
+starter:
+```gdscript
+#== main.gd
+extends Node2D
+
+func _ready():
+	pass
+#== main.tscn
+Main: Node2D (main.gd)
+  Hero: Sprite2D  texture=hero.png hframes=4 position=Vector2(500, 330) scale=Vector2(6, 6)
+```
+solution:
+```gdscript
+#== main.gd
+extends Node2D
+
+func _ready():
+	pass
+#== main.tscn
+Main: Node2D (main.gd)
+  Hero: Sprite2D  texture=hero.png hframes=4 position=Vector2(500, 330) scale=Vector2(6, 6)
+  Coin: Sprite2D  texture=coin.png hframes=4 position=Vector2(800, 300) scale=Vector2(6, 6)
+```
+check:
+```gdscript
+var coin = find("Coin")
+await check(coin != null, "There's no node called Coin")
+await check(coin is Sprite2D and coin.texture != null, "Coin should be a Sprite2D with a texture")
+await check(coin.global_position.distance_to(Vector2(800, 300)) < 1, "The coin should be at 800, 300. It's at %s" % coin.global_position)
+```
+hint: It's in the tab main.tscn. The new line starts as far in as the one of the hero.
+why: Being as far in as Hero makes Coin a child of Main too. Further in, it would be a child of the hero, and its position would count from there.
+
+=== lesson gd-place | beginner | Position, rotation and scale
+Every 2D node has these three. A place is a `Vector2`: two numbers in one, X to the right and Y **down**. The top left corner is `(0, 0)`, and Codr's screen is 1152 wide and 648 high.
+
+```gdscript
+#== main.gd
+extends Sprite2D
+
+func _ready():
+	position = Vector2(576, 324)     # the middle
+	scale = Vector2(10, 10)
+	rotation_degrees = 30
+	modulate = Color.ORANGE_RED      # its colour
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=ship.png
+```
+
+You can calculate with vectors, and ask them things:
+
+```gdscript
+extends Node
+
+func _ready():
+	var a = Vector2(100, 50)
+	var b = Vector2(400, 450)
+	print(a + b, " ", a * 2)
+	print(b.x, " ", b.y)
+	print(a.distance_to(b))
+	print((b - a).normalized())        # the way from a to b, with length 1
+	print(Vector2(3, 4).length())
+```
+
+--- exercise
+Put the ship exactly between the two rocks, by calculating it from their positions. Then turn it to 90 degrees.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+func _ready():
+	var a = $Rock1.position
+	var b = $Rock2.position
+	#< the ship is $Ship
+	$Ship.position = (a + b) / 2
+	$Ship.rotation_degrees = 90
+	#>
+#== main.tscn
+Main: Node2D (main.gd)
+  Rock1: Sprite2D  texture=rock.png position=Vector2(200, 180) scale=Vector2(6, 6)
+  Rock2: Sprite2D  texture=rock.png position=Vector2(900, 460) scale=Vector2(6, 6)
+  Ship: Sprite2D  texture=ship.png scale=Vector2(6, 6)
+```
+check:
+```gdscript
+var ship = find("Ship")
+await check(ship.position.distance_to(Vector2(550, 320)) < 1, "The ship should be in the middle, at 550, 320. It's at %s" % ship.position)
+await check(abs(ship.rotation_degrees - 90) < 0.5, "The ship should be turned by 90 degrees")
+```
+hint: `(a + b) / 2` is the middle of two places.
+why: Vectors calculate with X and Y at once: (200 + 900) / 2 and (180 + 460) / 2. rotation is in radians, so for degrees there's rotation_degrees.
+
+=== lesson gd-process | beginner | Moving, with _process
+Godot draws about 60 pictures a second. Before each of them it calls `_process`:
+
+```gdscript
+#== main.gd
+extends Sprite2D
+
+var speed = 200
+
+func _process(delta):
+	position.x += speed * delta
+	rotation += 2 * delta
+	if position.x > 1200:
+		position.x = -50
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=rock.png position=Vector2(100, 324) scale=Vector2(8, 8)
+```
+
+`delta` is the time since the last picture, in seconds. `speed * delta` makes it 200 pixels per **second**, on a slow phone and a fast one. Without it, the rock would be twice as fast on a screen that shows 120 pictures.
+
+--- exercise
+The coin should bob up and down: its Y is 300, plus the sine of the time, times 40. Keep the time in `time`.
+code:
+```gdscript
+#== main.gd
+extends Sprite2D
+
+var time = 0.0
+
+func _process(delta):
+	#< add delta to the time, and set position.y
+	time += delta
+	position.y = 300 + sin(time * 3) * 40
+	#>
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=coin.png hframes=4 position=Vector2(576, 300) scale=Vector2(8, 8)
+```
+check:
+```gdscript
+var low = 9999.0
+var high = -9999.0
+for i in 130:
+	await frames(1)
+	low = min(low, game.position.y)
+	high = max(high, game.position.y)
+await check(game.time > 0.5, "time should go up by delta")
+await check(high > 315, "The coin never gets below 300")
+await check(low < 285, "The coin never gets above 300")
+await check(low > 255 and high < 345, "It should stay within 40 of 300")
+```
+hint: `sin` goes from -1 to 1 and back. `sin(time * 3)` does it a bit faster.
+why: sin gives a smooth wave between -1 and 1. Times 40 it's 40 pixels up and down, and 300 is the middle of that.
+
+=== lesson gd-input | beginner | Keys and buttons
+Don't ask for keys, ask for **actions**: "left" can be an arrow, the A key or a button on the screen.
+
+```gdscript
+#== main.gd
+extends Sprite2D
+
+func _process(delta):
+	var way = Input.get_axis("left", "right")     # -1, 0 or 1
+	position.x += way * 300 * delta
+	if Input.is_action_just_pressed("jump"):
+		position.y -= 40
+	if Input.is_action_just_released("jump"):
+		position.y += 40
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=hero.png hframes=4 position=Vector2(576, 400) scale=Vector2(8, 8)
+```
+
+- `is_action_pressed` is true as long as it's held down
+- `is_action_just_pressed` only in the one frame it goes down
+
+Codr has the actions `left`, `right`, `up`, `down`, `jump`, `shoot` and `use`, and shows a button for each one your game uses. In the editor you make your own: Project, Project Settings, **Input Map**.
+
+For all four directions at once there's `get_vector`. Walking diagonally isn't faster with it:
+
+```gdscript
+#== main.gd
+extends Sprite2D
+
+func _process(delta):
+	position += Input.get_vector("left", "right", "up", "down") * 300 * delta
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=ship.png position=Vector2(576, 324) scale=Vector2(6, 6)
+```
+
+--- exercise
+Let the ship fly left and right with 400 pixels a second, but never out of the screen: X stays between 50 and 1100.
+code:
+```gdscript
+#== main.gd
+extends Sprite2D
+
+func _process(delta):
+	#< move it, then keep it inside
+	position.x += Input.get_axis("left", "right") * 400 * delta
+	position.x = clamp(position.x, 50, 1100)
+	#>
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=ship.png position=Vector2(576, 560) scale=Vector2(6, 6)
+```
+check:
+```gdscript
+await hold("right", 0.5)
+await check(game.position.x > 700, "Holding right should move the ship to the right")
+await check(game.position.x < 850, "That's too fast: 400 a second")
+game.position.x = 1000
+await hold("right", 0.6)
+await check(game.position.x <= 1100.5, "The ship flies out on the right")
+game.position.x = 150
+await hold("left", 0.6)
+await check(game.position.x < 140, "Holding left should move the ship to the left")
+await check(game.position.x >= 49.5, "The ship flies out on the left")
+```
+hint: `clamp(position.x, 50, 1100)` gives a value that's never outside.
+why: get_axis is -1 for left, 1 for right and 0 for neither or both, so one line does all three. clamp comes after the moving, or the ship would stick out for one frame.
+
+=== lesson gd-children | beginner | Talking to other nodes
+`$Name` finds a child. Then you can read and change its properties:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+var score = 0
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		score += 1
+		$Score.text = "Score: %d" % score
+		$Coin.rotation_degrees += 20
+#== main.tscn
+Main: Node2D (main.gd)
+  Score: Label  text="Score: 0" position=Vector2(40, 30) scale=Vector2(3, 3)
+  Coin: Sprite2D  texture=coin.png hframes=4 position=Vector2(576, 324) scale=Vector2(12, 12)
+```
+
+- `$Hero/Heart` is a child of a child
+- `get_parent()` is the one above
+- `$"../Score"` goes up first, and then to Score
+
+Nodes higher up aren't there yet while a script is being loaded. `@onready` waits for the right moment, and saves you from writing the path everywhere:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+@onready var label = $Panel/Title
+
+func _ready():
+	label.text = "Found it"
+#== main.tscn
+Main: Node2D (main.gd)
+  Panel: Panel  position=Vector2(300, 200) size=Vector2(400, 120)
+    Title: Label  position=Vector2(20, 20) scale=Vector2(2, 2)
+```
+
+> `_delta` with a line in front means: I know it's there, but I don't need it.
+
+--- exercise
+Every press of `use` takes 1 off `health`. Show it in the label as `Health: 2`, and hide the heart (`visible = false`) when it's 0.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+var health = 3
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		#< one less, show it, and hide the heart at 0
+		health -= 1
+		$Label.text = "Health: %d" % health
+		if health == 0:
+			$Heart.visible = false
+		#>
+#== main.tscn
+Main: Node2D (main.gd)
+  Label: Label  text="Health: 3" position=Vector2(40, 30) scale=Vector2(3, 3)
+  Heart: Sprite2D  texture=heart.png position=Vector2(576, 324) scale=Vector2(14, 14)
+```
+check:
+```gdscript
+await hold("use", 0.1)
+await check(find("Label").text == "Health: 2", "After one press the label should be Health: 2, not %s" % find("Label").text)
+await check(find("Heart").visible, "The heart is gone too early")
+await hold("use", 0.1)
+await hold("use", 0.1)
+await check(find("Label").text == "Health: 0", "After three presses it should be Health: 0")
+await check(not find("Heart").visible, "At 0 the heart should be hidden")
+```
+hint: `$Label.text = "Health: %d" % health`
+why: The variable and the label are two things. Changing the number doesn't change the text, so the label gets a new text each time.
+
+=== lesson gd-export | beginner | Settings for each node
+`@export` makes a variable show up in the Inspector. So the same script can work differently on every node:
+
+```gdscript
+#== main.gd
+extends Node2D
+#== spin.gd
+extends Sprite2D
+
+@export var speed = 90
+@export var colour = Color.WHITE
+
+func _ready():
+	modulate = colour
+
+func _process(delta):
+	rotation_degrees += speed * delta
+#== main.tscn
+Main: Node2D (main.gd)
+  Slow: Sprite2D (spin.gd)  texture=rock.png position=Vector2(300, 324) scale=Vector2(8, 8) speed=30
+  Fast: Sprite2D (spin.gd)  texture=rock.png position=Vector2(600, 324) scale=Vector2(8, 8) speed=300
+  Back: Sprite2D (spin.gd)  texture=rock.png position=Vector2(900, 324) scale=Vector2(8, 8) speed=-60 colour=Color(1, 0.5, 0.3)
+```
+
+One script, three rocks. You can try out numbers without touching the code. `@export_range(0, 100) var volume = 50` gives a slider in the editor.
+
+--- exercise
+Clouds fly by at their own speeds. Give `fly.gd` an exported `speed`, 50 if nothing is said, and move with it. In the scene, `Far` is slow at 40 and `Near` fast at 200.
+starter:
+```gdscript
+#== fly.gd
+extends Sprite2D
+
+# the speed goes here
+
+func _process(delta):
+	pass
+#== main.tscn
+Main: Node2D
+  Far: Sprite2D (fly.gd)  texture=ship.png position=Vector2(100, 200) scale=Vector2(3, 3)
+  Near: Sprite2D (fly.gd)  texture=ship.png position=Vector2(100, 400) scale=Vector2(8, 8)
+```
+solution:
+```gdscript
+#== fly.gd
+extends Sprite2D
+
+@export var speed = 50
+
+func _process(delta):
+	position.x += speed * delta
+#== main.tscn
+Main: Node2D
+  Far: Sprite2D (fly.gd)  texture=ship.png position=Vector2(100, 200) scale=Vector2(3, 3) speed=40
+  Near: Sprite2D (fly.gd)  texture=ship.png position=Vector2(100, 400) scale=Vector2(8, 8) speed=200
+```
+check:
+```gdscript
+var far = find("Far")
+var near = find("Near")
+await check(far.get("speed") == 40, "Far should have the speed 40")
+await check(near.get("speed") == 200, "Near should have the speed 200")
+await check(far.get_script().new().speed == 50, "Without a value, speed should be 50")
+var x = near.position.x
+var y = far.position.x
+await wait(0.5)
+await check(near.position.x - x > 70, "Near should move to the right with its speed")
+await check(far.position.x - y < 40, "Far should be slow")
+```
+hint: `@export var speed = 50` in the script, and `speed=40` at the end of a line in the scene.
+why: Without @export the variable is only known inside the script, and the scene can't set it. The 50 is only used where the scene says nothing.
+
+=== lesson gd-signals | beginner | Signals
+How does your script know that a button was pressed? The button has a **signal** for it. You connect that to one of your functions:
+
+```gdscript
+#== main.gd
+extends Control
+
+var clicks = 0
+
+func _ready():
+	$Button.pressed.connect(_on_button_pressed)
+
+func _on_button_pressed():
+	clicks += 1
+	$Button.text = "%d times" % clicks
+#== main.tscn
+Main: Control (main.gd)
+  Button: Button  text="Press me" position=Vector2(400, 260) size=Vector2(350, 120) theme_override_font_sizes/font_size=40
+```
+
+There are no brackets after `_on_button_pressed` in `connect`: you hand over the function, and Godot calls it later.
+
+In the editor you can connect signals in the **Node** panel, without code. In Codr that's a line under the scene:
+
+```gdscript
+#== main.gd
+extends Control
+
+func _on_button_pressed():
+	print("Pressed!")
+#== main.tscn
+Main: Control (main.gd)
+  Button: Button  text="Press me" position=Vector2(400, 260) size=Vector2(350, 120)
+  Button.pressed -> _on_button_pressed
+```
+
+--- exercise
+Two buttons, one number. `Plus` adds 1 to `number` and `Minus` takes 1 off. The label always shows the number.
+code:
+```gdscript
+#== main.gd
+extends Control
+
+var number = 0
+
+func change(by):
+	number += by
+	$Label.text = str(number)
+
+func _ready():
+	#< connect both buttons, for example to a function without a name
+	$Plus.pressed.connect(func(): change(1))
+	$Minus.pressed.connect(func(): change(-1))
+	#>
+#== main.tscn
+Main: Control (main.gd)
+  Minus: Button  text="-" position=Vector2(300, 260) size=Vector2(120, 120) theme_override_font_sizes/font_size=60
+  Label: Label  text="0" position=Vector2(540, 280) theme_override_font_sizes/font_size=60
+  Plus: Button  text="+" position=Vector2(700, 260) size=Vector2(120, 120) theme_override_font_sizes/font_size=60
+```
+check:
+```gdscript
+await tap(Vector2(760, 320))
+await check(find("Label").text == "1", "After a tap on + it should be 1, not %s" % find("Label").text)
+await tap(Vector2(760, 320))
+await tap(Vector2(360, 320))
+await tap(Vector2(360, 320))
+await tap(Vector2(360, 320))
+await check(find("Label").text == "-1", "Two times + and three times - should be -1, not %s" % find("Label").text)
+```
+hint: `$Plus.pressed.connect(func(): change(1))`
+why: connect wants a function to call later. change(1) would call it right now, so it's wrapped in a small function without a name. `change.bind(1)` does the same.
+
+=== lesson gd-own-signals | intermediate | Signals of your own
+Your nodes can have signals too. Whoever is interested can listen:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _ready():
+	$Player.hurt.connect(_on_player_hurt)
+	$Player.take_damage(30)
+	$Player.take_damage(80)
+
+func _on_player_hurt(left):
+	print("The player has ", left, " left")
+#== player.gd
+extends Node2D
+
+signal hurt(left)
+signal died
+
+var health = 100
+
+func take_damage(amount):
+	health = max(health - amount, 0)
+	hurt.emit(health)
+	if health == 0:
+		died.emit()
+#== main.tscn
+Main: Node2D (main.gd)
+  Player: Node2D (player.gd)
+```
+
+The player doesn't know who's listening: a health bar, a sound, the game that's over. That's the point. You can add or remove those without changing the player.
+
+> A good rule: **call down, signal up**. A node calls functions of its children, but tells those above only through signals.
+
+--- exercise
+A chest should send the signal `opened` with the amount of gold when `open()` is called. But only the first time. The main script adds the gold to `gold`.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+var gold = 0
+
+func _ready():
+	#< connect the chest's signal, and add the gold
+	$Chest.opened.connect(func(amount): gold += amount)
+	#>
+#== chest.gd
+extends Sprite2D
+
+signal opened(amount)
+var is_open = false
+
+func open():
+	#< only the first time: send the signal with 50
+	if is_open:
+		return
+	is_open = true
+	opened.emit(50)
+	#>
+#== main.tscn
+Main: Node2D (main.gd)
+  Chest: Sprite2D (chest.gd)  texture=crate.png position=Vector2(576, 324) scale=Vector2(10, 10)
+```
+check:
+```gdscript
+var chest = find("Chest")
+var heard = []
+chest.opened.connect(func(amount): heard.append(amount))
+chest.open()
+await check(heard == [50], "Opening the chest should send opened with 50")
+await check(game.gold == 50, "gold should be 50 now, not %s" % game.gold)
+chest.open()
+await check(heard.size() == 1, "The second time, nothing should happen")
+```
+hint: `opened.emit(50)` sends it. `is_open` remembers that it has happened.
+why: The chest only says what happened. That it means gold is decided in main, which knows about the gold. A chest full of arrows could use the same script.
+
+=== lesson gd-time | intermediate | Waiting, and timers
+`await` waits for a signal, and the game goes on meanwhile:
+
+```gdscript
+extends Node
+
+func _ready():
+	print("Get ready")
+	await get_tree().create_timer(1.0).timeout
+	print("Go!")
+	get_tree().quit()
+```
+
+For something that happens again and again, use a `Timer` node:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+var seconds = 10
+
+func _on_timer_timeout():
+	seconds -= 1
+	$Label.text = str(seconds)
+	if seconds == 0:
+		$Timer.stop()
+#== main.tscn
+Main: Node2D (main.gd)
+  Label: Label  text="10" position=Vector2(530, 260) theme_override_font_sizes/font_size=80
+  Timer: Timer  wait_time=1.0 autostart=true
+  Timer.timeout -> _on_timer_timeout
+```
+
+With `one_shot=true` a timer rings only once. `$Timer.start()` starts it again, which is just right for a weapon that needs a moment.
+
+--- exercise
+After a shot, the ship needs 0.5 seconds before the next. `shoot()` should count up `shots`, but only when the timer isn't running, and then start the timer.
+code:
+```gdscript
+#== main.gd
+extends Sprite2D
+
+var shots = 0
+
+func _process(_delta):
+	if Input.is_action_pressed("shoot"):
+		shoot()
+
+func shoot():
+	#< only if the timer has stopped (is_stopped)
+	if $Reload.is_stopped():
+		shots += 1
+		$Reload.start()
+	#>
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=ship.png position=Vector2(576, 400) scale=Vector2(8, 8)
+  Reload: Timer  wait_time=0.5 one_shot=true
+```
+check:
+```gdscript
+await hold("shoot", 0.2)
+await check(game.shots == 1, "In the first moments there should be one shot, not %d" % game.shots)
+await wait(0.45)
+await hold("shoot", 0.7)
+await check(game.shots == 3 or game.shots == 2, "After half a second it should shoot again. There were %d shots." % game.shots)
+```
+hint: `$Reload.is_stopped()` is true when it isn't running.
+why: _process asks 60 times a second, so without the timer holding the button would mean 60 shots. The timer lets one through, and shuts the door for half a second.
+
+=== lesson gd-instances | intermediate | Scenes as building blocks
+A scene can be used many times. Make a coin once, and put in as many as you like, also while the game is running:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+const COIN = preload("res://coin.tscn")
+
+func _ready():
+	for i in 8:
+		var coin = COIN.instantiate()
+		coin.position = Vector2(150 + i * 120, 324)
+		add_child(coin)
+#== coin.gd
+extends Sprite2D
+
+func _process(delta):
+	rotation += delta
+#== coin.tscn
+Coin: Sprite2D (coin.gd)  texture=coin.png hframes=4 scale=Vector2(5, 5)
+#== main.tscn
+Main: Node2D (main.gd)
+```
+
+1. `preload` loads the scene together with your script. `res://` is the folder of your project
+2. `instantiate` makes one, with everything in it
+3. `add_child` puts it in the game
+
+You can also put them in the scene yourself: `Coin: coin.tscn  position=Vector2(300, 200)`.
+
+--- exercise
+Build a wall: 3 rows of 10 bricks. The first is at X 126 and Y 100, the next 100 further to the right, and each row 50 further down.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+const BRICK = preload("res://brick.tscn")
+
+func _ready():
+	#< two loops
+	for row in 3:
+		for column in 10:
+			var brick = BRICK.instantiate()
+			brick.position = Vector2(126 + column * 100, 100 + row * 50)
+			add_child(brick)
+	#>
+#== brick.tscn
+Brick: Sprite2D  texture=brick.png scale=Vector2(5, 2.6)
+#== main.tscn
+Main: Node2D (main.gd)
+```
+check:
+```gdscript
+var bricks = game.get_children()
+await check(bricks.size() == 30, "There should be 30 bricks, not %d" % bricks.size())
+var places = bricks.map(func(b): return Vector2i(b.position.round()))
+for want in [Vector2i(126, 100), Vector2i(1026, 100), Vector2i(126, 200), Vector2i(1026, 200)]:
+	await check(want in places, "There's no brick at %s" % want)
+```
+hint: One loop for the rows, and inside it one for the columns.
+why: The inner loop makes a row of 10, and the outer one does that 3 times. Each brick needs its own instantiate: adding the same node twice is an error.
+
+=== lesson gd-groups | intermediate | Groups, and removing nodes
+A **group** is a label that many nodes can have. Then you can reach them all at once:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			enemy.queue_free()
+		print("Boom")
+#== main.tscn
+Main: Node2D (main.gd)
+  A: Sprite2D  texture=slime.png hframes=2 position=Vector2(300, 300) scale=Vector2(6, 6) groups=enemies
+  B: Sprite2D  texture=slime.png hframes=2 position=Vector2(600, 400) scale=Vector2(6, 6) groups=enemies
+  Tree: Sprite2D  texture=tree.png position=Vector2(900, 300) scale=Vector2(6, 6)
+```
+
+`queue_free()` removes a node with all its children, at the end of this frame. After that you mustn't use it any more. If something else could have removed it, ask `is_instance_valid(enemy)` first.
+
+- `add_to_group("enemies")` and `is_in_group("enemies")` work from code
+- `get_tree().call_group("enemies", "freeze")` calls a function on all of them
+
+--- exercise
+Finish `clean_up()`: remove everything in the group `trash`, and return how much it was.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+func clean_up():
+	#< count them and remove them
+	var trash = get_tree().get_nodes_in_group("trash")
+	for thing in trash:
+		thing.queue_free()
+	return trash.size()
+	#>
+#== main.tscn
+Main: Node2D (main.gd)
+  Rock1: Sprite2D  texture=rock.png position=Vector2(200, 300) scale=Vector2(6, 6) groups=trash
+  Rock2: Sprite2D  texture=rock.png position=Vector2(400, 200) scale=Vector2(6, 6) groups=trash
+  Hero: Sprite2D  texture=hero.png hframes=4 position=Vector2(600, 300) scale=Vector2(6, 6)
+  Crate: Sprite2D  texture=crate.png position=Vector2(800, 400) scale=Vector2(6, 6) groups=trash
+```
+check:
+```gdscript
+var count = game.clean_up()
+await frames(2)
+await check(count == 3, "It should return 3, not %s" % count)
+await check(get_tree().get_nodes_in_group("trash").is_empty(), "The trash is still there")
+await check(find("Hero") != null, "The hero isn't trash!")
+```
+hint: `get_tree().get_nodes_in_group("trash")` gives an array.
+why: The array is made before anything is removed, so its size stays right. queue_free waits for the end of the frame, so it's safe to do in a loop.
+
+=== lesson gd-draw | intermediate | Drawing yourself
+You don't need a picture for everything. In `_draw`, a 2D node can draw shapes:
+
+```gdscript
+extends Node2D
+
+func _draw():
+	draw_rect(Rect2(100, 100, 300, 150), Color.CORNFLOWER_BLUE)
+	draw_circle(Vector2(600, 200), 80, Color.TOMATO)
+	draw_line(Vector2(100, 400), Vector2(1000, 500), Color.WHITE, 6)
+	draw_arc(Vector2(850, 200), 80, 0, PI, 32, Color.GOLD, 10)
+	draw_string(ThemeDB.fallback_font, Vector2(100, 600), "Drawn by hand", HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
+```
+
+Godot remembers what you drew. If it should look different, say so with `queue_redraw()`:
+
+```gdscript
+extends Node2D
+
+var size = 20.0
+
+func _process(delta):
+	size = fmod(size + 100 * delta, 300)
+	queue_redraw()
+
+func _draw():
+	draw_circle(Vector2(576, 324), size, Color.SEA_GREEN)
+```
+
+--- exercise
+A health bar: the grey background is there. Draw the green part over it: 400 wide at full health, and less when `health` is lower. Setting `health` should draw it again.
+starter:
+```gdscript
+extends Node2D
+
+var drawn = 0
+var health = 100:
+	set(value):
+		health = clamp(value, 0, 100)
+		# it has to be drawn again
+
+func bar_width():
+	return 400 # 400 at 100 health, 200 at 50
+
+func _draw():
+	drawn += 1
+	draw_rect(Rect2(376, 300, 400, 40), Color.DIM_GRAY)
+	draw_rect(Rect2(376, 300, bar_width(), 40), Color.LIME_GREEN)
+```
+solution:
+```gdscript
+extends Node2D
+
+var drawn = 0
+var health = 100:
+	set(value):
+		health = clamp(value, 0, 100)
+		queue_redraw()
+
+func bar_width():
+	return 400 * health / 100.0
+
+func _draw():
+	drawn += 1
+	draw_rect(Rect2(376, 300, 400, 40), Color.DIM_GRAY)
+	draw_rect(Rect2(376, 300, bar_width(), 40), Color.LIME_GREEN)
+```
+check:
+```gdscript
+await check(game.bar_width() == 400, "At 100 health it should be 400 wide")
+game.health = 25
+await check(game.bar_width() == 100, "At 25 health it should be 100 wide, not %s" % game.bar_width())
+await check("queue_redraw" in game.get_script().source_code, "Say that it has to be drawn again, with queue_redraw()")
+```
+hint: A quarter of the health is a quarter of 400.
+why: `set(value)` runs every time somebody changes health, so nobody has to remember to draw the bar again. Without queue_redraw Godot keeps showing the old picture.

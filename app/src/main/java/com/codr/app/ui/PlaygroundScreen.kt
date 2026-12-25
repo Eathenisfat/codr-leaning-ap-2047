@@ -56,6 +56,9 @@ private val starterCode = mapOf(
     "cpp" to "// C++ playground\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> scores = {3, 9, 4};\n    int total = 0;\n    for (int s : scores) total += s;\n    std::cout << \"Total: \" << total << \"\\n\";\n}\n",
     "java" to "// Java playground\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> scores = List.of(3, 9, 4);\n        int total = 0;\n        for (int s : scores) total += s;\n        System.out.println(\"Total: \" + total);\n    }\n}\n",
     "csharp" to "// C# playground\nint[] scores = [3, 9, 4];\nint total = 0;\nforeach (int s in scores) total += s;\nConsole.WriteLine($\"Total: {total}\");\n",
+    "gdscript" to "#== player.gd\nextends CharacterBody2D\n\nconst SPEED = 300\n\nfunc _physics_process(_delta):\n    velocity = Input.get_vector(\"left\", \"right\", \"up\", \"down\") * SPEED\n    move_and_slide()\n" +
+        "#== main.tscn\nMain: Node2D\n  Grass: ColorRect  size=Vector2(1152, 648) color=seagreen\n  Player: CharacterBody2D (player.gd)  position=Vector2(576, 324)\n    Sprite2D  texture=hero.png hframes=4 scale=Vector2(6, 6)\n    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 90))\n" +
+        "  Crate: StaticBody2D  position=Vector2(850, 324)\n    Sprite2D  texture=crate.png scale=Vector2(6, 6)\n    CollisionShape2D  shape=RectangleShape2D(size=Vector2(96, 96))\n",
     "html" to "<style>\n  body { font-family: sans-serif; padding: 16px; }\n  h1 { color: #e0501f; }\n</style>\n<h1>Hello!</h1>\n<p>Edit me and press Preview.</p>\n",
 )
 
@@ -98,9 +101,18 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                 )
             }
         }
-        if (canGame) Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !game, onClick = { if (!running) wantsGame = false }, label = { Text("Text program") })
-            FilterChip(selected = game, onClick = { if (!running) wantsGame = true }, label = { Text("Game with raylib") })
+        // the two game engines, side by side
+        val godot = language == "gdscript"
+        var lastText by rememberSaveable { mutableStateOf("python") }
+        if (canGame) lastText = language
+        if (canGame || godot) Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            fun pick(to: String, asGame: Boolean) { if (!running) { language = to; wantsGame = asGame } }
+            FilterChip(selected = !game && !godot, onClick = { pick(lastText, false) }, label = { Text("Text program") })
+            FilterChip(selected = game, onClick = { pick(lastText, true) }, label = { Text("Game with raylib") })
+            FilterChip(selected = godot, onClick = { pick("gdscript", false) }, label = { Text("Game with Godot") })
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),

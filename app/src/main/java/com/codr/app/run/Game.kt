@@ -21,13 +21,18 @@ private val GAME = Regex("""^\s*(#\s*include\s*[<"](raylib|rlgl)\.h|(from|import
 interface GameOwner {
     val page: WebView? get() = null
     fun surface(surface: Surface?) {}
+    /** When another process draws, and hears the fingers too: Godot. */
+    val remote: Boolean get() = false
+    fun show(view: android.view.SurfaceView) {}
     /** 0-2: a finger goes down, moves, goes up. 3-4: a key does. 5: a letter is typed. 6: close the window. */
     fun event(type: Int, id: Int, x: Float = 0f, y: Float = 0f)
     fun stop()
 }
 
-/** The window a running program has opened with raylib. */
-class Game(val width: Int, val height: Int, val title: String, val owner: GameOwner, val checking: Boolean) {
+/** The window of a running program: raylib, or Godot. */
+class Game(val width: Int, val height: Int, val title: String, val owner: GameOwner, val checking: Boolean,
+    /** Nothing to look at: it only needs a corner of the screen to run. */
+    val quiet: Boolean = false) {
     /** The keys the program has asked about, by raylib's numbers: they get buttons. */
     val keys = mutableStateListOf<Int>()
     var typing by mutableStateOf(false)
@@ -53,6 +58,8 @@ class Game(val width: Int, val height: Int, val title: String, val owner: GameOw
             }
             return game
         }
+
+        fun open(game: Game) { main.post { now = game } }
 
         fun over(game: Game) { main.post { if (now === game) now = null } }
     }

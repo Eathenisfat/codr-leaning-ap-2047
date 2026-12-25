@@ -1,0 +1,384 @@
+gd-hello
+? When does Godot call `_ready`?
+* Once, when the node is there
+- In every frame
+- When you press a key
+! For things that happen all the time there's `_process`.
+gd-variables
+? A variable is made inside `_ready`. Who can use it?
+* Only `_ready`
+- All functions of the script
+- All scripts
+! Put it at the top, outside the functions, and all of them can use it.
+gd-numbers
+? What's `7 / 2` in GDScript?
+* 3
+- 3.5
+- 4
+! Two whole numbers give a whole number. `7 / 2.0` is 3.5.
+gd-text
+? What goes wrong in `"Score: " + 10`?
+* `+` can't join text and a number
+- Nothing: it's `Score: 10`
+- There's a space too many
+! Use `str(10)`, or `"Score: %d" % 10`.
+gd-if
+? `hp` is 20. What runs in `if hp < 50: A` / `elif hp < 30: B`?
+* Only A
+- Only B
+- A and B
+! They're tried in order, and after the first that's true the rest is skipped.
+gd-loops
+? Which numbers does `for i in 3` give?
+* 0, 1 and 2
+- 1, 2 and 3
+- 0, 1, 2 and 3
+! There are three of them, starting at 0.
+gd-arrays
+? What is `bag[-1]`?
+* The last thing in the bag
+- An error
+- The thing before the first
+! Counting backwards starts at -1.
+gd-dicts
+? "boat" isn't in `prices`. What does `prices.get("boat", 0)` give?
+* 0
+- An error
+- "boat"
+! The second value is the answer for names that aren't there.
+gd-functions
+? What does `func hit(power = 5)` allow?
+* Calling `hit()` without a value
+- Only calling it with 5
+- Calling it 5 times
+! If you leave it out, `power` is 5.
+gd-match
+? What does `_:` mean in a `match`?
+* Everything that hasn't fitted yet
+- Nothing at all
+- An empty text
+! So it goes last.
+gd-errors
+? `Invalid access to property 'position' on a base object of type 'Nil'`. What's wrong?
+* There's nothing in the variable
+- The position is wrong
+- The node can't move
+! Look at where the variable gets its value. Often a node has another name than you thought.
+gd-tree
+? The heart is a child of the hero. The hero moves. What does the heart do?
+* It moves along
+- It stays where it is
+- It disappears
+! A child's position counts from its parent.
+gd-place
+? Which way does Y go in 2D?
+* Down
+- Up
+- To the right
+! `Vector2(0, 0)` is the top left corner, so 600 is near the bottom.
+gd-process
+? Why multiply a speed by `delta`?
+* So it's equally fast on every screen
+- To make it smoother
+- Because positions are whole numbers
+! `delta` is small when there are many frames, and large when there are few.
+gd-input
+? Which one is true in only one frame?
+* `is_action_just_pressed`
+- `is_action_pressed`
+- `get_axis`
+! Right for jumping or shooting once. For walking you want the one that stays true.
+gd-children
+? What does `$Hero/Heart` mean?
+* The child Heart of the child Hero
+- Hero divided by Heart
+- Both nodes
+! It's a path, like with folders.
+gd-export
+? What does `@export` do for a variable?
+* It can be set for each node, in the scene
+- It's saved in a file
+- All scripts share it
+! So one script does for a slow rock and a fast one.
+gd-signals
+? Why is it `connect(_on_pressed)` and not `connect(_on_pressed())`?
+* Godot should call it later, not now
+- Brackets are only for functions of Godot
+- It's shorter
+! With brackets the function runs at once, and `connect` gets its answer.
+gd-own-signals
+? The player sends `died`, and nobody is connected. What happens?
+* Nothing
+- An error
+- It waits until somebody is
+! The sender doesn't have to know who's listening, or whether anybody is.
+gd-time
+? What does the game do during `await get_tree().create_timer(2).timeout`?
+* It goes on, only this function waits
+- It stands still for 2 seconds
+- It runs at half speed
+! That's the difference to a loop that waits.
+gd-instances
+? You wrote `var c = COIN.instantiate()`, and there's no coin. What's missing?
+* `add_child(c)`
+- `c.show()`
+- `preload(c)`
+! Until then the coin only exists in your variable.
+gd-groups
+? When is a node gone after `queue_free()`?
+* At the end of the frame
+- At once
+- When the game ends
+! So your function can finish safely.
+gd-draw
+? You changed a number that `_draw` uses, and the picture stays the same. Why?
+* `queue_redraw()` is missing
+- `_draw` only works once
+- The number is too small
+! Godot only calls `_draw` again when you ask for it.
+gd-body
+? A wall has a picture, but you walk through it. What's missing?
+* A CollisionShape2D
+- A script
+- A larger picture
+! Only the shape counts for collisions.
+gd-jump
+? Why ask `is_on_floor()` before a jump?
+* Or you could jump again and again in the air
+- Or the player would fall through the floor
+- Or gravity would stop working
+! Games with a double jump count the jumps instead.
+gd-area
+? What's the difference between an Area2D and a StaticBody2D?
+* You can go through the area, and it notices
+- The area is larger
+- There's none
+! Right for coins, lava, doors and anything else you walk into.
+gd-chase
+? When do you need `global_position` instead of `position`?
+* When nodes with different parents are compared
+- In 3D
+- When a node is far away
+! `position` counts from the parent, and that's another place for each of them.
+gd-shoot
+? Why isn't the bullet added as a child of the ship?
+* It would move along with the ship
+- A ship can't have children
+- It would be invisible
+! It has left the ship, so it belongs to the world.
+gd-rigid
+? You want a crate that can be pushed over. Which node?
+* RigidBody2D
+- StaticBody2D
+- CharacterBody2D
+! It falls and turns by itself.
+gd-layers
+? What does the mask of a body say?
+* Which layers it looks for
+- Which layer it's on
+- How heavy it is
+! The layer says what it is, the mask what it cares about.
+gd-ray
+? A ray points at the player, and there's a wall in between. What does `get_collider()` give?
+* The wall
+- The player
+- Both
+! A ray stops at the first thing.
+gd-camera
+? Why does the score go into a CanvasLayer?
+* So it doesn't move with the camera
+- So it's updated faster
+- Labels only work there
+! It's drawn on top of the world, always in the same place.
+gd-sprites
+? What does `int(time * 10) % 4` give?
+* 0, 1, 2, 3 and again, ten steps a second
+- Always 4
+- A number up to 10
+! `% 4` is what's left over after dividing by 4, so it's never more than 3.
+gd-tween
+? Two `tween_property` lines, one after another. When does the second start?
+* When the first is done
+- At the same time
+- When you press a key
+! Put `parallel()` before it to run both at once.
+gd-particles
+? Why isn't an explosion a child of the enemy that explodes?
+* It would be removed together with the enemy
+- Enemies can't have children
+- It would be too small
+! It has to live a moment longer.
+gd-sound
+? A coin plays a sound and calls `queue_free()` right after. What do you hear?
+* Next to nothing: the player is removed too
+- The whole sound
+- The sound twice
+! Let somebody play it who stays.
+gd-ui
+? What do you use so that buttons are placed under each other by themselves?
+* A VBoxContainer
+- A Timer
+- A Sprite2D
+! V is for vertical.
+gd-touch
+? Why ask for `event.pressed` with a mouse button?
+* There's also an event when it's let go
+- Or it only works on phones
+- It makes it faster
+! One tap makes two events.
+gd-tiles
+? Each tile is 64 large. On which one is a player at X 200?
+* 3
+- 4
+- 2
+! 200 / 64 is 3.1, and counting starts at 0.
+gd-class
+? What does `super()` do in a function?
+* It calls the version of the class above
+- It makes the function faster
+- It ends the function
+! So you can add something, without writing the old part again.
+gd-states
+? What's the point of a state machine?
+* It's always in exactly one state
+- It saves the game
+- It makes enemies faster
+! So jumping and climbing can't get mixed up.
+gd-resource
+? Three goblins share the same weapon resource. One changes its `damage`. What happens?
+* All three have the new damage
+- Only that goblin has it
+- An error
+! `duplicate()` makes one for each.
+gd-static
+? What survives a change of scenes?
+* A static variable
+- A variable of the player node
+- A node in the old scene
+! Autoloads survive too.
+gd-save
+? Why is a game saved to `user://`, and not `res://`?
+* `res://` can only be read in a finished game
+- `res://` is slower
+- `user://` is on the internet
+! In the editor both work, so this mistake often only shows after exporting.
+gd-scenes
+? The easiest way to start a level again?
+* `get_tree().reload_current_scene()`
+- Put every node back by hand
+- Close the game
+! Everything is as it was at the start, except static variables and autoloads.
+gd-spawner
+? What does `wait_time = max(0.15, wait_time * 0.96)` do?
+* It gets shorter, but never below 0.15
+- It's 0.15 at once
+- It gets longer
+! Without the max it would be impossible to win after a while.
+gd-types
+? What does `child as Sprite2D` give if it's a Timer?
+* null
+- An error
+- A Sprite2D without a picture
+! So you can ask right after it: `if sprite:`.
+gd-3d
+? Your 3D scene is all black. What do you check first?
+* Whether there's a light and a camera
+- Whether the box is large enough
+- Whether the script has an error
+! Without a light everything is dark, and without a camera there's no picture at all.
+gd-3d-walk
+? Which way is forwards in Godot's 3D?
+* -Z
+- +Z
+- +Y
+! Y is up, and the camera looks towards -Z.
+gd-3d-look
+? Why does the head turn up and down, and not the whole body?
+* Or the player would walk into the ground or the air
+- A body can't turn
+- The camera would be too slow
+! Forwards is where the body is facing, so it has to stay upright.
+gd-3d-area
+? What's `Area2D` called in 3D?
+* Area3D
+- Zone3D
+- Area
+! Nearly everything you know from 2D has a twin like that.
+gd-3d-ray
+? What's good about a ray instead of a flying bullet?
+* It hits at once, however fast things are
+- It looks better
+- It goes through walls
+! A fast bullet can jump over a thin wall between two frames.
+gd-3d-light
+? Which light do you use for the sun?
+* DirectionalLight3D
+- OmniLight3D
+- SpotLight3D
+! It shines from the same direction everywhere, so its place doesn't matter.
+gd-space1
+? Why is the ship an Area2D here, and not a CharacterBody2D?
+* It should notice rocks, but not be stopped by them
+- Areas are faster
+- Ships can't be bodies
+! For walls you'd need a body.
+gd-space2
+? What would happen without the check for `position.y < -30`?
+* Bullets would fly on forever, and there'd be more and more
+- They'd come back from below
+- They'd stop at the edge
+! You wouldn't see it, but the game would get slower and slower.
+gd-space3
+? Both the bullet and the rock notice the hit. Why does only the rock react?
+* Or everything would happen twice
+- Bullets have no signals
+- The rock is larger
+! One hit, one place that deals with it.
+gd-space4
+? Why does main count the score, and not the rock?
+* The rock is gone after a hit, and main stays
+- Rocks can't count
+- It's shorter
+! The rules of the game are easier to find in one place.
+gd-space5
+? Why is the explosion a scene of its own?
+* It lives longer than the rock
+- Particles need their own script
+- So it can be shot
+! And the ship can use the same one.
+gd-flap
+? Why does the world move, and not the bird?
+* Then the bird can stay in the picture without a camera
+- Birds can't move sideways
+- It's the only way in Godot
+! It looks the same to the player, and it's simpler.
+gd-snake
+? How does the snake get longer?
+* When it eats, the last piece isn't removed
+- Every piece gets larger
+- Two heads are added
+! One in front as always, and none less at the end.
+gd-memory
+? What's `busy` for?
+* So no third card opens while two are shown
+- So the cards are shuffled
+- To count the pairs
+! await doesn't stop the player from pressing buttons.
+gd-topdown
+? Why does `best == null or …` come first in the comparison?
+* So `best.position` isn't asked for while there's no best yet
+- It's faster to read
+- null is the nearest
+! With `or`, the second part is skipped when the first is true.
+gd-platformer
+? What does the game do with a short press on jump?
+* A smaller jump
+- Nothing
+- A double jump
+! When the button is let go, the speed upwards is cut down.
+gd-runner
+? Why never walls in all three lanes at once?
+* The player has to have a way out
+- There's no room for them
+- They'd hide each other
+! Leaving one open is what makes chance fair.

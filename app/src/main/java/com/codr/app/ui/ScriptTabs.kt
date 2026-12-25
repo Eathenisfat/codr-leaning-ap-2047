@@ -78,7 +78,7 @@ fun EditedCodeView(code: EditedCode, language: String, minLines: Int, onChange: 
                 }
             }
         }
-        code.head?.let { Text(LessonScripts.describe(it), style = MaterialTheme.typography.bodySmall, color = extra.muted) }
+        code.head?.let(LessonScripts::describe)?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = extra.muted) }
         CodeEditor(
             value = code.value,
             onValueChange = {

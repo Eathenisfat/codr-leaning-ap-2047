@@ -1,0 +1,733 @@
+=== unit Physics | Walking, jumping, falling and bumping into things.
+
+=== lesson gd-body | beginner | A body that walks
+A Sprite2D goes through walls. Something that should bump into things needs two nodes:
+
+- a **body**. `CharacterBody2D` is for players and enemies, `StaticBody2D` for floors and walls
+- a **CollisionShape2D** inside it, with the shape that counts for collisions
+
+```gdscript
+#== player.gd
+extends CharacterBody2D
+
+const SPEED = 300
+
+func _physics_process(_delta):
+	velocity = Input.get_vector("left", "right", "up", "down") * SPEED
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Player: CharacterBody2D (player.gd)  position=Vector2(300, 300)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Wall: StaticBody2D  position=Vector2(700, 300)
+    Sprite2D  texture=crate.png scale=Vector2(8, 8)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(128, 128))
+```
+
+`velocity` is where the body wants to go, in pixels per second. `move_and_slide` moves it, stops at walls, and slides along them. There's no `delta` here, `move_and_slide` does that itself.
+
+`_physics_process` is like `_process`, but always runs 60 times a second. Everything that has to do with bodies belongs there.
+
+> `RectangleShape2D(size=…)` is a resource. In the editor you'd choose "New RectangleShape2D" for the shape, and pull it to its size.
+
+--- exercise
+Let the player walk through the maze with 250 pixels a second. The wall has a picture, but the player walks right through it: give it what's missing.
+starter:
+```gdscript
+#== player.gd
+extends CharacterBody2D
+
+func _physics_process(_delta):
+	pass # walk
+#== main.tscn
+Main: Node2D
+  Player: CharacterBody2D (player.gd)  position=Vector2(300, 300)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Wall: StaticBody2D  position=Vector2(600, 300)
+    Sprite2D  texture=crate.png scale=Vector2(8, 8)
+```
+solution:
+```gdscript
+#== player.gd
+extends CharacterBody2D
+
+func _physics_process(_delta):
+	velocity = Input.get_vector("left", "right", "up", "down") * 250
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Player: CharacterBody2D (player.gd)  position=Vector2(300, 300)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Wall: StaticBody2D  position=Vector2(600, 300)
+    Sprite2D  texture=crate.png scale=Vector2(8, 8)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(128, 128))
+```
+check:
+```gdscript
+var player = find("Player")
+await hold("down", 0.3)
+await check(player.position.y > 340, "Holding down should move the player down")
+await check(player.position.y < 400, "That's faster than 250 a second")
+player.position = Vector2(300, 300)
+await hold("right", 1.6)
+await check(player.position.x > 400, "Holding right should move the player to the right")
+await check(player.position.x < 540, "The player walks through the wall. Does it have a CollisionShape2D?")
+```
+hint: The wall needs a CollisionShape2D as its child, just like the player.
+why: The picture is only there to look at. What you can bump into is decided by the shape, so a body without one is like air.
+
+=== lesson gd-jump | beginner | Falling and jumping
+Seen from the side, gravity pulls things down. It makes the speed grow, every frame a bit:
+
+```gdscript
+#== player.gd
+extends CharacterBody2D
+
+const SPEED = 300
+const JUMP = -650        # up is negative
+const GRAVITY = 1500
+
+func _physics_process(delta):
+	if not is_on_floor():
+		velocity.y += GRAVITY * delta
+	if Input.is_action_just_pressed("jump") and is_on_floor():
+		velocity.y = JUMP
+	velocity.x = Input.get_axis("left", "right") * SPEED
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Player: CharacterBody2D (player.gd)  position=Vector2(200, 300)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Floor: StaticBody2D  position=Vector2(576, 600)
+    ColorRect  position=Vector2(-576, -40) size=Vector2(1152, 90) color=Color(0.35, 0.5, 0.3)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(1152, 80))
+  Step: StaticBody2D  position=Vector2(750, 440)
+    ColorRect  position=Vector2(-150, -15) size=Vector2(300, 30) color=Color(0.5, 0.4, 0.3)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(300, 30))
+```
+
+`is_on_floor()` says whether it stood on something in the last `move_and_slide`. Without that question you could jump in the air, again and again.
+
+Gravity needs `delta`, because it changes the speed a bit in every frame. The speed itself doesn't.
+
+--- exercise
+Add a **double jump**: one more jump in the air. `jumps` counts how many there were since the floor.
+code:
+```gdscript
+#== player.gd
+extends CharacterBody2D
+
+const JUMP = -600
+const GRAVITY = 1500
+var jumps = 0
+
+func _physics_process(delta):
+	if is_on_floor():
+		jumps = 0
+	else:
+		velocity.y += GRAVITY * delta
+	#< jump, when there were fewer than 2, and count it
+	if Input.is_action_just_pressed("jump") and jumps < 2:
+		velocity.y = JUMP
+		jumps += 1
+	#>
+	velocity.x = Input.get_axis("left", "right") * 300
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Player: CharacterBody2D (player.gd)  position=Vector2(300, 500)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Floor: StaticBody2D  position=Vector2(576, 600)
+    ColorRect  position=Vector2(-576, -40) size=Vector2(1152, 90) color=Color(0.35, 0.5, 0.3)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(1152, 80))
+```
+check:
+```gdscript
+var player = find("Player")
+await wait(0.3)
+var ground = player.position.y
+await hold("jump", 0.1)
+await wait(0.15)
+var one = player.position.y
+await check(one < ground - 60, "The first jump doesn't work")
+await hold("jump", 0.1)
+await check(player.velocity.y < -300, "The second jump, in the air, doesn't work")
+await hold("jump", 0.05)
+await wait(0.1)
+await hold("jump", 0.05)
+await check(player.velocity.y > -450, "A third jump shouldn't be possible")
+await wait(1.6)
+await check(abs(player.position.y - ground) < 3, "The player should land again")
+```
+hint: `if Input.is_action_just_pressed("jump") and jumps < 2:`
+why: jumps goes back to 0 on the floor, so there are two each time. Setting velocity.y, and not adding to it, makes the second jump as strong as the first, however fast you were falling.
+
+=== lesson gd-area | beginner | Collecting things, with Area2D
+An `Area2D` doesn't stop anybody. It notices who comes in, and sends the signal `body_entered`:
+
+```gdscript
+#== player.gd
+extends CharacterBody2D
+
+func _physics_process(_delta):
+	velocity = Input.get_vector("left", "right", "up", "down") * 350
+	move_and_slide()
+#== coin.gd
+extends Area2D
+
+func _on_body_entered(body):
+	print(body.name, " got a coin")
+	queue_free()
+#== coin.tscn
+Coin: Area2D (coin.gd)
+  Sprite2D  texture=coin.png hframes=4 scale=Vector2(4, 4)
+  CollisionShape2D  shape=CircleShape2D(radius=28)
+  Coin.body_entered -> _on_body_entered
+#== main.tscn
+Main: Node2D
+  Player: CharacterBody2D (player.gd)  position=Vector2(200, 324)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Coin1: coin.tscn  position=Vector2(500, 324)
+  Coin2: coin.tscn  position=Vector2(800, 324)
+```
+
+- `body_entered` is for bodies that come in, `area_entered` for other areas
+- `body_exited` is when they leave again
+
+If enemies walk around too, ask who it is first: `if body.is_in_group("player"):`.
+
+--- exercise
+Lava! When the player enters it, they go back to `Vector2(200, 324)`, and `deaths` goes up by one. It's written in the main script.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+var deaths = 0
+
+func _ready():
+	$Lava.body_entered.connect(_on_lava_body_entered)
+
+func _on_lava_body_entered(body):
+	#< count it, and put the body back
+	deaths += 1
+	body.position = Vector2(200, 324)
+	#>
+#== player.gd
+extends CharacterBody2D
+
+func _physics_process(_delta):
+	velocity = Input.get_vector("left", "right", "up", "down") * 350
+	move_and_slide()
+#== main.tscn
+Main: Node2D (main.gd)
+  Lava: Area2D  position=Vector2(800, 324)
+    ColorRect  position=Vector2(-100, -300) size=Vector2(200, 600) color=orangered
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(200, 600))
+  Player: CharacterBody2D (player.gd)  position=Vector2(200, 324)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+```
+check:
+```gdscript
+var player = find("Player")
+var far = 0
+for i in 110:
+	press("right")
+	await frames(1)
+	far = max(far, player.position.x)
+release("right")
+await frames(3)
+await check(far > 600, "The player should be able to walk to the lava")
+await check(game.deaths >= 1, "deaths should go up when the player enters the lava")
+await check(player.position.x < 600, "The player should be put back to the start")
+```
+hint: `body` is the player: `body.position = Vector2(200, 324)`.
+why: The signal hands over the body that came in, so the lava doesn't have to know the player. An enemy that walks in would be put back the same way.
+
+=== lesson gd-chase | intermediate | Enemies that follow
+The way from the enemy to the player is `player.position - position`. `direction_to` gives it with length 1, so you only have to multiply by the speed:
+
+```gdscript
+#== enemy.gd
+extends CharacterBody2D
+
+@export var speed = 120
+@onready var player = $"../Player"
+
+func _physics_process(_delta):
+	var away = global_position.distance_to(player.global_position)
+	if away < 500:
+		velocity = global_position.direction_to(player.global_position) * speed
+	else:
+		velocity = Vector2.ZERO
+	move_and_slide()
+#== player.gd
+extends CharacterBody2D
+
+func _physics_process(_delta):
+	velocity = Input.get_vector("left", "right", "up", "down") * 350
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Player: CharacterBody2D (player.gd)  position=Vector2(200, 324)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Enemy: CharacterBody2D (enemy.gd)  position=Vector2(900, 200)
+    Sprite2D  texture=enemy.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=CircleShape2D(radius=35)
+```
+
+`position` counts from the parent, `global_position` from the whole game. When nodes with different parents are involved, use the global one.
+
+--- exercise
+A guard walks between X 300 and X 800. Turn it around when it gets there: `direction` is 1 or -1.
+code:
+```gdscript
+#== guard.gd
+extends CharacterBody2D
+
+var direction = 1
+
+func _physics_process(_delta):
+	#< turn around at 300 and 800
+	if position.x > 800:
+		direction = -1
+	elif position.x < 300:
+		direction = 1
+	#>
+	velocity = Vector2(direction * 400, 0)
+	$Sprite2D.flip_h = direction < 0
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Guard: CharacterBody2D (guard.gd)  position=Vector2(650, 324)
+    Sprite2D  texture=enemy.png scale=Vector2(6, 6)
+    CollisionShape2D  shape=CircleShape2D(radius=35)
+```
+check:
+```gdscript
+var guard = find("Guard")
+var low = 9999
+var high = 0
+for i in 200:
+	await frames(1)
+	low = min(low, guard.position.x)
+	high = max(high, guard.position.x)
+await check(high < 830, "The guard walks on after 800")
+await check(low < 330, "The guard never gets back to 300")
+await check(low > 270, "The guard walks on before 300")
+```
+hint: `if position.x > 800: direction = -1`
+why: Don't write direction *= -1. If the guard is still beyond 800 in the next frame, it would turn around again and get stuck there. Setting it to -1 is right however often it happens.
+
+=== lesson gd-shoot | intermediate | Shooting
+A bullet is a scene of its own: an area that flies, and hits whatever it enters.
+
+```gdscript
+#== ship.gd
+extends Sprite2D
+
+const BULLET = preload("res://bullet.tscn")
+
+func _process(delta):
+	position.x += Input.get_axis("left", "right") * 400 * delta
+	if Input.is_action_just_pressed("shoot"):
+		var bullet = BULLET.instantiate()
+		bullet.position = position + Vector2(0, -50)
+		get_parent().add_child(bullet)
+#== bullet.gd
+extends Area2D
+
+func _process(delta):
+	position.y -= 700 * delta
+	if position.y < -20:
+		queue_free()
+
+func _on_area_entered(area):
+	if area.is_in_group("rocks"):
+		area.queue_free()
+		queue_free()
+#== bullet.tscn
+Bullet: Area2D (bullet.gd)
+  ColorRect  position=Vector2(-4, -12) size=Vector2(8, 24) color=yellow
+  CollisionShape2D  shape=RectangleShape2D(size=Vector2(8, 24))
+  Bullet.area_entered -> _on_area_entered
+#== main.tscn
+Main: Node2D
+  Ship: Sprite2D (ship.gd)  texture=ship.png position=Vector2(576, 560) scale=Vector2(5, 5)
+  Rock: Area2D  position=Vector2(576, 150) groups=rocks
+    Sprite2D  texture=rock.png scale=Vector2(6, 6)
+    CollisionShape2D  shape=CircleShape2D(radius=45)
+```
+
+Two things are easy to forget:
+
+- The bullet is added to the ship's **parent**. As a child of the ship it would move left and right along with it
+- Bullets that miss have to go some time. Otherwise there are thousands of them after a while
+
+--- exercise
+Fire two bullets at once, one 30 to the left of the ship and one 30 to the right.
+code:
+```gdscript
+#== ship.gd
+extends Sprite2D
+
+const BULLET = preload("res://bullet.tscn")
+
+func _process(_delta):
+	if Input.is_action_just_pressed("shoot"):
+		#< two bullets, next to the ship
+		for side in [-30, 30]:
+			var bullet = BULLET.instantiate()
+			bullet.position = position + Vector2(side, -40)
+			get_parent().add_child(bullet)
+		#>
+#== bullet.gd
+extends Area2D
+
+func _process(delta):
+	position.y -= 700 * delta
+	if position.y < -20:
+		queue_free()
+#== bullet.tscn
+Bullet: Area2D (bullet.gd)  groups=bullets
+  ColorRect  position=Vector2(-4, -12) size=Vector2(8, 24) color=yellow
+  CollisionShape2D  shape=RectangleShape2D(size=Vector2(8, 24))
+#== main.tscn
+Main: Node2D
+  Ship: Sprite2D (ship.gd)  texture=ship.png position=Vector2(576, 560) scale=Vector2(5, 5)
+```
+check:
+```gdscript
+await hold("shoot", 0.1)
+var bullets = get_tree().get_nodes_in_group("bullets")
+await check(bullets.size() == 2, "One press should give two bullets, not %d" % bullets.size())
+var xs = bullets.map(func(b): return roundi(b.global_position.x))
+xs.sort()
+await check(xs == [546, 606], "They should be at X 546 and 606, not %s" % str(xs))
+await wait(1.2)
+await check(get_tree().get_nodes_in_group("bullets").is_empty(), "The bullets should be gone when they've left the screen")
+```
+hint: `for side in [-30, 30]:` and in there make a bullet at `position + Vector2(side, -40)`.
+why: The loop runs once for each side, so there's one instantiate for each bullet. It would be just as easy to make it five.
+
+=== lesson gd-rigid | intermediate | RigidBody2D: let physics do it
+A `RigidBody2D` falls, rolls and bounces by itself. You don't move it, you **push** it:
+
+```gdscript
+#== ball.gd
+extends RigidBody2D
+
+func _process(_delta):
+	if Input.is_action_just_pressed("jump"):
+		apply_central_impulse(Vector2(200, -700))
+#== main.tscn
+Main: Node2D
+  Ball: RigidBody2D (ball.gd)  position=Vector2(300, 200) physics_material_override=PhysicsMaterial(bounce=0.7)
+    Sprite2D  texture=rock.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=CircleShape2D(radius=38)
+  Box: RigidBody2D  position=Vector2(700, 400)
+    Sprite2D  texture=crate.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(80, 80))
+  Floor: StaticBody2D  position=Vector2(576, 620)
+    ColorRect  position=Vector2(-576, -20) size=Vector2(1152, 60) color=Color(0.35, 0.5, 0.3)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(1152, 40))
+```
+
+- `apply_central_impulse` is one push, like a kick
+- `apply_central_force` pushes as long as you call it, like an engine
+- `mass` makes it heavy, `gravity_scale` makes it fall more or less
+
+> Don't set the `position` of a rigid body while the game runs. The physics engine calculates that, and would be confused.
+
+Which one to take? A player you want to control exactly is a CharacterBody2D. Crates, balls and rubble are RigidBody2Ds.
+
+--- exercise
+A cannon: `fire(power)` makes a ball from the scene, puts it at `Vector2(100, 500)`, and gives it a push of `Vector2(power, -power)`. Return the ball.
+starter:
+```gdscript
+#== main.gd
+extends Node2D
+
+const BALL = preload("res://ball.tscn")
+
+func fire(power):
+	# make it, place it, add it, push it, return it
+	return null
+
+func _process(_delta):
+	if Input.is_action_just_pressed("shoot"):
+		fire(randi_range(400, 900))
+#== ball.tscn
+Ball: RigidBody2D
+  Sprite2D  texture=rock.png scale=Vector2(3, 3)
+  CollisionShape2D  shape=CircleShape2D(radius=22)
+#== main.tscn
+Main: Node2D (main.gd)
+  Crate: Sprite2D  texture=crate.png position=Vector2(100, 560) scale=Vector2(6, 6)
+```
+solution:
+```gdscript
+#== main.gd
+extends Node2D
+
+const BALL = preload("res://ball.tscn")
+
+func fire(power):
+	var ball = BALL.instantiate()
+	ball.position = Vector2(100, 500)
+	add_child(ball)
+	ball.apply_central_impulse(Vector2(power, -power))
+	return ball
+
+func _process(_delta):
+	if Input.is_action_just_pressed("shoot"):
+		fire(randi_range(400, 900))
+#== ball.tscn
+Ball: RigidBody2D
+  Sprite2D  texture=rock.png scale=Vector2(3, 3)
+  CollisionShape2D  shape=CircleShape2D(radius=22)
+#== main.tscn
+Main: Node2D (main.gd)
+  Crate: Sprite2D  texture=crate.png position=Vector2(100, 560) scale=Vector2(6, 6)
+```
+check:
+```gdscript
+var ball = game.fire(600)
+await check(ball is RigidBody2D and ball.is_inside_tree(), "fire should return a ball that's in the game")
+await check(ball.position.distance_to(Vector2(100, 500)) < 30, "The ball should start at 100, 500")
+await wait(0.3)
+await check(ball.position.x > 200 and ball.position.y < 400, "The ball should fly up and to the right")
+await wait(1.3)
+await check(ball.linear_velocity.y > 0, "By now the ball should be falling again")
+```
+hint: Four steps: instantiate, position, add_child, apply_central_impulse.
+why: The place is set before add_child, so the ball never shows up anywhere else. The push comes after, when the physics engine knows the ball.
+
+=== lesson gd-layers | intermediate | Layers: who touches whom
+Your own bullets shouldn't hit you, and enemies shouldn't stop each other. For that there are layers:
+
+- `collision_layer` says what something **is**
+- `collision_mask` says what it **looks for**
+
+They're numbers, and each layer has a value: layer 1 is 1, layer 2 is 2, layer 3 is 4, layer 4 is 8. For several, add them up.
+
+```gdscript
+#== ghost.gd
+extends CharacterBody2D
+
+func _physics_process(_delta):
+	velocity = Vector2(300, 0)
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Ghost: CharacterBody2D (ghost.gd)  position=Vector2(100, 200) collision_mask=2
+    Sprite2D  texture=slime.png hframes=2 scale=Vector2(5, 5)
+    CollisionShape2D  shape=CircleShape2D(radius=30)
+  Crate: StaticBody2D  position=Vector2(500, 200) collision_layer=1
+    Sprite2D  texture=crate.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(80, 80))
+  MagicWall: StaticBody2D  position=Vector2(900, 200) collision_layer=2
+    Sprite2D  texture=brick.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(80, 80))
+```
+
+The ghost only looks for layer 2. So it goes through the crate, and stops at the magic wall.
+
+In the editor these are boxes to tick, and in the project settings you can give the layers names.
+
+--- exercise
+Enemies are on layer 3 (value 4), walls on layer 1. Let the bullet only look for enemies and walls, but not for the player on layer 2.
+starter:
+```gdscript
+#== bullet.gd
+extends Area2D
+
+var hits = []
+
+func _process(delta):
+	position.x += 500 * delta
+
+func _on_body_entered(body):
+	hits.append(body.name)
+#== main.tscn
+Main: Node2D
+  Bullet: Area2D (bullet.gd)  position=Vector2(60, 324) collision_mask=1
+    ColorRect  position=Vector2(-12, -4) size=Vector2(24, 8) color=yellow
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(24, 8))
+  Player: StaticBody2D  position=Vector2(250, 324) collision_layer=2
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Enemy: StaticBody2D  position=Vector2(450, 324) collision_layer=4
+    Sprite2D  texture=enemy.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=CircleShape2D(radius=35)
+  Wall: StaticBody2D  position=Vector2(650, 324) collision_layer=1
+    Sprite2D  texture=brick.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(80, 80))
+  Bullet.body_entered -> Bullet._on_body_entered
+```
+fix: collision_mask=1 => collision_mask=5
+check:
+```gdscript
+await wait(1.5)
+var hits = find("Bullet").hits.map(func(n): return str(n))
+await check("Enemy" in hits, "The bullet doesn't notice the enemy")
+await check("Wall" in hits, "The bullet doesn't notice the wall")
+await check(not "Player" in hits, "The bullet hits the player")
+```
+hint: The value of layer 1 is 1, and that of layer 3 is 4.
+why: 1 + 4 is 5. Each layer doubles the value of the one before (1, 2, 4, 8 …), so that every sum stands for exactly one choice of layers.
+
+=== lesson gd-ray | advanced | RayCast2D: what's over there?
+A `RayCast2D` is a line that looks for bodies. An enemy can use one to notice the end of its platform, or whether there's a wall between it and the player.
+
+```gdscript
+#== walker.gd
+extends CharacterBody2D
+
+var direction = 1
+
+func _physics_process(delta):
+	velocity.y += 1500 * delta
+	velocity.x = direction * 150
+	if is_on_floor() and not $Feet.is_colliding():
+		direction = -direction
+		$Feet.position.x = 35 * direction
+		$Feet.force_raycast_update()
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Walker: CharacterBody2D (walker.gd)  position=Vector2(500, 300)
+    Sprite2D  texture=slime.png hframes=2 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 60))
+    Feet: RayCast2D  position=Vector2(35, 0) target_position=Vector2(0, 60)
+  Platform: StaticBody2D  position=Vector2(576, 420)
+    ColorRect  position=Vector2(-250, -20) size=Vector2(500, 40) color=Color(0.5, 0.4, 0.3)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(500, 40))
+```
+
+`target_position` is where the line ends, counted from its start. `get_collider()` gives what it hits, and `get_collision_point()` where.
+
+--- exercise
+A guard sees the player when nothing is in the way. Finish `sees_player()`: point `$Eye` at the player, update it, and return whether it hits the player.
+code:
+```gdscript
+#== guard.gd
+extends StaticBody2D
+
+func sees_player():
+	var player = $"../Player"
+	$Eye.target_position = player.global_position - $Eye.global_position
+	$Eye.force_raycast_update()
+	#< does it hit the player?
+	return $Eye.get_collider() == player
+	#>
+#== main.tscn
+Main: Node2D
+  Guard: StaticBody2D (guard.gd)  position=Vector2(200, 324)
+    Sprite2D  texture=enemy.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=CircleShape2D(radius=35)
+    Eye: RayCast2D
+  Player: StaticBody2D  position=Vector2(900, 324)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+  Wall: StaticBody2D  position=Vector2(550, 324)
+    Sprite2D  texture=brick.png scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(80, 80))
+```
+check:
+```gdscript
+await wait(0.1)
+var guard = find("Guard")
+await check(guard.sees_player() == false, "There's a wall between them, so the guard can't see the player")
+find("Player").position = Vector2(900, 100)
+await wait(0.1)
+await check(guard.sees_player() == true, "Now nothing is in the way, so the guard should see the player")
+```
+hint: `$Eye.get_collider()` is the first body on the line.
+why: The ray stops at the first thing it meets. If that's the wall, the player is hidden behind it. The guard's own body isn't counted, a ray leaves out its parent.
+
+=== lesson gd-camera | intermediate | A world larger than the screen
+Put a `Camera2D` into the player, and the picture follows:
+
+```gdscript
+#== player.gd
+extends CharacterBody2D
+
+func _physics_process(_delta):
+	velocity = Input.get_vector("left", "right", "up", "down") * 500
+	move_and_slide()
+#== main.gd
+extends Node2D
+
+func _ready():
+	for i in 60:
+		var tree = Sprite2D.new()
+		tree.texture = preload("res://tree.png")
+		tree.scale = Vector2(6, 6)
+		tree.position = Vector2(randf_range(0, 4000), randf_range(0, 2500))
+		add_child(tree)
+	$Player.move_to_front()
+#== main.tscn
+Main: Node2D (main.gd)
+  Player: CharacterBody2D (player.gd)  position=Vector2(2000, 1250)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(5, 5)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(60, 75))
+    Camera2D  position_smoothing_enabled=true limit_left=0 limit_top=0 limit_right=4000 limit_bottom=2500
+  Hud: CanvasLayer
+    Label  text="This text stays where it is" position=Vector2(30, 20) scale=Vector2(2, 2)
+```
+
+- `position_smoothing_enabled` lets it follow softly
+- the limits stop it at the edge of the world
+- `zoom=Vector2(2, 2)` shows everything twice as large
+
+Text and buttons would move out of the picture. A `CanvasLayer` is drawn on top of everything and doesn't move, so that's where they go.
+
+--- exercise
+Finish `shake()`: put the camera's `offset` to a chance place, between -10 and 10 both ways. When `strength` runs out, it goes back to `Vector2.ZERO`.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+var strength = 0.0
+
+func shake():
+	strength = 10.0
+
+func _process(delta):
+	strength = move_toward(strength, 0, 20 * delta)
+	#< the offset: by chance, up to strength in each direction
+	$Camera2D.offset = Vector2(randf_range(-strength, strength), randf_range(-strength, strength))
+	#>
+	if Input.is_action_just_pressed("use"):
+		shake()
+#== main.tscn
+Main: Node2D (main.gd)
+  Tree: Sprite2D  texture=tree.png position=Vector2(0, 0) scale=Vector2(10, 10)
+  Camera2D
+```
+check:
+```gdscript
+var camera = find("Camera2D")
+await check(camera.offset == Vector2.ZERO, "Without a shake the offset should be zero")
+game.shake()
+var places = {}
+for i in 10:
+	await frames(1)
+	places[camera.offset] = true
+	await check(abs(camera.offset.x) <= 10 and abs(camera.offset.y) <= 10, "That's more than 10")
+await check(places.size() > 5, "The camera should be somewhere else in every frame")
+await wait(0.8)
+await check(camera.offset == Vector2.ZERO, "After the shake the camera should stand still")
+```
+hint: `Vector2(randf_range(-strength, strength), …)`
+why: strength shrinks to 0, so the shaking fades out. At the end randf_range(-0, 0) can only be 0, and that's how the camera gets back to its place without any extra code.

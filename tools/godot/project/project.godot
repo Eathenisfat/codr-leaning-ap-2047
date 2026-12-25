@@ -1,0 +1,24 @@
+; The project that Codr's Godot starts with. boot.gd then loads what the learner wrote.
+config_version=5
+
+[application]
+config/name="Codr"
+run/main_scene="res://codr/boot.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.14, 0.19, 0.18, 1)
+
+[display]
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=4
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
+
+[input_devices]
+pointing/emulate_mouse_from_touch=true

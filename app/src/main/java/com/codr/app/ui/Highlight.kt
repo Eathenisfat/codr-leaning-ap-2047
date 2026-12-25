@@ -28,6 +28,10 @@ private val specs: Map<String, Spec> = mapOf(
         words("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self print"),
         Regex("""(?<c>#[^\n]*)|(?<s>[rbfRBF]{0,2}(?:""${'"'}[\s\S]*?(?:""${'"'}|$)|'''[\s\S]*?(?:'''|$)|$DQ|$SQ))|(?<n>$NUM)|(?<w>$WORD)"""),
     ),
+    "gdscript" to Spec(
+        words("and as assert await break class class_name const continue elif else enum extends false for func if in is match not null or pass preload return self setget signal static super true var void when while export onready print"),
+        Regex("""(?<c>#[^\n]*)|(?<s>[&^r]?(?:""${'"'}[\s\S]*?(?:""${'"'}|$)|$DQ|$SQ))|(?<n>$NUM)|(?<w>$WORD)"""),
+    ),
     "javascript" to Spec(
         words("async await break case catch class const continue default delete do else export extends false finally for function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield get set"),
         Regex("""(?<c>$C_COMMENT)|(?<s>$DQ|$SQ|`(?:\\.|[^`\\])*`?)|(?<n>$NUM)|(?<w>$WORD)"""),

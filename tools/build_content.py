@@ -237,6 +237,8 @@ def parse_exercise(lines):
             if i >= len(lines) or not lines[i].strip().startswith("```"):
                 raise ParseError(f"{key}: must be followed by a code block")
             lang, code, i = take_code(lines, i)
+            if key == "check" and lang == "gdscript":
+                ex["godot"] = True
             if key == "check" and lang != "":
                 ex["check"] = code
                 continue
@@ -285,6 +287,8 @@ def parse_exercise(lines):
         if not fits:
             raise ParseError(f"fix: isn't in the starter exactly once: {fix}")
         ex["solution"] = code.replace(*fits[-1])
+    if ex.pop("godot", False):
+        ex["play"] = ex.pop("check")
     if "solution" not in ex:
         raise ParseError("exercise needs a solution")
     ex.setdefault("starter", "")
@@ -319,11 +323,11 @@ def merge_scripts(base, new):
     """Both hold several scripts under --== lines; the ones in `new` replace or join those in `base`."""
     def split(code):
         out = {}
-        for part in re.split(r"^(?=--== )", code, flags=re.M):
+        for part in re.split(r"^(?=(?:--|#)== )", code, flags=re.M):
             if part.strip():
                 out[part.split("\n", 1)[0].strip()] = part.rstrip("\n")
         return out
-    if not new.startswith("--== "):
+    if not new.startswith(("--== ", "#== ")):
         raise ParseError("builds on: needs scripts under --== lines")
     return "\n".join({**split(base), **split(new)}.values())
 
@@ -340,7 +344,7 @@ def parse_course(path):
                 texts.append(games.lesson_text(open(os.path.join(shared, f), encoding="utf-8").read(), lang))
             except games.Problem as e:
                 raise ParseError(f"raylib/{f}, {e}") from None
-    lines = "\n".join(texts + [open(hunts, encoding="utf-8").read()] * os.path.exists(hunts)).split("\n")
+    lines = "\n".join(texts + ([open(hunts, encoding="utf-8").read()] if os.path.exists(hunts) else [])).split("\n")
     course = {"lessons": [], "placement": [], "hunts": []}
     sections = []  # (header, lines)
     cur = None
@@ -813,6 +817,56 @@ def verify_games(lang, lessons):
     return [(l["id"], bad.get(l["id"])) for l in lessons]
 
 
+def godot_jobs(jobs):
+    """Runs [{code, check, window, seconds}] in Godot (CODR_GODOT is its program) with the app's own project; gives [(marks, lines)]."""
+    def one(job):
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "job.json"), "w") as f:
+                json.dump(job, f)
+            try:
+                subprocess.run([os.environ.get("CODR_GODOT", "godot"), "--headless", "--path", os.path.join(ROOT, "tools", "godot", "project"), "--", folder],
+                               capture_output=True, timeout=60)
+            except subprocess.TimeoutExpired:
+                pass
+            path = os.path.join(folder, "out.txt")
+            return [l.partition(" ")[::2] for l in open(path, encoding="utf-8", errors="replace").read().splitlines()] if os.path.exists(path) else []
+    with concurrent.futures.ThreadPoolExecutor(2 * os.cpu_count()) as pool:
+        return list(pool.map(one, jobs))
+
+
+def verify_godot(lessons):
+    """Every example has to run (for half a second, if it draws), and exercises are checked the way the app does."""
+    jobs, about = [], []
+    for l in lessons:
+        ex = l.get("exercise")
+        for b in l["body"] + (ex["prompt"] if ex else []):
+            if b["t"] == "code" and b["lang"] in ("gdscript", "gdscript error"):
+                draws = ".tscn" in b["text"] or "add_child(" in b["text"] or not re.search(r"^extends Node$", b["text"], re.M)
+                jobs.append({"code": b["text"], "check": "await wait(0.6)" if draws else "", "seconds": 4 if re.search(r"await|_process|timeout", b["text"]) else 0.1})
+                about.append((l["id"], b["lang"][9:] or "example", b, b["text"]))
+        for what in ("solution", "starter") if ex else ():
+            jobs.append({"code": ex[what], "check": ex.get("play", ""), "seconds": 2 if "await" in ex[what] else 0.1})
+            about.append((l["id"], what, ex, ex[what]))
+    bad = {}
+    for (lid, what, ex, code), rows in zip(about, godot_jobs(jobs)):
+        everything = "\n".join(k + " " + t for k, t in rows)
+        broke = not any(k == "end" for k, _ in rows) or any(k in ("e", "w") for k, _ in rows)
+        if what in ("example", "error"):
+            if broke != (what == "error"):
+                bad.setdefault(lid, []).append(f"example: {everything[-600:]}\n{code[:300]}")
+            continue
+        probs = check(ex, code, "\n".join(t for k, t in rows if k == "o"))
+        if broke:
+            probs.append("trouble:\n" + everything[-600:])
+        if "play" in ex and not any(k == "ok" for k, _ in rows):
+            probs.append(next((t for k, t in rows if k == "no"), "the check never finished"))
+        if what == "solution" and probs:
+            bad.setdefault(lid, []).extend(probs)
+        if what == "starter" and not probs:
+            bad.setdefault(lid, []).append("starter code already passes")
+    return [(l["id"], bad.get(l["id"])) for l in lessons]
+
+
 def verify_on(lang, only, run):
     """Everything in a course's examples and exercises, run by something else (on_phone.py). Gives the exit code."""
     lessons = json.load(open(os.path.join(OUT, lang + ".json"), encoding="utf-8"))["lessons"]
@@ -983,6 +1037,12 @@ def main():
         print(f"{lang:12} {len(course['lessons']):3} lessons {counts} placement={len(course['placement'])}")
         if verify and course["runnable"] and (not langs or lang in langs):
             todo = [l for l in course["lessons"] + course["hunts"] if not only or any(l["id"].startswith(o) for o in only)]
+            if lang == "gdscript":
+                for lid, probs in verify_godot(todo):
+                    if probs:
+                        failures += 1
+                        print(f"  FAIL {lid}: " + "\n    ".join(probs))
+                continue
             if lang != "luau":
                 played = [l for l in todo if l["id"].startswith(lang + "-ray-")]
                 todo = [l for l in todo if l not in played]

@@ -1,0 +1,744 @@
+=== unit Whole games | Finished games to complete and to change.
+
+=== lesson gd-flap | intermediate | Project: Flap
+A bird falls all the time, and each press gives it a push up. Pipes come from the right with a gap at a chance height. That's all there is to it, and people play it for hours.
+
+The pipes are two areas in one scene, with the gap between them. A third area in the gap counts the points.
+
+--- exercise
+Finish the bird (gravity 1400, a press sets the speed to -480), and the pipes: they move left with 260 pixels a second, and are removed at X -100.
+code:
+```gdscript
+#== bird.gd
+class_name Bird
+extends Area2D
+
+signal crashed
+
+var speed = 0.0
+
+func _process(delta):
+	#< gravity, the push up, and moving
+	speed += 1400 * delta
+	if Input.is_action_just_pressed("jump"):
+		speed = -480
+	position.y += speed * delta
+	#>
+	rotation = clamp(speed / 900, -0.5, 1.0)
+	if position.y > 660 or position.y < -40:
+		crashed.emit()
+#== pipes.gd
+class_name Pipes
+extends Node2D
+
+signal passed
+signal touched
+
+func _process(delta):
+	#< to the left, and away with it
+	position.x -= 260 * delta
+	if position.x < -100:
+		queue_free()
+	#>
+	pass
+
+func _on_wall(_area):
+	touched.emit()
+
+func _on_gap(_area):
+	passed.emit()
+#== pipes.tscn
+Pipes: Node2D (pipes.gd)
+  Top: Area2D  position=Vector2(0, -400)
+    ColorRect  position=Vector2(-45, -300) size=Vector2(90, 600) color=seagreen
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(90, 600))
+  Bottom: Area2D  position=Vector2(0, 400)
+    ColorRect  position=Vector2(-45, -300) size=Vector2(90, 600) color=seagreen
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(90, 600))
+  Gap: Area2D  position=Vector2(60, 0)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(10, 190))
+  Top.area_entered -> _on_wall
+  Bottom.area_entered -> _on_wall
+  Gap.area_entered -> _on_gap
+#== main.gd
+extends Node2D
+
+const PIPES = preload("res://pipes.tscn")
+var score = 0
+var over = false
+
+func add_pipes():
+	var pipes = PIPES.instantiate()
+	pipes.position = Vector2(1220, randf_range(180, 460))
+	pipes.passed.connect(_on_passed)
+	pipes.touched.connect(lose)
+	$World.add_child(pipes)
+	return pipes
+
+func _on_passed():
+	score += 1
+	$Score.text = str(score)
+
+func lose():
+	if not over:
+		over = true
+		$Score.text = "%d\nPress jump" % score
+		$World.set_deferred("process_mode", PROCESS_MODE_DISABLED)    # (not in the middle of a collision)
+		$Timer.stop()
+		await get_tree().create_timer(0.5).timeout
+		$Again.start()
+
+func _process(_delta):
+	if over and not $Again.is_stopped() and Input.is_action_just_pressed("jump"):
+		get_tree().reload_current_scene()
+#== main.tscn
+Main: Node2D (main.gd)
+  Sky: ColorRect  size=Vector2(1152, 648) color=skyblue
+  World: Node2D
+    Bird: Area2D (bird.gd)  position=Vector2(300, 300)
+      Sprite2D  texture=hero.png hframes=4 scale=Vector2(4, 4)
+      CollisionShape2D  shape=CircleShape2D(radius=24)
+  Score: Label  text="0" position=Vector2(540, 40) theme_override_font_sizes/font_size=64
+  Timer: Timer  wait_time=1.5 autostart=true
+  Again: Timer  wait_time=999.0
+  Timer.timeout -> add_pipes
+  World/Bird.crashed -> lose
+```
+check:
+```gdscript
+find("Timer").stop()
+var bird = find("Bird")
+var y = bird.position.y
+await wait(0.25)
+await check(bird.position.y > y + 15, "The bird should fall")
+await hold("jump", 0.05)
+await check(bird.speed < -300, "A press should give a push up")
+var pipes = game.add_pipes()
+var x = pipes.position.x
+await wait(0.3)
+await check(pipes.position.x < x - 50 and pipes.position.x > x - 120, "The pipes should move left with 260 pixels a second")
+bird.position = Vector2(300, 300)
+bird.set_process(false)
+pipes.position = Vector2(300, 300)
+await wait(0.15)
+await check(game.score == 1, "Flying through the gap should give a point")
+pipes.position = Vector2(-90, 300)
+await wait(0.2)
+await check(not is_instance_valid(pipes), "Pipes on the left, out of the screen, should be removed")
+pipes = game.add_pipes()
+pipes.position = Vector2(310, 600)
+await wait(0.15)
+await check(game.over, "Touching a pipe should end the game")
+```
+hint: `speed += 1400 * delta`, and on a press `speed = -480`.
+why: The press sets the speed and doesn't add to it, so each push is the same, however fast the bird is falling. That makes the game fair and possible to learn.
+
+=== lesson gd-snake | intermediate | Project: Snake
+The snake is an array of places on a grid. In each step it gets a new head in front, and loses the end of its tail. If it eats, it keeps the tail, and so it's one longer.
+
+A timer sets the pace, and everything is drawn in `_draw`.
+
+--- exercise
+Finish `step()`: the new head is the first place plus `way`. Leaving the board or biting itself ends the game. On the food it grows, and otherwise the last piece goes.
+code:
+```gdscript
+extends Node2D
+
+const COLUMNS = 24
+const ROWS = 13
+const SIZE = 48
+const WAYS = { "left": Vector2i.LEFT, "right": Vector2i.RIGHT, "up": Vector2i.UP, "down": Vector2i.DOWN }
+
+var snake = [Vector2i(8, 6), Vector2i(7, 6), Vector2i(6, 6)]
+var way = Vector2i.RIGHT
+var next = Vector2i.RIGHT
+var food = Vector2i(16, 6)
+var over = false
+var wait = 0.0
+
+func _process(delta):
+	for action in WAYS:
+		if Input.is_action_just_pressed(action) and WAYS[action] != -way:
+			next = WAYS[action]
+	if over and Input.is_action_just_pressed("use"):
+		get_tree().reload_current_scene()
+	wait += delta
+	if wait > 0.14 and not over:
+		wait = 0
+		step()
+
+func step():
+	way = next
+	#< the new head, the end of the game, eating
+	var head = snake[0] + way
+	if not Rect2i(0, 0, COLUMNS, ROWS).has_point(head) or head in snake:
+		over = true
+	else:
+		snake.push_front(head)
+		if head == food:
+			place_food()
+		else:
+			snake.pop_back()
+	#>
+	queue_redraw()
+
+func place_food():
+	while food in snake:
+		food = Vector2i(randi_range(0, COLUMNS - 1), randi_range(0, ROWS - 1))
+
+func _draw():
+	draw_rect(Rect2(0, 0, COLUMNS * SIZE, ROWS * SIZE), Color(0.1, 0.13, 0.12))
+	draw_circle((Vector2(food) + Vector2(0.5, 0.5)) * SIZE, SIZE * 0.4, Color.TOMATO)
+	for i in snake.size():
+		draw_rect(Rect2(Vector2(snake[i]) * SIZE, Vector2(SIZE - 2, SIZE - 2)), Color.YELLOW_GREEN if i else Color.GREEN_YELLOW)
+	draw_string(ThemeDB.fallback_font, Vector2(20, 40), "Length %d" % snake.size() + ("   Game over, press E" if over else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
+```
+check:
+```gdscript
+game.set_process(false)
+game.food = Vector2i(20, 0)
+game.step()
+await check(game.snake == [Vector2i(9, 6), Vector2i(8, 6), Vector2i(7, 6)], "A step to the right should move the snake by one. Now it's %s" % str(game.snake))
+game.food = Vector2i(10, 6)
+game.step()
+await check(game.snake.size() == 4, "After eating it should be 4 long, not %d" % game.snake.size())
+await check(game.snake[0] == Vector2i(10, 6), "The head should be where the food was")
+await check(not game.food in game.snake, "There should be new food somewhere else")
+game.food = Vector2i(0, 0)
+game.next = Vector2i.UP
+for i in 6:
+	game.step()
+await check(not game.over, "In the top row it's not over yet")
+game.step()
+await check(game.over, "Leaving the board should end the game")
+game.over = false
+game.snake = [Vector2i(5, 5), Vector2i(5, 6), Vector2i(6, 6), Vector2i(6, 5), Vector2i(6, 4)]
+game.next = Vector2i.RIGHT
+game.step()
+await check(game.over, "Biting itself should end the game")
+```
+hint: `snake.push_front(head)` puts it in front, and `snake.pop_back()` takes the last one away.
+why: Nothing has to be moved along: one piece in front and one less at the end looks as if the whole snake had crept forward. `head in snake` is the bite.
+
+=== lesson gd-memory | intermediate | Project: Pairs
+Sixteen cards face down, two of each kind. Turn over two: if they match they stay open, otherwise they're turned back after a moment.
+
+The cards are buttons in a `GridContainer`. While the two are shown, further presses mustn't count, or it gets confused.
+
+--- exercise
+Finish `turn(card)`: show it, and remember the first one. With the second, compare the `kind`. Equal ones stay, and others wait 0.6 seconds and are hidden again.
+code:
+```gdscript
+#== card.gd
+class_name Card
+extends Button
+
+var kind = 0
+var open = false:
+	set(value):
+		open = value
+		text = "ABCDEFGH"[kind] if open else "?"
+#== main.gd
+extends Control
+
+var first: Card = null
+var busy = false
+var found = 0
+
+func _ready():
+	var kinds = range(8) + range(8)
+	kinds.shuffle()
+	for kind in kinds:
+		var card = Card.new()
+		card.kind = kind
+		card.open = false
+		card.custom_minimum_size = Vector2(130, 130)
+		card.add_theme_font_size_override("font_size", 50)
+		card.pressed.connect(turn.bind(card))
+		$Grid.add_child(card)
+
+func turn(card):
+	if busy or card.open:
+		return
+	card.open = true
+	#< the first one? Remember it. The second one? Compare.
+	if first == null:
+		first = card
+	elif first.kind == card.kind:
+		first = null
+		found += 1
+		if found == 8:
+			$Won.show()
+	else:
+		busy = true
+		await get_tree().create_timer(0.6).timeout
+		first.open = false
+		card.open = false
+		first = null
+		busy = false
+	#>
+#== main.tscn
+Main: Control (main.gd)
+  Grid: GridContainer  columns=4 position=Vector2(300, 45) theme_override_constants/h_separation=10 theme_override_constants/v_separation=10
+  Won: Label  text="All found!" visible=false position=Vector2(20, 20) theme_override_font_sizes/font_size=44
+```
+check:
+```gdscript
+var cards = find("Grid").get_children()
+await check(cards.size() == 16, "There should be 16 cards")
+var a = cards[0]
+var twin = cards.filter(func(c): return c != a and c.kind == a.kind)[0]
+var others = cards.filter(func(c): return c.kind != a.kind)
+game.turn(a)
+game.turn(others[0])
+await check(a.open and others[0].open, "Both cards should be shown")
+game.turn(others[1])
+await check(not others[1].open, "While two are shown, a third shouldn't open")
+await wait(0.8)
+await check(not a.open and not others[0].open, "Cards that don't match should be hidden again after 0.6 seconds")
+game.turn(a)
+game.turn(twin)
+await wait(0.8)
+await check(a.open and twin.open, "Two equal ones should stay open")
+await check(game.found == 1, "found should be 1")
+var x = cards.filter(func(c): return not c.open)[0]
+game.turn(x)
+await check(x.open, "After a pair, the game should go on")
+```
+hint: Three cases: `if first == null:`, `elif first.kind == card.kind:` and `else:`.
+why: await only stops this one function, and the game goes on. busy is what keeps the player from opening more in the meantime.
+
+=== lesson gd-topdown | advanced | Project: The horde
+You're in the middle, and more and more slimes come from all sides. You shoot by yourself, always at the nearest one. Moving is enough to do.
+
+This kind of game is popular because the player starts weak and gets strong. After every 5 slimes, yours shoots faster.
+
+--- exercise
+Finish `nearest()`: return the slime that's nearest to the player, or null when there's none.
+code:
+```gdscript
+#== player.gd
+class_name Player
+extends CharacterBody2D
+
+const BULLET = preload("res://bullet.tscn")
+var health = 5
+
+func nearest():
+	#< go through the group "slimes" and keep the nearest
+	var best = null
+	for slime in get_tree().get_nodes_in_group("slimes"):
+		if best == null or position.distance_to(slime.position) < position.distance_to(best.position):
+			best = slime
+	return best
+	#>
+
+func _physics_process(_delta):
+	velocity = Input.get_vector("left", "right", "up", "down") * 260
+	move_and_slide()
+	position = position.clamp(Vector2(30, 30), Vector2(1122, 618))
+
+func _on_reload_timeout():
+	var target = nearest()
+	if target:
+		var bullet = BULLET.instantiate()
+		bullet.position = position
+		bullet.direction = position.direction_to(target.position)
+		get_parent().add_child(bullet)
+#== bullet.gd
+class_name Bullet
+extends Area2D
+
+var direction = Vector2.RIGHT
+
+func _physics_process(delta):
+	position += direction * 600 * delta
+	if not Rect2(-50, -50, 1252, 748).has_point(position):
+		queue_free()
+
+func _on_area_entered(area):
+	if area is Slime and not is_queued_for_deletion():
+		area.die()
+		queue_free()
+#== bullet.tscn
+Bullet: Area2D (bullet.gd)
+  ColorRect  position=Vector2(-6, -6) size=Vector2(12, 12) color=gold
+  CollisionShape2D  shape=CircleShape2D(radius=8)
+  Bullet.area_entered -> _on_area_entered
+#== slime.gd
+class_name Slime
+extends Area2D
+
+signal died
+var player
+
+func _physics_process(delta):
+	if is_instance_valid(player):
+		position = position.move_toward(player.position, 90 * delta)
+	$Sprite2D.frame = int(Time.get_ticks_msec() / 200) % 2
+
+func die():
+	died.emit()
+	queue_free()
+
+func _on_body_entered(body):
+	if body is Player:
+		body.health -= 1
+		queue_free()
+#== slime.tscn
+Slime: Area2D (slime.gd)  groups=slimes
+  Sprite2D  texture=slime.png hframes=2 scale=Vector2(4, 4)
+  CollisionShape2D  shape=CircleShape2D(radius=26)
+  Slime.body_entered -> _on_body_entered
+#== main.gd
+extends Node2D
+
+const SLIME = preload("res://slime.tscn")
+var count = 0
+
+func spawn():
+	var slime = SLIME.instantiate()
+	slime.player = $Player
+	slime.position = Vector2(576, 324) + Vector2.from_angle(randf() * TAU) * 700
+	slime.died.connect(_on_slime_died)
+	add_child(slime)
+	$Spawn.wait_time = max(0.2, $Spawn.wait_time * 0.98)
+
+func _on_slime_died():
+	count += 1
+	if count % 5 == 0:
+		$Player/Reload.wait_time *= 0.9
+
+func _process(_delta):
+	$Label.text = "Slimes %d    Health %d" % [count, $Player.health]
+	if $Player.health <= 0:
+		get_tree().reload_current_scene()
+#== main.tscn
+Main: Node2D (main.gd)
+  Grass: ColorRect  size=Vector2(1152, 648) color=Color(0.25, 0.42, 0.25)
+  Player: CharacterBody2D (player.gd)  position=Vector2(576, 324)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(4, 4)
+    CollisionShape2D  shape=CircleShape2D(radius=22)
+    Reload: Timer  wait_time=0.6 autostart=true
+  Spawn: Timer  wait_time=1.0 autostart=true
+  Label: Label  position=Vector2(24, 14) theme_override_font_sizes/font_size=32
+  Spawn.timeout -> spawn
+  Player/Reload.timeout -> Player._on_reload_timeout
+```
+check:
+```gdscript
+find("Spawn").stop()
+var player = find("Player")
+player.get_node("Reload").stop()
+await check(player.nearest() == null, "Without slimes, nearest should return null")
+for i in 3:
+	game.spawn()
+var slimes = get_tree().get_nodes_in_group("slimes")
+slimes[0].position = Vector2(100, 100)
+slimes[1].position = Vector2(700, 400)
+slimes[2].position = Vector2(1000, 100)
+await check(player.nearest() == slimes[1], "nearest should return the slime with the smallest distance")
+player.position = Vector2(150, 100)
+await check(player.nearest() == slimes[0], "When the player moves, it can be another one")
+player.position = Vector2(576, 324)
+player._on_reload_timeout()
+await wait(0.5)
+await check(game.count == 1, "The bullet should hit the nearest slime")
+```
+hint: Start with `var best = null`, and take each slime that's nearer than the best so far.
+why: "best == null or …" lets the first slime in without a comparison. or stops at the first thing that's true, so best.position is never asked for while best is null.
+
+=== lesson gd-platformer | advanced | Project: A platform game
+Here's a lot of what you know in one game: a level made of letters, a hero who jumps, coins, slimes to jump on, and a flag.
+
+The level is text, so building a new one takes a minute. `#` is ground, `o` a coin, `s` a slime, `h` the hero and `f` the finish.
+
+Jumping on a slime counts if the hero comes from above: their speed goes down, and they're higher than the slime.
+
+--- exercise
+Finish what happens when the hero touches a slime: from above, the slime goes and the hero bounces (`velocity.y = -450`). Otherwise the level starts again (`restart()`).
+code:
+```gdscript
+#== hero.gd
+class_name Hero
+extends CharacterBody2D
+
+var time = 0.0
+
+func _physics_process(delta):
+	velocity.y += 1600 * delta
+	if Input.is_action_just_pressed("jump") and is_on_floor():
+		velocity.y = -680
+	if Input.is_action_just_released("jump") and velocity.y < -250:
+		velocity.y = -250       # a short press is a small jump
+	var way = Input.get_axis("left", "right")
+	velocity.x = move_toward(velocity.x, way * 300, 2400 * delta)
+	move_and_slide()
+	time += delta
+	$Sprite2D.frame = int(time * 10) % 4 if way and is_on_floor() else 0
+	if way:
+		$Sprite2D.flip_h = way < 0
+#== hero.tscn
+Hero: CharacterBody2D (hero.gd)
+  Sprite2D  texture=hero.png hframes=4 scale=Vector2(4, 4)
+  CollisionShape2D  shape=RectangleShape2D(size=Vector2(36, 60))
+  Camera2D  limit_left=0 limit_bottom=648 position_smoothing_enabled=true
+#== slime.gd
+class_name Slime
+extends Area2D
+
+var direction = -1
+
+func _physics_process(delta):
+	position.x += direction * 70 * delta
+	if $Wall.is_colliding() or not $Floor.is_colliding():
+		direction = -direction
+		$Wall.target_position.x = 40 * direction
+		$Floor.position.x = 34 * direction
+		$Wall.force_raycast_update()
+		$Floor.force_raycast_update()
+	$Sprite2D.frame = int(Time.get_ticks_msec() / 250) % 2
+#== slime.tscn
+Slime: Area2D (slime.gd)
+  Sprite2D  texture=slime.png hframes=2 scale=Vector2(4, 4)
+  CollisionShape2D  shape=RectangleShape2D(size=Vector2(50, 40))
+  Wall: RayCast2D  target_position=Vector2(-40, 0)
+  Floor: RayCast2D  position=Vector2(-34, 0) target_position=Vector2(0, 60)
+#== main.gd
+extends Node2D
+
+const SIZE = 64
+const LEVEL = [
+	"                                        ",
+	"                                        ",
+	"                  o o                   ",
+	"                 #####         o        ",
+	"         o                    ###       ",
+	"        ###   #          ##         o   ",
+	" h  o        ##  s   o        s      f  ",
+	"##################  ####################",
+	"##################  ####################",
+	"##################  ####################",
+]
+
+var coins = 0
+
+func _ready():
+	for y in LEVEL.size():
+		for x in LEVEL[y].length():
+			var place = Vector2(x + 0.5, y + 0.5) * SIZE
+			match LEVEL[y][x]:
+				"#": add_block(place)
+				"o": add_area("coin.png", place, 4)
+				"f": add_area("tree.png", place, 1).body_entered.connect(func(_b): win())
+				"s": add_scene(preload("res://slime.tscn"), place)
+				"h": add_scene(preload("res://hero.tscn"), place)
+
+func add_scene(scene, place):
+	var node = scene.instantiate()
+	node.position = place
+	if node is Slime:
+		node.body_entered.connect(func(body): touch(node, body))
+	add_child(node)
+
+func add_block(place):
+	var block = StaticBody2D.new()
+	block.position = place
+	block.add_child(picture("grass.png", 1))
+	block.add_child(box(SIZE))
+	add_child(block)
+
+func add_area(file, place, frames):
+	var area = Area2D.new()
+	area.position = place
+	area.add_child(picture(file, frames))
+	area.add_child(box(40))
+	area.set_meta("coin", file == "coin.png")
+	if area.get_meta("coin"):
+		area.body_entered.connect(func(_body): take(area))
+	add_child(area)
+	return area
+
+func picture(file, frames):
+	var sprite = Sprite2D.new()
+	sprite.texture = load("res://" + file)
+	sprite.hframes = frames
+	sprite.scale = Vector2(4, 4)
+	return sprite
+
+func box(size):
+	var shape = CollisionShape2D.new()
+	shape.shape = RectangleShape2D.new()
+	shape.shape.size = Vector2(size, size)
+	return shape
+
+func take(coin):
+	coins += 1
+	$Hud/Label.text = "Coins %d" % coins
+	coin.queue_free()
+
+func touch(slime, hero):
+	#< from above or not?
+	if hero.velocity.y > 0 and hero.position.y < slime.position.y - 10:
+		slime.queue_free()
+		hero.velocity.y = -450
+	else:
+		restart()
+	#>
+	pass
+
+func win():
+	$Hud/Label.text = "You did it, with %d coins!" % coins
+
+func restart():
+	get_tree().reload_current_scene.call_deferred()
+
+func _process(_delta):
+	var hero = get_node_or_null("Hero")
+	if hero and hero.position.y > 900:
+		restart()
+#== main.tscn
+Main: Node2D (main.gd)
+  Back: CanvasLayer  layer=-1
+    Sky: ColorRect  size=Vector2(1152, 648) color=skyblue
+  Hud: CanvasLayer
+    Label: Label  text="Coins 0" position=Vector2(24, 14) theme_override_font_sizes/font_size=36
+```
+check:
+```gdscript
+await wait(0.5)
+var hero = find("Hero")
+await check(hero.is_on_floor(), "The hero should stand on the ground")
+await hold("right", 0.9)
+await check(game.coins == 1, "Walking to the right, the hero should get the first coin")
+var slime = find_all("Slime")[0]
+hero.position = slime.position + Vector2(0, -120)
+hero.velocity = Vector2.ZERO
+for i in 60:
+	await frames(1)
+	if not is_instance_valid(slime) or slime.is_queued_for_deletion():
+		break
+await check(not is_instance_valid(slime) or slime.is_queued_for_deletion(), "Jumping on a slime should remove it")
+await check(is_instance_valid(hero) and hero.velocity.y < -200, "After that, the hero should bounce up")
+slime = find_all("Slime").back()
+var old = game
+hero.position = slime.position + Vector2(-90, 0)
+hero.velocity = Vector2.ZERO
+await hold("right", 0.6)
+await wait(0.2)
+await check(not is_instance_valid(old), "Walking into a slime from the side should start the level again")
+```
+hint: `hero.velocity.y > 0` means falling, since Y goes down.
+why: Falling alone isn't enough: walking down a step, you're falling too. Only both together, falling and being higher, mean "landed on it".
+
+=== lesson gd-runner | advanced | Project: A 3D runner
+The camera stands still, and the world comes towards you: that's how endless runners work. The player only changes between three lanes and jumps. Walls come from far away, and speed up over time.
+
+Since only the walls move, nothing ever gets too far away from the middle, where numbers with a point are most exact.
+
+--- exercise
+Finish the player: `left` and `right` change `lane` by one, but only between -1 and 1. The X then glides to `lane * 2.5` with `move_toward`, at 15 a second.
+code:
+```gdscript
+#== player.gd
+class_name Player
+extends Area3D
+
+var lane = 0
+var rise = 0.0
+
+func _process(delta):
+	#< change the lane, and glide there
+	if Input.is_action_just_pressed("left"):
+		lane = max(lane - 1, -1)
+	if Input.is_action_just_pressed("right"):
+		lane = min(lane + 1, 1)
+	position.x = move_toward(position.x, lane * 2.5, 15 * delta)
+	#>
+	if Input.is_action_just_pressed("jump") and position.y <= 0.5:
+		rise = 9.0
+	rise -= 25 * delta
+	position.y = max(position.y + rise * delta, 0.5)
+#== wall.gd
+class_name Wall
+extends Area3D
+
+var speed = 15.0
+
+func _process(delta):
+	position.z += speed * delta
+	if position.z > 10:
+		queue_free()
+#== wall.tscn
+Wall: Area3D (wall.gd)
+  MeshInstance3D  mesh=BoxMesh(size=Vector3(2.2, 1, 0.6), material=StandardMaterial3D(albedo_color=Color(0.85, 0.35, 0.25)))
+  CollisionShape3D  shape=BoxShape3D(size=Vector3(2.0, 0.9, 0.6))
+#== main.gd
+extends Node3D
+
+const WALL = preload("res://wall.tscn")
+var time = 0.0
+var over = false
+
+func spawn():
+	# never all three lanes at once
+	var lanes = [-1, 0, 1]
+	lanes.shuffle()
+	for lane in lanes.slice(0, randi_range(1, 2)):
+		var wall = WALL.instantiate()
+		wall.position = Vector3(lane * 2.5, 0.5, -60)
+		wall.speed = 15 + time * 0.4
+		$Walls.add_child(wall)
+
+func _on_player_area_entered(area):
+	if area is Wall:
+		over = true
+		$Walls.set_deferred("process_mode", PROCESS_MODE_DISABLED)
+		$Timer.stop()
+
+func _process(delta):
+	if over:
+		$Label.text = "%d metres. Press E" % (time * 15)
+		if Input.is_action_just_pressed("use"):
+			get_tree().reload_current_scene()
+	else:
+		time += delta
+		$Label.text = "%d metres" % (time * 15)
+#== main.tscn
+Main: Node3D (main.gd)
+  Camera3D  position=Vector3(0, 4, 7) rotation_degrees=Vector3(-20, 0, 0)
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0) shadow_enabled=true
+  World: WorldEnvironment  environment=Environment(background_mode=1, background_color=Color(0.55, 0.75, 0.9), fog_enabled=true, fog_light_color=Color(0.55, 0.75, 0.9), fog_density=0.02)
+  Ground: MeshInstance3D  position=Vector3(0, -0.05, -40) mesh=BoxMesh(size=Vector3(8, 0.1, 100), material=StandardMaterial3D(albedo_color=Color(0.35, 0.4, 0.45)))
+  Player: Area3D (player.gd)  position=Vector3(0, 0.5, 0)
+    MeshInstance3D  mesh=BoxMesh(size=Vector3(1, 1, 1), material=StandardMaterial3D(albedo_color=Color(0.95, 0.8, 0.2)))
+    CollisionShape3D  shape=BoxShape3D(size=Vector3(0.8, 0.8, 0.8))
+  Walls: Node3D
+  Timer: Timer  wait_time=1.1 autostart=true
+  Label: Label  position=Vector2(24, 14) theme_override_font_sizes/font_size=36
+  Timer.timeout -> spawn
+  Player.area_entered -> _on_player_area_entered
+```
+check:
+```gdscript
+find("Timer").stop()
+var player = find("Player")
+await hold("right", 0.05)
+await check(player.lane == 1, "Right should go to lane 1")
+await wait(0.3)
+await check(abs(player.position.x - 2.5) < 0.05, "The player should be at X 2.5 now, not %.1f" % player.position.x)
+await hold("right", 0.05)
+await check(player.lane == 1, "There's no lane further to the right")
+for i in 3:
+	await hold("left", 0.05)
+await check(player.lane == -1, "Three times left should end in lane -1, not %s" % player.lane)
+await wait(0.4)
+await check(abs(player.position.x + 2.5) < 0.05, "The player should be at X -2.5 now")
+var wall = load("res://wall.tscn").instantiate()
+wall.position = Vector3(-2.5, 0.5, -2)
+find("Walls").add_child(wall)
+await wait(0.3)
+await check(game.over, "A wall in the player's lane should end the game")
+```
+hint: `lane = min(lane + 1, 1)` can't go above 1.
+why: The lane changes at once, and the picture follows. So a quick player can press twice in a row and still ends up in the right lane.

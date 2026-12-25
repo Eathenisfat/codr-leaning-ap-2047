@@ -64,6 +64,7 @@ private const val ENTER = 257
 /** The window of a running raylib program, over the whole app, with buttons for the keys it listens to. */
 @Composable
 fun GameView(game: Game) {
+    if (game.quiet) return Box(Modifier.size(2.dp)) { Picture(game, Modifier.fillMaxSize()) }
     BackHandler { game.owner.stop() }
     val activity = LocalContext.current as? Activity
     if (game.width > game.height && !game.checking) DisposableEffect(game) {
@@ -81,7 +82,7 @@ fun GameView(game: Game) {
             Box(sized) {
                 Picture(game, Modifier.fillMaxSize())
                 // fingers are read here and not by the view, so that they work together with the buttons
-                Box(Modifier.fillMaxSize().pointerInput(game) {
+                if (!game.owner.remote) Box(Modifier.fillMaxSize().pointerInput(game) {
                     awaitPointerEventScope {
                         while (true) for (c in awaitPointerEvent().changes) {
                             val type = if (c.changedToDown()) DOWN else if (c.changedToUp()) UP else if (c.pressed && c.position != c.previousPosition) MOVE else continue
@@ -97,7 +98,7 @@ fun GameView(game: Game) {
             else if (game.typing) Typing(game)
             Pad("✕", "Close the game", Modifier.size(40.dp)) { if (it) game.owner.stop() }
         }
-        if (!game.checking) Buttons(game, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp))
+        if (!game.checking && !game.owner.remote) Buttons(game, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp))
     }
 }
 
@@ -117,7 +118,10 @@ private fun Picture(game: Game, modifier: Modifier) {
     ) else AndroidView(
         factory = { context ->
             SurfaceView(context).apply {
-                holder.addCallback(object : SurfaceHolder.Callback {
+                if (game.owner.remote) {
+                    setZOrderMediaOverlay(true)
+                    addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> if (v.width > 0) post { game.owner.show(this) } }
+                } else holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(h: SurfaceHolder) = game.owner.surface(h.surface)
                     override fun surfaceChanged(h: SurfaceHolder, format: Int, width: Int, height: Int) {}
                     override fun surfaceDestroyed(h: SurfaceHolder) = game.owner.surface(null)

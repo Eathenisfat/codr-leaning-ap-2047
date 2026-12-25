@@ -61,5 +61,14 @@
   "order": 7,
   "lessons": 95,
   "hunts": 8
+ },
+ {
+  "language": "gdscript",
+  "name": "Godot",
+  "blurb": "A free game engine that real studios use, with its own language, GDScript",
+  "runnable": true,
+  "order": 8,
+  "lessons": 65,
+  "hunts": 8
  }
 ]

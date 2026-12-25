@@ -1,0 +1,421 @@
+=== unit Build a space shooter | One game in five steps. Each lesson goes on where the last one ended.
+
+=== lesson gd-space1 | intermediate | 1. The ship
+In this unit you build a whole game: a ship at the bottom, rocks from above, shots, points and lives. Each part gets its own scene:
+
+- `ship.tscn` is the player
+- `bullet.tscn` and `rock.tscn` come later
+- `main.tscn` holds everything together
+
+The ship is an `Area2D`: it doesn't need to bump into anything, only to notice when a rock hits it.
+
+> Take your time for the game itself. When a step works, open it in the playground and change something: the speed, the pictures, the colours.
+
+--- exercise
+Let the ship fly with `SPEED` in all four directions, and keep it on the screen: X from 40 to 1112, Y from 300 to 610.
+code:
+```gdscript
+#== ship.gd
+class_name Ship
+extends Area2D
+
+const SPEED = 500
+
+func _process(delta):
+	#< fly, and stay on the screen
+	position += Input.get_vector("left", "right", "up", "down") * SPEED * delta
+	position = position.clamp(Vector2(40, 300), Vector2(1112, 610))
+	#>
+#== ship.tscn
+Ship: Area2D (ship.gd)
+  Sprite2D  texture=ship.png scale=Vector2(5, 5)
+  CollisionShape2D  shape=CircleShape2D(radius=32)
+#== main.gd
+extends Node2D
+#== main.tscn
+Main: Node2D (main.gd)
+  Background: ColorRect  size=Vector2(1152, 648) color=Color(0.05, 0.06, 0.13)
+  Ship: ship.tscn  position=Vector2(576, 560)
+```
+check:
+```gdscript
+var ship = find("Ship")
+await hold("left", 0.3)
+await check(ship.position.x < 480, "Holding left should move the ship to the left")
+await hold("left", 1.2)
+await check(ship.position.x >= 39 and ship.position.x < 60, "On the left the ship should stop at X 40. It's at %d" % ship.position.x)
+await hold("up", 0.9)
+await check(ship.position.y >= 299 and ship.position.y < 320, "At the top the ship should stop at Y 300. It's at %d" % ship.position.y)
+```
+hint: Vectors have their own `clamp`: `position.clamp(Vector2(40, 300), Vector2(1112, 610))`
+why: clamp on a vector limits X and Y at once. It comes after the moving, so the ship is never drawn outside.
+
+=== lesson gd-space2 | intermediate | 2. Shots
+The bullet is a scene of its own that flies up by itself. The ship only makes one and lets go.
+
+Where does the bullet belong? In the main scene, next to the ship. `get_parent().add_child(bullet)` does that.
+
+And how often? A timer decides, so you can simply hold the button.
+
+--- exercise
+Make the ship shoot while `shoot` is held, whenever `$Reload` has stopped. The bullet starts 40 above the ship. In `bullet.gd`, let it fly up with 900 pixels a second, and remove it above the screen.
+builds on: last
+code:
+```gdscript
+#== ship.gd
+class_name Ship
+extends Area2D
+
+const SPEED = 500
+const BULLET = preload("res://bullet.tscn")
+
+func _process(delta):
+	position += Input.get_vector("left", "right", "up", "down") * SPEED * delta
+	position = position.clamp(Vector2(40, 300), Vector2(1112, 610))
+	#< shoot, when the button is held and the timer has stopped
+	if Input.is_action_pressed("shoot") and $Reload.is_stopped():
+		$Reload.start()
+		var bullet = BULLET.instantiate()
+		bullet.position = position + Vector2(0, -40)
+		get_parent().add_child(bullet)
+	#>
+#== ship.tscn
+Ship: Area2D (ship.gd)
+  Sprite2D  texture=ship.png scale=Vector2(5, 5)
+  CollisionShape2D  shape=CircleShape2D(radius=32)
+  Reload: Timer  wait_time=0.25 one_shot=true
+#== bullet.gd
+class_name Bullet
+extends Area2D
+
+func _process(delta):
+	#< fly up, and disappear at the top
+	position.y -= 900 * delta
+	if position.y < -30:
+		queue_free()
+	#>
+	pass
+#== bullet.tscn
+Bullet: Area2D (bullet.gd)
+  ColorRect  position=Vector2(-4, -14) size=Vector2(8, 28) color=gold
+  CollisionShape2D  shape=RectangleShape2D(size=Vector2(8, 28))
+```
+check:
+```gdscript
+await hold("shoot", 0.1)
+await check(find_all("Bullet").size() == 1, "A short press should give one bullet, not %d" % find_all("Bullet").size())
+var bullet = find_all("Bullet")[0]
+await check(bullet.get_parent() == game, "The bullet belongs in the main scene, not in the ship")
+await check(abs(bullet.position.x - 576) < 1, "The bullet should start above the ship")
+await hold("shoot", 0.7)
+await check(find_all("Bullet").size() >= 3, "While you hold the button, there should be more and more bullets")
+await wait(1.2)
+await check(find_all("Bullet").is_empty(), "Bullets above the screen should be removed")
+```
+hint: `if Input.is_action_pressed("shoot") and $Reload.is_stopped():`
+why: The ship's position is counted from main, and so is the bullet's, because both have the same parent. That's why position + Vector2(0, -40) fits.
+
+=== lesson gd-space3 | intermediate | 3. Rocks
+Now for something to shoot at. A rock falls, turns, and knows two things: what happens when it's shot, and what happens when it falls out of the picture.
+
+When a bullet meets a rock, both get the signal `area_entered`. Only one of them should deal with it, or everything happens twice. Here that's the rock.
+
+The rock tells the others with a signal of its own, `shot`. The score isn't its business.
+
+--- exercise
+Finish the rock: it falls with `speed`, and when a `Bullet` enters it, it sends `shot` and removes the bullet and itself. In main, a timer calls `spawn()`: put the rock at a chance X between 60 and 1090, and at Y -60.
+builds on: last
+code:
+```gdscript
+#== rock.gd
+class_name Rock
+extends Area2D
+
+signal shot
+
+var speed = 200
+var turn = randf_range(-3, 3)
+
+func _process(delta):
+	$Sprite2D.rotation += turn * delta
+	position.y += speed * delta
+	if position.y > 720:
+		queue_free()
+
+func _on_area_entered(area):
+	#< a bullet? Say so, and remove both
+	if area is Bullet:
+		shot.emit()
+		area.queue_free()
+		queue_free()
+	#>
+	pass
+#== rock.tscn
+Rock: Area2D (rock.gd)
+  Sprite2D  texture=rock.png scale=Vector2(5, 5)
+  CollisionShape2D  shape=CircleShape2D(radius=36)
+  Rock.area_entered -> _on_area_entered
+#== main.gd
+extends Node2D
+
+const ROCK = preload("res://rock.tscn")
+
+func spawn():
+	var rock = ROCK.instantiate()
+	#< where does it start? Then add it
+	rock.position = Vector2(randf_range(60, 1090), -60)
+	add_child(rock)
+	#>
+	return rock
+#== main.tscn
+Main: Node2D (main.gd)
+  Background: ColorRect  size=Vector2(1152, 648) color=Color(0.05, 0.06, 0.13)
+  Ship: ship.tscn  position=Vector2(576, 560)
+  Rocks: Timer  wait_time=0.9 autostart=true
+  Rocks.timeout -> spawn
+```
+check:
+```gdscript
+find("Rocks").stop()
+var rock = game.spawn()
+await check(rock != null and rock.is_inside_tree(), "spawn should add a rock to the game")
+await check(rock.position.y < -30 and rock.position.x >= 60 and rock.position.x <= 1090, "The rock should start above the screen")
+var heard = []
+rock.shot.connect(func(): heard.append(1))
+rock.position = Vector2(576, 200)
+await hold("shoot", 0.1)
+await wait(0.6)
+await check(heard.size() == 1, "When it's hit, the rock should send its signal shot once. It was %d times." % heard.size())
+await check(not is_instance_valid(rock), "The rock should be gone")
+await check(find_all("Bullet").is_empty(), "The bullet should be gone too")
+var other = game.spawn()
+other.position = Vector2(300, 700)
+await wait(0.4)
+await check(not is_instance_valid(other), "Rocks that fall out of the screen should be removed")
+```
+hint: `if area is Bullet:` works thanks to `class_name Bullet`.
+why: The rock asks what entered, because the ship is an area too. And it sends the signal before it's gone: after queue_free nobody should talk to it any more.
+
+=== lesson gd-space4 | intermediate | 4. Points and lives
+Main knows the score, because it makes the rocks: it connects `shot` for each one.
+
+The ship notices the rock that hits it, and says so with `hurt`. Main counts the lives.
+
+What the player reads goes in a `CanvasLayer`, so that it's in front of everything.
+
+--- exercise
+In `spawn`, connect `shot` so that `score` goes up by 10. In `_on_ship_hurt`, take off a life and call `game_over()` at 0. Both update the text.
+builds on: last
+code:
+```gdscript
+#== ship.gd
+class_name Ship
+extends Area2D
+
+signal hurt
+
+const SPEED = 500
+const BULLET = preload("res://bullet.tscn")
+
+func _process(delta):
+	position += Input.get_vector("left", "right", "up", "down") * SPEED * delta
+	position = position.clamp(Vector2(40, 300), Vector2(1112, 610))
+	if Input.is_action_pressed("shoot") and $Reload.is_stopped():
+		$Reload.start()
+		var bullet = BULLET.instantiate()
+		bullet.position = position + Vector2(0, -40)
+		get_parent().add_child(bullet)
+
+func _on_area_entered(area):
+	if area is Rock:
+		area.queue_free()
+		hurt.emit()
+#== ship.tscn
+Ship: Area2D (ship.gd)
+  Sprite2D  texture=ship.png scale=Vector2(5, 5)
+  CollisionShape2D  shape=CircleShape2D(radius=32)
+  Reload: Timer  wait_time=0.25 one_shot=true
+  Ship.area_entered -> _on_area_entered
+#== main.gd
+extends Node2D
+
+const ROCK = preload("res://rock.tscn")
+
+var score = 0
+var lives = 3
+
+func show_text():
+	$Hud/Score.text = "Score %d    Lives %d" % [score, lives]
+
+func spawn():
+	var rock = ROCK.instantiate()
+	rock.position = Vector2(randf_range(60, 1090), -60)
+	#< when it's shot: 10 points
+	rock.shot.connect(_on_rock_shot)
+	#>
+	add_child(rock)
+	return rock
+
+func _on_rock_shot():
+	#< count and show
+	score += 10
+	show_text()
+	#>
+	pass
+
+func _on_ship_hurt():
+	#< a life less, show it, and at 0 it's over
+	lives -= 1
+	show_text()
+	if lives == 0:
+		game_over()
+	#>
+	pass
+
+func game_over():
+	$Rocks.stop()
+	$Ship.queue_free()
+	$Hud/Over.show()
+#== main.tscn
+Main: Node2D (main.gd)
+  Background: ColorRect  size=Vector2(1152, 648) color=Color(0.05, 0.06, 0.13)
+  Ship: ship.tscn  position=Vector2(576, 560)
+  Rocks: Timer  wait_time=0.9 autostart=true
+  Hud: CanvasLayer
+    Score: Label  text="Score 0    Lives 3" position=Vector2(24, 14) theme_override_font_sizes/font_size=32
+    Over: Label  text="GAME OVER" visible=false position=Vector2(370, 250) theme_override_font_sizes/font_size=72
+  Rocks.timeout -> spawn
+  Ship.hurt -> _on_ship_hurt
+```
+check:
+```gdscript
+find("Rocks").stop()
+var rock = game.spawn()
+rock.position = Vector2(576, 200)
+await hold("shoot", 0.1)
+await wait(0.6)
+await check(game.score == 10, "A rock that's shot should give 10 points. The score is %s." % game.score)
+await check("Score 10" in find("Score").text, "The text should show the new score")
+for i in 3:
+	await check(game.lives == 3 - i, "There should be %d lives left, not %s" % [3 - i, game.lives])
+	rock = game.spawn()
+	rock.position = find("Ship").position
+	await wait(0.15)
+await check(game.lives == 0, "Three rocks should cost all three lives")
+await check(find("Over").visible, "At 0 lives, game_over should be called")
+await check(find("Ship") == null, "The ship should be gone")
+```
+hint: `rock.shot.connect(_on_rock_shot)`
+why: Everything that has to do with the rules is in main. If a rock should give 20 points, or five lives sound better, there's only one place to change.
+
+=== lesson gd-space5 | intermediate | 5. The finishing touches
+The game works. What makes it feel good are the small things: a bang, a flash, a sound, and rocks that get faster. And a way to play again.
+
+- The explosion is a scene of its own, since the rock is gone by then
+- `Engine.time_scale` could slow everything down for a moment
+- `get_tree().reload_current_scene()` starts afresh
+
+--- exercise
+Finish three things: `boom(place)` adds an explosion there and plays `$Bang`. Each new rock is faster: `200 + score`. And after the end, `use` starts the game again.
+builds on: last
+code:
+```gdscript
+#== boom.tscn
+Boom: CPUParticles2D  emitting=true one_shot=true explosiveness=1.0 amount=30 lifetime=0.5 spread=180.0 gravity=Vector2(0, 0) initial_velocity_min=80.0 initial_velocity_max=350.0 scale_amount_min=5.0 scale_amount_max=12.0 color=orange
+#== main.gd
+extends Node2D
+
+const ROCK = preload("res://rock.tscn")
+const BOOM = preload("res://boom.tscn")
+
+var score = 0
+var lives = 3
+
+func _process(_delta):
+	#< after the end, use starts again
+	if lives == 0 and Input.is_action_just_pressed("use"):
+		get_tree().reload_current_scene()
+	#>
+	pass
+
+func boom(place):
+	#< an explosion that removes itself, and the sound
+	var explosion = BOOM.instantiate()
+	explosion.position = place
+	explosion.finished.connect(explosion.queue_free)
+	add_child(explosion)
+	$Bang.play()
+	#>
+	pass
+
+func show_text():
+	$Hud/Score.text = "Score %d    Lives %d" % [score, lives]
+
+func spawn():
+	var rock = ROCK.instantiate()
+	rock.position = Vector2(randf_range(60, 1090), -60)
+	#< faster with every point
+	rock.speed = 200 + score
+	#>
+	rock.shot.connect(func(): _on_rock_shot(rock.position))
+	add_child(rock)
+	return rock
+
+func _on_rock_shot(place):
+	score += 10
+	show_text()
+	boom(place)
+
+func _on_ship_hurt():
+	lives -= 1
+	show_text()
+	boom($Ship.position)
+	if lives == 0:
+		game_over()
+
+func game_over():
+	$Rocks.stop()
+	$Ship.queue_free()
+	$Hud/Over.show()
+#== main.tscn
+Main: Node2D (main.gd)
+  Background: ColorRect  size=Vector2(1152, 648) color=Color(0.05, 0.06, 0.13)
+  Stars: CPUParticles2D  position=Vector2(576, -10) amount=60 lifetime=6.0 preprocess=6.0 emission_shape=3 emission_rect_extents=Vector2(576, 1) direction=Vector2(0, 1) spread=0.0 gravity=Vector2(0, 0) initial_velocity_min=60.0 initial_velocity_max=200.0 scale_amount_min=1.0 scale_amount_max=4.0
+  Ship: ship.tscn  position=Vector2(576, 560)
+  Rocks: Timer  wait_time=0.7 autostart=true
+  Bang: AudioStreamPlayer  stream=explosion.wav volume_db=-6.0
+  Hud: CanvasLayer
+    Score: Label  text="Score 0    Lives 3" position=Vector2(24, 14) theme_override_font_sizes/font_size=32
+    Over: Label  text="GAME OVER" visible=false position=Vector2(370, 250) theme_override_font_sizes/font_size=72
+  Rocks.timeout -> spawn
+  Ship.hurt -> _on_ship_hurt
+```
+check:
+```gdscript
+find("Rocks").stop()
+var rock = game.spawn()
+await check(rock.speed == 200, "The first rock should have the speed 200")
+rock.position = Vector2(576, 200)
+await hold("shoot", 0.1)
+await wait(0.5)
+await check(game.score == 10, "Shooting a rock should still give 10 points")
+await check(find_all("CPUParticles2D").size() == 2, "There should be an explosion now")
+await check(find("Bang").playing, "The bang should be playing")
+rock = game.spawn()
+await check(rock.speed == 210, "With 10 points, a rock should have the speed 210, not %s" % rock.speed)
+rock.queue_free()
+await wait(1.3)
+await check(find_all("CPUParticles2D").size() == 1, "The explosion should remove itself")
+for i in 3:
+	rock = game.spawn()
+	rock.position = find("Ship").position
+	await wait(0.15)
+await check(find("Over").visible, "After three hits the game should be over")
+var old = game
+await hold("use", 0.1)
+await frames(4)
+await check(not is_instance_valid(old), "After the end, use should start the game again")
+await check("Score 0" in texts() and not "GAME OVER" in texts(), "The new game should start at 0")
+```
+hint: The explosion works as in the lesson about particles: instantiate, position, finished, add_child.
+why: reload_current_scene builds main.tscn afresh, so score and lives are back without a line of code. The rock hands over its place while it's still there, because the explosion comes after it's gone.

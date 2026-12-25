@@ -1,0 +1,773 @@
+=== unit Bigger games | How to keep order when a game grows.
+
+=== lesson gd-class | intermediate | Classes and inheritance
+Every script is a class. `class_name` gives it a name that all other scripts know, and `extends` takes over everything from another one:
+
+```gdscript
+#== enemy.gd
+class_name Enemy
+extends Node2D
+
+var health = 10
+
+func hit(amount):
+	health -= amount
+	print(name, " has ", health, " left")
+	if health <= 0:
+		die()
+
+func die():
+	queue_free()
+#== boss.gd
+class_name Boss
+extends Enemy
+
+func _ready():
+	health = 100
+
+func hit(amount):
+	super(amount / 2)       # only half of it, then as before
+
+func die():
+	print("The boss falls")
+	super()
+#== main.gd
+extends Node2D
+
+func _ready():
+	$Slime.hit(4)
+	$King.hit(80)
+	$King.hit(120)
+	print($King is Enemy, " ", $Slime is Boss)
+#== main.tscn
+Main: Node2D (main.gd)
+  Slime: Node2D (enemy.gd)
+  King: Node2D (boss.gd)
+```
+
+A function with the same name replaces the old one, and `super()` calls the old one. `is` asks for the kind, also for those further up: a boss is an enemy as well.
+
+--- exercise
+Make a `Healer`: an enemy like any other, but after each `hit` that it survives it gets 2 `health` back.
+starter:
+```gdscript
+#== enemy.gd
+class_name Enemy
+extends Node2D
+
+var health = 10
+var dead = false
+
+func hit(amount):
+	health -= amount
+	if health <= 0:
+		dead = true
+#== healer.gd
+class_name Healer
+extends Enemy
+
+# a hit of its own
+#== main.tscn
+Main: Node2D
+  Healer: Node2D (healer.gd)
+  Other: Node2D (enemy.gd)
+```
+solution:
+```gdscript
+#== enemy.gd
+class_name Enemy
+extends Node2D
+
+var health = 10
+var dead = false
+
+func hit(amount):
+	health -= amount
+	if health <= 0:
+		dead = true
+#== healer.gd
+class_name Healer
+extends Enemy
+
+func hit(amount):
+	super(amount)
+	if not dead:
+		health += 2
+#== main.tscn
+Main: Node2D
+  Healer: Node2D (healer.gd)
+  Other: Node2D (enemy.gd)
+```
+check:
+```gdscript
+var healer = game.get_node("Healer")
+healer.hit(5)
+await check(healer.health == 7, "10 health, a hit of 5 and 2 back should be 7, not %s" % healer.health)
+healer.hit(7)
+await check(healer.dead, "At 0 it should be dead")
+await check(healer.health <= 0, "A dead healer doesn't get anything back")
+var other = game.get_node("Other")
+other.hit(5)
+await check(other.health == 5, "Other enemies shouldn't heal")
+```
+hint: `super(amount)` does what every enemy does. Then look at `dead`.
+why: The healer only says what's different. If you change later how a hit works for all enemies, the healer changes along.
+
+=== lesson gd-states | intermediate | State machines
+An enemy that patrols, chases and attacks soon has a tangle of `if`s. A **state machine** cleans that up: it's always in exactly one state, and each state knows when to change.
+
+```gdscript
+#== guard.gd
+extends Sprite2D
+
+enum State { PATROL, CHASE, REST }
+
+var state = State.PATROL
+var direction = 1
+var tired = 0.0
+
+func _process(delta):
+	var mouse = get_global_mouse_position()
+	var away = position.distance_to(mouse)
+	match state:
+		State.PATROL:
+			position.x += direction * 150 * delta
+			if position.x < 200 or position.x > 950:
+				direction = 1 if position.x < 200 else -1
+			if away < 250:
+				change(State.CHASE)
+		State.CHASE:
+			position = position.move_toward(mouse, 250 * delta)
+			tired += delta
+			if tired > 3:
+				change(State.REST)
+			elif away > 400:
+				change(State.PATROL)
+		State.REST:
+			tired -= delta
+			if tired <= 0:
+				change(State.PATROL)
+
+func change(to):
+	state = to
+	modulate = [Color.WHITE, Color.TOMATO, Color.GRAY][to]
+#== main.tscn
+Main: Node2D
+  Guard: Sprite2D (guard.gd)  texture=enemy.png position=Vector2(576, 324) scale=Vector2(6, 6)
+```
+
+Hold a finger near the guard. Having one function `change` pays off: that's the place for everything that happens once at a change, such as a new colour, a sound, or a timer.
+
+--- exercise
+A door has the states `CLOSED`, `OPEN` and `LOCKED`. `use(has_key)`: closed opens, open closes, and locked opens only with a key.
+code:
+```gdscript
+extends Node
+
+enum State { CLOSED, OPEN, LOCKED }
+var state = State.LOCKED
+
+func use(has_key):
+	match state:
+		#< what does each state do?
+		State.CLOSED:
+			state = State.OPEN
+		State.OPEN:
+			state = State.CLOSED
+		State.LOCKED:
+			if has_key:
+				state = State.OPEN
+		#>
+		_:
+			pass
+
+func _ready():
+	for key in [false, true, false, false]:
+		use(key)
+		print(State.keys()[state])
+```
+output:
+```
+LOCKED
+OPEN
+CLOSED
+OPEN
+```
+hint: `State.CLOSED:` and under it `state = State.OPEN`.
+why: Only one branch of match runs, so the door can't open and close at once. With three ifs in a row that would happen: closed becomes open, and the next if closes it again.
+
+=== lesson gd-resource | intermediate | Data as a resource
+Twenty swords shouldn't be twenty scripts. A `Resource` of your own is a form with fields, and each sword is one that's filled in:
+
+```gdscript
+#== weapon.gd
+class_name Weapon
+extends Resource
+
+@export var title = "Fist"
+@export var damage = 1
+@export_range(0.1, 5.0) var pause = 0.5
+
+func per_second():
+	return damage / pause
+#== main.gd
+extends Node
+
+func _ready():
+	var sword = Weapon.new()
+	sword.title = "Sword"
+	sword.damage = 12
+	var bow = Weapon.new()
+	bow.title = "Bow"
+	bow.damage = 30
+	bow.pause = 1.5
+	for weapon in [sword, bow]:
+		print("%s: %.1f damage a second" % [weapon.title, weapon.per_second()])
+#== main.tscn
+Main: Node (main.gd)
+```
+
+In the editor it's even nicer: right click on a folder, Create New, Resource, `Weapon`. You fill in the fields in the Inspector and it's saved as `sword.tres`. A player with `@export var weapon: Weapon` then gets the file dragged onto it.
+
+> All nodes with the same file share one resource. If each should have its own, use `duplicate()`.
+
+--- exercise
+Give `Item` the exported fields `title` (text), `price` (0) and `stack` (1), and a function `worth()` that returns price times stack.
+starter:
+```gdscript
+#== item.gd
+class_name Item
+extends Resource
+
+#== main.gd
+extends Node
+
+func _ready():
+	pass
+#== main.tscn
+Main: Node (main.gd)
+```
+solution:
+```gdscript
+#== item.gd
+class_name Item
+extends Resource
+
+@export var title = ""
+@export var price = 0
+@export var stack = 1
+
+func worth():
+	return price * stack
+#== main.gd
+extends Node
+
+func _ready():
+	var arrows = Item.new()
+	arrows.title = "Arrow"
+	arrows.price = 2
+	arrows.stack = 40
+	print(arrows.title, ": ", arrows.worth())
+#== main.tscn
+Main: Node (main.gd)
+```
+check:
+```gdscript
+var script = load("res://item.gd")
+var item = script.new()
+await check("title" in item and "price" in item and "stack" in item, "Item needs title, price and stack")
+await check(item.price == 0 and item.stack == 1, "At first, price should be 0 and stack 1")
+await check(item.has_method("worth"), "There's no function worth")
+item.price = 7
+item.stack = 3
+await check(item.worth() == 21, "3 for 7 each should be worth 21, not %s" % item.worth())
+var shown = script.get_script_property_list().filter(func(p): return p.usage & PROPERTY_USAGE_EDITOR).map(func(p): return p.name)
+await check("title" in shown and "price" in shown and "stack" in shown, "All three need @export")
+```
+hint: `@export var stack = 1`
+why: With @export the fields show up in the Inspector and are saved in the .tres file. Without it they'd be forgotten.
+
+=== lesson gd-static | intermediate | What everybody needs to know
+Score, gold and level have to survive when one scene goes and the next one comes. `static` variables belong to the class, and not to a node, so there's only one of each, and it stays:
+
+```gdscript
+#== game.gd
+class_name Game
+
+static var gold = 0
+static var level = 1
+
+static func reset():
+	gold = 0
+	level = 1
+#== coin.gd
+extends Node2D
+
+func take():
+	Game.gold += 10
+#== main.gd
+extends Node
+
+func _ready():
+	$A.take()
+	$B.take()
+	print(Game.gold)
+	Game.reset()
+	print(Game.gold)
+#== main.tscn
+Main: Node (main.gd)
+  A: Node2D (coin.gd)
+  B: Node2D (coin.gd)
+```
+
+The other way is an **autoload**: a scene that's always there, whichever scene is showing. You set it up in the editor under Project, Project Settings, Globals. It's right for things that are nodes, such as a player for the music, that shouldn't stop between two levels.
+
+> Don't put everything in there. If any script can change anything, you'll be looking for a long time when a number is wrong.
+
+--- exercise
+Finish `Score`: `add(points)` adds to `current`, and `best` is always the highest there ever was. `restart()` sets only `current` back.
+code:
+```gdscript
+#== score.gd
+class_name Score
+
+static var current = 0
+static var best = 0
+
+static func add(points):
+	#< add, and keep the best
+	current += points
+	best = max(best, current)
+	#>
+
+static func restart():
+	#< a new round
+	current = 0
+	#>
+#== main.gd
+extends Node
+
+func _ready():
+	Score.add(30)
+	Score.add(20)
+	print(Score.current, " ", Score.best)
+	Score.restart()
+	Score.add(10)
+	print(Score.current, " ", Score.best)
+#== main.tscn
+Main: Node (main.gd)
+```
+output:
+```
+50 50
+10 50
+```
+hint: `best = max(best, current)`
+why: The best is only ever replaced by something higher. It's updated on every point, so it's right even if the game is closed in the middle.
+
+=== lesson gd-save | intermediate | Saving the game
+Files go to `user://`. That's a folder of your game that you may write to, on every system. `res://` can only be read in a finished game.
+
+```gdscript
+extends Node
+
+const FILE = "user://save.json"
+
+func save_game(data):
+	var file = FileAccess.open(FILE, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+
+func load_game():
+	if not FileAccess.file_exists(FILE):
+		return {}
+	return JSON.parse_string(FileAccess.get_file_as_string(FILE))
+
+func _ready():
+	save_game({ "gold": 120, "items": ["key", "map"] })
+	var data = load_game()
+	print(data["gold"], " ", data.items)
+```
+
+> JSON only knows numbers with a point. 120 comes back as 120.0, so use `int(data.gold)` where it has to be a whole number.
+
+For settings there's `ConfigFile`. It has sections, and a default for what's missing:
+
+```gdscript
+extends Node
+
+func _ready():
+	var config = ConfigFile.new()
+	config.set_value("sound", "volume", 80)
+	config.save("user://settings.cfg")
+
+	var again = ConfigFile.new()
+	again.load("user://settings.cfg")
+	print(again.get_value("sound", "volume", 100))
+	print(again.get_value("sound", "music", true))    # isn't in there
+```
+
+--- exercise
+Finish `load_best()`: return the number in the file, or 0 when there's no file yet.
+code:
+```gdscript
+extends Node
+
+var path = "user://best.txt"
+
+func save_best(points):
+	var file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(str(points))
+	file.close()
+
+func load_best():
+	#< 0 if there's no file, otherwise what's in it as a number
+	if not FileAccess.file_exists(path):
+		return 0
+	return int(FileAccess.get_file_as_string(path))
+	#>
+
+func _ready():
+	path = "user://best_test.txt"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	print(load_best())
+	save_best(420)
+	print(load_best() + 1)
+```
+output:
+```
+0
+421
+```
+hint: `FileAccess.file_exists(path)` first. The text becomes a number with `int(...)`.
+why: The very first time there's nothing saved, and that's no mistake but the normal start of every game. int is needed because a file only holds text, and "420" + 1 is an error.
+
+=== lesson gd-scenes | intermediate | Title, game, game over
+A game has several screens. Each one is a scene, and `change_scene_to_file` goes from one to the next:
+
+```gdscript
+#== main.gd
+extends Control
+
+func _on_start_pressed():
+	get_tree().change_scene_to_file("res://level.tscn")
+#== level.gd
+extends Node2D
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		get_tree().change_scene_to_file("res://main.tscn")
+#== level.tscn
+Level: Node2D (level.gd)
+  Hero: Sprite2D  texture=hero.png hframes=4 position=Vector2(576, 324) scale=Vector2(9, 9)
+#== main.tscn
+Main: Control (main.gd)
+  Start: Button  text="Start" position=Vector2(426, 260) size=Vector2(300, 110) theme_override_font_sizes/font_size=44
+  Start.pressed -> _on_start_pressed
+```
+
+The old scene is removed with everything in it. `get_tree().reload_current_scene()` starts the same one afresh: the easiest way to try again after losing.
+
+To **pause**, stop the tree. Everything stands still then, also the pause menu, unless you say it should go on:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		get_tree().paused = not get_tree().paused
+		$Paused.visible = get_tree().paused
+#== coin.gd
+extends Sprite2D
+
+func _process(delta):
+	rotation += 3 * delta
+#== main.tscn
+Main: Node2D (main.gd)  process_mode=3
+  Coin: Sprite2D (coin.gd)  texture=coin.png hframes=4 position=Vector2(576, 324) scale=Vector2(9, 9) process_mode=1
+  Paused: Label  text="Paused" visible=false position=Vector2(490, 80) theme_override_font_sizes/font_size=50
+```
+
+`process_mode=3` is "Always" in the Inspector, and 1 is "Pausable".
+
+--- exercise
+When `lives` reaches 0, go to `res://over.tscn`. Each press of `use` costs a life.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+var lives = 3
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		lives -= 1
+		$Label.text = "Lives: %d" % lives
+		#< at 0: the other scene
+		if lives == 0:
+			get_tree().change_scene_to_file("res://over.tscn")
+		#>
+#== over.tscn
+Over: Control
+  Label: Label  text="Game over" position=Vector2(420, 260) theme_override_font_sizes/font_size=60
+#== main.tscn
+Main: Node2D (main.gd)
+  Label: Label  text="Lives: 3" position=Vector2(40, 30) theme_override_font_sizes/font_size=40
+```
+check:
+```gdscript
+await hold("use", 0.1)
+await hold("use", 0.1)
+await check("Lives: 1" in texts(), "After two presses there should be one life left")
+await hold("use", 0.1)
+await frames(3)
+await check("Game over" in texts(), "At 0 lives the game over scene should be shown")
+await check(not "Lives" in texts(), "The old scene should be gone")
+```
+hint: `get_tree().change_scene_to_file("res://over.tscn")`
+why: The change only happens at the end of the frame, so the function can finish quietly before its own node is removed.
+
+=== lesson gd-spawner | intermediate | Waves that get harder
+Most games send more and faster enemies over time. A timer with a waiting time that shrinks does that:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+const ROCK = preload("res://rock.tscn")
+var count = 0
+
+func _on_timer_timeout():
+	count += 1
+	var rock = ROCK.instantiate()
+	rock.position = Vector2(randf_range(50, 1100), -50)
+	rock.speed = 200 + count * 10
+	add_child(rock)
+	$Timer.wait_time = max(0.15, $Timer.wait_time * 0.96)
+#== rock.gd
+extends Sprite2D
+
+var speed = 200
+
+func _process(delta):
+	position.y += speed * delta
+	rotation += delta
+	if position.y > 700:
+		queue_free()
+#== rock.tscn
+Rock: Sprite2D (rock.gd)  texture=rock.png scale=Vector2(5, 5)
+#== main.tscn
+Main: Node2D (main.gd)
+  Timer: Timer  wait_time=1.0 autostart=true
+  Timer.timeout -> _on_timer_timeout
+```
+
+`* 0.96` takes off 4% each time, and `max` makes sure there's always a chance left.
+
+You can also describe waves as data. Then you change the game by changing a list, and not the code:
+
+```gdscript
+extends Node
+
+const WAVES = [
+	{ "slime": 3 },
+	{ "slime": 5, "bat": 2 },
+	{ "bat": 6, "boss": 1 },
+]
+
+func _ready():
+	for i in WAVES.size():
+		print("Wave ", i + 1)
+		for kind in WAVES[i]:
+			print("  ", WAVES[i][kind], " x ", kind)
+```
+
+--- exercise
+Finish `next_wave()`: it adds a slime scene for each one in the wave, 80 pixels apart, starting at X 200. Wave 1 has 3, and each wave has 2 more than the one before.
+starter:
+```gdscript
+#== main.gd
+extends Node2D
+
+const SLIME = preload("res://slime.tscn")
+var wave = 0
+
+func next_wave():
+	wave += 1
+	# how many, and then a loop
+
+func _process(_delta):
+	if get_tree().get_nodes_in_group("slimes").is_empty() and wave < 3:
+		next_wave()
+	if Input.is_action_just_pressed("use"):
+		get_tree().call_group("slimes", "queue_free")
+#== slime.tscn
+Slime: Sprite2D  texture=slime.png hframes=2 scale=Vector2(4, 4) groups=slimes
+#== main.tscn
+Main: Node2D (main.gd)
+```
+solution:
+```gdscript
+#== main.gd
+extends Node2D
+
+const SLIME = preload("res://slime.tscn")
+var wave = 0
+
+func next_wave():
+	wave += 1
+	for i in 1 + wave * 2:
+		var slime = SLIME.instantiate()
+		slime.position = Vector2(200 + i * 80, 300)
+		add_child(slime)
+
+func _process(_delta):
+	if get_tree().get_nodes_in_group("slimes").is_empty() and wave < 3:
+		next_wave()
+	if Input.is_action_just_pressed("use"):
+		get_tree().call_group("slimes", "queue_free")
+#== slime.tscn
+Slime: Sprite2D  texture=slime.png hframes=2 scale=Vector2(4, 4) groups=slimes
+#== main.tscn
+Main: Node2D (main.gd)
+```
+check:
+```gdscript
+await frames(4)
+var slimes = get_tree().get_nodes_in_group("slimes")
+await check(slimes.size() == 3, "Wave 1 should have 3 slimes, not %d" % slimes.size())
+var xs = slimes.map(func(s): return int(s.position.x))
+await check(xs == [200, 280, 360], "They should be at X 200, 280 and 360, not %s" % str(xs))
+await hold("use", 0.05)
+await frames(3)
+await check(get_tree().get_nodes_in_group("slimes").size() == 5, "Wave 2 should have 5, not %d" % get_tree().get_nodes_in_group("slimes").size())
+```
+hint: Wave 1 is 3 and wave 2 is 5: that's `1 + wave * 2`.
+why: For wave 1 that's 3, and each further wave adds 2. _process starts the next wave as soon as the group is empty, so the game keeps itself going.
+
+=== lesson gd-types | advanced | Types, and faster code
+Until now most variables were without a type. With one, Godot checks before the game starts, the editor can suggest what comes after the point, and the code runs faster:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+@export var speed: float = 200.0
+var targets: Array[Node2D] = []
+var prices: Dictionary[String, int] = { "sword": 100 }
+@onready var hero: Sprite2D = $Hero
+
+func nearest(place: Vector2) -> Node2D:
+	var best: Node2D = null
+	for target in targets:
+		if best == null or target.position.distance_to(place) < best.position.distance_to(place):
+			best = target
+	return best
+
+func _ready() -> void:
+	targets = [$Hero, $Tree]
+	print(nearest(Vector2.ZERO).name)
+#== main.tscn
+Main: Node2D (main.gd)
+  Hero: Sprite2D  texture=hero.png hframes=4 position=Vector2(800, 300) scale=Vector2(5, 5)
+  Tree: Sprite2D  texture=tree.png position=Vector2(300, 300) scale=Vector2(5, 5)
+```
+
+`as` tries to treat a node as a certain kind. If it isn't one, you get `null`, and not an error:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _ready():
+	for child in get_children():
+		var sprite := child as Sprite2D
+		if sprite:
+			sprite.modulate = Color.GOLD
+			print(sprite.name)
+#== main.tscn
+Main: Node2D (main.gd)
+  Hero: Sprite2D  texture=hero.png hframes=4 position=Vector2(576, 324) scale=Vector2(5, 5)
+  Timer: Timer
+```
+
+If a game gets slow, it's rarely the arithmetic. Look at these first:
+
+- `get_node`, `$…` and `get_nodes_in_group` in every frame: keep the result in a variable
+- comparing everything with everything: 1,000 enemies are a million pairs
+- nodes that have left the screen and are still there
+
+In the editor, the **Profiler** shows which function takes how long.
+
+--- exercise
+Give all of this types: `strongest` takes an `Array[int]` and returns an `int`. For an empty array it returns 0.
+starter:
+```gdscript
+extends Node
+
+func strongest(powers):
+	return 0
+
+func _ready() -> void:
+	pass
+```
+solution:
+```gdscript
+extends Node
+
+func strongest(powers: Array[int]) -> int:
+	var best: int = 0
+	for power in powers:
+		best = maxi(best, power)
+	return best
+
+func _ready() -> void:
+	pass
+```
+check:
+```gdscript
+var a: Array[int] = [3, 9, 4]
+var b: Array[int] = []
+await check(game.strongest(a) == 9, "strongest([3, 9, 4]) should be 9")
+await check(game.strongest(b) == 0, "For an empty array it should be 0")
+var info = game.get_method_list().filter(func(m): return m.name == "strongest")[0]
+await check(info["return"].type == TYPE_INT, "Say that it returns an int, with -> int")
+await check(info.args[0].type == TYPE_ARRAY and info.args[0].hint_string == "int", "Say that powers is an Array[int]")
+```
+hint: `func strongest(powers: Array[int]) -> int:`
+why: With the types, strongest(["a"]) is already a mistake in the editor, and not only when a player gets there. maxi is the max for whole numbers.
+
+=== lesson gd-editor | intermediate | Your game on a computer
+Godot is free: godotengine.org. It runs on Windows, macOS and Linux, and there's an editor for Android tablets too. What you've learned here is in it like this:
+
+- Tabs such as `player.gd` are files in the **FileSystem** panel at the bottom left
+- `main.tscn` is the tree in the **Scene** panel at the top left
+- `position=…` and the like are the fields of the **Inspector** on the right
+- `Button.pressed -> _on_pressed` is in the **Node** panel, next to the Inspector
+- Actions such as `jump` you make under Project, Project Settings, **Input Map**
+
+F5 starts the game, F6 only the scene you're looking at.
+
+When it's finished, **Project, Export** turns it into a program: for Windows, macOS, Linux, Android, or as a web page that you can put on itch.io. The first time you have to download the export templates, and Godot offers that by itself.
+
+> Save your project with Git, or at least copy the folder now and then. Leave out `.godot`: Godot makes that again.
+
+--- quiz
+? Where do you connect a signal without code, in the editor?
+- In the FileSystem panel
+* In the Node panel
+- In the Export window
+! It's next to the Inspector, and lists all signals of the node you've chosen.
+
+? Which folder of a project do you leave out of Git?
+* .godot
+- The one with the pictures
+- The one with the scenes
+! It only holds things that Godot can make again from your files.
+
+? You want your friends to play in the browser. What do you do?
+- Send them the .tscn files
+* Export it for the web, and put it on a site such as itch.io
+- Write it again in JavaScript
+! Exporting does that for you.

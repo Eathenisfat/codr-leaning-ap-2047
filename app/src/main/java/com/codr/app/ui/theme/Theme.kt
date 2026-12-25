@@ -183,6 +183,7 @@ fun languageColor(language: String): Color = when (language) {
     "java" -> Color(0xFFD9822B)
     "cpp" -> Color(0xFF5D8FC9)
     "csharp" -> Color(0xFF8E4F94)
+    "gdscript" -> Color(0xFF3F86B5)
     else -> Color.Gray
 }
 

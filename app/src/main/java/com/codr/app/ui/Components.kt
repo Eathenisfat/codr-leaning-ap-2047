@@ -199,7 +199,7 @@ fun autoIndent(old: TextFieldValue, new: TextFieldValue, language: String): Text
     val trimmed = prevLine.trimEnd()
     val opens = when (language) {
         "luau" -> Regex("""(\bthen|\bdo|\belse|\brepeat|\bfunction\s*[\w.:]*\s*\([^)]*\)|[{(])$""").containsMatchIn(trimmed) && !trimmed.endsWith("end")
-        "python" -> trimmed.endsWith(":")
+        "python", "gdscript" -> trimmed.endsWith(":")
         "html" -> Regex("""<(?!/)(?!br|img|input|meta|link|hr)[a-zA-Z][^>]*[^/]?>$""").containsMatchIn(trimmed) || trimmed.endsWith("{")
         else -> trimmed.endsWith("{") || trimmed.endsWith("(") || trimmed.endsWith("[")
     }

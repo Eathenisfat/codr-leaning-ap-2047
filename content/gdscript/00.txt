@@ -1,0 +1,717 @@
+@language gdscript
+@name Godot
+@order 8
+@runnable yes
+@blurb A free game engine that real studios use, with its own language, GDScript
+
+=== placement
+? [beginner] What does this print?
+```gdscript
+var lives = 3
+lives -= 1
+print(lives)
+```
+- 3
+* 2
+- -1
+! `-=` takes something off the variable.
+
+? [beginner] Which function runs once, when a node is there?
+- _process
+* _ready
+- _start
+! `_process` runs again and again, `_ready` only once.
+
+? [beginner] How do you write a list in GDScript?
+* `[1, 2, 3]`
+- `(1, 2, 3)`
+- `list(1, 2, 3)`
+! Square brackets. It's called an Array.
+
+? [intermediate] What is `delta` in `_process(delta)`?
+- How often the game has run
+* The seconds since the last frame
+- The speed of the node
+! Multiply speeds by it, and everything is equally fast on every screen.
+
+? [intermediate] How does a button tell your script that it was pressed?
+* With a signal
+- By changing its name
+- With a return value
+! You connect the signal `pressed` to one of your functions.
+
+? [intermediate] Which node do you move with `move_and_slide()`?
+- Sprite2D
+- StaticBody2D
+* CharacterBody2D
+! It's the one made for players and enemies.
+
+? [advanced] What does `preload("res://coin.tscn").instantiate()` give you?
+- The text of the file
+* A new coin, that isn't in the game yet
+- The first coin in the game
+! It appears once you call `add_child` with it.
+
+? [advanced] What does `class_name Hero` do?
+* You can use `Hero` as a type in all scripts
+- It gives the node a new name
+- It makes the hero faster
+! Then `if body is Hero` works anywhere.
+
+? [advanced] What can you keep in a `Resource` of your own?
+* Data that several nodes share, such as the numbers of a sword
+- Only pictures
+- Nodes
+! It's a bundle of data, without a place in the scene.
+
+=== unit The language | GDScript looks a lot like Python, and is made for games.
+
+=== lesson gd-hello | beginner | Your first script
+Godot is a **game engine**: it draws, plays sounds, moves things and notices when they touch. You tell it what to do in **GDScript**.
+
+A script belongs to a **node**, a thing in the game. When the node is there, Godot calls its function `_ready`:
+
+```gdscript
+extends Node
+
+func _ready():
+	print("Hello, Godot!")
+	print("Two lines, in this order")
+```
+
+- `extends Node` says what kind of thing this script is for
+- `func` starts a function, and `:` says that its lines follow
+- Those lines are moved to the right. That's how Godot knows what belongs to it
+
+A line after `#` is a comment. Godot skips it.
+
+> In Codr the real Godot runs your scripts, so everything you learn here works in the Godot editor too. Starting it takes a moment.
+
+--- exercise
+Print `Ready!` and then `Go!`, on two lines.
+starter:
+```gdscript
+extends Node
+
+func _ready():
+	print("Ready!")
+```
+solution:
+```gdscript
+extends Node
+
+func _ready():
+	print("Ready!")
+	print("Go!")
+```
+output:
+```
+Ready!
+Go!
+```
+hint: The second line starts exactly under the first `print`.
+why: Both prints are moved in equally far, so both belong to _ready. Godot runs them from top to bottom.
+
+=== lesson gd-variables | beginner | Variables
+A variable is a name for a value. `var` makes one:
+
+```gdscript
+extends Node
+
+var lives = 3
+
+func _ready():
+	print(lives)
+	lives -= 1
+	print(lives)
+	var player = "Kim"
+	print(player, " has ", lives, " lives")
+```
+
+`lives` stands outside the functions: it belongs to the node, and all functions can use it. `player` is made inside `_ready`, and is gone when that ends.
+
+`const` is for values that never change:
+
+```gdscript
+extends Node
+
+const MAX_LIVES = 5
+var lives = 3
+
+func _ready():
+	lives = MAX_LIVES
+	print(lives)
+```
+
+You can say what **type** a variable has. Then Godot tells you about mistakes before the game starts:
+
+```gdscript error
+extends Node
+
+var lives: int = 3
+var speed := 200.0     # := takes the type of the value
+
+func _ready():
+	lives = "three"
+```
+
+`int` is a whole number, `float` one with a point, `String` is text and `bool` is `true` or `false`.
+
+--- exercise
+The player finds a heart. Make a variable `hearts` that starts at 2, add 1 to it, and print it.
+starter:
+```gdscript
+extends Node
+
+# make the variable here
+
+func _ready():
+	pass # add 1, then print it
+```
+solution:
+```gdscript
+extends Node
+
+var hearts = 2
+
+func _ready():
+	hearts += 1
+	print(hearts)
+```
+output:
+```
+3
+```
+require: var\s+hearts :: Make a variable called hearts with var.
+require: hearts\s*(\+=|=\s*hearts\s*\+) :: Add 1 to hearts, don't print 3 directly.
+hint: `hearts += 1` adds one.
+why: += is short for hearts = hearts + 1. `pass` means "nothing", because a function can't be empty.
+
+=== lesson gd-numbers | beginner | Numbers and chance
+```gdscript
+extends Node
+
+func _ready():
+	print(7 + 2, " ", 7 - 2, " ", 7 * 2)
+	print(7 / 2)        # two whole numbers give a whole number
+	print(7 / 2.0)      # one with a point: 3.5
+	print(7 % 2)        # what's left over
+	print(2 ** 10)
+	print(round(2.6), " ", floor(2.6), " ", sqrt(81))
+```
+
+These come up in every game:
+
+```gdscript
+extends Node
+
+func _ready():
+	print(clamp(130, 0, 100))      # never below 0 or above 100
+	print(min(3, 8), " ", max(3, 8), " ", abs(-5))
+	print(lerp(0.0, 10.0, 0.25))   # a quarter of the way from 0 to 10
+	print(randi_range(1, 6))       # a die
+	print(randf_range(0.5, 1.5))   # chance, with a point
+	print(["red", "blue"].pick_random())
+```
+
+--- exercise
+A potion heals 40, but the player never has more than 100. Finish `heal` so that it prints the new health.
+code:
+```gdscript
+extends Node
+
+var hp = 75
+
+func heal(amount):
+	#< add the amount, but stay at 100 or less
+	hp = min(hp + amount, 100)
+	print(hp)
+	#>
+
+func _ready():
+	heal(10)
+	heal(40)
+```
+output:
+```
+85
+100
+```
+hint: `min(a, 100)` gives a, or 100 when a is larger.
+why: min takes the smaller of the two, so 125 becomes 100 while 85 stays 85. clamp(hp + amount, 0, 100) does the same, and also stops at 0.
+
+=== lesson gd-text | beginner | Text
+Text goes between quotes. `+` joins text, but only with text. `str` turns anything into text:
+
+```gdscript
+extends Node
+
+func _ready():
+	var score = 1200
+	print("Score: " + str(score))
+	print("Score: %d" % score)
+	print("%s has %d points" % ["Kim", score])
+	print("%05d %.1f" % [42, 3.14159])   # 5 digits, 1 after the point
+```
+
+`%d` is a gap for a whole number, `%s` for anything, and `%.1f` for a number with one digit after the point.
+
+```gdscript
+extends Node
+
+func _ready():
+	var word = "Dragon"
+	print(word.length(), " ", word.to_upper(), " ", word[0])
+	print(word.contains("rag"), " ", word.replace("D", "W"))
+	print("red,green,blue".split(","))
+	print(", ".join(["a", "b", "c"]))
+```
+
+--- exercise
+Make the text for a scoreboard: `label(3, 65)` should give `Level 3  01:05`. The seconds become minutes and seconds, with two digits each.
+code:
+```gdscript
+extends Node
+
+func label(level, seconds):
+	#< return the text
+	return "Level %d  %02d:%02d" % [level, seconds / 60, seconds % 60]
+	#>
+
+func _ready():
+	print(label(3, 65))
+	print(label(12, 600))
+```
+output:
+```
+Level 3  01:05
+Level 12  10:00
+```
+hint: `%02d` writes a number with two digits. Whole minutes are `seconds / 60`, and what's left is `seconds % 60`.
+why: 65 / 60 is 1, because two whole numbers give a whole number, and 65 % 60 is the 5 that's left over. %02d puts a zero in front where needed.
+
+=== lesson gd-if | beginner | if, elif, else
+```gdscript
+extends Node
+
+func describe(hp):
+	if hp <= 0:
+		print("Game over")
+	elif hp < 30:
+		print("Careful!")
+	else:
+		print("All good")
+
+func _ready():
+	describe(0)
+	describe(20)
+	describe(80)
+```
+
+Only the first one that's true runs. Compare with `==`, `!=`, `<`, `>`, `<=` and `>=`, and combine with `and`, `or` and `not`:
+
+```gdscript
+extends Node
+
+func _ready():
+	var has_key = true
+	var level = 4
+	if has_key and level >= 3:
+		print("The door opens")
+	if not has_key or level > 10:
+		print("This isn't printed")
+	var text = "win" if level > 5 else "try again"   # a choice in one line
+	print(text)
+```
+
+--- exercise
+Finish `medal`: 90 points or more give `gold`, 60 or more give `silver`, and everything else `none`.
+code:
+```gdscript
+extends Node
+
+func medal(points):
+	#< gold, silver or none
+	if points >= 90:
+		return "gold"
+	elif points >= 60:
+		return "silver"
+	else:
+		return "none"
+	#>
+
+func _ready():
+	print(medal(95), " ", medal(90), " ", medal(60), " ", medal(12))
+```
+output:
+```
+gold gold silver none
+```
+hint: Start with the highest. `return` gives the answer back.
+why: The order matters. If you asked for 60 first, 95 points would only get silver, since the first one that fits wins.
+
+=== lesson gd-loops | beginner | Loops
+`for` goes through things one by one:
+
+```gdscript
+extends Node
+
+func _ready():
+	for i in 3:
+		print("Wave ", i)          # 0, 1, 2
+	for i in range(1, 4):
+		print(i)                   # 1, 2, 3
+	for i in range(10, 0, -5):
+		print(i)                   # 10, 5
+	for letter in "abc":
+		print(letter)
+```
+
+`while` goes on as long as something is true:
+
+```gdscript
+extends Node
+
+func _ready():
+	var health = 100
+	var hits = 0
+	while health > 0:
+		health -= 30
+		hits += 1
+	print("Beaten in ", hits, " hits")
+```
+
+`break` leaves a loop, and `continue` goes on with the next round.
+
+> A loop that never ends stops the whole game, because Godot can't draw until your function is done.
+
+--- exercise
+Print the countdown `3`, `2`, `1` with a loop, and then `Go!`.
+starter:
+```gdscript
+extends Node
+
+func _ready():
+	# a loop that counts down
+	print("Go!")
+```
+solution:
+```gdscript
+extends Node
+
+func _ready():
+	for i in range(3, 0, -1):
+		print(i)
+	print("Go!")
+```
+output:
+```
+3
+2
+1
+Go!
+```
+require: \b(for|while)\b :: Use a loop.
+hint: `range(3, 0, -1)` starts at 3, goes down by 1, and stops before 0.
+why: The end of a range isn't part of it, so to finish at 1 you stop before 0. "Go!" isn't moved in, so it only comes after the loop.
+
+=== lesson gd-arrays | beginner | Arrays
+An array holds many values in order. Counting starts at 0:
+
+```gdscript
+extends Node
+
+func _ready():
+	var bag = ["sword", "map"]
+	bag.append("key")
+	print(bag, " ", bag.size())
+	print(bag[0], " ", bag[-1])     # the first and the last
+	bag.erase("map")
+	print("key" in bag, " ", bag)
+	for thing in bag:
+		print("- ", thing)
+```
+
+There's a lot you can ask of one:
+
+```gdscript
+extends Node
+
+func _ready():
+	var scores = [40, 95, 12]
+	scores.sort()
+	print(scores, " ", scores.max())
+	scores.reverse()
+	print(scores)
+	print(scores.filter(func(s): return s > 20))
+	print(scores.map(func(s): return s * 2))
+	scores.shuffle()                # in a random order
+```
+
+`Array[int]` only takes whole numbers, just like a variable with a type.
+
+--- exercise
+Finish `best_three`: return the three highest scores, the highest first. The array you get has to stay as it is, so work on a copy (`duplicate()`).
+code:
+```gdscript
+extends Node
+
+func best_three(scores):
+	#< a sorted copy, and only the first three
+	var copy = scores.duplicate()
+	copy.sort()
+	copy.reverse()
+	return copy.slice(0, 3)
+	#>
+
+func _ready():
+	var scores = [50, 900, 20, 300, 70]
+	print(best_three(scores))
+	print(scores)
+```
+output:
+```
+[900, 300, 70]
+[50, 900, 20, 300, 70]
+```
+hint: `slice(0, 3)` gives the places 0, 1 and 2.
+why: sort changes the array itself, and a function gets the same array and not a copy. Without duplicate, the game's own list would be in another order afterwards.
+
+=== lesson gd-dicts | beginner | Dictionaries
+A dictionary looks things up by name:
+
+```gdscript
+extends Node
+
+func _ready():
+	var prices = { "sword": 100, "potion": 15 }
+	prices["bow"] = 80
+	print(prices["sword"], " ", prices.potion)
+	print(prices.has("boat"), " ", prices.get("boat", 0))
+	for item in prices:
+		print(item, " costs ", prices[item])
+```
+
+Asking for a name that isn't there is an error. `get` with a second value never is.
+
+--- exercise
+Count the loot: `count(["coin", "gem", "coin"])` should give a dictionary that says how often each thing is in there.
+code:
+```gdscript
+extends Node
+
+func count(loot):
+	var found = {}
+	#< go through the loot, and count each thing
+	for thing in loot:
+		found[thing] = found.get(thing, 0) + 1
+	#>
+	return found
+
+func _ready():
+	var found = count(["coin", "gem", "coin", "coin"])
+	print(found["coin"], " coins, ", found["gem"], " gem")
+```
+output:
+```
+3 coins, 1 gem
+```
+hint: `found.get(thing, 0)` is 0 the first time.
+why: The first time a thing comes along, it isn't in the dictionary yet, so get starts with 0. After that it finds the number so far and adds 1.
+
+=== lesson gd-functions | beginner | Functions
+```gdscript
+extends Node
+
+func damage(attack, armor = 0):
+	return max(attack - armor, 1)
+
+func hurt(amount: int, who: String) -> void:
+	print(who, " loses ", amount)
+
+func _ready():
+	print(damage(10), " ", damage(10, 4), " ", damage(3, 50))
+	hurt(damage(10, 4), "The slime")
+```
+
+- `armor = 0` is a default, for when it's left out
+- `amount: int` says the type, and `-> void` that nothing comes back. They're optional, but Godot then finds your mistakes sooner
+
+A function without a name can go into a variable:
+
+```gdscript
+extends Node
+
+func _ready():
+	var twice = func(n): return n * 2
+	print(twice.call(21))
+```
+
+--- exercise
+Write a function `area(width, height)` that returns the area. Without a height it's a square, so `area(5)` gives 25. (Tip: let the height be -1 when it's left out.)
+starter:
+```gdscript
+extends Node
+
+# your function
+
+func _ready():
+	pass
+```
+solution:
+```gdscript
+extends Node
+
+func area(width, height = -1):
+	if height == -1:
+		height = width
+	return width * height
+
+func _ready():
+	print(area(3, 4))
+```
+check:
+```gdscript
+await check(game.has_method("area"), "There's no function called area")
+await check(game.area(3, 4) == 12, "area(3, 4) should be 12")
+await check(game.area(5) == 25, "area(5) should be 25")
+```
+hint: `func area(width, height = -1):`, and inside `if height == -1: height = width`.
+why: A default has to be something that's known beforehand, and it can't be "the same as width". So -1, which no real height has, stands for "left out".
+
+=== lesson gd-match | beginner | match and enum
+`match` compares one value with several:
+
+```gdscript
+extends Node
+
+func sound(animal):
+	match animal:
+		"cat":
+			return "meow"
+		"dog", "wolf":
+			return "woof"
+		_:
+			return "?"
+
+func _ready():
+	print(sound("cat"), " ", sound("wolf"), " ", sound("fish"))
+```
+
+`_` fits everything that's left. An `enum` is a list of names for something that can only be one of a few things:
+
+```gdscript
+extends Node
+
+enum State { IDLE, WALK, JUMP }
+var state = State.IDLE
+
+func _ready():
+	state = State.JUMP
+	match state:
+		State.IDLE: print("standing around")
+		State.JUMP: print("in the air")
+```
+
+With text, a typing mistake like `"jmup"` goes unnoticed. With an enum it's an error.
+
+--- exercise
+Finish `next`: a traffic light goes from `RED` to `GREEN`, then `YELLOW`, then `RED` again.
+code:
+```gdscript
+extends Node
+
+enum Light { RED, GREEN, YELLOW }
+
+func next(light):
+	#< use match
+	match light:
+		Light.RED:
+			return Light.GREEN
+		Light.GREEN:
+			return Light.YELLOW
+		_:
+			return Light.RED
+	#>
+
+func _ready():
+	var light = Light.RED
+	for i in 4:
+		light = next(light)
+		print(Light.keys()[light])
+```
+output:
+```
+GREEN
+YELLOW
+RED
+GREEN
+```
+hint: `Light.RED:` on one line, and `return Light.GREEN` under it, further in.
+why: Each value names the one after it. The names of an enum are really the numbers 0, 1 and 2, which is why Light.keys()[light] finds the name again.
+
+=== lesson gd-errors | beginner | When it goes wrong
+Some mistakes Godot finds before the game starts:
+
+```gdscript error
+extends Node
+
+func _ready():
+	var score = 10
+	print(scroe)
+```
+
+Others only show when it gets there:
+
+```gdscript error
+extends Node
+
+func _ready():
+	var enemies = ["slime"]
+	print("First: ", enemies[0])
+	print("Second: ", enemies[1])
+```
+
+Read the line number first, then the text. The ones you'll see most:
+
+- `Identifier "scroe" not declared`: a typing mistake, or the variable is in another function
+- `Invalid access … on a base object of type 'Nil'`: there's nothing in the variable, so it can't have that either. Mostly a node that wasn't found
+- `Expected indented block`: a line ends with `:` but nothing is moved in below it
+- `Used tab character for indentation instead of space`, or the other way round: use only one of them in a file
+
+When you don't see it, print what's in your variables: `print(score)`.
+
+--- exercise
+This has three mistakes. Repair it, so that it prints `Total: 6`.
+starter:
+```gdscript
+extends Node
+
+func total(numbers)
+	var sum = 0
+	for n in numbers:
+		sum += m
+	return sum
+
+func _ready():
+	print("Total: " + total([1, 2, 3]))
+```
+solution:
+```gdscript
+extends Node
+
+func total(numbers):
+	var sum = 0
+	for n in numbers:
+		sum += n
+	return sum
+
+func _ready():
+	print("Total: " + str(total([1, 2, 3])))
+```
+output:
+```
+Total: 6
+```
+hint: A missing `:`, a wrong letter, and text that's added to a number.
+why: After func … there has to be a colon, m was never made (it's n), and + can't join text with a number, so str turns the number into text first.

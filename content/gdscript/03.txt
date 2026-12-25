@@ -1,0 +1,483 @@
+=== unit Looks and sound | Animations, effects, menus and music.
+
+=== lesson gd-sprites | intermediate | Animated sprites
+A strip holds several pictures side by side. `hframes` cuts it up, and `frame` chooses one:
+
+```gdscript
+#== main.gd
+extends Sprite2D
+
+var time = 0.0
+
+func _process(delta):
+	time += delta
+	frame = int(time * 10) % 4      # 0, 1, 2, 3, 0, 1 …
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=coin.png hframes=4 position=Vector2(576, 324) scale=Vector2(14, 14)
+```
+
+`time * 10` counts ten a second, `int` cuts off what's after the point, and `% 4` starts again after 3.
+
+`flip_h` turns the picture around, so a hero who walks left looks left.
+
+> In the editor there's also the node **AnimatedSprite2D**. There you put the pictures of each animation together with the mouse, and `play("walk")` starts one.
+
+--- exercise
+Animate the hero: while they walk, go through the frames 0 to 3, ten a second. Standing still, show frame 0. When walking left, they look left.
+code:
+```gdscript
+#== main.gd
+extends Sprite2D
+
+var time = 0.0
+
+func _process(delta):
+	time += delta
+	var way = Input.get_axis("left", "right")
+	position.x += way * 250 * delta
+	#< choose the frame, and flip the picture
+	if way != 0:
+		frame = int(time * 10) % 4
+		flip_h = way < 0
+	else:
+		frame = 0
+	#>
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=hero.png hframes=4 position=Vector2(576, 324) scale=Vector2(10, 10)
+```
+check:
+```gdscript
+await frames(5)
+await check(game.frame == 0, "Standing still, it should be frame 0")
+var seen = {}
+press("left")
+for i in 45:
+	await frames(1)
+	seen[game.frame] = true
+await check(game.flip_h, "Walking left, the hero should look left")
+await check(seen.size() == 4, "While walking, all four frames should be shown")
+release("left")
+press("right")
+await frames(4)
+await check(not game.flip_h, "Walking right, the hero should look right again")
+release("right")
+await frames(4)
+await check(game.frame == 0, "After walking, it should be frame 0 again")
+```
+hint: `flip_h = way < 0` is true exactly when they walk left.
+why: flip_h is only set while walking. If it were set all the time, the hero would turn to the right as soon as you let go, because then way is 0.
+
+=== lesson gd-tween | intermediate | Tweens: smooth changes
+A **tween** changes a property bit by bit, and you only say where it should end:
+
+```gdscript
+#== main.gd
+extends Sprite2D
+
+func _ready():
+	var tween = create_tween()
+	tween.tween_property(self, "position", Vector2(900, 324), 1.0)
+	tween.tween_property(self, "rotation", TAU, 0.5)          # after that
+	tween.tween_property(self, "modulate:a", 0.0, 0.5)        # fade out
+	tween.tween_callback(func(): print("Done"))
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=ship.png position=Vector2(200, 324) scale=Vector2(6, 6)
+```
+
+The steps come one after another. `tween.parallel()` before a step lets it run together with the last one. How it moves is up to you as well:
+
+```gdscript
+#== main.gd
+extends Sprite2D
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		var tween = create_tween()
+		tween.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(self, "position:y", 500, 1.0).from(100)
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=crate.png position=Vector2(576, 500) scale=Vector2(6, 6)
+```
+
+Try `TRANS_ELASTIC`, `TRANS_BACK` and `TRANS_SINE` too.
+
+--- exercise
+When something gets hit, it should flash: turn `modulate` to `Color.RED` at once, and back to `Color.WHITE` in 0.3 seconds with a tween.
+code:
+```gdscript
+#== main.gd
+extends Sprite2D
+
+func hit():
+	#< red at once, and white again in 0.3 seconds
+	modulate = Color.RED
+	create_tween().tween_property(self, "modulate", Color.WHITE, 0.3)
+	#>
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		hit()
+#== main.tscn
+Main: Sprite2D (main.gd)  texture=enemy.png position=Vector2(576, 324) scale=Vector2(12, 12)
+```
+check:
+```gdscript
+game.hit()
+await check(game.modulate.g < 0.2, "After hit() it should be red at once")
+await wait(0.15)
+await check(game.modulate.g > 0.2 and game.modulate.g < 0.9, "Half-way it should be somewhere between red and white")
+await wait(0.3)
+await check(game.modulate.g > 0.99, "In the end it should be white again")
+```
+hint: First `modulate = Color.RED`, then a tween for `"modulate"`.
+why: White as modulate means "as in the picture", since the colours are multiplied by it. The tween starts from the red that has just been set.
+
+=== lesson gd-particles | intermediate | Particles
+Smoke, sparks, rain and explosions are many small pictures that fly around for a moment. `CPUParticles2D` does that:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		$Boom.restart()
+#== main.tscn
+Main: Node2D (main.gd)
+  Boom: CPUParticles2D  position=Vector2(576, 324) emitting=false one_shot=true explosiveness=1.0 amount=40 lifetime=0.8 direction=Vector2(0, -1) spread=180.0 gravity=Vector2(0, 600) initial_velocity_min=150.0 initial_velocity_max=450.0 scale_amount_min=6.0 scale_amount_max=14.0 color=orange
+  Fire: CPUParticles2D  position=Vector2(200, 560) amount=60 direction=Vector2(0, -1) spread=15.0 gravity=Vector2(0, -200) initial_velocity_min=50.0 initial_velocity_max=150.0 scale_amount_min=5.0 scale_amount_max=12.0 color=orangered
+```
+
+- `explosiveness=1.0` sends all of them at once, 0 one after another
+- `one_shot` does it once, and `restart()` again
+- `spread` is the angle: 180 is in all directions
+
+An explosion has to live longer than what exploded. So it's usually a scene of its own, that's added to the world, and removes itself when it's `finished`.
+
+--- exercise
+Finish `explode(place)`: make a boom from the scene, put it there, add it, and set `emitting` to true. When it's `finished`, it should be removed.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+const BOOM = preload("res://boom.tscn")
+
+func explode(place):
+	#< make it, place it, add it, start it, and remove it when it's finished
+	var boom = BOOM.instantiate()
+	boom.position = place
+	add_child(boom)
+	boom.emitting = true
+	boom.finished.connect(boom.queue_free)
+	#>
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		explode(Vector2(randf_range(100, 1000), randf_range(100, 500)))
+#== boom.tscn
+Boom: CPUParticles2D  emitting=false one_shot=true explosiveness=1.0 amount=30 lifetime=0.4 spread=180.0 initial_velocity_min=150.0 initial_velocity_max=450.0 scale_amount_min=6.0 scale_amount_max=14.0 color=orange
+#== main.tscn
+Main: Node2D (main.gd)
+```
+check:
+```gdscript
+game.explode(Vector2(300, 200))
+await frames(2)
+await check(game.get_child_count() == 1, "There should be one boom in the game")
+var boom = game.get_child(0)
+await check(boom.position == Vector2(300, 200), "The boom should be at the place it's given")
+await check(boom.emitting, "The boom should be emitting")
+await wait(1.3)
+await check(game.get_child_count() == 0, "When it's finished, the boom should be removed")
+```
+hint: `boom.finished.connect(boom.queue_free)`, without brackets after queue_free.
+why: queue_free is a function like any other, so the signal can call it directly. Without that line, every explosion would leave an invisible node behind.
+
+=== lesson gd-sound | intermediate | Sound and music
+An `AudioStreamPlayer` plays a sound. `volume_db` makes it quieter (below 0) or louder, and `pitch_scale` higher or lower:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _process(_delta):
+	if Input.is_action_just_pressed("jump"):
+		$Jump.play()
+	if Input.is_action_just_pressed("use"):
+		$Coin.pitch_scale = randf_range(0.9, 1.2)    # a bit different each time
+		$Coin.play()
+#== main.tscn
+Main: Node2D (main.gd)
+  Jump: AudioStreamPlayer  stream=jump.wav
+  Coin: AudioStreamPlayer  stream=coin.wav volume_db=-6.0
+  Music: AudioStreamPlayer  stream=music.ogg autoplay=true volume_db=-12.0
+  Label: Label  text="Press the buttons" position=Vector2(380, 280) theme_override_font_sizes/font_size=40
+```
+
+The sounds you can use: `jump.wav`, `coin.wav`, `shoot.wav`, `hit.wav`, `bounce.wav`, `explosion.wav`, `win.wav`, `lose.wav` and `music.ogg`.
+
+> A node that's removed goes silent at once. If a coin should ring while it disappears, let the main scene play the sound. Or hide the coin, and wait for `$Coin.finished` before the `queue_free()`.
+
+`AudioStreamPlayer2D` is the same with a place in the world: far away it's quiet, and it comes from the left or the right.
+
+--- exercise
+Let the music start and stop with `use`. Print `on` or `off`.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		#< if it's playing, stop it. If not, play it.
+		if $Music.playing:
+			$Music.stop()
+			print("off")
+		else:
+			$Music.play()
+			print("on")
+		#>
+#== main.tscn
+Main: Node2D (main.gd)
+  Music: AudioStreamPlayer  stream=music.ogg volume_db=-12.0
+```
+check:
+```gdscript
+var music = find("Music")
+await check(not music.playing, "At the start the music should be off")
+await hold("use", 0.1)
+await check(music.playing, "The first press should start the music")
+await hold("use", 0.1)
+await check(not music.playing, "The second press should stop it")
+await hold("use", 0.1)
+await check(music.playing, "The third press should start it again")
+```
+hint: `$Music.playing` is true or false.
+why: The player knows whether it's playing, so you don't need a variable of your own that might be wrong, for example when the music has ended by itself.
+
+=== lesson gd-ui | intermediate | Menus that fit every screen
+Buttons, labels and sliders are **Control** nodes. If you give each of them a position, it only looks right on one screen. **Containers** put them in place for you:
+
+```gdscript
+#== main.gd
+extends Control
+
+func _on_start():
+	print("Off we go")
+
+func _on_volume(value):
+	$Box/Info.text = "Volume: %d" % value
+#== main.tscn
+Main: Control (main.gd)  anchors_preset=15 anchor_right=1.0 anchor_bottom=1.0
+  Box: VBoxContainer  anchor_left=0.3 anchor_top=0.2 anchor_right=0.7 anchor_bottom=0.8 theme_override_constants/separation=20
+    Title: Label  text="ROCKET MOUSE" horizontal_alignment=1 theme_override_font_sizes/font_size=60
+    Start: Button  text="Start" theme_override_font_sizes/font_size=36
+    Volume: HSlider  max_value=100.0 value=50.0
+    Info: Label  text="Volume: 50" horizontal_alignment=1 theme_override_font_sizes/font_size=30
+  Box/Start.pressed -> _on_start
+  Box/Volume.value_changed -> _on_volume
+```
+
+- `VBoxContainer` puts its children under each other, `HBoxContainer` next to each other, `GridContainer` in rows
+- **Anchors** go from 0 to 1. `anchor_left=0.3` means: starts at 30% of the width
+- `MarginContainer` keeps a distance from the edge, `CenterContainer` puts something in the middle
+
+In the editor you choose them from the menu **Anchors**: "Full Rect" for everything, "Center" for the middle.
+
+--- exercise
+A shop: a button for each thing in `goods`, made by code in the `Box`. The text is like `Sword: 100`. A press buys it, if there's enough `gold`.
+code:
+```gdscript
+#== main.gd
+extends Control
+
+var gold = 130
+var goods = { "Sword": 100, "Potion": 25, "Boat": 900 }
+var bag = []
+
+func buy(thing):
+	if gold >= goods[thing]:
+		gold -= goods[thing]
+		bag.append(thing)
+	$Box/Gold.text = "%d gold" % gold
+
+func _ready():
+	for thing in goods:
+		#< make a button, give it its text, connect it and add it to $Box
+		var button = Button.new()
+		button.text = "%s: %d" % [thing, goods[thing]]
+		button.pressed.connect(buy.bind(thing))
+		$Box.add_child(button)
+		#>
+#== main.tscn
+Main: Control (main.gd)  anchor_right=1.0 anchor_bottom=1.0
+  Box: VBoxContainer  anchor_left=0.3 anchor_top=0.2 anchor_right=0.7 anchor_bottom=0.8
+    Gold: Label  text="130 gold" theme_override_font_sizes/font_size=40
+```
+check:
+```gdscript
+await frames(3)
+var buttons = find("Box").get_children().filter(func(n): return n is Button)
+await check(buttons.size() == 3, "There should be 3 buttons in the box, not %d" % buttons.size())
+await check(buttons[0].text == "Sword: 100", "The first button should say Sword: 100")
+await tap(buttons[0].get_global_rect().get_center())
+await check(game.bag == ["Sword"], "A press on the sword should buy it")
+await tap(buttons[2].get_global_rect().get_center())
+await check(game.bag == ["Sword"], "The boat is too expensive")
+await tap(buttons[1].get_global_rect().get_center())
+await check(game.gold == 5, "A sword and a potion should leave 5 gold, not %s" % game.gold)
+```
+hint: `Button.new()` makes one. `buy.bind(thing)` is the function buy with thing already filled in.
+why: pressed doesn't say which button it was. bind packs the thing in with the function, so each button buys its own.
+
+=== lesson gd-touch | intermediate | Fingers and the mouse
+Besides actions there are **events**: a finger goes down, the mouse moves, a key is typed. `_input` gets all of them:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _input(event):
+	if event is InputEventMouseButton and event.pressed:
+		$Hero.position = event.position
+	if event is InputEventMouseMotion and event.button_mask:
+		$Hero.position = event.position
+#== main.tscn
+Main: Node2D (main.gd)
+  Hero: Sprite2D  texture=hero.png hframes=4 position=Vector2(576, 324) scale=Vector2(6, 6)
+```
+
+On a phone, a finger also counts as the mouse, so this works everywhere. For several fingers at once there are `InputEventScreenTouch` and `InputEventScreenDrag`, where `event.index` says which finger it is.
+
+What's under the finger? Areas can tell you: an Area2D with `input_pickable` has the signal `input_event`. For a simple picture you can calculate it:
+
+```gdscript
+#== main.gd
+extends Node2D
+
+func _input(event):
+	if event is InputEventMouseButton and event.pressed:
+		if $Coin.position.distance_to(event.position) < 60:
+			print("Got it")
+			$Coin.position = Vector2(randf_range(100, 1000), randf_range(100, 550))
+#== main.tscn
+Main: Node2D (main.gd)
+  Coin: Sprite2D  texture=coin.png hframes=4 position=Vector2(576, 324) scale=Vector2(7, 7)
+```
+
+--- exercise
+Hit the slime! A tap less than 70 from it gives a point in `score`, and it jumps to another place. A tap anywhere else takes a point off, but never below 0.
+code:
+```gdscript
+#== main.gd
+extends Node2D
+
+var score = 0
+
+func _input(event):
+	if event is InputEventMouseButton and event.pressed:
+		#< near the slime or not?
+		if $Slime.position.distance_to(event.position) < 70:
+			score += 1
+			$Slime.position = Vector2(randf_range(150, 1000), randf_range(150, 500))
+		else:
+			score = max(score - 1, 0)
+		#>
+		$Label.text = str(score)
+#== main.tscn
+Main: Node2D (main.gd)
+  Slime: Sprite2D  texture=slime.png hframes=2 position=Vector2(576, 324) scale=Vector2(7, 7)
+  Label: Label  text="0" position=Vector2(40, 20) theme_override_font_sizes/font_size=50
+```
+check:
+```gdscript
+var slime = find("Slime")
+await tap(slime.position + Vector2(20, 20))
+await check(game.score == 1, "A tap on the slime should give a point. The score is %s." % game.score)
+await check(slime.position != Vector2(576, 324), "The slime should be somewhere else now")
+slime.position = Vector2(300, 300)
+await tap(slime.position)
+await check(game.score == 2, "The second tap on it should give 2")
+slime.position = Vector2(300, 300)
+await tap(Vector2(900, 100))
+await check(game.score == 1, "A tap next to it should take a point off")
+await tap(Vector2(900, 100))
+await tap(Vector2(900, 100))
+await check(game.score == 0, "The score should never be below 0")
+```
+hint: `$Slime.position.distance_to(event.position) < 70`
+why: event.pressed is also false once, when the finger comes up. Without that question each tap would count twice.
+
+=== lesson gd-tiles | intermediate | Levels made of tiles
+Large levels are made of small squares. In the editor you paint them with a **TileMapLayer**: you give it a TileSet, choose a tile, and draw with the mouse.
+
+By code there's an easy way too: a map made of letters.
+
+```gdscript
+#== main.gd
+extends Node2D
+
+const SIZE = 64
+const MAP = [
+	"##################",
+	"#        o       #",
+	"#      ####      #",
+	"#  o         o   #",
+	"##################",
+]
+
+func _ready():
+	for y in MAP.size():
+		for x in MAP[y].length():
+			match MAP[y][x]:
+				"#": put("brick.png", x, y)
+				"o": put("heart.png", x, y)
+
+func put(picture, x, y):
+	var tile = Sprite2D.new()
+	tile.texture = load("res://" + picture)
+	tile.scale = Vector2(4, 4)
+	tile.position = Vector2(x + 0.5, y + 1.5) * SIZE
+	add_child(tile)
+#== main.tscn
+Main: Node2D (main.gd)
+```
+
+In a real game, `put` would make a wall with a collision shape, or a coin scene, instead of only a picture.
+
+Turning a place into a tile works by dividing: `Vector2i(position / 64)` is the tile you're standing on. A `Vector2i` only has whole numbers.
+
+--- exercise
+Finish `is_wall(place)`: is there a `#` at this place (in pixels)? Each tile is 64 large, and the first one starts at 0, 0. Outside of the map everything is wall.
+code:
+```gdscript
+extends Node
+
+const MAP = [
+	"#####",
+	"#   #",
+	"# # #",
+	"#####",
+]
+
+func is_wall(place):
+	var x = floori(place.x / 64)
+	var y = floori(place.y / 64)
+	#< outside is wall, inside look at the letter
+	if y < 0 or y >= MAP.size() or x < 0 or x >= MAP[y].length():
+		return true
+	return MAP[y][x] == "#"
+	#>
+
+func _ready():
+	print(is_wall(Vector2(10, 10)), " ", is_wall(Vector2(100, 100)))
+	print(is_wall(Vector2(130, 130)), " ", is_wall(Vector2(-50, 9999)))
+```
+output:
+```
+true false
+true true
+```
+hint: First the row, then the letter in it: `MAP[y][x]`.
+why: The question about outside has to come first, or MAP[y] would be an error there. floori and not int, because int(-0.5) is 0: a place just outside on the left would count as inside.

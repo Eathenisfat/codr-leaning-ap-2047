@@ -477,6 +477,7 @@ class Runners(private val context: Context) {
             "cpp" -> CompilerRunner(context, "cpp", "C++")
             "java" -> ProcessRunner(context.applicationContext, com.codr.app.javarun.JavaService::class.java, "Java")
             "csharp" -> ProcessRunner(context.applicationContext, com.codr.app.csharp.CSharpService::class.java, "C#")
+            "gdscript" -> GodotRunner(context.applicationContext)
             else -> return null
         }
     }

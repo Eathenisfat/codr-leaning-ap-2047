@@ -47,8 +47,8 @@ object LessonScripts {
 
     /** Each script's `--==` line (null when there's only one, without a line) and its code. Joining them gives [code] back. */
     fun pieces(code: String): List<Pair<String?, String>> {
-        if (!code.startsWith("--== ")) return listOf(null to code)
-        val starts = Regex("^--== .*$", RegexOption.MULTILINE).findAll(code).map { it.range.first }.toList()
+        if (!code.startsWith("--== ") && !code.startsWith("#== ")) return listOf(null to code)
+        val starts = Regex(if (code[0] == '#') "^#== .*$" else "^--== .*$", RegexOption.MULTILINE).findAll(code).map { it.range.first }.toList()
         return starts.mapIndexed { i, from ->
             val piece = if (i + 1 < starts.size) code.substring(from, starts[i + 1] - 1) else code.substring(from)
             piece.substringBefore('\n') to piece.substringAfter('\n', "")
@@ -61,9 +61,10 @@ object LessonScripts {
         return pieces(solution).mapIndexedNotNull { i, (head, body) -> i.takeIf { old[head]?.trimEnd() != body.trimEnd() } }
     }
 
-    fun title(headLine: String) = split("$headLine\n").firstOrNull()?.name ?: "Script"
+    /** Godot's files are only named: `#== player.gd`. */
+    fun title(headLine: String) = if (headLine[0] == '#') headLine.drop(4).trim() else split("$headLine\n").firstOrNull()?.name ?: "Script"
 
-    fun describe(headLine: String) = split("$headLine\n").firstOrNull()?.let {
+    fun describe(headLine: String) = if (headLine[0] == '#') (if (headLine.trim().endsWith(".tscn")) "The nodes of this scene, as in Godot's Scene panel" else "") else split("$headLine\n").firstOrNull()?.let {
         if (it.kind == "Exploiter") "A cheating player's script" else "${it.kind} in ${it.place}"
     } ?: ""
 

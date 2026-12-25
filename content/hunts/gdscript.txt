@@ -1,0 +1,328 @@
+=== hunt hunt-gd-hearts | beginner | The heart that heals too much
+"I have 95 health, pick up a heart, and suddenly it's 115. The most should be 100!"
+
+--- exercise
+Find the mistake. `heal(20)` with 95 health should give 100.
+starter:
+```gdscript
+extends Node
+
+var health = 95
+
+func heal(amount):
+	health = max(health + amount, 100)
+
+func _ready():
+	heal(20)
+	print(health)
+	health = 10
+	heal(20)
+	print(health)
+```
+fix: max( => min(
+output:
+```
+100
+30
+```
+hint: Which one takes the smaller of two numbers?
+why: max takes the larger one, so the health was never below 100 after a heart. min takes the smaller one, and that's how you get an upper limit.
+
+=== hunt hunt-gd-list | beginner | One enemy is always left
+"My loop should beat all enemies, but one of them always survives."
+
+--- exercise
+Find the mistake: every enemy should be printed.
+starter:
+```gdscript
+extends Node
+
+func _ready():
+	var enemies = ["slime", "bat", "ghost"]
+	for i in range(1, enemies.size()):
+		print("Beat the ", enemies[i])
+```
+fix: range(1, enemies.size()) => range(0, enemies.size())
+output:
+```
+Beat the slime
+Beat the bat
+Beat the ghost
+```
+hint: What's the number of the first thing in an array?
+why: Counting starts at 0, so with 1 the first enemy was skipped. `for enemy in enemies` doesn't need any numbers, and can't go wrong like that.
+
+=== hunt hunt-gd-signal | beginner | The button that presses itself
+"The gold goes up as soon as the game starts, and pressing the button does nothing at all."
+
+--- exercise
+Find the mistake: the gold should only go up when the button is pressed.
+starter:
+```gdscript
+#== main.gd
+extends Control
+
+var gold = 0
+
+func _ready():
+	$Button.pressed.connect(earn())
+
+func earn():
+	gold += 1
+	$Button.text = "%d gold" % gold
+	return earn
+#== main.tscn
+Main: Control (main.gd)
+  Button: Button  text="0 gold" position=Vector2(400, 260) size=Vector2(350, 120)
+```
+solution:
+```gdscript
+#== main.gd
+extends Control
+
+var gold = 0
+
+func _ready():
+	$Button.pressed.connect(earn)
+
+func earn():
+	gold += 1
+	$Button.text = "%d gold" % gold
+#== main.tscn
+Main: Control (main.gd)
+  Button: Button  text="0 gold" position=Vector2(400, 260) size=Vector2(350, 120)
+```
+check:
+```gdscript
+await frames(3)
+await check(game.gold == 0, "At the start there should be no gold. There's %s." % game.gold)
+await tap(Vector2(575, 320))
+await check(game.gold == 1, "One press should give 1 gold")
+```
+hint: What do the brackets after `earn` do?
+why: earn() calls the function right away, and connect gets what comes out of it. Without brackets you hand over the function itself, for later.
+
+=== hunt hunt-gd-delta | intermediate | Faster on a new phone
+"On my old phone the ship is fine. On my friend's new one, with 120 pictures a second, it's twice as fast."
+
+--- exercise
+Find the mistake: the ship should fly 300 pixels a second everywhere.
+starter:
+```gdscript
+#== ship.gd
+extends Sprite2D
+
+func _process(_delta):
+	position.x += Input.get_axis("left", "right") * 5
+#== main.tscn
+Main: Node2D
+  Ship: Sprite2D (ship.gd)  texture=ship.png position=Vector2(200, 324) scale=Vector2(6, 6)
+```
+solution:
+```gdscript
+#== ship.gd
+extends Sprite2D
+
+func _process(delta):
+	position.x += Input.get_axis("left", "right") * 300 * delta
+#== main.tscn
+Main: Node2D
+  Ship: Sprite2D (ship.gd)  texture=ship.png position=Vector2(200, 324) scale=Vector2(6, 6)
+```
+check:
+```gdscript
+var ship = find("Ship")
+press("right")
+await frames(3)
+ship.position.x = 200
+ship._process(0.5)
+await check(abs(ship.position.x - 350) < 1, "In half a second it should fly 150 pixels, and it was %d" % (ship.position.x - 200))
+ship.position.x = 200
+ship._process(0.1)
+await check(abs(ship.position.x - 230) < 1, "In a tenth of a second it should fly 30 pixels, and it was %d" % (ship.position.x - 200))
+release("right")
+```
+hint: 5 pixels a frame, at 60 frames a second, are how many a second?
+why: The code added 5 pixels per picture. More pictures meant more pixels. delta is shorter when there are more pictures, so 300 * delta always adds up to 300 a second.
+
+=== hunt hunt-gd-fall | intermediate | The hero who floats
+"My hero falls very slowly, and always at the same speed. Real things get faster while they fall."
+
+--- exercise
+Find the mistake in the gravity.
+starter:
+```gdscript
+#== hero.gd
+extends CharacterBody2D
+
+const GRAVITY = 1500
+
+func _physics_process(delta):
+	velocity.y = GRAVITY * delta
+	velocity.x = Input.get_axis("left", "right") * 300
+	move_and_slide()
+#== main.tscn
+Main: Node2D
+  Hero: CharacterBody2D (hero.gd)  position=Vector2(576, 80)
+    Sprite2D  texture=hero.png hframes=4 scale=Vector2(4, 4)
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(36, 60))
+  Ground: StaticBody2D  position=Vector2(576, 600)
+    ColorRect  position=Vector2(-576, -40) size=Vector2(1152, 90) color=seagreen
+    CollisionShape2D  shape=RectangleShape2D(size=Vector2(1152, 80))
+```
+fix: velocity.y = GRAVITY => velocity.y += GRAVITY
+check:
+```gdscript
+var hero = find("Hero")
+await wait(0.2)
+var slow = hero.velocity.y
+await wait(0.2)
+await check(hero.velocity.y > slow + 100, "While falling, the speed should grow all the time")
+await wait(1.0)
+await check(hero.is_on_floor(), "The hero should have landed by now")
+```
+hint: Is the speed set, or does something get added to it?
+why: With = the speed was 25 in every frame. += adds a bit each time, so it grows: 25, 50, 75 …
+
+=== hunt hunt-gd-child | intermediate | Bullets on a string
+"When I shoot and then fly to the side, the bullets that are already in the air fly along to the side."
+
+--- exercise
+Find the mistake: once fired, a bullet should fly straight up.
+starter:
+```gdscript
+#== ship.gd
+extends Sprite2D
+
+const BULLET = preload("res://bullet.tscn")
+
+func _process(delta):
+	position.x += Input.get_axis("left", "right") * 400 * delta
+	if Input.is_action_just_pressed("shoot"):
+		var bullet = BULLET.instantiate()
+		bullet.position = Vector2(0, -10)
+		add_child(bullet)
+#== bullet.gd
+extends ColorRect
+
+func _process(delta):
+	global_position.y -= 300 * delta
+#== bullet.tscn
+Bullet: ColorRect (bullet.gd)  size=Vector2(8, 24) color=gold groups=bullets
+#== main.tscn
+Main: Node2D
+  Ship: Sprite2D (ship.gd)  texture=ship.png position=Vector2(576, 560) scale=Vector2(5, 5)
+```
+solution:
+```gdscript
+#== ship.gd
+extends Sprite2D
+
+const BULLET = preload("res://bullet.tscn")
+
+func _process(delta):
+	position.x += Input.get_axis("left", "right") * 400 * delta
+	if Input.is_action_just_pressed("shoot"):
+		var bullet = BULLET.instantiate()
+		bullet.position = position + Vector2(0, -50)
+		get_parent().add_child(bullet)
+#== bullet.gd
+extends ColorRect
+
+func _process(delta):
+	global_position.y -= 300 * delta
+#== bullet.tscn
+Bullet: ColorRect (bullet.gd)  size=Vector2(8, 24) color=gold groups=bullets
+#== main.tscn
+Main: Node2D
+  Ship: Sprite2D (ship.gd)  texture=ship.png position=Vector2(576, 560) scale=Vector2(5, 5)
+```
+check:
+```gdscript
+await hold("shoot", 0.05)
+var bullets = get_tree().get_nodes_in_group("bullets")
+await check(bullets.size() == 1, "A press should fire one bullet")
+var x = bullets[0].global_position.x
+await check(abs(x - 576) < 30, "The bullet should start at the ship, not at X %d" % x)
+await hold("right", 0.4)
+await check(abs(bullets[0].global_position.x - x) < 1, "The bullet moved to the side with the ship")
+```
+hint: Whose child is the bullet? Its position then counts from there too.
+why: Children move with their parent. The bullet has to be added next to the ship, and because its position now counts from main, the ship's position is added to it.
+
+=== hunt hunt-gd-gone | intermediate | Crash after the last hit
+"It works until the enemy is beaten. Then I hit again, and the game stops with an error."
+
+--- exercise
+Find the mistake: a hit after the enemy is gone should simply do nothing.
+starter:
+```gdscript
+#== main.gd
+extends Node2D
+
+@onready var enemy = $Enemy
+
+func hit():
+	enemy.health -= 1
+	if enemy.health <= 0:
+		enemy.queue_free()
+
+func _process(_delta):
+	if Input.is_action_just_pressed("use"):
+		hit()
+#== enemy.gd
+extends Sprite2D
+
+var health = 2
+#== main.tscn
+Main: Node2D (main.gd)
+  Enemy: Sprite2D (enemy.gd)  texture=enemy.png position=Vector2(576, 324) scale=Vector2(8, 8)
+```
+fix: func hit():\n => func hit():\n\tif not is_instance_valid(enemy):\n\t\treturn\n
+check:
+```gdscript
+game.hit()
+await check(game.enemy.health == 1, "The first hit should leave 1 health")
+game.hit()
+await frames(3)
+await check(find("Enemy") == null, "After two hits the enemy should be gone")
+game.hit()
+await frames(2)
+```
+hint: `is_instance_valid(enemy)` says whether the node is still there.
+why: The variable still holds something after queue_free, but the node behind it no longer exists. Comparing with null isn't enough by itself to be sure, is_instance_valid is made for this.
+
+=== hunt hunt-gd-shared | advanced | Hit one, hurt all
+"I have three slimes. When I hit one of them, all three lose health!"
+
+--- exercise
+Find the mistake: each slime should have its own health.
+starter:
+```gdscript
+#== slime.gd
+class_name Slime
+extends Node2D
+
+static var health = 3
+
+func hit():
+	health -= 1
+#== main.gd
+extends Node
+
+func _ready():
+	$A.hit()
+	$A.hit()
+	print($A.health, " ", $B.health)
+#== main.tscn
+Main: Node (main.gd)
+  A: Node2D (slime.gd)
+  B: Node2D (slime.gd)
+```
+fix: static var health => var health
+output:
+```
+1 3
+```
+hint: Which word says that there's only one, for all of them?
+why: A static variable belongs to the class, so there's a single health for all slimes. Without static, each node gets its own.

@@ -92,7 +92,7 @@ android {
 
     androidResources {
         // Course JSON and the Luau runtime must be readable as plain assets.
-        noCompress += listOf("json", "luau", "bin")
+        noCompress += listOf("json", "luau", "bin", "pck")
     }
 }
 
@@ -129,6 +129,8 @@ dependencies {
     // .NET reaches Android's encryption through this (from Microsoft's runtime package, see tools/csharp/build.sh)
     implementation(files("libs/libSystem.Security.Cryptography.Native.Android.jar"))
     implementation("com.github.mwiede:jsch:2.28.9")
+    // Godot, the build that tells about mistakes while a program runs
+    implementation("org.godotengine:godot-debug:4.8.0.stable")
 
     testImplementation("junit:junit:4.13.2")
     // desktop ZSTD for reading .rbxl files in tests (the app uses its own native decoder)

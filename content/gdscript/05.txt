@@ -1,0 +1,457 @@
+=== unit 3D | The same ideas, with one more direction.
+
+=== lesson gd-3d | intermediate | The first 3D scene
+A 3D scene needs three things to be seen: something to look at, a **camera**, and **light**.
+
+```gdscript
+#== main.gd
+extends Node3D
+
+func _process(delta):
+	$Box.rotate_y(delta)
+#== main.tscn
+Main: Node3D (main.gd)
+  Camera3D  position=Vector3(0, 2, 6) rotation_degrees=Vector3(-15, 0, 0)
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0) shadow_enabled=true
+  Box: MeshInstance3D  position=Vector3(0, 1, 0) mesh=BoxMesh(material=StandardMaterial3D(albedo_color=Color(0.9, 0.5, 0.2)))
+  Ground: MeshInstance3D  mesh=PlaneMesh(size=Vector2(20, 20), material=StandardMaterial3D(albedo_color=Color(0.3, 0.55, 0.3)))
+```
+
+A place is now a `Vector3`: X to the right, Y **up** (not down, as in 2D), and Z towards you. The camera looks in the direction of -Z, so what's ahead has a smaller Z. Sizes are in metres.
+
+- A **mesh** is the shape: `BoxMesh`, `SphereMesh`, `CapsuleMesh`, `CylinderMesh`, `PlaneMesh`
+- A **material** is what it looks like: `albedo_color` is the colour, `roughness` and `metallic` decide how it shines
+
+> Other models come from a program such as Blender. Save them as `.glb` in the project folder, and Godot opens them like a scene.
+
+--- exercise
+Put a ball next to the box: a `MeshInstance3D` called `Ball` with a `SphereMesh`, at `Vector3(2, 0.5, 0)`.
+starter:
+```gdscript
+#== main.gd
+extends Node3D
+#== main.tscn
+Main: Node3D (main.gd)
+  Camera3D  position=Vector3(0, 2, 6) rotation_degrees=Vector3(-15, 0, 0)
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0) shadow_enabled=true
+  Box: MeshInstance3D  position=Vector3(0, 0.5, 0) mesh=BoxMesh(material=StandardMaterial3D(albedo_color=Color(0.9, 0.5, 0.2)))
+  Ground: MeshInstance3D  mesh=PlaneMesh(size=Vector2(20, 20), material=StandardMaterial3D(albedo_color=Color(0.3, 0.55, 0.3)))
+```
+solution:
+```gdscript
+#== main.gd
+extends Node3D
+#== main.tscn
+Main: Node3D (main.gd)
+  Camera3D  position=Vector3(0, 2, 6) rotation_degrees=Vector3(-15, 0, 0)
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0) shadow_enabled=true
+  Box: MeshInstance3D  position=Vector3(0, 0.5, 0) mesh=BoxMesh(material=StandardMaterial3D(albedo_color=Color(0.9, 0.5, 0.2)))
+  Ball: MeshInstance3D  position=Vector3(2, 0.5, 0) mesh=SphereMesh(material=StandardMaterial3D(albedo_color=Color(0.2, 0.5, 0.9)))
+  Ground: MeshInstance3D  mesh=PlaneMesh(size=Vector2(20, 20), material=StandardMaterial3D(albedo_color=Color(0.3, 0.55, 0.3)))
+```
+check:
+```gdscript
+var ball = find("Ball")
+await check(ball is MeshInstance3D, "There's no MeshInstance3D called Ball")
+await check(ball.mesh is SphereMesh, "The mesh of the ball should be a SphereMesh")
+await check(ball.global_position.distance_to(Vector3(2, 0.5, 0)) < 0.01, "The ball should be at 2, 0.5, 0")
+```
+hint: Copy the line of the box, and change the name, the place and the mesh.
+why: A SphereMesh is 1 metre wide, so with Y at 0.5 it just touches the ground. A position says where the middle is.
+
+=== lesson gd-3d-walk | intermediate | Walking in 3D
+A `CharacterBody3D` works like the one in 2D. Only up and down on the pad now means forwards and backwards, which is Z:
+
+```gdscript
+#== player.gd
+extends CharacterBody3D
+
+const SPEED = 5.0
+const JUMP = 6.0
+
+func _physics_process(delta):
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	if Input.is_action_just_pressed("jump") and is_on_floor():
+		velocity.y = JUMP
+	var pad = Input.get_vector("left", "right", "up", "down")
+	velocity.x = pad.x * SPEED
+	velocity.z = pad.y * SPEED
+	move_and_slide()
+#== main.tscn
+Main: Node3D
+  Player: CharacterBody3D (player.gd)  position=Vector3(0, 1.5, 0)
+    MeshInstance3D  mesh=CapsuleMesh(material=StandardMaterial3D(albedo_color=Color(0.2, 0.5, 0.9)))
+    CollisionShape3D  shape=CapsuleShape3D
+    Camera3D  position=Vector3(0, 4, 7) rotation_degrees=Vector3(-25, 0, 0)
+  Ground: StaticBody3D
+    MeshInstance3D  mesh=BoxMesh(size=Vector3(30, 1, 30), material=StandardMaterial3D(albedo_color=Color(0.3, 0.55, 0.3)))
+    CollisionShape3D  shape=BoxShape3D(size=Vector3(30, 1, 30))
+  Crate: StaticBody3D  position=Vector3(3, 1, -3)
+    MeshInstance3D  mesh=BoxMesh(material=StandardMaterial3D(albedo_color=Color(0.6, 0.4, 0.2)))
+    CollisionShape3D  shape=BoxShape3D
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0) shadow_enabled=true
+```
+
+`get_gravity()` gives the gravity from the project settings. It points down, so you add it.
+
+The camera is a child of the player. That's the simplest way to follow somebody.
+
+--- exercise
+Let the player walk 4 metres a second in all four directions. Y must stay as it is, so that they can still fall.
+code:
+```gdscript
+#== player.gd
+extends CharacterBody3D
+
+func _physics_process(delta):
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	var pad = Input.get_vector("left", "right", "up", "down")
+	#< velocity.x and velocity.z
+	velocity.x = pad.x * 4
+	velocity.z = pad.y * 4
+	#>
+	move_and_slide()
+#== main.tscn
+Main: Node3D
+  Player: CharacterBody3D (player.gd)  position=Vector3(0, 2, 0)
+    MeshInstance3D  mesh=CapsuleMesh(material=StandardMaterial3D(albedo_color=Color(0.2, 0.5, 0.9)))
+    CollisionShape3D  shape=CapsuleShape3D
+    Camera3D  position=Vector3(0, 4, 7) rotation_degrees=Vector3(-25, 0, 0)
+  Ground: StaticBody3D
+    MeshInstance3D  mesh=BoxMesh(size=Vector3(30, 1, 30), material=StandardMaterial3D(albedo_color=Color(0.3, 0.55, 0.3)))
+    CollisionShape3D  shape=BoxShape3D(size=Vector3(30, 1, 30))
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0)
+```
+check:
+```gdscript
+var player = find("Player")
+await wait(0.6)
+await check(player.position.y > 1 and player.position.y < 1.9, "The player should fall down to the ground")
+await hold("right", 0.5)
+await check(player.position.x > 1.4 and player.position.x < 3, "Right should be +X, 4 metres a second. X is %.1f" % player.position.x)
+await hold("up", 0.5)
+await check(player.position.z < -1.4 and player.position.z > -3, "Up should be forwards, so -Z. Z is %.1f" % player.position.z)
+```
+hint: `pad.y` belongs to `velocity.z`.
+why: Up on the pad is -1, and forwards is -Z, so they already fit together. With velocity = Vector3(…, 0, …) Y would be 0 in every frame, and the player would hang in the air.
+
+=== lesson gd-3d-look | advanced | Looking around
+In first person, the player's body turns left and right, and only the head with the camera looks up and down:
+
+```gdscript
+#== player.gd
+extends CharacterBody3D
+
+func _input(event):
+	if event is InputEventMouseMotion and event.button_mask:
+		rotate_y(-event.relative.x * 0.005)
+		$Head.rotation.x = clamp($Head.rotation.x - event.relative.y * 0.005, -1.3, 1.3)
+
+func _physics_process(_delta):
+	var pad = Input.get_vector("left", "right", "up", "down")
+	var way = transform.basis * Vector3(pad.x, 0, pad.y)
+	velocity.x = way.x * 5
+	velocity.z = way.z * 5
+	move_and_slide()
+#== main.gd
+extends Node3D
+
+func _ready():
+	for i in 40:
+		var tower = MeshInstance3D.new()
+		tower.mesh = BoxMesh.new()
+		tower.scale = Vector3(1, randf_range(1, 6), 1)
+		tower.position = Vector3(randf_range(-20, 20), 0, randf_range(-30, -3))
+		add_child(tower)
+#== main.tscn
+Main: Node3D (main.gd)
+  Player: CharacterBody3D (player.gd)  position=Vector3(0, 1, 0)
+    CollisionShape3D  shape=CapsuleShape3D
+    Head: Node3D  position=Vector3(0, 0.6, 0)
+      Camera3D
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0) shadow_enabled=true
+```
+
+Pull a finger over the picture to look around. `transform.basis` is the way the player is facing. Multiplied by it, "forwards" becomes forwards for the player, and not always the same direction in the world.
+
+`clamp` keeps the head from turning over backwards. On a computer you'd also catch the mouse with `Input.mouse_mode = Input.MOUSE_MODE_CAPTURED`, and leave out `button_mask`.
+
+--- exercise
+Finish `forward()`: it returns the direction the player is facing, as a `Vector3`.
+code:
+```gdscript
+#== player.gd
+extends Node3D
+
+func forward():
+	#< forwards is -Z, turned like the player
+	return transform.basis * Vector3(0, 0, -1)
+	#>
+
+func _process(delta):
+	rotate_y(Input.get_axis("right", "left") * 2 * delta)
+	if Input.is_action_pressed("up"):
+		position += forward() * 5 * delta
+#== main.tscn
+Main: Node3D
+  Player: Node3D (player.gd)
+    MeshInstance3D  mesh=PrismMesh(material=StandardMaterial3D(albedo_color=Color(0.2, 0.5, 0.9))) rotation_degrees=Vector3(-90, 0, 0)
+  Camera3D  position=Vector3(0, 12, 8) rotation_degrees=Vector3(-55, 0, 0)
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0)
+```
+check:
+```gdscript
+var player = find("Player")
+var way = player.forward()
+await check(way is Vector3 and way.distance_to(Vector3(0, 0, -1)) < 0.01, "Without a turn, forward should be 0, 0, -1")
+player.rotation_degrees.y = 90
+await check(player.forward().distance_to(Vector3(-1, 0, 0)) < 0.01, "Turned to the left by 90 degrees, forward should be -1, 0, 0")
+```
+hint: `transform.basis * Vector3(0, 0, -1)`
+why: The basis holds the turn. Multiplying a direction by it turns the direction along. The position isn't in it, so the result stays 1 metre long wherever the player is.
+
+=== lesson gd-3d-area | intermediate | Coins and doors in 3D
+Areas, signals and groups work the same as in 2D, only with 3D at the end of the names:
+
+```gdscript
+#== player.gd
+extends CharacterBody3D
+
+func _physics_process(_delta):
+	var pad = Input.get_vector("left", "right", "up", "down")
+	velocity = Vector3(pad.x, 0, pad.y) * 6
+	move_and_slide()
+#== coin.gd
+extends Area3D
+
+func _process(delta):
+	rotate_y(3 * delta)
+
+func _on_body_entered(_body):
+	print("A coin!")
+	queue_free()
+#== coin.tscn
+Coin: Area3D (coin.gd)
+  MeshInstance3D  rotation_degrees=Vector3(90, 0, 0) mesh=CylinderMesh(height=0.1, material=StandardMaterial3D(albedo_color=Color(1, 0.8, 0.1), metallic=0.8, roughness=0.3))
+  CollisionShape3D  shape=SphereShape3D(radius=0.6)
+  Coin.body_entered -> _on_body_entered
+#== main.tscn
+Main: Node3D
+  Player: CharacterBody3D (player.gd)  position=Vector3(0, 1, 3)
+    MeshInstance3D  mesh=CapsuleMesh(material=StandardMaterial3D(albedo_color=Color(0.2, 0.5, 0.9)))
+    CollisionShape3D  shape=CapsuleShape3D
+  Coin1: coin.tscn  position=Vector3(-3, 1, 0)
+  Coin2: coin.tscn  position=Vector3(0, 1, -2)
+  Coin3: coin.tscn  position=Vector3(3, 1, 0)
+  Camera3D  position=Vector3(0, 7, 9) rotation_degrees=Vector3(-40, 0, 0)
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0)
+```
+
+--- exercise
+An automatic door: when somebody comes into the area, a tween moves `$Door` up to Y 4 in 0.4 seconds. When they leave, back to Y 1.
+code:
+```gdscript
+#== main.gd
+extends Node3D
+
+func move_door(to):
+	#< a tween for position:y of the door
+	create_tween().tween_property($Door, "position:y", to, 0.4)
+	#>
+
+func _on_area_body_entered(_body):
+	move_door(4.0)
+
+func _on_area_body_exited(_body):
+	#< and back
+	move_door(1.0)
+	#>
+#== player.gd
+extends CharacterBody3D
+
+func _physics_process(_delta):
+	var pad = Input.get_vector("left", "right", "up", "down")
+	velocity = Vector3(pad.x, 0, pad.y) * 6
+	move_and_slide()
+#== main.tscn
+Main: Node3D (main.gd)
+  Door: MeshInstance3D  position=Vector3(0, 1, -2) mesh=BoxMesh(size=Vector3(2, 2, 0.2), material=StandardMaterial3D(albedo_color=Color(0.6, 0.4, 0.2)))
+  Area: Area3D  position=Vector3(0, 1, -2)
+    CollisionShape3D  shape=BoxShape3D(size=Vector3(3, 3, 4))
+  Player: CharacterBody3D (player.gd)  position=Vector3(0, 1, 4)
+    MeshInstance3D  mesh=CapsuleMesh(material=StandardMaterial3D(albedo_color=Color(0.2, 0.5, 0.9)))
+    CollisionShape3D  shape=CapsuleShape3D
+  Camera3D  position=Vector3(0, 6, 9) rotation_degrees=Vector3(-35, 0, 0)
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0)
+  Area.body_entered -> _on_area_body_entered
+  Area.body_exited -> _on_area_body_exited
+```
+check:
+```gdscript
+var door = find("Door")
+await check(abs(door.position.y - 1) < 0.01, "At the start the door should be closed")
+await hold("up", 0.7)
+await wait(0.6)
+await check(abs(door.position.y - 4) < 0.05, "When the player is there, the door should be up at 4. It's at %.1f" % door.position.y)
+await hold("down", 0.8)
+await wait(0.6)
+await check(abs(door.position.y - 1) < 0.05, "When the player has left, the door should be down at 1 again. It's at %.1f" % door.position.y)
+```
+hint: `create_tween().tween_property($Door, "position:y", to, 0.4)`
+why: The tween starts from wherever the door is at that moment. So it also works if somebody leaves while the door is still going up.
+
+=== lesson gd-3d-ray | advanced | Shooting with a ray
+In 3D most weapons don't send a real bullet. They ask at once: what's on the line ahead of me? That's a `RayCast3D`:
+
+```gdscript
+#== player.gd
+extends Node3D
+
+func _process(delta):
+	rotate_y(Input.get_axis("right", "left") * 1.5 * delta)
+	if Input.is_action_just_pressed("shoot"):
+		$Ray.force_raycast_update()
+		var hit = $Ray.get_collider()
+		if hit and hit.is_in_group("targets"):
+			print("Hit ", hit.name, " at ", snapped($Ray.get_collision_point(), Vector3.ONE * 0.1))
+			hit.queue_free()
+		else:
+			print("Missed")
+#== main.tscn
+Main: Node3D
+  Player: Node3D (player.gd)  position=Vector3(0, 1, 4)
+    Camera3D
+    Ray: RayCast3D  target_position=Vector3(0, 0, -50)
+    Gun: MeshInstance3D  position=Vector3(0.3, -0.25, -0.7) mesh=BoxMesh(size=Vector3(0.08, 0.1, 0.5))
+  Middle: StaticBody3D  position=Vector3(0, 1, -3) groups=targets
+    MeshInstance3D  mesh=SphereMesh(material=StandardMaterial3D(albedo_color=Color(0.9, 0.2, 0.2)))
+    CollisionShape3D  shape=SphereShape3D
+  Left: StaticBody3D  position=Vector3(-3, 1, -3) groups=targets
+    MeshInstance3D  mesh=SphereMesh(material=StandardMaterial3D(albedo_color=Color(0.9, 0.7, 0.2)))
+    CollisionShape3D  shape=SphereShape3D
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0)
+```
+
+--- exercise
+The target has `health`. Each hit takes 1 off, and at 0 it's removed. Finish `shoot()`, and return whether it was a hit.
+code:
+```gdscript
+#== target.gd
+class_name Target
+extends StaticBody3D
+
+var health = 2
+#== player.gd
+extends Node3D
+
+func shoot():
+	$Ray.force_raycast_update()
+	var hit = $Ray.get_collider()
+	#< a Target? Take 1 off, remove it at 0, and return true. Otherwise false.
+	if hit is Target:
+		hit.health -= 1
+		if hit.health <= 0:
+			hit.queue_free()
+		return true
+	return false
+	#>
+
+func _process(delta):
+	rotate_y(Input.get_axis("right", "left") * 1.5 * delta)
+	if Input.is_action_just_pressed("shoot"):
+		print("Hit" if shoot() else "Missed")
+#== main.tscn
+Main: Node3D
+  Player: Node3D (player.gd)  position=Vector3(0, 1, 4)
+    Camera3D
+    Ray: RayCast3D  target_position=Vector3(0, 0, -50)
+  Target: StaticBody3D (target.gd)  position=Vector3(0, 1, -3)
+    MeshInstance3D  mesh=SphereMesh(material=StandardMaterial3D(albedo_color=Color(0.9, 0.2, 0.2)))
+    CollisionShape3D  shape=SphereShape3D
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-50, 40, 0)
+```
+check:
+```gdscript
+var player = game.get_node("Player")
+var target = game.get_node("Target")
+await wait(0.1)
+player.rotation_degrees.y = 60
+await check(player.shoot() == false, "Looking away should be a miss")
+await check(target.health == 2, "A miss shouldn't cost health")
+player.rotation_degrees.y = 0
+await check(player.shoot() == true, "Looking at it should be a hit")
+await check(target.health == 1, "A hit should take 1 health off")
+player.shoot()
+await frames(2)
+await check(not is_instance_valid(target), "At 0 health the target should be removed")
+```
+hint: `if hit is Target:`
+why: If the ray hits nothing, hit is null, and `null is Target` is simply false. So the one question covers both a miss and a wall.
+
+=== lesson gd-3d-light | advanced | Light, sky and fog
+How a 3D game feels depends mostly on its light. A `WorldEnvironment` holds the sky, the light that comes from all sides, and fog:
+
+```gdscript
+#== main.gd
+extends Node3D
+
+func _ready():
+	for i in 60:
+		var tree = MeshInstance3D.new()
+		tree.mesh = CylinderMesh.new()
+		tree.mesh.top_radius = 0.0
+		tree.mesh.height = randf_range(2, 5)
+		var paint = StandardMaterial3D.new()
+		paint.albedo_color = Color(0.1, randf_range(0.3, 0.5), 0.2)
+		tree.mesh.material = paint
+		tree.position = Vector3(randf_range(-15, 15), tree.mesh.height / 2, randf_range(-30, 0))
+		add_child(tree)
+
+func _process(delta):
+	$Sun.rotate_x(-0.2 * delta)
+#== main.tscn
+Main: Node3D (main.gd)
+  Camera3D  position=Vector3(0, 2, 8)
+  Sun: DirectionalLight3D  rotation_degrees=Vector3(-30, 40, 0) light_color=Color(1, 0.85, 0.7) shadow_enabled=true
+  World: WorldEnvironment  environment=Environment(background_mode=2, sky=Sky(sky_material=ProceduralSkyMaterial(sky_top_color=Color(0.2, 0.4, 0.8))), ambient_light_source=3, fog_enabled=true, fog_density=0.03)
+  Ground: MeshInstance3D  mesh=PlaneMesh(size=Vector2(100, 100), material=StandardMaterial3D(albedo_color=Color(0.3, 0.45, 0.25)))
+```
+
+- `DirectionalLight3D` is the sun: the same direction everywhere
+- `OmniLight3D` is a lamp that shines all around, up to its `omni_range`
+- `SpotLight3D` is a torch
+
+> Lights and shadows are what costs a phone the most. One sun with shadows and a few small lamps without are a good start.
+
+--- exercise
+A flickering campfire: in each frame, `light_energy` of `$Fire` gets a chance value between 1.5 and 3.
+code:
+```gdscript
+#== main.gd
+extends Node3D
+
+func _process(_delta):
+	#< let it flicker
+	$Fire.light_energy = randf_range(1.5, 3.0)
+	#>
+#== main.tscn
+Main: Node3D (main.gd)
+  Camera3D  position=Vector3(0, 3, 6) rotation_degrees=Vector3(-20, 0, 0)
+  Fire: OmniLight3D  position=Vector3(0, 1, 0) light_color=Color(1, 0.6, 0.2) omni_range=8.0
+  Log: MeshInstance3D  position=Vector3(0, 0.2, 0) mesh=BoxMesh(size=Vector3(1.4, 0.4, 0.4), material=StandardMaterial3D(albedo_color=Color(0.4, 0.25, 0.15)))
+  Ground: MeshInstance3D  mesh=PlaneMesh(size=Vector2(20, 20), material=StandardMaterial3D(albedo_color=Color(0.4, 0.5, 0.35)))
+```
+check:
+```gdscript
+var fire = find("Fire")
+var seen = {}
+for i in 20:
+	await frames(1)
+	seen[fire.light_energy] = true
+	await check(fire.light_energy >= 1.49 and fire.light_energy <= 3.01, "The light should stay between 1.5 and 3. It's %.1f" % fire.light_energy)
+await check(seen.size() > 10, "The light should change in every frame")
+```
+hint: `randf_range(1.5, 3.0)`
+why: Each frame gets a new value, so it's restless like a fire. For a calmer one, let a tween go to a new value every 0.1 seconds.

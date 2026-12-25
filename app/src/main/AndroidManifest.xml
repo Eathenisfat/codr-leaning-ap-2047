@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Only used to publish to Roblox when you press Publish. Lessons work offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -24,7 +25,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- (Godot's library has one too, that nothing here needs) -->
         <provider
+            tools:node="replace"
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
             android:exported="false"
@@ -46,5 +49,10 @@
             android:name=".csharp.CSharpService"
             android:exported="false"
             android:process=":csharp" />
+        <!-- Godot's engine -->
+        <service
+            android:name=".run.CodrGodotService"
+            android:exported="false"
+            android:process=":godot" />
     </application>
 </manifest>
