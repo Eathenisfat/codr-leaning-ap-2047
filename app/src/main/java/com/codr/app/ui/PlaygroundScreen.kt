@@ -110,9 +110,9 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             fun pick(to: String, asGame: Boolean) { if (!running) { language = to; wantsGame = asGame } }
-            FilterChip(selected = !game && !godot, onClick = { pick(lastText, false) }, label = { Text("Text program") })
-            FilterChip(selected = game, onClick = { pick(lastText, true) }, label = { Text("Game with raylib") })
-            FilterChip(selected = godot, onClick = { pick("gdscript", false) }, label = { Text("Game with Godot") })
+            FilterChip(selected = !game && !godot, onClick = { pick(lastText, false) }, label = { Text("Text") })
+            FilterChip(selected = game, onClick = { pick(lastText, true) }, label = { Text("raylib game") })
+            FilterChip(selected = godot, onClick = { pick("gdscript", false) }, label = { Text("Godot game") })
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),

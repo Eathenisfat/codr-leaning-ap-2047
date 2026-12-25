@@ -76,6 +76,8 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w400dp-h3200dp-xhdpi") fun gameLesson() = shot("lesson_game", Screen.Lesson("luau", "si-2"))
     @Test fun placement() = shot("placement", Screen.Placement("luau"))
     @Test fun playground() = shot("playground", Screen.Playground("luau"))
+    @Test fun playgroundGodot() = shot("playground_godot", Screen.Playground("gdscript"))
+    @Test @Config(qualifiers = "w400dp-h3000dp-xhdpi") fun godotLesson() = shot("lesson_godot", Screen.Lesson("gdscript", "gd-body"))
     @Test fun courseNew() = shot("course_js", Screen.Course("javascript"))
     @Test @Config(qualifiers = "w400dp-h1600dp-xhdpi") fun settings() = shot("settings", Screen.Settings)
     @Test fun projects() {

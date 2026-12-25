@@ -32,7 +32,7 @@ Main: Node2D
 > `RectangleShape2D(size=…)` is a resource. In the editor you'd choose "New RectangleShape2D" for the shape, and pull it to its size.
 
 --- exercise
-Let the player walk through the maze with 250 pixels a second. The wall has a picture, but the player walks right through it: give it what's missing.
+Let the player walk with 250 pixels a second. The wall has a picture, but the player walks right through it: give it what's missing.
 starter:
 ```gdscript
 #== player.gd

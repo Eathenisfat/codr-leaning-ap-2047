@@ -119,7 +119,8 @@ private fun Picture(game: Game, modifier: Modifier) {
         factory = { context ->
             SurfaceView(context).apply {
                 if (game.owner.remote) {
-                    setZOrderMediaOverlay(true)
+                    // on top, or the fingers wouldn't get through to the engine
+                    setZOrderOnTop(true)
                     addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> if (v.width > 0) post { game.owner.show(this) } }
                 } else holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(h: SurfaceHolder) = game.owner.surface(h.surface)

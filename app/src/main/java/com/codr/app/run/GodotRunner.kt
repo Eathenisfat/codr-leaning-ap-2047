@@ -1,9 +1,11 @@
 package com.codr.app.run
 
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -11,6 +13,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.os.Process
+import android.os.SystemClock
 import android.view.SurfaceControlViewHost
 import android.view.SurfaceView
 import androidx.annotation.RequiresApi
@@ -35,6 +39,8 @@ class GodotRunner(private val context: Context) : CodeRunner, GameOwner {
     private val folder = File(context.filesDir, "godot").apply { mkdirs() }
     private val main = Handler(Looper.getMainLooper())
     private var link: Link? = null
+    /** Whether the screen turns sideways for this one. */
+    private var turns = false
     private var done: CompletableDeferred<Boolean>? = null
     override val remote get() = true
 
@@ -52,8 +58,10 @@ class GodotRunner(private val context: Context) : CodeRunner, GameOwner {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            // it ends itself when the program is over, so this is only news when it wasn't
-            main.postDelayed({ if (link === this) done?.complete(false) }, 500)
+            engine = null
+            // before the program has started, this was the last one going away: Android starts the service again by itself.
+            // Afterwards the engine has crashed, or it has quit and out.txt says so
+            if (File(folder, "out.txt").exists()) main.postDelayed({ if (link === this) done?.complete(false) }, 500)
         }
 
         @RequiresApi(30)
@@ -76,9 +84,27 @@ class GodotRunner(private val context: Context) : CodeRunner, GameOwner {
         }
     }
 
-    /** The screen is there: time to start the engine in it. */
+    private var waiting: Runnable? = null
+    private var since = 0L
+
+    /**
+     * The screen is there, or has another size. The engine keeps the size it starts with, so it starts once the phone has
+     * turned sideways and nothing moves any more.
+     */
     override fun show(view: SurfaceView) {
-        if (link != null) return
+        if (link != null || done == null) return
+        waiting?.let(main::removeCallbacks) ?: run { since = SystemClock.uptimeMillis() }
+        val r = Runnable {
+            val upright = view.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            if (link != null || done == null) waiting = null
+            else if (turns && upright && SystemClock.uptimeMillis() - since < 2_000) show(view)
+            else { waiting = null; bind(view) }
+        }
+        waiting = r
+        main.postDelayed(r, 250)
+    }
+
+    private fun bind(view: SurfaceView) {
         val l = Link(view)
         link = l
         context.bindService(Intent(context, CodrGodotService::class.java), l, Context.BIND_AUTO_CREATE)
@@ -91,8 +117,10 @@ class GodotRunner(private val context: Context) : CodeRunner, GameOwner {
     private fun end() {
         val l = link ?: return
         link = null
-        l.ask(GodotService.MSG_DESTROY_ENGINE)
         runCatching { context.unbindService(l) }
+        // asking the engine to leave takes seconds, and the next program mustn't get this one
+        val all = context.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
+        for (p in all) if (p.processName == context.packageName + ":godot") Process.killProcess(p.pid)
     }
 
     override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit) = start(code, null, onOutput)
@@ -108,6 +136,7 @@ class GodotRunner(private val context: Context) : CodeRunner, GameOwner {
         val out = File(folder, "out.txt")
         out.delete()
         File(folder, "job.json").writeText(JSONObject().put("code", code).put("check", check ?: "").put("window", window).put("seconds", if (WAITS.containsMatchIn(code)) 8 else 0.1).toString())
+        turns = window && check == null
         val over = CompletableDeferred<Boolean>()
         done = over
         val game = Game(1152, 648, "Godot", this@GodotRunner, checking = check != null, quiet = !window)
@@ -155,6 +184,8 @@ class GodotRunner(private val context: Context) : CodeRunner, GameOwner {
             fine && (ok == true || window && check == null)
         } finally {
             done = null
+            waiting?.let(main::removeCallbacks)
+            waiting = null
             Game.over(game)
             end()
         }
