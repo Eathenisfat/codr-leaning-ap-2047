@@ -1,0 +1,451 @@
+=== unit Build a building game | Place blocks, take them away, and keep what you made
+
+=== lesson bb-1 | intermediate | 1. Everything on the grid
+Blocks fit together because they stand on a **grid**: only on multiples of 4 studs. Wherever you tap, the block snaps to the nearest square.
+
+Rounding to a multiple goes like this: divide, round, multiply back.
+
+```luau
+local GRID = 4
+local function snap(n)
+	return math.round(n / GRID) * GRID
+end
+print(snap(1), snap(3), snap(9.7), snap(-5))
+```
+
+And the block shouldn't go **in** the thing you tapped, but **on** it. That's where the `Normal` helps: the direction that surface faces. Go half a block that way from the point you hit, and then snap.
+
+--- exercise
+Finish `Grid.place(hit, normal)`: move the point half a block (`GRID / 2`) along the normal, snap X and Z to the grid, and Y too, but half a block higher, so the bottom row lies on the ground: 2, 6, 10 and so on.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(115, 165, 95)
+part("Spawn", Vector3.new(12, 1, 12), Vector3.new(0, 0.5, 60), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+part("Land", Vector3.new(84, 0.2, 84), Vector3.new(0, 0.1, 0), Color3.fromRGB(140, 190, 115), { Material = Enum.Material.Grass, CanCollide = false })
+```
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Grid
+local Grid = { SIZE = 4 }
+local GRID = Grid.SIZE
+
+local function snap(n)
+	return math.round(n / GRID) * GRID
+end
+
+function Grid.place(hit, normal)
+	--< half a block along the normal, and then onto the grid
+	local at = hit + normal * GRID / 2
+	return Vector3.new(snap(at.X), snap(at.Y - GRID / 2) + GRID / 2, snap(at.Z))
+	-->
+end
+
+return Grid
+```
+run: play
+check after 0.1:
+```
+local place = require(game.ReplicatedStorage.Grid).place
+local function is(hit, normal, want, why) local got = place(hit, normal) check(typeof(got) == "Vector3" and (got - want).Magnitude < 0.01, `{why} It should be at {want}, not at {got}.`) end
+is(Vector3.new(0.5, 0, 1), Vector3.yAxis, Vector3.new(0, 2, 0), "On the ground, near the middle.")
+is(Vector3.new(6.5, 0.2, -9), Vector3.yAxis, Vector3.new(8, 2, -8), "On the ground, a bit further.")
+is(Vector3.new(0.3, 4, 0.2), Vector3.yAxis, Vector3.new(0, 6, 0), "On top of the first block.")
+is(Vector3.new(2, 2.7, 0.5), Vector3.xAxis, Vector3.new(4, 2, 0), "Against the right side of the first block.")
+is(Vector3.new(-1, 7, -2), -Vector3.zAxis, Vector3.new(0, 6, -4), "Against the back of the second one.")
+```
+hint: local at = hit + normal * GRID / 2. Then Vector3.new(snap(at.X), snap(at.Y - GRID / 2) + GRID / 2, snap(at.Z)).
+why: Without the normal, a tap on the side of a block would land exactly between two squares, and rounding would be a gamble. Half a block outwards puts you right in the middle of the empty square.
+
+--- quiz
+? What's `snap(6)` with a grid of 4?
+- 4
+* 8
+- 6
+! 6 / 4 is 1.5, which rounds to 2, and 2 times 4 is 8.
+
+=== lesson bb-2 | advanced | 2. The server builds
+Now you tap, and the server puts a block down. A builder has to watch out for everything somebody could send:
+
+- a spot that isn't on the grid, or not a spot at all
+- outside the land
+- where there's a block already
+- a thousand blocks a second
+
+```luau
+local function onGrid(n)
+	return (n / 4) % 1 == 0
+end
+print(onGrid(8), onGrid(9), onGrid(-4))
+```
+
+`x % 1` is what's behind the decimal point. If that's 0, it's a whole number.
+
+--- exercise
+Finish `Blocks.allowed(at)`: `true` if `at` is a `Vector3`, is exactly on the grid (compare it with `onGrid`), lies on the land (X and Z from -40 to 40, Y from 2 to 80), and `blocks[key(at)]` is empty.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Blocks
+local Grid = require(game:GetService("ReplicatedStorage").Grid)
+local Blocks = {}
+local GRID = Grid.SIZE
+local blocks = {}
+local folder = Instance.new("Folder")
+folder.Name = "Blocks"
+folder.Parent = workspace
+Blocks.folder = folder
+
+local function key(at)
+	return `{at.X},{at.Y},{at.Z}`
+end
+
+local function onGrid(at)
+	return (at.X / GRID) % 1 == 0 and ((at.Y - GRID / 2) / GRID) % 1 == 0 and (at.Z / GRID) % 1 == 0
+end
+
+function Blocks.allowed(at)
+	--< a Vector3, on the grid, on the land, and free
+	if typeof(at) ~= "Vector3" or not onGrid(at) then
+		return false
+	end
+	if math.abs(at.X) > 40 or math.abs(at.Z) > 40 or at.Y < 2 or at.Y > 80 then
+		return false
+	end
+	return blocks[key(at)] == nil
+	-->
+end
+
+function Blocks.put(at, color, owner)
+	local block = Instance.new("Part")
+	block.Name = "Block"
+	block.Size = Vector3.one * GRID
+	block.Anchored = true
+	block.Material = Enum.Material.SmoothPlastic
+	block.Color = color
+	block.Position = at
+	block:SetAttribute("Owner", owner)
+	block.Parent = folder
+	blocks[key(at)] = block
+	return block
+end
+
+function Blocks.remove(block)
+	blocks[key(block.Position)] = nil
+	block:Destroy()
+end
+
+return Blocks
+--== Script in ServerScriptService called Building
+local Blocks = require(script.Parent.Blocks)
+local build = Instance.new("RemoteEvent")
+build.Name = "Build"
+build.Parent = game:GetService("ReplicatedStorage")
+local last = {}
+build.OnServerEvent:Connect(function(player, at, color)
+	local now = os.clock()
+	if now - (last[player] or 0) < 0.1 or typeof(color) ~= "Color3" or not Blocks.allowed(at) then
+		return
+	end
+	local character = player.Character
+	if not character or (character:GetPivot().Position - at).Magnitude > 60 then
+		return
+	end
+	last[player] = now
+	Blocks.put(at, color, player.UserId)
+end)
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	last[player] = nil
+end)
+--== LocalScript in StarterPlayerScripts called Builder
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = game:GetService("Players").LocalPlayer
+local Grid = require(ReplicatedStorage:WaitForChild("Grid"))
+local build = ReplicatedStorage:WaitForChild("Build")
+local mouse = player:GetMouse()
+player:SetAttribute("Color", Color3.fromRGB(230, 90, 80))
+
+mouse.Button1Down:Connect(function()
+	local target = mouse.Target
+	if target and not target.Parent:FindFirstChildOfClass("Humanoid") then
+		local normal = target.CFrame:VectorToWorldSpace(Vector3.FromNormalId(mouse.TargetSurface))
+		build:FireServer(Grid.place(mouse.Hit.Position, normal), player:GetAttribute("Color"))
+	end
+end)
+```
+run: play
+check after 0.3:
+```
+local Blocks, a = require(game.ServerScriptService.Blocks), __test.join("Ana")
+task.wait(0.2)
+local ok = Blocks.allowed
+check(ok(Vector3.new(0, 2, 0)) == true and ok(Vector3.new(-40, 6, 40)) == true, "These two places are on the grid, on the land and free")
+check(ok(Vector3.new(1, 2, 0)) == false and ok(Vector3.new(0, 4, 0)) == false, "X = 1 and Y = 4 aren't on the grid")
+check(ok(Vector3.new(44, 2, 0)) == false and ok(Vector3.new(0, -2, 0)) == false and ok(Vector3.new(0, 82, 0)) == false, "That's outside the land")
+check(ok("here") == false and ok(nil) == false, "Something that isn't a Vector3 should be false, without an error")
+check(ok(Vector3.new(0 / 0, 2, 0)) == false, "Not a number isn't a place")
+Blocks.put(Vector3.new(0, 2, 0), Color3.new(1, 0, 0), 1)
+check(ok(Vector3.new(0, 2, 0)) == false, "There's a block already")
+a.Character:PivotTo(CFrame.new(0, 5, 20))
+local n = #Blocks.folder:GetChildren()
+for i = 1, 5 do __test.fire(a, game.ReplicatedStorage.Build, Vector3.new(4 * i, 2, 8), Color3.new(0, 1, 0)) end
+check(#Blocks.folder:GetChildren() == n + 1, "Five blocks at the same moment should count as one")
+```
+hint: First typeof(at) ~= "Vector3" or not onGrid(at). Then the limits with math.abs. In the end: return blocks[key(at)] == nil.
+why: The type comes first, or `at.X` would already be an error. "Not a number" falls through on the grid: `nan % 1 == 0` is never true.
+
+--- quiz
+? The device snaps to the grid already. Why does the server check it again?
+* A cheater skips your LocalScript and sends whatever they like
+- Because rounding isn't exact
+- The device doesn't do it
+! What the device does is a service to the player. What the server does is the law.
+
+=== lesson bb-3 | intermediate | 3. Colours and a hammer
+Building is half of it, taking away is the other half. And you'd rather not have a stranger tear down your castle: everyone may only remove their **own** blocks.
+
+On the screen you get a row of colours, and a hammer. The hammer is a **mode**: the same tap does something else.
+
+```luau
+local owner, me, friend = 5, 5, 9
+print(owner == me, owner == friend)
+```
+
+--- exercise
+Finish the server's side of `Demolish`: only if `block` is an Instance that's in `Blocks.folder`, and its attribute `Owner` is the `UserId` of this player, call `Blocks.remove(block)`.
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Removing
+local Blocks = require(script.Parent.Blocks)
+local remove = Instance.new("RemoteEvent")
+remove.Name = "Demolish"
+remove.Parent = game:GetService("ReplicatedStorage")
+remove.OnServerEvent:Connect(function(player, block)
+	--< a real block, and yours
+	if typeof(block) ~= "Instance" or block.Parent ~= Blocks.folder then
+		return
+	end
+	if block:GetAttribute("Owner") == player.UserId then
+		Blocks.remove(block)
+	end
+	-->
+end)
+--== LocalScript in StarterPlayerScripts called Builder
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = game:GetService("Players").LocalPlayer
+local Grid = require(ReplicatedStorage:WaitForChild("Grid"))
+local build, remove = ReplicatedStorage:WaitForChild("Build"), ReplicatedStorage:WaitForChild("Demolish")
+local mouse = player:GetMouse()
+local hammer = false
+player:SetAttribute("Color", Color3.fromRGB(230, 90, 80))
+
+mouse.Button1Down:Connect(function()
+	local target = mouse.Target
+	if not target or target.Parent:FindFirstChildOfClass("Humanoid") then
+		return
+	end
+	if hammer then
+		remove:FireServer(target)
+		return
+	end
+	local normal = target.CFrame:VectorToWorldSpace(Vector3.FromNormalId(mouse.TargetSurface))
+	build:FireServer(Grid.place(mouse.Hit.Position, normal), player:GetAttribute("Color"))
+end)
+
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local bar = Instance.new("Frame")
+bar.AnchorPoint = Vector2.new(0.5, 0)
+bar.Position = UDim2.new(0.5, 0, 0, 56)
+bar.Size = UDim2.fromOffset(330, 42)
+bar.BackgroundTransparency = 1
+bar.Parent = gui
+local layout = Instance.new("UIListLayout")
+layout.FillDirection = Enum.FillDirection.Horizontal
+layout.Padding = UDim.new(0, 6)
+layout.Parent = bar
+local function button(name, color, text, width)
+	local new = Instance.new("TextButton")
+	new.Name = name
+	new.Size = UDim2.fromOffset(width, 42)
+	new.BackgroundColor3 = color
+	new.Text = text
+	new.TextColor3 = Color3.new(1, 1, 1)
+	new.TextSize = 16
+	new.Parent = bar
+	Instance.new("UICorner", new)
+	return new
+end
+local hammerButton = button("Hammer", Color3.fromRGB(70, 74, 84), "Hammer", 84)
+local function setHammer(on)
+	hammer = on
+	hammerButton.BackgroundColor3 = if on then Color3.fromRGB(220, 130, 50) else Color3.fromRGB(70, 74, 84)
+end
+hammerButton.Activated:Connect(function()
+	setHammer(not hammer)
+end)
+for i, color in { Color3.fromRGB(230, 90, 80), Color3.fromRGB(240, 190, 70), Color3.fromRGB(90, 180, 100), Color3.fromRGB(80, 140, 220), Color3.fromRGB(240, 240, 240) } do
+	button("Color" .. i, color, "", 42).Activated:Connect(function()
+		player:SetAttribute("Color", color)
+		setHammer(false)
+	end)
+end
+```
+run: play
+check after 0.3:
+```
+local Blocks, a, b = require(game.ServerScriptService.Blocks), __test.join("Ana"), __test.join("Ben")
+task.wait(0.2)
+local remove = game.ReplicatedStorage.Demolish
+local block = Blocks.put(Vector3.new(0, 2, 0), Color3.new(1, 0, 0), a.UserId)
+__test.fire(b, remove, block)
+check(block.Parent, "Ben tore down Ana's block")
+__test.fire(a, remove, workspace.Land)
+__test.fire(a, remove, "everything")
+__test.fire(a, remove)
+check(workspace:FindFirstChild("Land"), "Ana removed the ground. Only things in Blocks.folder may go.")
+__test.fire(a, remove, block)
+check(not block.Parent, "It's Ana's own block, so she can remove it")
+check(Blocks.allowed(Vector3.new(0, 2, 0)), "The place should be free again: use Blocks.remove")
+__test.press(__test.gui("Color4"))
+check(__test.me():GetAttribute("Color") == Color3.fromRGB(80, 140, 220), "The colour buttons don't work")
+```
+hint: if typeof(block) ~= "Instance" or block.Parent ~= Blocks.folder then return end, and then compare block:GetAttribute("Owner") with player.UserId.
+why: Without the check on the folder, somebody could remove the ground, or the doors, or your scripts. `Blocks.remove` also clears the table, so the place can be built on again.
+
+--- quiz
+? Ana wants to build together with Ben. What would you add?
+* A list of friends for each owner, that also may remove
+- Remove the check
+- Give Ben Ana's UserId
+! `table.find(friends[owner], player.UserId)` next to the check that's already there.
+
+=== lesson bb-4 | advanced | 4. Save the castle
+Building something and finding it gone tomorrow: that's the end of a building game. So save every block. But a DataStore takes at most 4 MB per key, and saving is quicker the smaller it is.
+
+A block is a place and a colour. As text that's `"2,0,-1,E65A50"`: the place in **squares** and not in studs, and the colour as hex.
+
+```luau
+local at, color = Vector3.new(8, 2, -4), Color3.fromRGB(230, 90, 80)
+local text = `{at.X / 4},{(at.Y - 2) / 4},{at.Z / 4},{color:ToHex()}`
+print(text)
+local x, y, z, hex = table.unpack(text:split(","))
+print(tonumber(x) * 4, tonumber(y) * 4 + 2, tonumber(z) * 4, Color3.fromHex(hex) == color)
+```
+
+--- exercise
+Finish `Packing.unpack(text)`: return the position as a `Vector3` in studs, and the `Color3`. It's `pack`, but the other way round.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Packing
+local Packing = {}
+
+function Packing.pack(at, color)
+	return `{math.round(at.X / 4)},{math.round((at.Y - 2) / 4)},{math.round(at.Z / 4)},{color:ToHex()}`
+end
+
+function Packing.unpack(text)
+	--< back to a place and a colour
+	local x, y, z, hex = table.unpack(text:split(","))
+	return Vector3.new(tonumber(x) * 4, tonumber(y) * 4 + 2, tonumber(z) * 4), Color3.fromHex(hex)
+	-->
+end
+
+return Packing
+--== Script in ServerScriptService called Saving
+local Players = game:GetService("Players")
+local Blocks = require(script.Parent.Blocks)
+local Packing = require(script.Parent.Packing)
+local store = game:GetService("DataStoreService"):GetDataStore("Builds")
+local loaded = {}
+
+local function mine(player)
+	local list = {}
+	for _, block in Blocks.folder:GetChildren() do
+		if block:GetAttribute("Owner") == player.UserId then
+			table.insert(list, block)
+		end
+	end
+	return list
+end
+
+local function save(player)
+	if not loaded[player] then
+		return
+	end
+	local texts = {}
+	for _, block in mine(player) do
+		table.insert(texts, Packing.pack(block.Position, block.Color))
+	end
+	local ok, message = pcall(store.SetAsync, store, "Player_" .. player.UserId, texts)
+	if not ok then
+		warn("Not saved:", message)
+	end
+end
+
+Players.PlayerAdded:Connect(function(player)
+	local ok, texts = pcall(store.GetAsync, store, "Player_" .. player.UserId)
+	if not ok then
+		warn("Not loaded:", texts)
+		return
+	end
+	for i, text in texts or {} do
+		local at, color = Packing.unpack(text)
+		if Blocks.allowed(at) then -- somebody else may have built there by now
+			Blocks.put(at, color, player.UserId)
+		end
+		if i % 100 == 0 then
+			task.wait() -- a big castle comes in pieces, so the game doesn't stutter
+		end
+	end
+	loaded[player] = true
+end)
+Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	loaded[player] = nil
+	for _, block in mine(player) do
+		Blocks.remove(block)
+	end
+end)
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		save(player)
+	end
+end)
+```
+run: play
+check after 0.3:
+```
+local Packing, Blocks = require(game.ServerScriptService.Packing), require(game.ServerScriptService.Blocks)
+for _, at in { Vector3.new(8, 2, -4), Vector3.new(-40, 78, 40), Vector3.new(0, 6, 0) } do
+local color = Color3.fromRGB(230, 90, 80)
+local p, c = Packing.unpack(Packing.pack(at, color))
+check(typeof(p) == "Vector3" and (p - at).Magnitude < 0.01, `{at} came back as {p}`)
+check(typeof(c) == "Color3" and c:ToHex() == color:ToHex(), "The colour came back differently")
+end
+local a = __test.join("Ana")
+task.wait(0.2)
+local id = a.UserId
+Blocks.put(Vector3.new(4, 2, 4), Color3.new(1, 0, 0), id)
+Blocks.put(Vector3.new(4, 6, 4), Color3.new(0, 0, 1), id)
+__test.leave(a)
+task.wait(0.2)
+check(#Blocks.folder:GetChildren() == 0, "When Ana leaves, her blocks should go too")
+local store = game:GetService("DataStoreService"):GetDataStore("Builds")
+check(#store:GetAsync("Player_" .. id) == 2, "Two blocks should have been saved")
+store:SetAsync("Player_3", { "1,0,1,ff0000", "1,1,1,0000ff", "2,0,1,00ff00" })
+local b = __test.join("Ben")
+task.wait(0.3)
+check(#Blocks.folder:GetChildren() == 3, "Ben should get his three blocks back")
+check(not Blocks.allowed(Vector3.new(4, 6, 4)), "Ben's blue block should be at 4, 6, 4")
+```
+hint: local x, y, z, hex = table.unpack(text:split(",")), then tonumber(x) * 4, tonumber(y) * 4 + 2, tonumber(z) * 4 and Color3.fromHex(hex).
+why: What `pack` does, `unpack` undoes in reverse: `(y - 2) / 4` becomes `y * 4 + 2`. By testing them together, you know nothing gets lost. That's called a round trip.
+
+--- quiz
+? Why do Ana's blocks disappear when she leaves?
+* There's room for others, and she takes them with her to the next server
+- They're broken
+- Otherwise they can't be saved
+! Next time she can end up on a different server. What's saved belongs to her and not to this server.

@@ -17,7 +17,9 @@ Not published anywhere; build it yourself and sideload the APK.
 
 - Beginner, intermediate and advanced lessons per language, each with an exercise that gets checked and/or a short quiz
 - The Luau course covers the whole language, every library function and Roblox from the first lesson, and ends with
-  six games built step by step: an obby, a tycoon, a simulator, a round-based game, a pet game and a shop that saves
+  21 games built step by step: an obby, a tycoon, a simulator, a round-based game, a pet game, a shop that saves, tower
+  defense, horror, racing, fighting, a murder mystery, fishing, farming, mining, zombie survival, capture the flag, tag,
+  a restaurant, block building, a dungeon and party minigames
 - Lessons can hold several scripts (server, client, modules), with the server and the client kept apart as in Roblox
 - A reference of the whole Roblox API: every class, property, method, event and enum, offline
 - Bug hunts: 8 broken programs per language to repair

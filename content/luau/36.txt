@@ -1,0 +1,442 @@
+=== unit Build a tag game | One touch and you're one of them
+
+=== lesson tg-1 | intermediate | 1. You're it
+Infection is tag without a way back: whoever gets tagged joins the hunters. It starts with one and ends with everybody.
+
+Who's infected is an attribute on the player, `Infected`. Everybody may know it, so it can be out in the open. You even want it to show: hunters glow green.
+
+```luau
+local players = 7
+local first = math.max(1, players // 5) -- one hunter for every five players
+print(first)
+```
+
+--- exercise
+Finish `Infection.infect(player)`: set `Infected` to `true` and, if there's a character, give it a green `Highlight` called `Glow`. If the player already is infected, do nothing and return `false`; otherwise return `true`.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(95, 120, 135)
+part("Spawn", Vector3.new(14, 1, 14), Vector3.new(0, 0.5, 0), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local random = Random.new(4)
+for i = 1, 26 do
+	local size = Vector3.new(random:NextInteger(6, 16), random:NextInteger(3, 10), random:NextInteger(6, 16))
+	local at = Vector3.new(random:NextInteger(-80, 80), size.Y / 2, random:NextInteger(-80, 80))
+	if at.Magnitude > 22 then
+		part("Block" .. i, size, at, Color3.fromHSV(random:NextNumber(0.5, 0.65), 0.35, 0.8))
+	end
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Infection
+local Infection = {}
+
+local function glow(character)
+	local light = Instance.new("Highlight")
+	light.Name = "Glow"
+	light.FillColor = Color3.fromRGB(90, 220, 90)
+	light.FillTransparency = 0.5
+	light.Parent = character
+end
+
+function Infection.infect(player)
+	--< not twice; then the attribute and the glow
+	if player:GetAttribute("Infected") then
+		return false
+	end
+	player:SetAttribute("Infected", true)
+	if player.Character then
+		glow(player.Character)
+	end
+	return true
+	-->
+end
+
+function Infection.cure(player)
+	player:SetAttribute("Infected", nil)
+	local light = player.Character and player.Character:FindFirstChild("Glow")
+	if light then
+		light:Destroy()
+	end
+end
+
+-- a new character has to glow as well
+game:GetService("Players").PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(character)
+		if player:GetAttribute("Infected") then
+			glow(character)
+		end
+	end)
+end)
+
+return Infection
+--== Script in ServerScriptService called Start
+require(script.Parent.Infection)
+```
+run: play
+check after 0.3:
+```
+local Infection, a = require(game.ServerScriptService.Infection), __test.join("Ana")
+task.wait(0.2)
+check(Infection.infect(a) == true, "The first time, infect should return true")
+check(a:GetAttribute("Infected") == true, "Ana should have the attribute Infected")
+local light = a.Character:FindFirstChild("Glow")
+check(light and light:IsA("Highlight"), "Ana doesn't glow")
+check(Infection.infect(a) == false, "Ana already was infected, so that should be false")
+local n = 0
+for _, c in a.Character:GetChildren() do if c.Name == "Glow" then n += 1 end end
+check(n == 1, `Ana glows {n} times`)
+a:LoadCharacter()
+task.wait(0.3)
+check(a.Character:FindFirstChild("Glow"), "After respawning, Ana should still glow")
+Infection.cure(a)
+check(not a:GetAttribute("Infected") and not a.Character:FindFirstChild("Glow"), "Curing doesn't work any more")
+```
+hint: if player:GetAttribute("Infected") then return false end. Then SetAttribute, and glow(player.Character) if there is one.
+why: The return value tells whoever calls it if something **really** happened. So the next lesson can give points for a tag without counting one twice.
+
+--- quiz
+? In the mystery game the role was secret. Why is `Infected` an attribute here?
+* Everybody is supposed to see it
+- Attributes are secret too
+- Because a table doesn't work
+! Ask yourself every time: may everyone know this? If so, an attribute is the easy way.
+
+=== lesson tg-2 | advanced | 2. Tag!
+Touching with `Touched` sounds logical, but with two players running it's a mess: it fires late, or for a foot that brushes past. Measuring the **distance** between hunters and runners works better, ten times a second.
+
+Every hunter against every runner, that's two loops:
+
+```luau
+local hunters, runners = { 5, 40 }, { 8, 90, 42 }
+for _, h in hunters do
+	for _, r in runners do
+		if math.abs(h - r) < 4 then
+			print(h, "tags", r)
+		end
+	end
+end
+```
+
+With 20 players that's at most 10 times 10, so 100 distances. That's nothing for a computer.
+
+--- exercise
+Finish `Tagging.pairs(reach)`: return a list of `{ hunter, runner }` for every infected player and every healthy player who are less than `reach` studs apart. Only players who are alive count: use `spot(player)`, which gives their position, or `nil`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Tagging
+local Players = game:GetService("Players")
+local Tagging = {}
+
+local function spot(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return if humanoid and humanoid.Health > 0 then character:GetPivot().Position else nil
+end
+
+function Tagging.pairs(reach)
+	local list = {}
+	--< every hunter with every runner
+	for _, hunter in Players:GetPlayers() do
+		local from = hunter:GetAttribute("Infected") and spot(hunter)
+		if from then
+			for _, runner in Players:GetPlayers() do
+				local to = not runner:GetAttribute("Infected") and spot(runner)
+				if to and (to - from).Magnitude < reach then
+					table.insert(list, { hunter, runner })
+				end
+			end
+		end
+	end
+	-->
+	return list
+end
+
+return Tagging
+--== Script in ServerScriptService called Start
+local Players = game:GetService("Players")
+local Infection = require(script.Parent.Infection)
+local Tagging = require(script.Parent.Tagging)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Tags"
+	leaderstats.Parent = player
+end)
+while true do
+	for _, pair in Tagging.pairs(5) do
+		if Infection.infect(pair[2]) then
+			pair[1].leaderstats.Tags.Value += 1
+		end
+	end
+	task.wait(0.1)
+end
+```
+run: play
+check after 0.3:
+```
+local Tagging = require(game.ServerScriptService.Tagging)
+local me, a, b, c = __test.me(), __test.join("Ana"), __test.join("Ben"), __test.join("Cas")
+task.wait(0.3)
+local function put(p, x) p.Character:PivotTo(CFrame.new(x, 60, 0)) for _, q in p.Character:GetDescendants() do if q:IsA("BasePart") then q.Anchored = true end end end
+put(me, 200) put(a, 0) put(b, 20) put(c, 40)
+check(#Tagging.pairs(100) == 0, "Nobody's infected, so nobody can be tagged")
+a:SetAttribute("Infected", true)
+local list = Tagging.pairs(30)
+check(#list == 1 and list[1][1] == a and list[1][2] == b, "Within 30 studs of Ana there's only Ben: { Ana, Ben }")
+check(#Tagging.pairs(50) == 2, "Within 50 studs there are Ben and Cas")
+b:SetAttribute("Infected", true)
+check(#Tagging.pairs(30) == 1, "Ana and Ben are both infected now. Only Ben and Cas are left as a pair.")
+c.Character.Humanoid.Health = 0
+check(#Tagging.pairs(30) == 0, "Cas is dead, and can't be tagged")
+```
+hint: Two loops over Players:GetPlayers(). Outside: is this one infected and has a spot? Inside: not infected, has a spot, and near enough?
+why: `x and spot(player)` only works out the position when it's needed. And because it returns a list and tags nobody itself, you can check it without a round going on.
+
+--- quiz
+? Two hunters reach the same runner at the same moment. Who gets the point?
+* The first in the list: for the second, `infect` returns false
+- Both of them
+- Nobody
+! That's what the return value from the last lesson was for.
+
+=== lesson tg-3 | intermediate | 3. Hunters are faster, runners get tricks
+Is it fair? One hunter against nine runners is hard for the hunter. Nine hunters against one is hard for the runner. So let the balance move along: the more hunters there are, the slower they get.
+
+```luau
+local function speed(infected, total)
+	local share = infected / total
+	return 21 - 5 * share
+end
+print(speed(1, 10), speed(5, 10), speed(9, 10))
+```
+
+Runners always go 16. So a lonely hunter is a lot faster, and at the end there's hardly any difference.
+
+--- exercise
+Finish `Balance.apply()`: count the infected and all the players. Give everybody's Humanoid the right `WalkSpeed`: 16 for runners and `21 - 5 * share` for hunters.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Balance
+local Players = game:GetService("Players")
+local Balance = {}
+
+function Balance.apply()
+	local all = Players:GetPlayers()
+	--< count, and give everyone their speed
+	local infected = 0
+	for _, player in all do
+		if player:GetAttribute("Infected") then
+			infected += 1
+		end
+	end
+	local fast = 21 - 5 * infected / #all
+	for _, player in all do
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = if player:GetAttribute("Infected") then fast else 16
+		end
+	end
+	-->
+end
+
+return Balance
+--== Script in ServerScriptService called Start
+local Players = game:GetService("Players")
+local Infection = require(script.Parent.Infection)
+local Tagging = require(script.Parent.Tagging)
+local Balance = require(script.Parent.Balance)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Tags"
+	leaderstats.Parent = player
+end)
+while true do
+	for _, pair in Tagging.pairs(5) do
+		if Infection.infect(pair[2]) then
+			pair[1].leaderstats.Tags.Value += 1
+			Balance.apply()
+		end
+	end
+	task.wait(0.1)
+end
+```
+run: play
+check after 0.3:
+```
+local Balance, me = require(game.ServerScriptService.Balance), __test.me()
+local a, b, c = __test.join("Ana"), __test.join("Ben"), __test.join("Cas")
+task.wait(0.3)
+local function speed(p) return p.Character.Humanoid.WalkSpeed end
+for i, p in { me, a, b, c } do p.Character:PivotTo(CFrame.new(i * 30, 5, 100)) end
+a:SetAttribute("Infected", true)
+Balance.apply()
+check(math.abs(speed(a) - 19.75) < 0.01, `One hunter out of four players: 21 - 5 / 4 is 19.75. Ana has {speed(a)}.`)
+check(speed(b) == 16 and speed(me) == 16, "Runners go 16")
+b:SetAttribute("Infected", true)
+c:SetAttribute("Infected", true)
+Balance.apply()
+check(math.abs(speed(a) - 17.25) < 0.01 and math.abs(speed(c) - 17.25) < 0.01, `Three hunters out of four go 17.25. Ana has {speed(a)}.`)
+```
+hint: First a loop that counts, then 21 - 5 * infected / #all, then a second loop that gives out the speeds.
+why: Two loops after each other: you only know the share once you've counted everybody. If you tried it in one loop, the first players would get a speed based on half a count.
+
+--- quiz
+? When does `Balance.apply` need to run again?
+- Every frame
+* When the number of hunters or players changes
+- Only at the start
+! So also when somebody joins or leaves. That's worth adding.
+
+=== lesson tg-4 | intermediate | 4. Rounds, and the last one standing
+The round ends when everybody's infected, or when time's up. Runners who made it get a point. The very last one gets a title: **last one standing**.
+
+One thing to watch: someone who joins halfway. If they come in as a runner, they win without having done anything. So they start out as a hunter.
+
+```luau
+local function outcome(runners, left)
+	if #runners == 0 then
+		return "hunters"
+	end
+	return if left <= 0 then "runners" else nil
+end
+print(outcome({}, 20), outcome({ "Ana" }, 0), outcome({ "Ana" }, 5))
+```
+
+--- exercise
+Finish `Round.play(seconds)`: infect the first hunters, then every 0.2 seconds look who's still a `runner`. Stop when nobody's left or the time is up. Return the list of runners who survived.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Round
+local Players = game:GetService("Players")
+local Infection = require(script.Parent.Infection)
+local Balance = require(script.Parent.Balance)
+local Round = { playing = false }
+local random = Random.new()
+
+function Round.runners()
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		if not player:GetAttribute("Infected") then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+local function firstHunters()
+	local players = Players:GetPlayers()
+	random:Shuffle(players)
+	for i = 1, math.max(1, #players // 5) do
+		Infection.infect(players[i])
+	end
+	Balance.apply()
+end
+
+function Round.play(seconds)
+	Round.playing = true
+	firstHunters()
+	local left, runners = seconds, Round.runners()
+	--< until nobody's left or the time is up
+	while #runners > 0 and left > 0 do
+		workspace:SetAttribute("Message", `{#runners} left   {math.ceil(left)}s`)
+		left -= task.wait(0.2)
+		runners = Round.runners()
+	end
+	-->
+	Round.playing = false
+	return runners
+end
+
+function Round.finish()
+	for _, player in Players:GetPlayers() do
+		Infection.cure(player)
+	end
+	Balance.apply()
+end
+
+-- somebody who comes in halfway is a hunter
+Players.PlayerAdded:Connect(function(player)
+	if Round.playing then
+		Infection.infect(player)
+	end
+end)
+
+return Round
+--== Script in ServerScriptService called Game
+local Players = game:GetService("Players")
+local Round = require(script.Parent.Round)
+while true do
+	workspace:SetAttribute("Message", "Waiting for 2 players")
+	repeat
+		task.wait(0.5)
+	until #Players:GetPlayers() >= 2
+	workspace:SetAttribute("Message", "Run!")
+	task.wait(5)
+	local survivors = Round.play(90)
+	for _, player in survivors do
+		player:SetAttribute("Survived", (player:GetAttribute("Survived") or 0) + 1)
+	end
+	workspace:SetAttribute("Message", if #survivors == 0 then "Everyone's infected"
+		elseif #survivors == 1 then `{survivors[1].Name} is the last one standing!`
+		else `{#survivors} players made it`)
+	task.wait(5)
+	Round.finish()
+end
+--== LocalScript in StarterPlayerScripts called Screen
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "TagLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.6, 0, 0, 36)
+label.BackgroundColor3 = Color3.fromRGB(30, 60, 40)
+label.BackgroundTransparency = 0.2
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 19
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	label.Text = workspace:GetAttribute("Message") or ""
+end
+workspace.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.2:
+```
+game.ServerScriptService.Game.Enabled = false
+local Round, Players = require(game.ServerScriptService.Round), game:GetService("Players")
+local a, b = __test.join("Ana"), __test.join("Ben")
+task.wait(0.2)
+for i, p in Players:GetPlayers() do p.Character:PivotTo(CFrame.new(i * 40, 5, 100)) end
+local t = os.clock()
+local list = Round.play(0.8)
+check(type(list) == "table" and #list == 2, `Three players, one hunter and nobody tagged: two survivors. You have {list and #list}.`)
+check(os.clock() - t < 1.6 and os.clock() - t > 0.7, "The round should last as long as the seconds you give it")
+Round.finish()
+local over
+task.spawn(function() over = Round.play(20) end)
+task.wait(0.3)
+check(over == nil, "The round ended while there were still runners and time")
+local late = __test.join("Late")
+task.wait(0.1)
+check(late:GetAttribute("Infected"), "Somebody who joins halfway should be a hunter")
+for _, p in Players:GetPlayers() do p:SetAttribute("Infected", true) end
+task.wait(0.4)
+check(over and #over == 0, "Everybody's infected, so the round should be over with nobody on the list")
+```
+hint: while #runners > 0 and left > 0 do, left -= task.wait(0.2), runners = Round.runners() end
+why: `task.wait` returns how long it really waited, so the clock stays right on a slow server too. You ask for the list again every time, so players who left are gone from it by themselves.
+
+--- quiz
+? What if the only hunter leaves the game?
+* Nobody can be tagged any more, so you should pick a new one
+- The round stops by itself
+- Somebody gets infected automatically
+! Not in there yet! Try it: when a player leaves and there are no hunters left, call `Infection.infect` for a random runner.

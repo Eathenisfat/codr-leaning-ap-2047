@@ -1,0 +1,494 @@
+=== unit Build party minigames | Three games in one, and nobody knows which is next
+
+=== lesson pm-1 | advanced | 1. Every game is a module
+Party games have one trick: the **big loop** doesn't know which games there are. Every minigame is a module with the same three things:
+
+- `name`
+- `start(arena)`: put everything down
+- `play(players)`: goes on until it's over, and returns who's still in
+
+You could add a tenth game without changing a line in the loop.
+
+```luau
+local Jump = { name = "Jump", play = function(players) return { players[1] } end }
+local Quiz = { name = "Quiz", play = function(players) return players end }
+for _, minigame in { Jump, Quiz } do
+	print(minigame.name, #minigame.play({ "Ana", "Ben" }))
+end
+```
+
+The same shape for different things: that's called an **interface**. Other languages even have a word for it that you write in the code.
+
+--- exercise
+Finish `Picker.next()`: return a random minigame from `Picker.games`, but never the same one as last time (`last`). If there's only one game, return that one.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(70, 80, 120)
+part("Spawn", Vector3.new(16, 1, 16), Vector3.new(0, 0.5, 60), Color3.fromRGB(240, 240, 245), { ClassName = "SpawnLocation" })
+part("Platform", Vector3.new(66, 2, 66), Vector3.new(0, 19, 0), Color3.fromRGB(235, 235, 245))
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Picker
+local Picker = { games = {} }
+local random = Random.new()
+local last
+
+function Picker.add(minigame)
+	assert(minigame.name and minigame.start and minigame.play, "A minigame needs a name, start and play")
+	table.insert(Picker.games, minigame)
+end
+
+function Picker.next()
+	--< a random one, but not the last one
+	local choices = {}
+	for _, minigame in Picker.games do
+		if minigame ~= last or #Picker.games == 1 then
+			table.insert(choices, minigame)
+		end
+	end
+	last = choices[random:NextInteger(1, #choices)]
+	return last
+	-->
+end
+
+return Picker
+```
+run: play
+check after 0.1:
+```
+local Picker = require(game.ServerScriptService.Picker)
+local function none() end
+Picker.add({ name = "A", start = none, play = none })
+check(Picker.next().name == "A" and Picker.next().name == "A", "With one game, it's that one every time")
+Picker.add({ name = "B", start = none, play = none })
+Picker.add({ name = "C", start = none, play = none })
+local count, before = { A = 0, B = 0, C = 0 }, "A"
+for i = 1, 600 do local g = Picker.next() check(g, "next returned nothing") check(g.name ~= before, `{g.name} came twice in a row`) before = g.name count[g.name] += 1 end
+for n, c in count do check(c > 140 and c < 260, `All three should come up about 200 times. {n} came up {c} times.`) end
+```
+hint: Make a list `choices` with everything that isn't `last` (or everything, if there's only one), pick from it, and remember it in last.
+why: You first take out what isn't allowed and then draw. The other way, drawing again until it's different, would never stop with only one game.
+
+--- quiz
+? What does `assert` do in `Picker.add`?
+* It stops with an error if you forgot something in your minigame
+- It tests the game
+- It makes missing parts itself
+! Now you find out while adding it, and not when that game is up for the first time after an hour.
+
+=== lesson pm-2 | advanced | 2. Colour floor
+Minigame one. The floor is made of tiles in six colours. A colour appears on the screen, you've got a few seconds, and then all the **other** tiles are gone. Every round is quicker.
+
+```luau
+local function seconds(round)
+	return math.max(6 * 0.85 ^ (round - 1), 1.5)
+end
+for round = 1, 10, 3 do
+	print(round, string.format("%.1f", seconds(round)))
+end
+```
+
+There's one thing you have to make sure of: the colour you call has to be on the floor at least once. So deal the colours out like cards, and don't draw one for each tile.
+
+--- exercise
+Finish `deal(count)`: return a list of `count` colour numbers in which every colour from 1 to `#COLORS` comes up as evenly as possible, in a shuffled order. The number for place `i` before shuffling is `(i - 1) % #COLORS + 1`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called ColorFloor
+local ColorFloor = { name = "Colour floor", text = "Stand on the right colour!" }
+local random = Random.new()
+local COLORS = {
+	{ "Red", Color3.fromRGB(225, 75, 70) },
+	{ "Yellow", Color3.fromRGB(245, 205, 70) },
+	{ "Green", Color3.fromRGB(90, 185, 95) },
+	{ "Blue", Color3.fromRGB(75, 130, 225) },
+	{ "Purple", Color3.fromRGB(150, 95, 205) },
+	{ "White", Color3.fromRGB(240, 240, 240) },
+}
+local SIDE = 6
+local tiles = {}
+
+function ColorFloor.deal(count)
+	local list = {}
+	--< evenly over the colours, then shuffle
+	for i = 1, count do
+		table.insert(list, (i - 1) % #COLORS + 1)
+	end
+	random:Shuffle(list)
+	-->
+	return list
+end
+
+function ColorFloor.start(arena)
+	tiles = {}
+	for i = 1, SIDE * SIDE do
+		local tile = Instance.new("Part")
+		tile.Name = "Tile"
+		tile.Anchored = true
+		tile.Size = Vector3.new(9.6, 1, 9.6)
+		tile.Position = Vector3.new(((i - 1) % SIDE - (SIDE - 1) / 2) * 10, 34, ((i - 1) // SIDE - (SIDE - 1) / 2) * 10)
+		tile.Parent = arena
+		table.insert(tiles, tile)
+	end
+	workspace.Platform.CanCollide = false
+	workspace.Platform.Transparency = 0.8
+end
+
+local function show(numbers, only)
+	for i, tile in tiles do
+		local there = not only or numbers[i] == only
+		tile.Color = COLORS[numbers[i]][2]
+		tile.Transparency = if there then 0 else 1
+		tile.CanCollide = there
+	end
+end
+
+function ColorFloor.play(players, alive)
+	local round = 0
+	repeat
+		round += 1
+		local numbers, called = ColorFloor.deal(#tiles), random:NextInteger(1, #COLORS)
+		show(numbers)
+		workspace:SetAttribute("Message", `{COLORS[called][1]}!`)
+		task.wait(math.max(6 * 0.85 ^ (round - 1), 1.5))
+		show(numbers, called)
+		task.wait(2)
+		show(numbers)
+	until #alive() <= 1 or round == 12
+	workspace.Platform.CanCollide = true
+	workspace.Platform.Transparency = 0
+	return alive()
+end
+
+return ColorFloor
+--== Script in ServerScriptService called Games
+local Picker = require(script.Parent.Picker)
+Picker.add(require(script.Parent.ColorFloor))
+```
+run: play
+check after 0.1:
+```
+local deal = require(game.ServerScriptService.ColorFloor).deal
+local function count(list) local n = { 0, 0, 0, 0, 0, 0 } for _, c in list do check(n[c], `{c} isn't a colour number`) n[c] += 1 end return n end
+local a, b = deal(36), deal(36)
+check(#a == 36, `There should be 36 numbers, not {#a}`)
+for c, n in count(a) do check(n == 6, `With 36 tiles, every colour comes up 6 times. Colour {c} comes up {n} times.`) end
+check(table.concat(a) ~= table.concat(b), "It's the same floor both times. Shuffle it.")
+for c, n in count(deal(8)) do check(n == 1 or n == 2, "With 8 tiles, every colour should be there once or twice") end
+```
+hint: for i = 1, count do table.insert(list, (i - 1) % #COLORS + 1) end, then random:Shuffle(list).
+why: `%` runs through 1 to 6 again and again, so nothing gets left out. If you drew every tile separately, about one floor in a hundred would miss a colour, and then everybody falls.
+
+--- quiz
+? What is `(7 - 1) % 6 + 1`?
+* 1
+- 7
+- 2
+! 6 % 6 is 0, plus 1 is 1. Without the -1 and +1 you'd get 0 for every sixth one, and there's no colour 0.
+
+=== lesson pm-3 | advanced | 3. Falling floor and bombs
+Two more games. In **Falling floor** a tile disappears shortly after somebody has stood on it. So keep moving, but don't use up your own way.
+
+In **Bomb rain** bombs fall on the platform. You see a red spot first, so you've got time to get away.
+
+An `Explosion` does the damage itself, but to everything, and it blows characters apart. With `BlastPressure = 0` and `DestroyJointRadiusPercent = 0` it's only a picture, and you decide yourself who gets hit:
+
+```luau
+local function hit(distance, radius)
+	return distance <= radius
+end
+print(hit(4, 7), hit(9, 7))
+```
+
+--- exercise
+Finish `FallingFloor.step(tile)`: a tile may only go once, so if it has the attribute `Going`, return. Otherwise set that, color it orange, wait 0.6 seconds, and destroy it. Use `task.delay`, so the game doesn't wait for it.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called FallingFloor
+local FallingFloor = { name = "Falling floor", text = "Don't stand still!" }
+
+function FallingFloor.step(tile)
+	--< once, orange, and gone after 0.6 seconds
+	if tile:GetAttribute("Going") then
+		return
+	end
+	tile:SetAttribute("Going", true)
+	tile.Color = Color3.fromRGB(245, 140, 50)
+	task.delay(0.6, function()
+		tile:Destroy()
+	end)
+	-->
+end
+
+function FallingFloor.start(arena)
+	for x = -27, 27, 6 do
+		for z = -27, 27, 6 do
+			local tile = Instance.new("Part")
+			tile.Name = "Tile"
+			tile.Anchored = true
+			tile.Size = Vector3.new(5.8, 1, 5.8)
+			tile.Position = Vector3.new(x, 34, z)
+			tile.Color = Color3.fromRGB(150, 200, 240)
+			tile.Material = Enum.Material.Ice
+			tile.Parent = arena
+		end
+	end
+	workspace.Platform.CanCollide = false
+	workspace.Platform.Transparency = 0.8
+end
+
+function FallingFloor.play(players, alive)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Arena }
+	local left = 60
+	repeat
+		-- straight down from everybody: which tile are they on?
+		for _, player in alive() do
+			local hit = workspace:Raycast(player.Character:GetPivot().Position, Vector3.new(0, -6, 0), params)
+			if hit then
+				FallingFloor.step(hit.Instance)
+			end
+		end
+		left -= task.wait(0.1)
+	until #alive() <= 1 or left <= 0
+	workspace.Platform.CanCollide = true
+	workspace.Platform.Transparency = 0
+	return alive()
+end
+
+return FallingFloor
+--== ModuleScript in ServerScriptService called BombRain
+local BombRain = { name = "Bomb rain", text = "Get out of the red!" }
+local RADIUS = 7
+
+function BombRain.start() end
+
+local function bomb(at, arena, alive)
+	local spot = Instance.new("Part")
+	spot.Shape = Enum.PartType.Cylinder
+	spot.Anchored = true
+	spot.CanCollide = false
+	spot.Size = Vector3.new(0.2, RADIUS * 2, RADIUS * 2)
+	spot.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.rad(90))
+	spot.Color = Color3.fromRGB(230, 60, 50)
+	spot.Material = Enum.Material.Neon
+	spot.Transparency = 0.4
+	spot.Parent = arena
+	task.delay(1.3, function()
+		local boom = Instance.new("Explosion")
+		boom.Position = at
+		boom.BlastRadius = RADIUS
+		boom.BlastPressure = 0
+		boom.DestroyJointRadiusPercent = 0
+		boom.Parent = workspace
+		spot:Destroy()
+		for _, player in alive() do
+			if (player.Character:GetPivot().Position - at).Magnitude <= RADIUS then
+				player.Character.Humanoid.Health = 0
+			end
+		end
+	end)
+end
+
+function BombRain.play(players, alive)
+	local start = os.clock()
+	repeat
+		local passed = os.clock() - start
+		bomb(Vector3.new(math.random(-30, 30), 20.2, math.random(-30, 30)), workspace.Arena, alive)
+		task.wait(math.max(0.8 - passed / 60, 0.12)) -- faster and faster
+	until #alive() <= 1 or passed > 45
+	task.wait(1.5)
+	return alive()
+end
+
+return BombRain
+--== Script in ServerScriptService called Games
+local Picker = require(script.Parent.Picker)
+for _, name in { "ColorFloor", "FallingFloor", "BombRain" } do
+	Picker.add(require(script.Parent[name]))
+end
+```
+run: play
+check after 0.1:
+```
+local step = require(game.ServerScriptService.FallingFloor).step
+local tile = Instance.new("Part")
+tile.Parent = workspace
+local color, t = tile.Color, os.clock()
+step(tile)
+check(os.clock() - t < 0.1, "step waits itself. Use task.delay, or everybody has to wait for one tile.")
+check(tile.Parent, "The tile went at once. You need a moment to get off it.")
+check(tile.Color ~= color and tile:GetAttribute("Going"), "The tile should turn orange, and get the attribute Going")
+tile.Color = color
+step(tile)
+check(tile.Color == color, "A tile that's already going should be left alone")
+task.wait(0.8)
+check(not tile.Parent, "After 0.6 seconds the tile should be gone")
+check(#require(game.ServerScriptService.Picker).games == 3, "There should be three minigames")
+```
+hint: if tile:GetAttribute("Going") then return end, SetAttribute, Color, and task.delay(0.6, function() tile:Destroy() end)
+why: The loop calls `step` ten times a second for the same tile. Without `Going` there would be six timers for one tile, all doing the same.
+
+--- quiz
+? Why is `BombRain.start` an empty function?
+* The loop calls `start` for every game, so it has to exist
+- It's a mistake
+- To make it faster
+! That's the agreement: every minigame has it, even if there's nothing to do.
+
+=== lesson pm-4 | advanced | 4. The big loop
+Now it all comes together: wait for players, pick a game, explain it, play it, crowns for whoever's left, back to the lobby, and again.
+
+Who's "alive" is the same question in every game, so the loop answers it and hands the function to the minigame. Falling off counts as well: Roblox makes everybody die who falls below the world, but that takes long. So the loop looks at the height itself.
+
+```luau
+local function isIn(health, height)
+	return health > 0 and height > 10
+end
+print(isIn(100, 21), isIn(100, 4), isIn(0, 21))
+```
+
+--- exercise
+Finish `Party.alive(players)`: return a list of the players who are still in the game (they have a `Parent`), have a character with `Health` above 0, and are above `FLOOR` with their character.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Party
+local Party = {}
+local FLOOR = 10
+
+function Party.alive(players)
+	local list = {}
+	--< still here, still alive, and not fallen off
+	for _, player in players do
+		local character = player.Parent and player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 and character:GetPivot().Position.Y > FLOOR then
+			table.insert(list, player)
+		end
+	end
+	-->
+	return list
+end
+
+-- plays one minigame, and returns the winners
+function Party.round(minigame, players)
+	local arena = Instance.new("Folder")
+	arena.Name = "Arena"
+	arena.Parent = workspace
+	minigame.start(arena)
+	for i, player in players do
+		local angle = i / #players * math.pi * 2
+		player.Character:PivotTo(CFrame.new(math.cos(angle) * 18, 39, math.sin(angle) * 18))
+	end
+	workspace:SetAttribute("Message", `{minigame.name}: {minigame.text or ""}`)
+	task.wait(3)
+	local winners = minigame.play(players, function()
+		return Party.alive(players)
+	end)
+	arena:Destroy()
+	return winners
+end
+
+return Party
+--== Script in ServerScriptService called Main
+local Players = game:GetService("Players")
+local Picker = require(script.Parent.Picker)
+local Party = require(script.Parent.Party)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Crowns"
+	leaderstats.Parent = player
+end)
+
+local function ready()
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+task.wait(1) -- the minigames sign up first
+while true do
+	workspace:SetAttribute("Message", "Waiting for 2 players")
+	repeat
+		task.wait(1)
+	until #ready() >= 2
+	workspace:SetAttribute("Message", "Get ready")
+	task.wait(4)
+	local players = ready()
+	if #players >= 2 then
+		local winners = Party.round(Picker.next(), players)
+		local names = {}
+		for _, player in winners do
+			player.leaderstats.Crowns.Value += 1
+			table.insert(names, player.Name)
+		end
+		workspace:SetAttribute("Message", if #names == 0 then "Nobody made it!" else `Crown for {table.concat(names, ", ")}`)
+		task.wait(3)
+		for _, player in players do
+			if player.Parent then
+				player:LoadCharacter()
+			end
+		end
+	end
+end
+--== LocalScript in StarterPlayerScripts called Screen
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "PartyLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.85, 0, 0, 44)
+label.BackgroundColor3 = Color3.fromRGB(45, 50, 85)
+label.BackgroundTransparency = 0.15
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 20
+label.TextWrapped = true
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	label.Text = workspace:GetAttribute("Message") or ""
+end
+workspace.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.1:
+```
+game.ServerScriptService.Main.Enabled = false
+local Party = require(game.ServerScriptService.Party)
+local a, b, c, d = __test.join("Ana"), __test.join("Ben"), __test.join("Cas"), __test.join("Dan")
+task.wait(0.3)
+for i, p in { a, b, c, d } do for _, q in p.Character:GetDescendants() do if q:IsA("BasePart") then q.Anchored = true end end p.Character:PivotTo(CFrame.new(i * 8 - 20, 25, 0)) end
+local all = { a, b, c, d }
+check(#Party.alive(all) == 4, `All four are alive and on the platform. Your list has {#Party.alive(all)}.`)
+b.Character:PivotTo(CFrame.new(0, 3, 0))
+check(#Party.alive(all) == 3 and not table.find(Party.alive(all), b), "Ben fell off, so he's out")
+c.Character.Humanoid.Health = 0
+check(#Party.alive(all) == 2, "Cas is dead, so out")
+__test.leave(d)
+task.wait(0.1)
+local left = Party.alive(all)
+check(#left == 1 and left[1] == a, "Dan left the game. Only Ana is still in.")
+check(#all == 4, "Leave the list you were given alone")
+```
+hint: character = player.Parent and player.Character, then humanoid = character and character:FindFirstChildOfClass("Humanoid"), and three conditions.
+why: The minigames only get a function `alive`, and don't know how it works. Want to give people a second life some day? You change it here, and all games have it.
+
+--- quiz
+? You make a fourth minigame. What do you have to change in `Main` and `Party`?
+* Nothing
+- Add its name in `Main`
+- Copy the loop
+! Write the module, add its name in `Games`, done. That's what the agreement from lesson one was for.

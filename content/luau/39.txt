@@ -1,0 +1,690 @@
+=== unit Build a dungeon game | Never the same dungeon twice
+
+=== lesson dg-1 | advanced | 1. Rooms that lead somewhere
+A dungeon that's different every time: people go in again and again. The simplest way to make one is a **walk**. Start with one room, take a random step to the side, put a room there, and go on from there.
+
+Because every room comes right after its neighbour, you can always get everywhere. No room can end up on an island.
+
+```luau
+local random = Random.new(3)
+local STEPS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+local x, z = 0, 0
+for i = 1, 4 do
+	local step = STEPS[random:NextInteger(1, 4)]
+	x, z = x + step[1], z + step[2]
+	print(x, z)
+end
+```
+
+Sometimes you step back onto a room that's there already. Then you don't count it, but you do walk on from it.
+
+--- exercise
+Finish `Plan.walk(count, random)`: start with a room at 0, 0 and go on until there are `count` rooms. `rooms` is the list, in the order they were made, and `taken["x,z"]` tells you whether there is one already.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(45, 45, 55)
+part("Spawn", Vector3.new(10, 1, 10), Vector3.new(0, 0.5, 40), Color3.fromRGB(150, 150, 160), { ClassName = "SpawnLocation" })
+game.Lighting.ClockTime = 19
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Plan
+local Plan = {}
+local STEPS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+
+function Plan.walk(count, random)
+	local x, z = 0, 0
+	local rooms = { { x = 0, z = 0 } }
+	local taken = { ["0,0"] = true }
+	--< step after step, until there are enough
+	while #rooms < count do
+		local step = STEPS[random:NextInteger(1, 4)]
+		x, z = x + step[1], z + step[2]
+		if not taken[`{x},{z}`] then
+			taken[`{x},{z}`] = true
+			table.insert(rooms, { x = x, z = z })
+		end
+	end
+	-->
+	return rooms, taken
+end
+
+return Plan
+```
+run: play
+check after 0.1:
+```
+local Plan = require(game.ServerScriptService.Plan)
+local shapes = {}
+for seed = 1, 30 do
+local rooms, taken = Plan.walk(12, Random.new(seed))
+check(#rooms == 12, `There should be 12 rooms, not {#rooms}`)
+check(rooms[1].x == 0 and rooms[1].z == 0, "The first room should be at 0, 0")
+local seen, text = {}, {}
+for i, r in rooms do
+local k = `{r.x},{r.z}`
+check(not seen[k], `There are two rooms at {k}`)
+check(taken[k], `Room {k} isn't in taken`)
+if i > 1 then check(seen[`{r.x + 1},{r.z}`] or seen[`{r.x - 1},{r.z}`] or seen[`{r.x},{r.z + 1}`] or seen[`{r.x},{r.z - 1}`], `Room {k} isn't next to any room made before it`) end
+seen[k] = true
+table.insert(text, k)
+end
+shapes[table.concat(text, " ")] = true
+end
+local n = 0
+for _ in shapes do n += 1 end
+check(n > 20, "The dungeon is nearly always the same. Use the random you were given.")
+```
+hint: while #rooms < count do, pick a step with random:NextInteger(1, 4), change x and z, and only if it isn't taken: set taken and insert.
+why: You don't know beforehand how many steps it takes, because some land on an old room. So it's a `while` that counts rooms and not a `for` that counts steps.
+
+--- quiz
+? Which dungeon does this walk give?
+- Always one long corridor
+* A clump of rooms with branches
+- A perfect square
+! It wanders back over itself. If you want long corridors, let it go straight on more often.
+
+=== lesson dg-2 | advanced | 2. Floors, walls and doors
+From a plan to real rooms. Every room has four sides. Is there a room on the other side? Then there's a doorway. If not, there's a closed wall.
+
+A doorway is two short walls with a gap:
+
+```luau
+local SIZE, DOOR = 30, 8
+local piece = (SIZE - DOOR) / 2
+print(piece, DOOR / 2 + piece / 2)
+```
+
+So two pieces of 11 studs, with their middles 9.5 studs from the middle of the wall.
+
+--- exercise
+Finish the loop in `Build.room`: for every side in `SIDES`, look with `taken` if there's a neighbour. If so, make a doorway with `doorway(center, side, folder)`; otherwise call `wall(center, side, 0, SIZE, folder)`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Build
+local Build = { SIZE = 30 }
+local SIZE, DOOR, HIGH = Build.SIZE, 8, 12
+local SIDES = { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
+
+function Build.center(room)
+	return Vector3.new(room.x * SIZE, 0, room.z * SIZE)
+end
+
+-- a piece of wall: `along` is how far it's moved sideways, `length` how long it is
+local function wall(center, side, along, length, folder)
+	local part = Instance.new("Part")
+	part.Name = "Wall"
+	part.Anchored = true
+	part.Material = Enum.Material.Cobblestone
+	part.Color = Color3.fromRGB(95, 90, 105)
+	part.Size = Vector3.new(length, HIGH, 1)
+	local at = center + side * (SIZE / 2 - 0.5) + Vector3.new(0, HIGH / 2, 0)
+	part.CFrame = CFrame.lookAt(at, at + side) * CFrame.new(along, 0, 0)
+	part.Parent = folder
+end
+
+local function doorway(center, side, folder)
+	local piece = (SIZE - DOOR) / 2
+	wall(center, side, DOOR / 2 + piece / 2, piece, folder)
+	wall(center, side, -DOOR / 2 - piece / 2, piece, folder)
+end
+
+function Build.room(room, taken, parent)
+	local center = Build.center(room)
+	local folder = Instance.new("Model")
+	folder.Name = `Room {room.x},{room.z}`
+	local floor = Instance.new("Part")
+	floor.Name = "Floor"
+	floor.Anchored = true
+	floor.Size = Vector3.new(SIZE, 1, SIZE)
+	floor.Position = center + Vector3.new(0, 0.5, 0)
+	floor.Material = Enum.Material.Slate
+	floor.Color = Color3.fromRGB(70, 68, 80)
+	floor.Parent = folder
+	--< four sides: a doorway or a wall
+	for _, side in SIDES do
+		if taken[`{room.x + side.X},{room.z + side.Z}`] then
+			doorway(center, side, folder)
+		else
+			wall(center, side, 0, SIZE, folder)
+		end
+	end
+	-->
+	folder.Parent = parent
+	return folder
+end
+
+return Build
+--== ModuleScript in ServerScriptService called Dungeon
+local Plan = require(script.Parent.Plan)
+local Build = require(script.Parent.Build)
+local Dungeon = {}
+local OFFSET = 200 -- away from the lobby
+
+function Dungeon.make(count, seed)
+	local old = workspace:FindFirstChild("Dungeon")
+	if old then
+		old:Destroy()
+	end
+	local model = Instance.new("Model")
+	model.Name = "Dungeon"
+	local rooms, taken = Plan.walk(count, Random.new(seed))
+	for _, room in rooms do
+		room.model = Build.room(room, taken, model)
+	end
+	model.WorldPivot = CFrame.new()
+	model:PivotTo(CFrame.new(0, 0, -OFFSET))
+	model.Parent = workspace
+	return rooms
+end
+
+return Dungeon
+--== Script in ServerScriptService called Game
+local Players = game:GetService("Players")
+local Dungeon = require(script.Parent.Dungeon)
+local rooms = Dungeon.make(12, os.time())
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(character)
+		task.wait(1)
+		character:PivotTo(CFrame.new(rooms[1].model.Floor.Position + Vector3.new(0, 4, 0)))
+	end)
+end)
+```
+run: play
+check after 0.2:
+```
+local Build = require(game.ServerScriptService.Build)
+local function walls(room, taken) local m = Build.room(room, taken, workspace) local long, short = 0, 0 for _, p in m:GetChildren() do if p.Name == "Wall" then if p.Size.X > 29 then long += 1 else short += 1 end end end m:Destroy() return long, short end
+local long, short = walls({ x = 0, z = 0 }, { ["0,0"] = true })
+check(long == 4 and short == 0, `A room on its own has four closed walls. You have {long}, and {short} pieces.`)
+long, short = walls({ x = 0, z = 0 }, { ["0,0"] = true, ["1,0"] = true })
+check(long == 3 and short == 2, `With one neighbour: three walls and one doorway of two pieces. You have {long} and {short}.`)
+long, short = walls({ x = 2, z = -1 }, { ["2,-1"] = true, ["2,0"] = true, ["2,-2"] = true, ["5,5"] = true })
+check(long == 2 and short == 4, `Room 2,-1 has neighbours at 2,0 and 2,-2: two walls and two doorways. You have {long} and {short}.`)
+check(#workspace.Dungeon:GetChildren() == 12, "There should be a dungeon of 12 rooms")
+```
+hint: for _, side in SIDES do, and the neighbour is taken[`{room.x + side.X},{room.z + side.Z}`].
+why: Both rooms on either side ask the same question, so the doorways always line up. You never have to keep a list of doors.
+
+--- quiz
+? Between two rooms there are now two walls right next to each other. Is that a problem?
+* No, they both have the gap in the same place
+- Yes, you can't get through
+- Yes, Roblox removes one
+! It costs a few more parts. In a giant dungeon you could let only one of the two make the wall.
+
+=== lesson dg-3 | advanced | 3. What's furthest away?
+Where does the treasure go? In the room that's **furthest** from the entrance. Not in a straight line, but by walking: how many doors do you go through?
+
+You find that with a **flood**. Pour water into the first room. After one tick it's in all the neighbours, after two ticks in their neighbours, and so on. The last room to get wet is the furthest.
+
+```luau
+local doors = { A = { "B" }, B = { "A", "C", "D" }, C = { "B" }, D = { "B", "E" }, E = { "D" } }
+local steps, queue = { A = 0 }, { "A" }
+local i = 1
+while queue[i] do
+	for _, nextRoom in doors[queue[i]] do
+		if not steps[nextRoom] then
+			steps[nextRoom] = steps[queue[i]] + 1
+			table.insert(queue, nextRoom)
+		end
+	end
+	i += 1
+end
+print(steps.C, steps.E)
+```
+
+This is called **breadth-first search**, and it's everywhere: route planners, puzzles, enemies that find their way.
+
+--- exercise
+Finish `Plan.distances(rooms, taken)`: give every room its number of steps from `rooms[1]`. The result is a table like `{ ["0,0"] = 0, ["1,0"] = 1 }`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Plan
+local Plan = {}
+local STEPS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+
+function Plan.walk(count, random)
+	local x, z = 0, 0
+	local rooms = { { x = 0, z = 0 } }
+	local taken = { ["0,0"] = true }
+	while #rooms < count do
+		local step = STEPS[random:NextInteger(1, 4)]
+		x, z = x + step[1], z + step[2]
+		if not taken[`{x},{z}`] then
+			taken[`{x},{z}`] = true
+			table.insert(rooms, { x = x, z = z })
+		end
+	end
+	return rooms, taken
+end
+
+function Plan.distances(rooms, taken)
+	local first = rooms[1]
+	local steps = { [`{first.x},{first.z}`] = 0 }
+	local queue = { first }
+	local i = 1
+	while queue[i] do
+		local room = queue[i]
+		local here = steps[`{room.x},{room.z}`]
+		--< all neighbours that aren't wet yet
+		for _, step in STEPS do
+			local x, z = room.x + step[1], room.z + step[2]
+			local key = `{x},{z}`
+			if taken[key] and not steps[key] then
+				steps[key] = here + 1
+				table.insert(queue, { x = x, z = z })
+			end
+		end
+		-->
+		i += 1
+	end
+	return steps
+end
+
+function Plan.furthest(rooms, taken)
+	local steps = Plan.distances(rooms, taken)
+	local best, most = rooms[1], 0
+	for _, room in rooms do
+		room.steps = steps[`{room.x},{room.z}`]
+		if room.steps > most then
+			best, most = room, room.steps
+		end
+	end
+	return best
+end
+
+return Plan
+```
+run: play
+check after 0.1:
+```
+local Plan = require(game.ServerScriptService.Plan)
+local rooms = { { x = 0, z = 0 }, { x = 1, z = 0 }, { x = 1, z = 1 }, { x = 0, z = 1 }, { x = 1, z = 2 }, { x = 1, z = 3 } }
+local taken = {}
+for _, r in rooms do taken[`{r.x},{r.z}`] = true end
+local d = Plan.distances(rooms, taken)
+check(d["0,0"] == 0, "The first room is 0 steps away")
+check(d["1,0"] == 1 and d["0,1"] == 1, "The two neighbours are 1 step away")
+check(d["1,1"] == 2 and d["1,2"] == 3 and d["1,3"] == 4, `Room 1,3 is 4 steps away. You have {d["1,3"]}.`)
+local n = 0
+for _ in d do n += 1 end
+check(n == 6, `Only rooms that exist should get a number. There are 6, and you have {n}.`)
+check(Plan.furthest(rooms, taken) == rooms[6], "The treasure belongs in room 1,3")
+```
+hint: For every step work out x and z. If taken[key] and not steps[key] then steps[key] = here + 1 and insert { x = x, z = z } into queue.
+why: The queue makes sure all rooms at 1 step are done before the ones at 2 steps. So the first number a room gets is always the shortest way.
+
+--- quiz
+? What goes wrong without `not steps[key]`?
+- The numbers are one too high
+- Nothing
+* The water keeps flowing back and forth, and it never ends
+! Every room has a neighbour that has been already. Without a check the queue never gets empty.
+
+=== lesson dg-4 | advanced | 4. Monsters and a chest
+Now fill the rooms. The further in, the worse it gets: `room.steps` is the perfect measure. The first room stays safe, and the last one gets the chest.
+
+```luau
+local function monsters(steps)
+	return math.min(1 + steps // 2, 5)
+end
+for steps = 1, 9, 2 do
+	print(steps, monsters(steps), 40 + steps * 15)
+end
+```
+
+A chest opens for everybody in the group, but only once for each player.
+
+--- exercise
+Finish `Chest.open(player, chest)`: if this player's `UserId` is already in `opened[chest]`, return `nil`. Otherwise put it in, and return a drawn item from `LOOT` with `draw()`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Chest
+local Chest = {}
+local random = Random.new()
+local opened = {}
+local LOOT = {
+	{ name = "Rusty sword", weight = 60, damage = 14 },
+	{ name = "Steel sword", weight = 28, damage = 22 },
+	{ name = "Flame sword", weight = 10, damage = 35 },
+	{ name = "Dragon blade", weight = 2, damage = 80 },
+}
+
+local function draw()
+	local total = 0
+	for _, item in LOOT do
+		total += item.weight
+	end
+	local number = random:NextNumber() * total
+	for _, item in LOOT do
+		number -= item.weight
+		if number < 0 then
+			return item
+		end
+	end
+	return LOOT[1]
+end
+
+function Chest.open(player, chest)
+	opened[chest] = opened[chest] or {}
+	--< once per player
+	if opened[chest][player.UserId] then
+		return nil
+	end
+	opened[chest][player.UserId] = true
+	return draw()
+	-->
+end
+
+function Chest.put(at, parent)
+	local chest = Instance.new("Part")
+	chest.Name = "Chest"
+	chest.Anchored = true
+	chest.Size = Vector3.new(4, 3, 3)
+	chest.Position = at + Vector3.new(0, 2, 0)
+	chest.Color = Color3.fromRGB(190, 140, 60)
+	chest.Material = Enum.Material.WoodPlanks
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 210, 120)
+	light.Range = 18
+	light.Parent = chest
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = "Chest"
+	prompt.ActionText = "Open"
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = chest
+	prompt.Triggered:Connect(function(player)
+		local item = Chest.open(player, chest)
+		if item and item.damage > (player:GetAttribute("Damage") or 10) then
+			player:SetAttribute("Damage", item.damage)
+			player:SetAttribute("Weapon", item.name)
+		end
+	end)
+	chest.Destroying:Connect(function()
+		opened[chest] = nil
+	end)
+	chest.Parent = parent
+	return chest
+end
+
+return Chest
+--== ModuleScript in ServerScriptService called Monsters
+local Players = game:GetService("Players")
+local Monsters = {}
+
+local function nearest(from, reach)
+	local best
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			local distance = (character:GetPivot().Position - from).Magnitude
+			if distance < reach then
+				best, reach = character, distance
+			end
+		end
+	end
+	return best, reach
+end
+
+local function live(monster)
+	local humanoid = monster.Humanoid
+	while monster.Parent and humanoid.Health > 0 do
+		local target, distance = nearest(monster:GetPivot().Position, 26) -- it only wakes up when you're near
+		if target then
+			humanoid:MoveTo(target:GetPivot().Position)
+			if distance < 4.5 then
+				target.Humanoid:TakeDamage(8)
+				task.wait(0.8)
+			end
+		end
+		task.wait(0.3)
+	end
+end
+
+function Monsters.put(at, health, parent)
+	local monster = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+	monster.Name = "Skeleton"
+	for _, part in monster:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Color = Color3.fromRGB(225, 225, 210)
+		end
+	end
+	local humanoid = monster.Humanoid
+	humanoid.MaxHealth, humanoid.Health, humanoid.WalkSpeed = health, health, 10
+	monster:PivotTo(CFrame.new(at + Vector3.new(0, 4, 0)))
+	monster:AddTag("Monster")
+	monster.Parent = parent
+	humanoid.Died:Connect(function()
+		task.wait(1)
+		monster:Destroy()
+	end)
+	task.spawn(live, monster)
+	return monster
+end
+
+return Monsters
+--== ModuleScript in ServerScriptService called Dungeon
+local Plan = require(script.Parent.Plan)
+local Build = require(script.Parent.Build)
+local Monsters = require(script.Parent.Monsters)
+local Chest = require(script.Parent.Chest)
+local Dungeon = {}
+local OFFSET = 200
+
+function Dungeon.make(count, seed)
+	local old = workspace:FindFirstChild("Dungeon")
+	if old then
+		old:Destroy()
+	end
+	local model = Instance.new("Model")
+	model.Name = "Dungeon"
+	local random = Random.new(seed)
+	local rooms, taken = Plan.walk(count, random)
+	local last = Plan.furthest(rooms, taken)
+	for _, room in rooms do
+		room.model = Build.room(room, taken, model)
+	end
+	model.WorldPivot = CFrame.new()
+	model:PivotTo(CFrame.new(0, 0, -OFFSET))
+	model.Parent = workspace
+	for _, room in rooms do
+		local middle = room.model.Floor.Position
+		if room == last then
+			Chest.put(middle, model)
+		end
+		for i = 1, if room.steps == 0 then 0 else math.min(1 + room.steps // 2, 5) do
+			local aside = Vector3.new(random:NextInteger(-9, 9), 0, random:NextInteger(-9, 9))
+			Monsters.put(middle + aside, 40 + room.steps * 15, model)
+		end
+	end
+	return rooms
+end
+
+return Dungeon
+```
+run: play
+check after 0.4:
+```
+local Chest, a, b = require(game.ServerScriptService.Chest), __test.join("Ana"), __test.join("Ben")
+task.wait(0.2)
+local one, two = Instance.new("Part"), Instance.new("Part")
+local item = Chest.open(a, one)
+check(type(item) == "table" and item.name and item.damage, "The first time, there should be an item in it")
+check(Chest.open(a, one) == nil, "Ana opened this chest already")
+check(Chest.open(b, one), "Ben hasn't opened it yet, so he gets something too")
+check(Chest.open(a, two), "This is another chest, so Ana may open it")
+local n = 0
+for i = 1, 300 do if Chest.open(a, Instance.new("Part")).name == "Rusty sword" then n += 1 end end
+check(n > 130 and n < 230, `About 180 of 300 should be a rusty sword. It's {n}.`)
+check(workspace.Dungeon:FindFirstChild("Chest") and workspace.Dungeon:FindFirstChild("Skeleton"), "The dungeon should have a chest and skeletons")
+```
+hint: if opened[chest][player.UserId] then return nil end, then set it to true, and return draw().
+why: The mark goes in before the drawing. And `Destroying` clears away the list of a chest that no longer exists, so the table doesn't keep growing with every new dungeon.
+
+--- quiz
+? Why does the dungeon use `random` with a seed, and the chest a `Random.new()` without one?
+* The dungeon may be repeated, but nobody should be able to predict the loot
+- The chest needs better numbers
+- It makes no difference
+! If the loot came from the same seed, somebody could work out which dungeon has the Dragon blade.
+
+=== lesson dg-5 | advanced | 5. Swing, and go deeper
+The last piece: a sword that hits everything in front of you, and a next floor once the monsters are gone.
+
+Hitting in front of you, you do with `GetPartBoundsInBox`: every part inside a box. But a skeleton is six parts, and you don't want to hit it six times:
+
+```luau
+local parts = { "Bones:Head", "Bones:Torso", "Skully:Head", "Bones:Left Leg" }
+local hit = {}
+for _, name in parts do
+	hit[name:split(":")[1]] = true
+end
+for name in hit do
+	print(name)
+end
+```
+
+A table with the monster as the **key** holds each of them only once. That's called a set.
+
+--- exercise
+Finish `Sword.targets(character)`: return a list with every living monster (tag `Monster`) that has a part in the box, each **once**. `parts` is the list of parts, and a part's monster is its `Parent`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Sword
+local Sword = {}
+local BOX = Vector3.new(9, 8, 8)
+
+function Sword.targets(character)
+	local inFront = character:GetPivot() * CFrame.new(0, 0, -4)
+	local parts = workspace:GetPartBoundsInBox(inFront, BOX)
+	local seen, list = {}, {}
+	--< every living monster, once
+	for _, part in parts do
+		local monster = part.Parent
+		if monster:HasTag("Monster") and not seen[monster] and monster.Humanoid.Health > 0 then
+			seen[monster] = true
+			table.insert(list, monster)
+		end
+	end
+	-->
+	return list
+end
+
+return Sword
+--== Script in ServerScriptService called Fighting
+local Players = game:GetService("Players")
+local Sword = require(script.Parent.Sword)
+local swing = Instance.new("RemoteEvent")
+swing.Name = "Swing"
+swing.Parent = game:GetService("ReplicatedStorage")
+local last = {}
+swing.OnServerEvent:Connect(function(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local now = os.clock()
+	if not humanoid or humanoid.Health <= 0 or now - (last[player] or 0) < 0.4 then
+		return
+	end
+	last[player] = now
+	for _, monster in Sword.targets(character) do
+		monster.Humanoid:TakeDamage(player:GetAttribute("Damage") or 10)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	last[player] = nil
+end)
+--== Script in ServerScriptService called Game
+local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
+local Dungeon = require(script.Parent.Dungeon)
+local rooms
+
+local function goIn(character)
+	character:PivotTo(CFrame.new(rooms[1].model.Floor.Position + Vector3.new(0, 4, 0)))
+end
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(character)
+		task.wait(1)
+		goIn(character)
+	end)
+end)
+
+local floor = 0
+while true do
+	floor += 1
+	rooms = Dungeon.make(6 + floor * 2, os.time() + floor)
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			goIn(player.Character)
+		end
+	end
+	repeat
+		local left = #CollectionService:GetTagged("Monster")
+		workspace:SetAttribute("Message", `Floor {floor}   {left} monsters left`)
+		task.wait(0.5)
+	until left == 0
+	workspace:SetAttribute("Message", "Cleared! Get the chest, we go down in 15 seconds")
+	task.wait(15)
+end
+--== LocalScript in StarterPlayerScripts called Hero
+local player = game:GetService("Players").LocalPlayer
+local swing = game:GetService("ReplicatedStorage"):WaitForChild("Swing")
+player:GetMouse().Button1Down:Connect(function()
+	swing:FireServer()
+end)
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "FloorLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.8, 0, 0, 50)
+label.BackgroundColor3 = Color3.fromRGB(35, 32, 45)
+label.BackgroundTransparency = 0.2
+label.TextColor3 = Color3.fromRGB(240, 220, 170)
+label.TextSize = 17
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	label.Text = `{workspace:GetAttribute("Message") or ""}\n{player:GetAttribute("Weapon") or "Bare hands"}`
+end
+workspace.AttributeChanged:Connect(show)
+player.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.4:
+```
+local Sword, Monsters, a = require(game.ServerScriptService.Sword), require(game.ServerScriptService.Monsters), __test.join("Ana")
+task.wait(0.3)
+local function hold(m, at) for _, p in m:GetDescendants() do if p:IsA("BasePart") then p.Anchored = true end end m:PivotTo(at) end
+task.wait(1.1)
+hold(a.Character, CFrame.new(0, 90, 0))
+local m1, m2, m3 = Monsters.put(Vector3.new(0, 200, 0), 50, workspace), Monsters.put(Vector3.new(9, 200, 0), 50, workspace), Monsters.put(Vector3.new(18, 200, 0), 50, workspace)
+hold(m1, CFrame.new(2, 90, -5))
+hold(m2, CFrame.new(-2, 90, -5))
+hold(m3, CFrame.new(0, 90, 9))
+task.wait(0.1)
+local list = Sword.targets(a.Character)
+check(#list == 2, `There are two skeletons in front of Ana. Your list has {#list}.`)
+check(table.find(list, m1) and table.find(list, m2), "The list should hold the monsters themselves, not their parts")
+check(not table.find(list, m3), "One stands behind her, and shouldn't be hit")
+m1.Humanoid.Health = 0
+check(#Sword.targets(a.Character) == 1, "A dead monster doesn't count any more")
+```
+hint: monster = part.Parent. if monster:HasTag("Monster") and not seen[monster] and monster.Humanoid.Health > 0 then set seen and insert.
+why: `seen` uses the monster itself as the key, so looking it up is instant. With `table.find` in the list it works as well, only slower the more there are.
+
+--- quiz
+? You've now used `seen`, `taken` and `made` in three games. What are they all?
+* A set: a table that only remembers whether something's in it
+- A list
+- A copy of the list
+! The key is the thing, the value is `true`. You'll meet it in every language, and usually it's called `Set`.

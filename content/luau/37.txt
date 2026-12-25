@@ -1,0 +1,619 @@
+=== unit Build a restaurant | Orders come in, food burns, and customers get impatient
+
+=== lesson re-1 | intermediate | 1. The menu
+A cooking game is about **recipes**: a burger is a bun and a patty that's been on the grill. What a player's holding is a list of ingredients, and serving means comparing two lists.
+
+The order shouldn't matter: bun with patty is the same as patty with bun. So sort both, and then compare them as text:
+
+```luau
+local function same(a, b)
+	a, b = table.clone(a), table.clone(b)
+	table.sort(a)
+	table.sort(b)
+	return table.concat(a, "+") == table.concat(b, "+")
+end
+print(same({ "Bun", "Patty" }, { "Patty", "Bun" }))
+print(same({ "Bun" }, { "Bun", "Bun" }))
+```
+
+--- exercise
+Finish `Menu.match(plate)`: return the name of the dish that has exactly the ingredients on this plate, in any order. If there's no such dish, return `nil`. Don't change the plate.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(120, 150, 110)
+part("Spawn", Vector3.new(8, 1, 8), Vector3.new(0, 0.7, 4), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+part("Floor", Vector3.new(60, 0.6, 50), Vector3.new(0, 0.3, 0), Color3.fromRGB(225, 215, 200), { Material = Enum.Material.Marble })
+part("Counter", Vector3.new(34, 3, 3), Vector3.new(0, 2.1, -10), Color3.fromRGB(150, 100, 65), { Material = Enum.Material.Wood })
+```
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Menu
+local Menu = {}
+Menu.dishes = {
+	Burger = { needs = { "Bun", "Cooked patty" }, price = 20 },
+	Cheeseburger = { needs = { "Bun", "Cooked patty", "Cheese" }, price = 30 },
+	Salad = { needs = { "Lettuce", "Tomato" }, price = 14 },
+	["Big deluxe"] = { needs = { "Bun", "Cooked patty", "Cooked patty", "Cheese", "Lettuce", "Tomato" }, price = 75 },
+}
+Menu.names = { "Burger", "Cheeseburger", "Salad", "Big deluxe" }
+
+local function code(list)
+	--< a sorted copy, as one text
+	local copy = table.clone(list)
+	table.sort(copy)
+	return table.concat(copy, "+")
+	-->
+end
+
+function Menu.match(plate)
+	for name, dish in Menu.dishes do
+		if code(plate) == code(dish.needs) then
+			return name
+		end
+	end
+	return nil
+end
+
+return Menu
+```
+run: play
+check after 0.1:
+```
+local Menu = require(game.ReplicatedStorage.Menu)
+local plate = { "Cooked patty", "Bun" }
+check(Menu.match(plate) == "Burger", `A patty with a bun is a Burger too. You have {Menu.match(plate)}.`)
+check(plate[1] == "Cooked patty" and plate[2] == "Bun", "The plate itself was sorted. Sort a copy.")
+check(Menu.match({ "Cheese", "Cooked patty", "Bun" }) == "Cheeseburger", "With cheese it's a Cheeseburger")
+check(Menu.match({ "Bun" }) == nil, "Just a bun isn't a dish")
+check(Menu.match({ "Bun", "Cooked patty", "Cooked patty" }) == nil, "Two patties isn't on the menu without the rest")
+check(Menu.match({}) == nil, "An empty plate isn't a dish")
+check(Menu.match({ "Tomato", "Cheese", "Cooked patty", "Bun", "Lettuce", "Cooked patty" }) == "Big deluxe", "That's a Big deluxe, in a different order")
+```
+hint: local copy = table.clone(list), table.sort(copy), return table.concat(copy, "+")
+why: Turning a list into one text makes comparing easy: two tables are never equal to each other, but two texts are. The copy keeps the plate as the player stacked it.
+
+--- quiz
+? Why isn't `{ "Bun" } == { "Bun" }` true?
+* `==` asks whether it's the same table, not whether the same things are in it
+- Text can't be compared
+- Because one of them comes first
+! Two plates with a burger are still two plates.
+
+=== lesson re-2 | intermediate | 2. The grill
+Raw goes on, cooked comes off. Wait too long and it's charcoal. That one timer is what makes cooking games stressful, in a good way.
+
+Like the plants on the farm: only remember **when** it went on. What it is now follows from the clock.
+
+```luau
+local function state(seconds)
+	if seconds < 5 then
+		return "Raw patty"
+	end
+	return if seconds < 11 then "Cooked patty" else "Charcoal"
+end
+print(state(2), state(8), state(30))
+```
+
+--- exercise
+Finish `Grill.take(now)`: if there's something on it, empty the grill and return what it has become: `Grill.state(now - since)`. If it was empty, return `nil`.
+builds on: last
+```luau world
+for i, x in { 14, 20 } do
+	part("Grill" .. i, Vector3.new(5, 3, 4), Vector3.new(x, 2.1, 6), Color3.fromRGB(60, 62, 70), { Material = Enum.Material.Metal }):AddTag("Grill")
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Grill
+local Grill = {}
+Grill.__index = Grill
+local DONE, BURNT = 5, 11
+
+function Grill.new()
+	return setmetatable({ since = nil }, Grill)
+end
+
+function Grill.state(seconds)
+	if seconds < DONE then
+		return "Raw patty"
+	end
+	return if seconds < BURNT then "Cooked patty" else "Charcoal"
+end
+
+function Grill:put(now)
+	if self.since then
+		return false -- there's something on it already
+	end
+	self.since = now
+	return true
+end
+
+function Grill:take(now)
+	--< off the grill: what is it now?
+	local since = self.since
+	if not since then
+		return nil
+	end
+	self.since = nil
+	return Grill.state(now - since)
+	-->
+end
+
+return Grill
+```
+run: play
+check after 0.1:
+```
+local Grill = require(game.ServerScriptService.Grill)
+local g, other = Grill.new(), Grill.new()
+check(g:take(100) == nil, "There's nothing on an empty grill")
+check(g:put(100) == true and g:put(101) == false, "Only one patty fits on the grill")
+check(g:take(103) == "Raw patty", "After 3 seconds it's still raw")
+check(g:take(110) == nil, "You took it off, so the grill should be empty")
+g:put(200)
+other:put(300)
+check(g:take(208) == "Cooked patty", "After 8 seconds it's cooked")
+g:put(210)
+check(g:take(260) == "Charcoal", "After 50 seconds it's charcoal")
+check(other:take(306) == "Cooked patty", "The two grills should work separately")
+```
+hint: Keep self.since in a variable, set self.since to nil, and return Grill.state(now - since).
+why: You read `since` before you clear it. The other way round, the time would be gone. Because every grill is an object of its own, you can put down ten of them.
+
+--- quiz
+? What does the grill do while nobody's looking?
+- It counts the seconds in a loop
+* Nothing at all: only the start time is there
+- It calls `Grill.state` every second
+! It only gets worked out when somebody takes it off, or wants to see it.
+
+=== lesson re-3 | intermediate | 3. Boxes, plate and bin
+Now the kitchen gets real. Boxes of ingredients along the wall, two grills, and a bin for your mistakes. In your hands is a **plate**: a list on the server, with at most six things.
+
+You want to see what you're holding, so the list goes in an attribute too. An attribute can't be a table, but it can be text:
+
+```luau
+local plate = { "Bun", "Cheese" }
+local text = table.concat(plate, ", ")
+print(text)
+print(#text:split(", "))
+```
+
+--- exercise
+Finish `Plates.add(player, thing)`: if there are fewer than six things on the plate, add it, call `show(player)`, and return `true`. Otherwise return `false`. Somebody new doesn't have a plate yet: use `Plates.of(player)`.
+builds on: last
+```luau world
+for i, info in {
+	{ "Bun", Color3.fromRGB(225, 170, 100) },
+	{ "Raw patty", Color3.fromRGB(190, 90, 80) },
+	{ "Cheese", Color3.fromRGB(250, 210, 80) },
+	{ "Lettuce", Color3.fromRGB(120, 200, 90) },
+	{ "Tomato", Color3.fromRGB(220, 70, 60) },
+} do
+	local box = part("Box" .. i, Vector3.new(4, 3, 4), Vector3.new(i * 6 - 28, 2.1, 20), info[2], { Material = Enum.Material.Wood })
+	box:SetAttribute("Gives", info[1])
+	box:AddTag("Box")
+end
+part("Bin", Vector3.new(3, 4, 3), Vector3.new(20, 2.6, 20), Color3.fromRGB(80, 90, 85))
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Plates
+local Plates = {}
+local plates = {}
+local MOST = 6
+
+function Plates.of(player)
+	plates[player] = plates[player] or {}
+	return plates[player]
+end
+
+local function show(player)
+	player:SetAttribute("Plate", table.concat(Plates.of(player), ", "))
+end
+
+function Plates.add(player, thing)
+	--< room on the plate? Then put it on
+	local plate = Plates.of(player)
+	if #plate >= MOST then
+		return false
+	end
+	table.insert(plate, thing)
+	show(player)
+	return true
+	-->
+end
+
+function Plates.remove(player, thing)
+	local plate = Plates.of(player)
+	local at = table.find(plate, thing)
+	if at then
+		table.remove(plate, at)
+		show(player)
+	end
+	return at ~= nil
+end
+
+function Plates.clear(player)
+	plates[player] = {}
+	show(player)
+end
+
+function Plates.forget(player)
+	plates[player] = nil
+end
+
+return Plates
+--== Script in ServerScriptService called Kitchen
+local CollectionService = game:GetService("CollectionService")
+local Grill = require(script.Parent.Grill)
+local Plates = require(script.Parent.Plates)
+
+local function prompt(part, object, action)
+	local new = Instance.new("ProximityPrompt")
+	new.ObjectText = object
+	new.ActionText = action
+	new.MaxActivationDistance = 7
+	new.RequiresLineOfSight = false
+	new.Parent = part
+	return new
+end
+
+for _, box in CollectionService:GetTagged("Box") do
+	local gives = box:GetAttribute("Gives")
+	prompt(box, gives, "Take").Triggered:Connect(function(player)
+		Plates.add(player, gives)
+	end)
+end
+
+prompt(workspace.Bin, "Bin", "Throw away").Triggered:Connect(Plates.clear)
+
+for _, part in CollectionService:GetTagged("Grill") do
+	local grill = Grill.new()
+	local button = prompt(part, "Grill", "Put on a patty")
+	button.Triggered:Connect(function(player)
+		local now = os.clock()
+		if grill.since then
+			if #Plates.of(player) < 6 then
+				Plates.add(player, grill:take(now))
+			end
+		elseif Plates.remove(player, "Raw patty") then
+			grill:put(now)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			local what = grill.since and Grill.state(os.clock() - grill.since)
+			button.ActionText = if what then `Take off: {what}` else "Put on a patty"
+			part.Color = if what == "Charcoal" then Color3.fromRGB(20, 20, 22)
+				elseif what == "Cooked patty" then Color3.fromRGB(150, 85, 50)
+				elseif what then Color3.fromRGB(190, 90, 80)
+				else Color3.fromRGB(60, 62, 70)
+			task.wait(0.25)
+		end
+	end)
+end
+game:GetService("Players").PlayerRemoving:Connect(Plates.forget)
+--== LocalScript in StarterPlayerScripts called PlateScreen
+local player = game:GetService("Players").LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "PlateLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.86, 0, 0, 34)
+label.BackgroundColor3 = Color3.fromRGB(250, 248, 240)
+label.TextColor3 = Color3.fromRGB(60, 50, 40)
+label.TextSize = 16
+label.TextWrapped = true
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	local plate = player:GetAttribute("Plate") or ""
+	label.Text = if plate == "" then "Your plate is empty" else plate
+end
+player:GetAttributeChangedSignal("Plate"):Connect(show)
+show()
+```
+run: play
+check after 0.3:
+```
+local Plates, a, me = require(game.ServerScriptService.Plates), __test.join("Ana"), __test.me()
+task.wait(0.2)
+__test.use(workspace.Box1.ProximityPrompt, a)
+check(a:GetAttribute("Plate") == "Bun", `Ana took a bun. Her plate says {a:GetAttribute("Plate")}.`)
+for i = 1, 5 do check(Plates.add(a, "Cheese") == true, "Six things fit on a plate") end
+check(Plates.add(a, "Tomato") == false and #Plates.of(a) == 6, "A seventh thing shouldn't fit")
+check(#Plates.of(me) == 0, "Your own plate should still be empty")
+__test.use(workspace.Bin.ProximityPrompt, a)
+check(a:GetAttribute("Plate") == "", "The bin should empty the plate")
+__test.use(workspace.Box2.ProximityPrompt, me)
+__test.use(workspace.Grill1.ProximityPrompt, me)
+check(#Plates.of(me) == 0, "The patty should be on the grill now")
+__test.use(workspace.Grill1.ProximityPrompt, me)
+check(Plates.of(me)[1] == "Raw patty", "Taken off straight away, it's still raw")
+check(__test.gui("PlateLabel").Text == "Raw patty", "The screen should show what's on your plate")
+```
+hint: local plate = Plates.of(player). if #plate >= MOST then return false end. Then table.insert, show(player) and return true.
+why: The table is the truth and the attribute is only for showing it. Every change goes through this module, which calls `show`, so the two can't go out of step.
+
+--- quiz
+? Why keep the plate in a table as well, if it's in the attribute anyway?
+* You can search, sort and count a list, and text is only for showing
+- Attributes are gone after a minute
+- So that others can't see it
+! You could take the text apart again every time, but one ingredient with a comma in its name and it goes wrong.
+
+=== lesson re-4 | advanced | 4. Customers don't wait for ever
+Customers come in with an order, and with **patience**. Serve them quickly and there's a tip. Too slow and they walk out.
+
+The price drops along with the patience. The full tip is half the price:
+
+```luau
+local function pays(price, left, patience)
+	return price + math.floor(price * 0.5 * left / patience)
+end
+print(pays(20, 40, 40), pays(20, 10, 40), pays(20, 0, 40))
+```
+
+--- exercise
+Finish `Orders.serve(plate, now)`: find out which dish is on the plate with `Menu.match`. Look for the **first** order in the list with that dish, remove it from the list, and return what the customer pays: the price plus the tip. If there's no dish or nobody ordered it, return `nil`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Orders
+local Menu = require(game:GetService("ReplicatedStorage").Menu)
+local Orders = { list = {}, lost = 0 }
+Orders.PATIENCE = 60
+local list = Orders.list
+
+function Orders.add(dish, now)
+	table.insert(list, { dish = dish, till = now + Orders.PATIENCE })
+end
+
+function Orders.serve(plate, now)
+	--< which dish, who ordered it, and what do they pay?
+	local dish = Menu.match(plate)
+	if not dish then
+		return nil
+	end
+	for i, order in list do
+		if order.dish == dish then
+			table.remove(list, i)
+			local price = Menu.dishes[dish].price
+			local left = math.max(order.till - now, 0)
+			return price + math.floor(price * 0.5 * left / Orders.PATIENCE)
+		end
+	end
+	return nil
+	-->
+end
+
+-- customers who've had enough leave; from the back, because of the removing
+function Orders.leave(now)
+	for i = #list, 1, -1 do
+		if now > list[i].till then
+			table.remove(list, i)
+			Orders.lost += 1
+		end
+	end
+end
+
+return Orders
+--== Script in ServerScriptService called Service
+local Players = game:GetService("Players")
+local Menu = require(game:GetService("ReplicatedStorage").Menu)
+local Orders = require(script.Parent.Orders)
+local Plates = require(script.Parent.Plates)
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Money"
+	leaderstats.Parent = player
+end)
+
+local prompt = Instance.new("ProximityPrompt")
+prompt.ObjectText = "Counter"
+prompt.ActionText = "Serve"
+prompt.MaxActivationDistance = 12
+prompt.RequiresLineOfSight = false
+prompt.Parent = workspace.Counter
+prompt.Triggered:Connect(function(player)
+	local money = Orders.serve(Plates.of(player), os.clock())
+	if money then
+		player.leaderstats.Money.Value += money
+		Plates.clear(player)
+	end
+end)
+
+local nextOrder = 0
+while true do
+	local now = os.clock()
+	Orders.leave(now)
+	if now > nextOrder and #Orders.list < 5 then
+		Orders.add(Menu.names[math.random(#Menu.names)], now)
+		nextOrder = now + math.random(8, 14)
+	end
+	local lines = {}
+	for _, order in Orders.list do
+		table.insert(lines, `{order.dish} ({math.max(math.ceil(order.till - now), 0)}s)`)
+	end
+	workspace:SetAttribute("Orders", table.concat(lines, "\n"))
+	task.wait(0.5)
+end
+--== LocalScript in StarterPlayerScripts called OrderScreen
+local Menu = require(game:GetService("ReplicatedStorage"):WaitForChild("Menu"))
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "OrderLabel"
+label.Position = UDim2.new(0, 10, 0, 98)
+label.Size = UDim2.fromOffset(190, 116)
+label.BackgroundColor3 = Color3.fromRGB(255, 252, 235)
+label.TextColor3 = Color3.fromRGB(60, 50, 40)
+label.TextSize = 15
+label.TextXAlignment = Enum.TextXAlignment.Left
+label.TextYAlignment = Enum.TextYAlignment.Top
+label.Parent = gui
+local padding = Instance.new("UIPadding")
+padding.PaddingLeft = UDim.new(0, 8)
+padding.PaddingTop = UDim.new(0, 6)
+padding.Parent = label
+local function show()
+	label.Text = workspace:GetAttribute("Orders") or ""
+end
+workspace:GetAttributeChangedSignal("Orders"):Connect(show)
+show()
+```
+run: play
+check after 0.3:
+```
+game.ServerScriptService.Service.Enabled = false
+local Orders = require(game.ServerScriptService.Orders)
+table.clear(Orders.list)
+Orders.add("Salad", 1000)
+Orders.add("Burger", 1000)
+Orders.add("Burger", 1030)
+check(Orders.serve({ "Bun" }, 1000) == nil and #Orders.list == 3, "A bun isn't a dish, so nobody takes it")
+check(Orders.serve({ "Bun", "Cheese", "Cooked patty" }, 1000) == nil, "Nobody ordered a cheeseburger")
+local paid = Orders.serve({ "Bun", "Cooked patty" }, 1030)
+check(paid == 25, `Half the patience is left, so the tip is 5: 25 in total. You have {paid}.`)
+check(#Orders.list == 2 and Orders.list[2].till == 1090, "The burger that was ordered first should be served first, and leave the list")
+check(Orders.serve({ "Tomato", "Lettuce" }, 1000) == 21, "A salad served at once is 14 plus a tip of 7")
+check(Orders.serve({ "Cooked patty", "Bun" }, 1300) == 20, "Without any patience left there's no tip, but never less than the price")
+Orders.add("Salad", 2000)
+Orders.leave(2100)
+check(#Orders.list == 0 and Orders.lost == 1, "Impatient customers should still leave")
+```
+hint: dish = Menu.match(plate). In the loop: if order.dish == dish then table.remove(list, i), and return price + math.floor(price * 0.5 * left / Orders.PATIENCE).
+why: You `return` right after `table.remove`, so the loop never goes on with a list that has changed. In `leave` you do have to go on, and that's why that loop runs from back to front.
+
+--- quiz
+? You remove number 2 while a loop goes from front to back. What goes wrong?
+* The old number 3 becomes 2, and the loop skips it
+- Nothing
+- The loop starts again
+! From the back, only the ones you've already seen move up.
+
+=== lesson re-5 | intermediate | 5. A shift with stars
+A shift lasts three minutes. After that you see how the team did: one, two or three **stars**. That's what makes people say "one more".
+
+Stars depend on what you earned **and** on how many customers walked out:
+
+```luau
+local LIMITS = { 60, 140, 260 }
+local function stars(money, lost)
+	local count = 0
+	for _, limit in LIMITS do
+		if money - lost * 15 >= limit then
+			count += 1
+		end
+	end
+	return count
+end
+print(stars(50, 0), stars(150, 0), stars(150, 2))
+```
+
+--- exercise
+Finish `Shift.stars(money, lost, players)`. The limits count per player: with 2 players everything is twice as high. Every lost customer costs 15. Return 0 to 3.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Shift
+local Shift = {}
+local LIMITS = { 60, 140, 260 }
+
+function Shift.stars(money, lost, players)
+	--< how many limits did you reach?
+	local count = 0
+	for _, limit in LIMITS do
+		if money - lost * 15 >= limit * players then
+			count += 1
+		end
+	end
+	return count
+	-->
+end
+
+return Shift
+--== Script in ServerScriptService called Service
+local Players = game:GetService("Players")
+local Menu = require(game:GetService("ReplicatedStorage").Menu)
+local Orders = require(script.Parent.Orders)
+local Plates = require(script.Parent.Plates)
+local Shift = require(script.Parent.Shift)
+local LENGTH = 180
+local earned = 0
+
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Money"
+	leaderstats.Parent = player
+end)
+
+local prompt = Instance.new("ProximityPrompt")
+prompt.ObjectText = "Counter"
+prompt.ActionText = "Serve"
+prompt.MaxActivationDistance = 12
+prompt.RequiresLineOfSight = false
+prompt.Parent = workspace.Counter
+prompt.Triggered:Connect(function(player)
+	local money = Orders.serve(Plates.of(player), os.clock())
+	if money then
+		earned += money
+		player.leaderstats.Money.Value += money
+		Plates.clear(player)
+	end
+end)
+
+while true do
+	table.clear(Orders.list)
+	Orders.lost, earned = 0, 0
+	local start, nextOrder = os.clock(), 0
+	while os.clock() - start < LENGTH do
+		local now = os.clock()
+		Orders.leave(now)
+		if now > nextOrder and #Orders.list < 5 then
+			Orders.add(Menu.names[math.random(#Menu.names)], now)
+			-- it gets busier during the shift
+			nextOrder = now + math.max(14 - (now - start) / 20, 5) / math.sqrt(#Players:GetPlayers())
+		end
+		local lines = { `Closing in {math.ceil(LENGTH - (now - start))}s` }
+		for _, order in Orders.list do
+			table.insert(lines, `{order.dish} ({math.max(math.ceil(order.till - now), 0)}s)`)
+		end
+		workspace:SetAttribute("Orders", table.concat(lines, "\n"))
+		task.wait(0.5)
+	end
+	local stars = Shift.stars(earned, Orders.lost, math.max(#Players:GetPlayers(), 1))
+	workspace:SetAttribute("Orders", `Closed!\nEarned: {earned}\nWalked out: {Orders.lost}\nStars: {stars}/3`)
+	task.wait(10)
+end
+```
+run: play
+check after 0.2:
+```
+local stars = require(game.ServerScriptService.Shift).stars
+local function is(money, lost, players, want) local got = stars(money, lost, players) check(got == want, `{money} earned, {lost} walked out, {players} players: {want} stars, not {got}`) end
+is(59, 0, 1, 0)
+is(60, 0, 1, 1)
+is(140, 0, 1, 2)
+is(500, 0, 1, 3)
+is(150, 1, 1, 1)
+is(270, 0, 2, 1)
+is(280, 0, 2, 2)
+is(30, 5, 1, 0)
+```
+hint: Count the limits where money - lost * 15 >= limit * players.
+why: By counting limits you don't need a chain of `if`s, and a fourth star is only one more number in the list. Numbers like these you tweak by playing: let a friend try, and see how far they get.
+
+--- quiz
+? Alone, everybody gets three stars. What do you do?
+- Remove the grills
+* Raise the numbers in `LIMITS`
+- Make `Shift.stars` slower
+! First the numbers, then the rules, and only then new things.
