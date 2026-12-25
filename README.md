@@ -21,7 +21,7 @@ Not published anywhere; build it yourself and sideload the APK.
 - Lessons can hold several scripts (server, client, modules), with the server and the client kept apart as in Roblox
 - A reference of the whole Roblox API: every class, property, method, event and enum, offline
 - Bug hunts: 8 broken programs per language to repair
-- Step through a program line by line and see the variables change (Luau, Python and JavaScript)
+- Step through a program line by line and see the variables change (every language except HTML and CSS)
 - Review: questions from finished lessons come back after 1, 3, 7, 16, 35 and 90 days, and a map shows how well each unit has stuck
 - Other players in Play mode: add bots that walk around, chat and leave, to try out multiplayer scripts
 - A placement quiz per language that suggests where to start

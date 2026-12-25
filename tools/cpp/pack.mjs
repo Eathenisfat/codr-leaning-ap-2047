@@ -26,6 +26,10 @@ const wasm = ["llvm.core.wasm", "llvm.core2.wasm", "llvm.core3.wasm", "llvm.core
 const ab = (x) => x.buffer.slice(x.byteOffset, x.byteOffset + x.length);
 fs.rmSync(path.join(work, "usr/include/codr.pch"), { force: true });
 fs.copyFileSync(path.join(here, "all.hpp"), path.join(work, "usr/include/codr.hpp"));
+// lots of examples on the internet start with this one; everything in it is in codr.hpp already
+fs.mkdirSync(path.join(work, "usr/include/bits"), { recursive: true });
+fs.writeFileSync(path.join(work, "usr/include/bits/stdc++.h"), '#include "/usr/include/codr.hpp"\n');
+fs.copyFileSync(path.join(here, "steps.hpp"), path.join(work, "usr/include/codr_steps.hpp"));
 fs.copyFileSync(path.join(here, "codr_ready.inc"), path.join(work, "usr/include/codr_ready.inc"));
 globalThis.codrFiles = { modules: Object.fromEntries(wasm.map((n) => [n, new WebAssembly.Module(fs.readFileSync(path.join(gen, n)))])), usr: ab(tar()) };
 const { commands } = await import(pathToFileURL(path.join(work, "bundle.mjs")));

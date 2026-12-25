@@ -4,7 +4,7 @@
 <body>
 <script>
 // Compiles C++ in one worker and runs the result in another, which can be stopped.
-// Talks to the app through window.CodrHost (ready, broken, out, done). Sources: tools/cpp.
+// Talks to the app through window.CodrHost (ready, broken, out, step, done). Sources: tools/cpp.
 const Host = window.CodrHost;
 let modules, usr, compiler, runner, timer, job = 0;
 
@@ -38,10 +38,10 @@ async function start() {
 
 let input = "", limit = 10000, waiting = false;
 
-function runCode(code, stdin, limitMs, compileMs = 60000) {
+function runCode(code, stdin, limitMs, compileMs = 60000, steps = false) {
   stopRunner();
   input = stdin; limit = limitMs; waiting = true;
-  compiler.postMessage({ id: ++job, code });
+  compiler.postMessage({ id: ++job, code, steps });
   timer = setTimeout(() => { Host.out(2, "This takes too long to compile.\n"); restart(); finish(false); }, compileMs);
 }
 
@@ -56,7 +56,7 @@ function compiled(m) {
   WebAssembly.compile(m.wasm).then((module) => {
     if (m.id !== job) return;
     runner = new Worker("runner.js");
-    runner.onmessage = (e) => e.data.done ? finish(e.data.ok) : Host.out(e.data.k, e.data.s);
+    runner.onmessage = (e) => e.data.done ? finish(e.data.ok) : e.data.step !== undefined ? Host.step(e.data.step) : Host.out(e.data.k, e.data.s);
     runner.onerror = (e) => { e.preventDefault(); Host.out(2, e.message + "\n"); finish(false); };
     runner.postMessage({ module, input });
     timer = setTimeout(() => {

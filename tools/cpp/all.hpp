@@ -1,4 +1,5 @@
 // Compiled ahead of time so a program doesn't wait for these. compiler.js still asks for the right #include lines.
+#pragma once
 #include <algorithm>
 #include <any>
 #include <array>

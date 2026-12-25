@@ -283,14 +283,14 @@ class JsRunner(private val context: Context) : StepRunner {
 // WebView; files whose name ends in .bin are gzipped and are asked for without it.
 // ---------------------------------------------------------------------------------------------
 
-class CompilerRunner(private val context: Context, private val folder: String, private val name: String) : CodeRunner {
+class CompilerRunner(private val context: Context, private val folder: String, private val name: String) : StepRunner {
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     /** Completes with null once the compiler can be used, or with what went wrong. */
     @Volatile private var ready: CompletableDeferred<String?>? = null
     @Volatile private var current: Job? = null
 
-    private class Job(val sink: (OutKind, String) -> Unit) {
+    private class Job(val sink: (OutKind, String) -> Unit, val step: ((Step) -> Unit)?) {
         val done = CompletableDeferred<Boolean>()
     }
 
@@ -308,6 +308,11 @@ class CompilerRunner(private val context: Context, private val folder: String, p
         @JavascriptInterface
         fun out(kind: Int, text: String) {
             current?.sink?.invoke(OutKind.entries[kind], text)
+        }
+
+        @JavascriptInterface
+        fun step(row: String) {
+            current?.step?.invoke(Step.parse(row))
         }
 
         @JavascriptInterface
@@ -373,8 +378,12 @@ class CompilerRunner(private val context: Context, private val folder: String, p
         start()
     }
 
-    override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean {
-        val job = Job(onOutput)
+    override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean = start(code, input, onOutput, null)
+
+    override suspend fun steps(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: (Step) -> Unit): Boolean = start(code, input, onOutput, onStep)
+
+    private suspend fun start(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: ((Step) -> Unit)?): Boolean {
+        val job = Job(onOutput, onStep)
         current = job
         try {
             if (ready?.isCompleted != true) onOutput(OutKind.INFO, "Starting the $name compiler. The first time takes a little while.\n")
@@ -384,7 +393,7 @@ class CompilerRunner(private val context: Context, private val folder: String, p
             }
             if (job.done.isCompleted) return false
             withContext(Dispatchers.Main) {
-                webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, ${JSONObject.quote(input)}, ${Patience.of(10_000)}, ${Patience.of(60_000)})", null)
+                webView?.evaluateJavascript("runCode(${JSONObject.quote(code)}, ${JSONObject.quote(input)}, ${Patience.of(10_000)}, ${Patience.of(60_000)}, ${onStep != null})", null)
                     ?: job.done.complete(false)
             }
             // the page has limits of its own; this is a safety net

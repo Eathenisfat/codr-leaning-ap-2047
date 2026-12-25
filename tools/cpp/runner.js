@@ -1,9 +1,9 @@
 // Runs one compiled C++ program in a worker that can be stopped at any time. It has its own folder of files in memory.
 import { WASI, File, OpenFile, ConsoleStdout, PreopenDirectory } from "@bjorn3/browser_wasi_shim";
 
-const MOST = 200000;
+const MOST = 200000, STEPS = 2000;
 
-export async function runProgram(module, input, say) {
+export async function runProgram(module, input, say, tellStep) {
   let total = 0, held = "", kind = 0, last = 0;
   // sent in bigger pieces: a message for every number a loop prints is slow
   const flush = () => { if (held) say(kind, held); held = ""; last = performance.now(); };
@@ -49,10 +49,21 @@ export async function runProgram(module, input, say) {
     return 0;
   };
   calls.sched_yield = () => 0;
-  const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: calls });
+  // a program compiled with steps tells about every line; 1 as the answer ends it
+  let steps = 0, lastStep = "";
+  const step = (at, length) => {
+    if (over()) return 1;
+    flush();
+    if (++steps > STEPS) { ended = 0; say(3, `Only the first ${STEPS} steps are kept.\n`); return 1; }
+    lastStep = new TextDecoder().decode(new Uint8Array(memory.buffer, at, length));
+    tellStep(lastStep);
+    return 0;
+  };
+  const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: calls, codr: { step } });
   memory = instance.exports.memory;
   const end = (code) => {
     flush();
+    if (steps && steps <= STEPS && code !== 134 && !lastStep.startsWith("0\t")) tellStep("0\t");
     if (code !== 0 && code !== 134) say(3, `The program ended with code ${code}\n`);
     return code !== 134;
   };
@@ -73,6 +84,6 @@ export async function runProgram(module, input, say) {
 }
 
 if (typeof WorkerGlobalScope !== "undefined") self.onmessage = async ({ data }) => {
-  const ok = await runProgram(data.module, data.input, (k, s) => postMessage({ k, s }));
+  const ok = await runProgram(data.module, data.input, (k, s) => postMessage({ k, s }), (step) => postMessage({ step }));
   postMessage({ done: true, ok });
 };
