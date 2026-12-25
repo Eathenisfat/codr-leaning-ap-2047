@@ -63,7 +63,10 @@ private const val ENTER = 257
 
 /** The window of a running raylib program, over the whole app, with buttons for the keys it listens to. */
 @Composable
-fun GameView(game: Game) {
+fun GameView(game: Game) = androidx.compose.runtime.key(game) { GameScreen(game) }    // a new screen for each game
+
+@Composable
+private fun GameScreen(game: Game) {
     if (game.quiet) return Box(Modifier.size(2.dp)) { Picture(game, Modifier.fillMaxSize()) }
     BackHandler { game.owner.stop() }
     val activity = LocalContext.current as? Activity

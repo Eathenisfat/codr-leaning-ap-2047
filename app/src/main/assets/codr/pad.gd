@@ -36,12 +36,13 @@ func button(at: Vector2, what: Array) -> void:
 	var shape := CircleShape2D.new()
 	shape.radius = 60
 	b.shape = shape
-	b.position = at
+	b.position = at + Vector2(55, 55)      # its shape lies around this point, so the face does too
 	b.passby_press = true
 	b.modulate.a = 0.55
 	var face := Label.new()
 	face.text = what[2]
 	face.size = Vector2(110, 110)
+	face.position = Vector2(-55, -55)
 	face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	face.add_theme_font_size_override("font_size", 28)
