@@ -1,0 +1,487 @@
+=== unit Build a farming game | Plant it, water it, and let it grow while you sleep
+
+=== lesson fa-1 | intermediate | 1. A field of squares
+A farm is a grid. Your field is one table: for every square, what's planted there. The parts in the Workspace only show it.
+
+A square is known by its column and row. As a key you'd use text, like `"3,2"`:
+
+```luau
+local field = {}
+local function key(x, z)
+	return `{x},{z}`
+end
+field[key(3, 2)] = "Carrot"
+print(field["3,2"], field["2,3"])
+```
+
+A table as a key, like `field[{3, 2}]`, would never be found again: every `{}` is a new table.
+
+--- exercise
+Finish `Field.build(origin, columns, rows)`: a part for every square, 5 studs apart, starting at `origin`. Name it with `Field.key`, give it the attributes `X` and `Z`, and put it in `folder`.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(110, 165, 90)
+part("Spawn", Vector3.new(10, 1, 10), Vector3.new(0, 0.5, 26), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+part("Barn", Vector3.new(16, 14, 14), Vector3.new(-34, 7, -14), Color3.fromRGB(170, 60, 50), { Material = Enum.Material.WoodPlanks })
+part("BarnRoof", Vector3.new(18, 2, 16), Vector3.new(-34, 15, -14), Color3.fromRGB(90, 70, 65))
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Field
+local Field = {}
+local GAP = 5
+local folder = Instance.new("Folder")
+folder.Name = "Field"
+folder.Parent = workspace
+Field.folder = folder
+
+function Field.key(x, z)
+	return `{x},{z}`
+end
+
+function Field.build(origin, columns, rows)
+	for x = 1, columns do
+		for z = 1, rows do
+			local square = Instance.new("Part")
+			square.Size = Vector3.new(4.4, 0.6, 4.4)
+			square.Anchored = true
+			square.Color = Color3.fromRGB(120, 82, 55)
+			square.Material = Enum.Material.Ground
+			--< name, place, attributes, parent
+			square.Name = Field.key(x, z)
+			square.Position = origin + Vector3.new((x - 1) * GAP, 0, (z - 1) * GAP)
+			square:SetAttribute("X", x)
+			square:SetAttribute("Z", z)
+			square.Parent = folder
+			-->
+		end
+	end
+end
+
+return Field
+--== Script in ServerScriptService called Farm
+local Field = require(script.Parent.Field)
+Field.build(Vector3.new(-12, 0.3, -20), 6, 5)
+```
+run: play
+check after 0.2:
+```
+local folder = workspace:FindFirstChild("Field")
+check(#folder:GetChildren() == 30, `6 columns of 5 squares are 30. There are {#folder:GetChildren()}.`)
+local a, b = folder:FindFirstChild("1,1"), folder:FindFirstChild("4,2")
+check(a and b, "The names should be like 1,1 and 4,2")
+check((a.Position - Vector3.new(-12, 0.3, -20)).Magnitude < 0.01, "Square 1,1 belongs exactly on the origin")
+check((b.Position - Vector3.new(3, 0.3, -15)).Magnitude < 0.01, `Square 4,2 should be 15 studs along X and 5 along Z. It's at {b.Position}.`)
+check(b:GetAttribute("X") == 4 and b:GetAttribute("Z") == 2, "Set the attributes X and Z")
+```
+hint: origin + Vector3.new((x - 1) * GAP, 0, (z - 1) * GAP). With x - 1, the first one is exactly on the origin.
+why: Two loops inside each other visit every square once. Counting starts at 1 but the distance starts at 0, and that's why it's `x - 1`.
+
+--- quiz
+? Why isn't `field[Vector2.new(3, 2)]` a good key either?
+* Two vectors that are the same are still two different keys
+- Vectors can't hold numbers
+- Because it's too long
+! Text and numbers with the same content are the same key. That's why you see `"3,2"` in so many grid games.
+
+=== lesson fa-2 | intermediate | 2. Growing by the clock
+You could make every plant wait in a loop and grow a bit. With a thousand plants, that's a thousand loops. And when the server closes, they all stand still.
+
+Do it the clever way: write down only **when it was planted**. How big it is now, you work out when you want to know.
+
+```luau
+local planted, seconds = os.time() - 45, 60
+local grown = math.clamp((os.time() - planted) / seconds, 0, 1)
+print(grown)
+```
+
+`os.time()` is the number of seconds since 1970, the same on every server. So a plant even grows while nobody's playing.
+
+--- exercise
+Finish `Crops.grown(plant, now)`: a number from 0 (just planted) to 1 (ripe). `plant.kind` tells you which crop it is, and `plant.at` when it was planted. A plant with `plant.watered` grows twice as fast.
+builds on: last
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Crops
+local Crops = {}
+Crops.kinds = {
+	Carrot = { price = 5, sells = 12, seconds = 20, color = Color3.fromRGB(240, 140, 50) },
+	Tomato = { price = 20, sells = 55, seconds = 60, color = Color3.fromRGB(220, 60, 50) },
+	Pumpkin = { price = 100, sells = 320, seconds = 240, color = Color3.fromRGB(235, 120, 30) },
+	Starfruit = { price = 800, sells = 3000, seconds = 1200, color = Color3.fromRGB(250, 220, 80) },
+}
+Crops.order = { "Carrot", "Tomato", "Pumpkin", "Starfruit" }
+
+function Crops.grown(plant, now)
+	--< the time that passed, compared with the time it needs
+	local passed = now - plant.at
+	if plant.watered then
+		passed *= 2
+	end
+	return math.clamp(passed / Crops.kinds[plant.kind].seconds, 0, 1)
+	-->
+end
+
+return Crops
+```
+run: play
+check after 0.1:
+```
+local grown = require(game.ReplicatedStorage.Crops).grown
+local function is(plant, now, want, why) local got = grown(plant, now) check(got and math.abs(got - want) < 0.001, `{why} It should be {want}, not {got}.`) end
+is({ kind = "Carrot", at = 1000 }, 1000, 0, "Just planted.")
+is({ kind = "Carrot", at = 1000 }, 1010, 0.5, "A carrot needs 20 seconds, and 10 have passed.")
+is({ kind = "Pumpkin", at = 1000 }, 1060, 0.25, "A pumpkin needs 240 seconds, and 60 have passed.")
+is({ kind = "Carrot", at = 1000 }, 9000, 1, "It can't get riper than ripe.")
+is({ kind = "Carrot", at = 1000, watered = true }, 1005, 0.5, "With water, 5 seconds count as 10.")
+```
+hint: passed = now - plant.at, times 2 with water, divided by Crops.kinds[plant.kind].seconds, in a math.clamp from 0 to 1.
+why: There's nothing to keep up to date, so nothing can go wrong: the same plant with the same time always gives the same answer. Games with waiting times nearly all work this way.
+
+--- quiz
+? The server is closed for an hour. What happens to a carrot?
+- It starts again
+- It stands still
+* It's ripe when you come back
+! Only the moment of planting was saved, and the clock just went on.
+
+=== lesson fa-3 | intermediate | 3. Plant and harvest
+Now bring the squares to life. Each gets a prompt. Empty? Then you plant the seed you've picked. Ripe? Then you harvest. Not ripe yet? Then you water it.
+
+One button, three meanings. So first work out **what** it would do, and then do it:
+
+```luau
+local function action(plant, ripeness)
+	if not plant then
+		return "Plant"
+	end
+	return if ripeness >= 1 then "Harvest" elseif not plant.watered then "Water" else nil
+end
+print(action(nil), action({}, 1), action({}, 0.3), action({ watered = true }, 0.3))
+```
+
+--- exercise
+Finish `Plots.harvest(player, key, now)`: if the plant isn't ripe (`Crops.grown` below 1), return `false`. Otherwise clear the square in `plants`, add what the crop `sells` for to the player's `Coins`, and return `true`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Plots
+local Crops = require(game:GetService("ReplicatedStorage").Crops)
+local Plots = {}
+local plants = {}
+Plots.plants = plants
+
+function Plots.plant(player, key, kindName, now)
+	local kind, coins = Crops.kinds[kindName], player.leaderstats.Coins
+	if plants[key] or not kind or coins.Value < kind.price then
+		return false
+	end
+	coins.Value -= kind.price
+	plants[key] = { kind = kindName, at = now }
+	return true
+end
+
+function Plots.water(key, now)
+	local plant = plants[key]
+	if plant and not plant.watered then
+		-- what has grown so far stays; from now on it goes twice as fast
+		plant.at = now - (now - plant.at) / 2
+		plant.watered = true
+	end
+end
+
+function Plots.harvest(player, key, now)
+	local plant = plants[key]
+	--< ripe? Then clear the square and pay
+	if not plant or Crops.grown(plant, now) < 1 then
+		return false
+	end
+	plants[key] = nil
+	player.leaderstats.Coins.Value += Crops.kinds[plant.kind].sells
+	return true
+	-->
+end
+
+return Plots
+--== Script in ServerScriptService called Farm
+local Field = require(script.Parent.Field)
+local Plots = require(script.Parent.Plots)
+local Crops = require(game:GetService("ReplicatedStorage").Crops)
+Field.build(Vector3.new(-12, 0.3, -20), 6, 5)
+
+game:GetService("Players").PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local coins = Instance.new("IntValue", leaderstats)
+	coins.Name = "Coins"
+	coins.Value = 30
+	leaderstats.Parent = player
+	player:SetAttribute("Seed", "Carrot")
+end)
+
+for _, square in Field.folder:GetChildren() do
+	local key = square.Name
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.MaxActivationDistance = 6
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = square
+	prompt.Triggered:Connect(function(player)
+		local now = os.time()
+		local plant = Plots.plants[key]
+		if not plant then
+			Plots.plant(player, key, player:GetAttribute("Seed"), now)
+		elseif not Plots.harvest(player, key, now) then
+			Plots.water(key, now)
+		end
+	end)
+end
+
+-- shows what's in the table
+while true do
+	for _, square in Field.folder:GetChildren() do
+		local plant, crop = Plots.plants[square.Name], square:FindFirstChild("Crop")
+		local prompt = square.ProximityPrompt
+		if plant then
+			local size = Crops.grown(plant, os.time())
+			if not crop then
+				crop = Instance.new("Part")
+				crop.Name = "Crop"
+				crop.Shape = Enum.PartType.Ball
+				crop.Anchored = true
+				crop.CanCollide = false
+				crop.Parent = square
+			end
+			crop.Color = if size >= 1 then Crops.kinds[plant.kind].color else Color3.fromRGB(90, 170, 80)
+			crop.Size = Vector3.one * (0.6 + size * 2.2)
+			crop.Position = square.Position + Vector3.new(0, 0.3 + crop.Size.Y / 2, 0)
+			prompt.ActionText = if size >= 1 then "Harvest" elseif plant.watered then "Growing..." else "Water"
+		else
+			if crop then
+				crop:Destroy()
+			end
+			prompt.ActionText = "Plant"
+		end
+		square.Color = if plant and plant.watered then Color3.fromRGB(80, 52, 38) else Color3.fromRGB(120, 82, 55)
+	end
+	task.wait(0.5)
+end
+```
+run: play
+check after 0.3:
+```
+local Plots, a = require(game.ServerScriptService.Plots), __test.join("Ana")
+task.wait(0.2)
+local coins = a.leaderstats.Coins
+check(Plots.harvest(a, "1,1", 100) == false, "There's nothing on square 1,1 to harvest")
+Plots.plant(a, "1,1", "Carrot", 1000)
+check(coins.Value == 25, "A carrot costs 5")
+check(Plots.harvest(a, "1,1", 1010) == false and Plots.plants["1,1"], "After 10 of 20 seconds a carrot isn't ripe")
+check(coins.Value == 25, "An unripe carrot shouldn't pay anything")
+check(Plots.harvest(a, "1,1", 1020) == true, "After 20 seconds it's ripe")
+check(coins.Value == 37, `A carrot sells for 12, so that makes 37. It's {coins.Value}.`)
+check(Plots.plants["1,1"] == nil, "The square should be empty again")
+Plots.plant(a, "1,2", "Carrot", 2000)
+Plots.water("1,2", 2010)
+check(Plots.harvest(a, "1,2", 2014) == false and Plots.harvest(a, "1,2", 2015) == true, "Watered halfway, it should be ripe after 15 seconds")
+```
+hint: if not plant or Crops.grown(plant, now) < 1 then return false end. Then plants[key] = nil and add Crops.kinds[plant.kind].sells.
+why: `plant` is still in your variable after `plants[key] = nil`, so you can still look up what it sells for. Emptying the square first means it can never be paid out twice.
+
+--- quiz
+? What does `Plots.water` do to `plant.at`?
+- Sets it to now, so it starts again
+* Moves it, so that what had already grown stays the same
+- Nothing
+! From now on time counts double. By halving the time that's passed, double of that is exactly what it was.
+
+=== lesson fa-4 | intermediate | 4. Picking seeds
+Four crops, so you need a way to choose. A row of buttons at the bottom of the screen, made from the same list the server uses. A new crop in the list, and there's a new button.
+
+The choice goes to the server as text. And the server doesn't believe it until it has looked it up:
+
+```luau
+local kinds = { Carrot = 5, Tomato = 20 }
+for _, sent in { "Tomato", "Diamond", 42 } do
+	print(sent, kinds[sent] ~= nil)
+end
+```
+
+--- exercise
+Finish the server's side: when `PickSeed` arrives with the name of a crop that exists, put it in the player's attribute `Seed`. Ignore everything else.
+builds on: last
+code:
+```luau
+--== Script in ServerScriptService called Seeds
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Crops = require(ReplicatedStorage.Crops)
+local pick = Instance.new("RemoteEvent")
+pick.Name = "PickSeed"
+pick.Parent = ReplicatedStorage
+pick.OnServerEvent:Connect(function(player, name)
+	--< only a crop that exists
+	if typeof(name) == "string" and Crops.kinds[name] then
+		player:SetAttribute("Seed", name)
+	end
+	-->
+end)
+--== LocalScript in StarterPlayerScripts called SeedBar
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = game:GetService("Players").LocalPlayer
+local Crops = require(ReplicatedStorage:WaitForChild("Crops"))
+local pick = ReplicatedStorage:WaitForChild("PickSeed")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local bar = Instance.new("Frame")
+bar.AnchorPoint = Vector2.new(0.5, 0)
+bar.Position = UDim2.new(0.5, 0, 0, 56)
+bar.Size = UDim2.fromOffset(372, 50)
+bar.BackgroundTransparency = 1
+bar.Parent = gui
+local layout = Instance.new("UIListLayout")
+layout.FillDirection = Enum.FillDirection.Horizontal
+layout.Padding = UDim.new(0, 4)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = bar
+local buttons = {}
+for i, name in Crops.order do
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.LayoutOrder = i
+	button.Size = UDim2.fromOffset(90, 50)
+	button.Text = `{name}\n{Crops.kinds[name].price}`
+	button.TextSize = 14
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.Parent = bar
+	Instance.new("UICorner", button)
+	button.Activated:Connect(function()
+		pick:FireServer(name)
+	end)
+	buttons[name] = button
+end
+local function show()
+	for name, button in buttons do
+		button.BackgroundColor3 = if player:GetAttribute("Seed") == name then Color3.fromRGB(70, 150, 80) else Color3.fromRGB(70, 65, 60)
+	end
+end
+player:GetAttributeChangedSignal("Seed"):Connect(show)
+show()
+```
+run: play
+check after 0.4:
+```
+local a, pick = __test.join("Ana"), game.ReplicatedStorage.PickSeed
+task.wait(0.2)
+__test.fire(a, pick, "Tomato")
+check(a:GetAttribute("Seed") == "Tomato", "Tomato is a crop, so it should be the seed now")
+__test.fire(a, pick, "Diamond")
+__test.fire(a, pick, 42)
+__test.fire(a, pick)
+check(a:GetAttribute("Seed") == "Tomato", `There's no crop called that. The seed became {a:GetAttribute("Seed")}.`)
+__test.press(__test.gui("Pumpkin"))
+check(__test.me():GetAttribute("Seed") == "Pumpkin", "The button on screen doesn't work")
+```
+hint: if typeof(name) == "string" and Crops.kinds[name] then player:SetAttribute("Seed", name) end
+why: Looking it up in the table is the check: what isn't in there doesn't exist. `typeof` comes first, because `Crops.kinds[nil]` is fine, but you never know what else somebody sends.
+
+--- quiz
+? Why doesn't picking a seed check whether you can pay for it?
+* `Plots.plant` checks that when you really plant it
+- You can always pay
+- The device checks it
+! Between picking and planting your coins can change, so the check belongs with the spending.
+
+=== lesson fa-5 | advanced | 5. It grew overnight
+This is what you did it for: save the field, and come back tomorrow to ripe pumpkins.
+
+The table `plants` holds only text, numbers and booleans, so it can be saved as it is. Here everybody works on the same field, so it's saved once for the whole farm, under one key.
+
+When the farm loads, someone who was away for a day would like to hear what happened:
+
+```luau
+local plants = { ["1,1"] = 1, ["2,1"] = 0.4, ["3,1"] = 1 }
+local ripe = 0
+for _, size in plants do
+	if size >= 1 then
+		ripe += 1
+	end
+end
+print(`{ripe} plants are ripe`)
+```
+
+--- exercise
+Finish `Storage.load(now)`: get the saved table with `pcall` and `GetAsync("Field")`. If that worked and there's something in it, copy every plant into `Plots.plants`. Return how many of them are ripe at `now`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Storage
+local Plots = require(script.Parent.Plots)
+local Crops = require(game:GetService("ReplicatedStorage").Crops)
+local store = game:GetService("DataStoreService"):GetDataStore("Farm")
+local Storage = { loaded = false }
+
+function Storage.save()
+	if not Storage.loaded then
+		return -- never write over a field that didn't load
+	end
+	local ok, message = pcall(store.SetAsync, store, "Field", Plots.plants)
+	if not ok then
+		warn("Not saved:", message)
+	end
+end
+
+function Storage.load(now)
+	local ripe = 0
+	--< get it, copy the plants, count the ripe ones
+	local ok, saved = pcall(store.GetAsync, store, "Field")
+	if not ok then
+		warn("Not loaded:", saved)
+		return 0
+	end
+	for key, plant in saved or {} do
+		Plots.plants[key] = plant
+		if Crops.grown(plant, now) >= 1 then
+			ripe += 1
+		end
+	end
+	Storage.loaded = true
+	-->
+	return ripe
+end
+
+return Storage
+--== Script in ServerScriptService called Remember
+local Storage = require(script.Parent.Storage)
+local ripe = Storage.load(os.time())
+workspace:SetAttribute("Message", if ripe > 0 then `While you were away, {ripe} plants got ripe` else "Welcome to the farm")
+game:BindToClose(Storage.save)
+while true do
+	task.wait(60)
+	Storage.save()
+end
+```
+run: play
+check after 0.3:
+```
+local Storage, Plots = require(game.ServerScriptService.Storage), require(game.ServerScriptService.Plots)
+local store = game:GetService("DataStoreService"):GetDataStore("Farm")
+store:SetAsync("Field", { ["1,1"] = { kind = "Pumpkin", at = 1000 }, ["2,1"] = { kind = "Carrot", at = 1000 }, ["3,1"] = { kind = "Starfruit", at = 1000, watered = true } })
+table.clear(Plots.plants)
+local keep = Plots.plants
+local ripe = Storage.load(1300)
+check(Plots.plants == keep and Plots.plants["2,1"], "Copy the plants into Plots.plants. Don't replace the table, because others are using it.")
+check(Plots.plants["3,1"].watered == true, "The watered plant should still be watered")
+check(ripe == 2, `After 300 seconds the pumpkin and the carrot are ripe. You counted {ripe}.`)
+check(Storage.loaded == true, "Set Storage.loaded to true, or nothing will ever be saved")
+Plots.plants["5,5"] = { kind = "Tomato", at = 5 }
+Storage.save()
+check(store:GetAsync("Field")["5,5"], "Saving doesn't work any more")
+```
+hint: local ok, saved = pcall(store.GetAsync, store, "Field"). Loop over `saved or {}`, set Plots.plants[key] = plant, and at the end Storage.loaded = true.
+why: `Plots` and `Farm` both hold on to the same table. If you put a new table in its place, they'd go on using the old, empty one. So you fill it instead.
+
+--- quiz
+? Loading fails because Roblox has a hiccup. What must not happen?
+- A warning in the Output
+* The empty field gets saved over the real one
+- Somebody plants a carrot
+! That's what `Storage.loaded` is for. Losing a farm someone worked on for weeks is the worst bug there is.

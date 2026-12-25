@@ -1,0 +1,685 @@
+=== unit Build a zombie survival game | Hold out together, wave after wave
+
+=== lesson zo-1 | intermediate | 1. Something's coming
+Zombies in this game are simple and there are many of them. Each one runs the same little loop: find the nearest living player, walk there, bite when it's close.
+
+You've seen how an NPC walks in **An enemy that chases you**. New here: all zombies come from one function, `Zombies.spawn(health, speed)`, so a later wave can make tougher ones.
+
+```luau
+local spots = { 5, 40, 22 }
+local me = 25
+local nearest, best = nil, math.huge
+for _, spot in spots do
+	local distance = math.abs(spot - me)
+	if distance < best then
+		nearest, best = spot, distance
+	end
+end
+print(nearest, best)
+```
+
+--- exercise
+Finish `nearestPlayer(from)`: return the character of the nearest player who's **alive**, and the distance. If nobody's left, return `nil`.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(75, 90, 70)
+part("Spawn", Vector3.new(12, 1, 12), Vector3.new(0, 0.5, 0), Color3.fromRGB(170, 170, 175), { ClassName = "SpawnLocation" })
+local WOOD = Color3.fromRGB(120, 90, 60)
+for i, info in {
+	{ Vector3.new(50, 5, 1), Vector3.new(0, 2.5, 25) },
+	{ Vector3.new(1, 5, 50), Vector3.new(-25, 2.5, 0) },
+	{ Vector3.new(1, 5, 50), Vector3.new(25, 2.5, 0) },
+	{ Vector3.new(18, 5, 1), Vector3.new(-16, 2.5, -25) },
+	{ Vector3.new(18, 5, 1), Vector3.new(16, 2.5, -25) },
+} do
+	part("Fence" .. i, info[1], info[2], WOOD, { Material = Enum.Material.WoodPlanks })
+end
+local graves = Instance.new("Folder")
+graves.Name = "Graves"
+graves.Parent = workspace
+for i, x in { -40, -15, 15, 40 } do
+	part("Grave" .. i, Vector3.new(4, 5, 1), Vector3.new(x, 2.5, -90), Color3.fromRGB(110, 115, 120), { Material = Enum.Material.Slate, Parent = graves })
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Zombies
+local Players = game:GetService("Players")
+local Zombies = {}
+local folder = Instance.new("Folder")
+folder.Name = "Zombies"
+folder.Parent = workspace
+Zombies.folder = folder
+
+function Zombies.nearestPlayer(from)
+	local nearest, best = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		--< alive, and nearer than the best one so far?
+		if humanoid and humanoid.Health > 0 then
+			local distance = (character:GetPivot().Position - from).Magnitude
+			if distance < best then
+				nearest, best = character, distance
+			end
+		end
+		-->
+	end
+	return nearest, best
+end
+
+local function live(zombie)
+	local humanoid = zombie:FindFirstChildOfClass("Humanoid")
+	local bitten = 0
+	while zombie.Parent and humanoid.Health > 0 do
+		local target, distance = Zombies.nearestPlayer(zombie:GetPivot().Position)
+		if target then
+			humanoid:MoveTo(target:GetPivot().Position)
+			if distance < 4.5 and os.clock() - bitten > 1 then
+				bitten = os.clock()
+				target.Humanoid:TakeDamage(12)
+			end
+		end
+		task.wait(0.3)
+	end
+end
+
+function Zombies.spawn(health, speed)
+	local zombie = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+	zombie.Name = "Zombie"
+	for _, part in zombie:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Color = if part.Name == "Torso" then Color3.fromRGB(80, 70, 60) else Color3.fromRGB(110, 160, 90)
+		end
+	end
+	local humanoid = zombie:FindFirstChildOfClass("Humanoid")
+	humanoid.MaxHealth = health
+	humanoid.Health = health
+	humanoid.WalkSpeed = speed
+	local graves = workspace.Graves:GetChildren()
+	zombie:PivotTo(graves[math.random(#graves)].CFrame + Vector3.new(0, 1, 4))
+	zombie.Parent = folder
+	humanoid.Died:Connect(function()
+		task.wait(1)
+		zombie:Destroy()
+	end)
+	task.spawn(live, zombie)
+	return zombie
+end
+
+return Zombies
+--== Script in ServerScriptService called Game
+local Zombies = require(script.Parent.Zombies)
+task.wait(3)
+for i = 1, 3 do
+	Zombies.spawn(60, 9)
+end
+```
+run: play
+check after 0.3:
+```
+local Zombies = require(game.ServerScriptService.Zombies)
+local me, a, b = __test.me(), __test.join("Ana"), __test.join("Ben")
+task.wait(0.3)
+me.Character:PivotTo(CFrame.new(0, 4, 100))
+a.Character:PivotTo(CFrame.new(0, 4, 10))
+b.Character:PivotTo(CFrame.new(0, 4, 30))
+local who, far = Zombies.nearestPlayer(Vector3.new(0, 4, 0))
+check(who == a.Character, "Ana is 10 studs away, so she's the nearest")
+check(far and math.abs(far - 10) < 1, `The distance should be 10. It's {far}.`)
+a.Character.Humanoid.Health = 0
+check(Zombies.nearestPlayer(Vector3.new(0, 4, 0)) == b.Character, "Ana is dead, so now it should be Ben")
+b.Character.Humanoid.Health = 0
+me.Character.Humanoid.Health = 0
+check(Zombies.nearestPlayer(Vector3.new(0, 4, 0)) == nil, "Nobody's alive, so there's nobody to chase")
+```
+hint: if humanoid and humanoid.Health > 0 then ... with the distance to `from`, and if distance < best then both variables change.
+why: `math.huge` is bigger than any distance, so the first living player always wins. You can swap two variables in one line, so the character and its distance always belong together.
+
+--- quiz
+? Why does a zombie only look around every 0.3 seconds?
+* Nobody notices, and it saves a lot of work with 50 zombies
+- Zombies are slow
+- `MoveTo` takes 0.3 seconds
+! Every frame would be 20 times as much work.
+
+=== lesson zo-2 | advanced | 2. A shot that's fair
+You tap, and a shot flies where you tapped. The device sends only a **direction**. The server draws the line itself, starting at your character, and looks at what it hits first.
+
+That's a raycast, and by leaving out your own character you can't shoot yourself in the back:
+
+```luau world
+part("Crate", Vector3.new(4, 4, 4), Vector3.new(0, 2, -20), Color3.fromRGB(180, 130, 80))
+```
+```luau 3d
+local from = Vector3.new(0, 2, 0)
+local hit = workspace:Raycast(from, Vector3.new(0, 0, -1) * 100)
+print(hit.Instance.Name, hit.Distance)
+```
+
+The direction comes from a player, so you don't trust it: it has to be a `Vector3`, and with `.Unit` you make its length 1. Otherwise somebody sends a direction a million studs long.
+
+--- exercise
+Finish `Guns.shoot(character, direction)`: raycast from the head, `RANGE` studs along `direction.Unit`, with `params` (your own character is left out). If what you hit belongs to something in `Zombies.folder`, take `DAMAGE` off its Humanoid and return `true`. Otherwise return `false`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Guns
+local Zombies = require(script.Parent.Zombies)
+local Guns = {}
+local RANGE, DAMAGE = 150, 20
+
+function Guns.shoot(character, direction)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	--< the ray, and did it hit a zombie?
+	local hit = workspace:Raycast(character.Head.Position, direction.Unit * RANGE, params)
+	local zombie = hit and hit.Instance.Parent
+	if zombie and zombie.Parent == Zombies.folder then
+		zombie.Humanoid:TakeDamage(DAMAGE)
+		return true
+	end
+	return false
+	-->
+end
+
+return Guns
+--== Script in ServerScriptService called Shooting
+local Players = game:GetService("Players")
+local Guns = require(script.Parent.Guns)
+local shoot = Instance.new("RemoteEvent")
+shoot.Name = "Shoot"
+shoot.Parent = game:GetService("ReplicatedStorage")
+local last = {}
+
+shoot.OnServerEvent:Connect(function(player, direction)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if typeof(direction) ~= "Vector3" or direction.Magnitude < 0.01 or direction ~= direction then
+		return
+	end
+	local now = os.clock()
+	if not humanoid or humanoid.Health <= 0 or now - (last[player] or 0) < 0.25 then
+		return
+	end
+	last[player] = now
+	if Guns.shoot(character, direction) then
+		player.leaderstats.Points.Value += 10
+	end
+end)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Points"
+	leaderstats.Parent = player
+end)
+Players.PlayerRemoving:Connect(function(player)
+	last[player] = nil
+end)
+--== LocalScript in StarterPlayerScripts called Gun
+local Debris = game:GetService("Debris")
+local player = game:GetService("Players").LocalPlayer
+local mouse = player:GetMouse()
+local shoot = game:GetService("ReplicatedStorage"):WaitForChild("Shoot")
+mouse.Button1Down:Connect(function()
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local from, to = head.Position, mouse.Hit.Position
+	shoot:FireServer(to - from)
+	-- the flash is only for your own screen
+	local line = Instance.new("Part")
+	line.Anchored = true
+	line.CanCollide = false
+	line.CanQuery = false
+	line.Material = Enum.Material.Neon
+	line.Color = Color3.fromRGB(255, 230, 140)
+	line.Size = Vector3.new(0.15, 0.15, (to - from).Magnitude)
+	line.CFrame = CFrame.lookAt((from + to) / 2, to)
+	line.Parent = workspace
+	Debris:AddItem(line, 0.05)
+end)
+```
+run: play
+check after 0.3:
+```
+local Zombies, Guns, a = require(game.ServerScriptService.Zombies), require(game.ServerScriptService.Guns), __test.join("Ana")
+task.wait(0.3)
+local z = Zombies.spawn(100, 0)
+for _, m in { a.Character, z } do for _, p in m:GetDescendants() do if p:IsA("BasePart") then p.Anchored = true end end end
+a.Character:PivotTo(CFrame.new(0, 60, 0))
+z:PivotTo(CFrame.new(0, 60, -30))
+task.wait(0.1)
+local health = z.Humanoid.Health
+local head = a.Character.Head.Position
+local aim = z.Head.Position - head
+check(Guns.shoot(a.Character, aim) == true, "Ana aims at the zombie, so it should be a hit")
+check(z.Humanoid.Health == health - 20, `A hit does 20 damage. The zombie went from {health} to {z.Humanoid.Health}.`)
+check(Guns.shoot(a.Character, -aim) == false, "Ana shot the other way, and still hit something")
+check(Guns.shoot(a.Character, aim * 0.001) == true, "A short direction should reach just as far: use .Unit")
+z:PivotTo(CFrame.new(0, 60, -400))
+task.wait(0.1)
+check(Guns.shoot(a.Character, z.Head.Position - head) == false, "The gun reaches 150 studs, not 400")
+```
+hint: workspace:Raycast(character.Head.Position, direction.Unit * RANGE, params). hit.Instance.Parent is the zombie, if zombie.Parent == Zombies.folder.
+why: The raycast stops at the first thing it meets, so a wall protects by itself. The result is `nil` when nothing's hit, so `hit and` comes before you look further.
+
+--- quiz
+? Why does the Shooting script check `direction ~= direction`?
+* That's only true for "not a number", which would break the raycast
+- It's a typing mistake
+- To see if you shot twice
+! `0/0` isn't equal to itself. Somebody can send that on purpose.
+
+=== lesson zo-3 | intermediate | 3. Waves that get worse
+No list this time. This game goes on for ever, so the waves come out of a **formula**. More players means more zombies, or a full server would find it boring.
+
+```luau
+local function count(wave, players)
+	return 4 + wave * 2 + (players - 1) * 3
+end
+for wave = 1, 10, 3 do
+	print(wave, count(wave, 1), count(wave, 6))
+end
+```
+
+And never too many at the same time: at most 25 alive, the rest wait their turn. Your game has to stay smooth on an old phone as well.
+
+--- exercise
+Finish `Waves.plan(wave, players)`: return a table with `count` (4 + 2 for each wave + 3 for every extra player), `health` (50, and 15% more for every wave after the first, rounded down) and `speed` (8 + half the wave number, never more than 15).
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Waves
+local Zombies = require(script.Parent.Zombies)
+local Waves = {}
+local MOST = 25
+
+function Waves.plan(wave, players)
+	--< count, health and speed
+	return {
+		count = 4 + wave * 2 + (players - 1) * 3,
+		health = math.floor(50 * 1.15 ^ (wave - 1)),
+		speed = math.min(8 + wave / 2, 15),
+	}
+	-->
+end
+
+function Waves.play(plan, alive)
+	local left = plan.count
+	while (left > 0 or #Zombies.folder:GetChildren() > 0) and alive() do
+		if left > 0 and #Zombies.folder:GetChildren() < MOST then
+			left -= 1
+			Zombies.spawn(plan.health, plan.speed)
+		end
+		task.wait(if left > 0 then 0.6 else 0.3)
+	end
+end
+
+return Waves
+--== Script in ServerScriptService called Game
+local Players = game:GetService("Players")
+local Zombies = require(script.Parent.Zombies)
+local Waves = require(script.Parent.Waves)
+
+local function someoneAlive()
+	return Zombies.nearestPlayer(Vector3.zero) ~= nil
+end
+
+while true do
+	repeat
+		task.wait(1)
+	until someoneAlive()
+	local wave = 0
+	while someoneAlive() do
+		wave += 1
+		workspace:SetAttribute("Message", `Wave {wave}`)
+		Waves.play(Waves.plan(wave, #Players:GetPlayers()), someoneAlive)
+		if someoneAlive() then
+			workspace:SetAttribute("Message", "Catch your breath")
+			task.wait(6)
+		end
+	end
+	workspace:SetAttribute("Message", `You made it to wave {wave}`)
+	Zombies.folder:ClearAllChildren()
+	task.wait(5)
+end
+--== LocalScript in StarterPlayerScripts called Screen
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "GameLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.6, 0, 0, 36)
+label.BackgroundColor3 = Color3.fromRGB(35, 42, 32)
+label.BackgroundTransparency = 0.2
+label.TextColor3 = Color3.fromRGB(220, 235, 200)
+label.TextSize = 20
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	label.Text = workspace:GetAttribute("Message") or ""
+end
+workspace.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.2:
+```
+local Waves = require(game.ServerScriptService.Waves)
+local function is(w, p, count, health, speed) local plan = Waves.plan(w, p) check(plan.count == count, `Wave {w} with {p} players: {count} zombies, not {plan.count}`) check(plan.health == health, `Wave {w}: {health} health, not {plan.health}`) check(plan.speed == speed, `Wave {w}: speed {speed}, not {plan.speed}`) end
+is(1, 1, 6, 50, 8.5)
+is(2, 1, 8, 57, 9)
+is(5, 4, 23, 87, 10.5)
+is(30, 1, 64, 2878, 15)
+```
+hint: health = math.floor(50 * 1.15 ^ (wave - 1)) and speed = math.min(8 + wave / 2, 15).
+why: 15% more every time is multiplying, so it's a power: `1.15 ^ (wave - 1)`. The speed has a limit, because a zombie that's faster than you (16) can't be escaped.
+
+--- quiz
+? Which part makes the game impossible in the end?
+- The number of zombies
+* The health: it keeps multiplying
+- The speed
+! Adding makes a line, multiplying makes a curve that gets steeper and steeper. In the end every curve beats every line.
+
+=== lesson zo-4 | intermediate | 4. Down, but not out
+Dying and watching for five minutes isn't fun. So at 0 health you're not dead, you're **down**. A teammate has 15 seconds to get you up. That's what makes people play together.
+
+Roblox makes a character die at 0 health. So you have to catch the hit **before** it gets there. All damage by zombies goes through one function:
+
+```luau
+local function hurt(health, damage)
+	if health - damage <= 0 then
+		return 1, "down"
+	end
+	return health - damage, "up"
+end
+print(hurt(50, 12))
+print(hurt(8, 12))
+```
+
+--- exercise
+Finish `Health.hurt(character, damage)`. If the character has the attribute `Down`, do nothing. If the damage would bring the health to 0 or lower, set the health to 1 and call `goDown(character)`. Otherwise use `TakeDamage`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Health
+local Health = {}
+Health.SECONDS = 15
+
+local function getUp(character)
+	character:SetAttribute("Down", nil)
+	character.Humanoid.WalkSpeed = 16
+	character.Humanoid.Health = 50
+	local prompt = character.PrimaryPart:FindFirstChild("Revive")
+	if prompt then
+		prompt:Destroy()
+	end
+end
+
+local function goDown(character)
+	character:SetAttribute("Down", true)
+	character.Humanoid.WalkSpeed = 0
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Revive"
+	prompt.ActionText = "Help up"
+	prompt.ObjectText = character.Name
+	prompt.HoldDuration = 2
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = character.PrimaryPart
+	prompt.Triggered:Connect(function(helper)
+		-- not yourself, and not while you're down too
+		if helper.Character ~= character and not helper.Character:GetAttribute("Down") then
+			getUp(character)
+		end
+	end)
+	task.delay(Health.SECONDS, function()
+		if character.Parent and character:GetAttribute("Down") and prompt.Parent then
+			character.Humanoid.Health = 0 -- nobody came
+		end
+	end)
+end
+
+function Health.hurt(character, damage)
+	local humanoid = character.Humanoid
+	--< down already, going down, or just a wound
+	if character:GetAttribute("Down") then
+		return
+	end
+	if humanoid.Health - damage <= 0 then
+		humanoid.Health = 1
+		goDown(character)
+	else
+		humanoid:TakeDamage(damage)
+	end
+	-->
+end
+
+return Health
+--== ModuleScript in ServerScriptService called Zombies
+local Players = game:GetService("Players")
+local Health = require(script.Parent.Health)
+local Zombies = {}
+local folder = Instance.new("Folder")
+folder.Name = "Zombies"
+folder.Parent = workspace
+Zombies.folder = folder
+
+-- somebody who's down doesn't count: the zombies leave them, and the game can end
+function Zombies.nearestPlayer(from)
+	local nearest, best = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 and not character:GetAttribute("Down") then
+			local distance = (character:GetPivot().Position - from).Magnitude
+			if distance < best then
+				nearest, best = character, distance
+			end
+		end
+	end
+	return nearest, best
+end
+
+local function live(zombie)
+	local humanoid = zombie:FindFirstChildOfClass("Humanoid")
+	local bitten = 0
+	while zombie.Parent and humanoid.Health > 0 do
+		local target, distance = Zombies.nearestPlayer(zombie:GetPivot().Position)
+		if target then
+			humanoid:MoveTo(target:GetPivot().Position)
+			if distance < 4.5 and os.clock() - bitten > 1 then
+				bitten = os.clock()
+				Health.hurt(target, 12)
+			end
+		end
+		task.wait(0.3)
+	end
+end
+
+function Zombies.spawn(health, speed)
+	local zombie = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+	zombie.Name = "Zombie"
+	for _, part in zombie:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Color = if part.Name == "Torso" then Color3.fromRGB(80, 70, 60) else Color3.fromRGB(110, 160, 90)
+		end
+	end
+	local humanoid = zombie:FindFirstChildOfClass("Humanoid")
+	humanoid.MaxHealth = health
+	humanoid.Health = health
+	humanoid.WalkSpeed = speed
+	local graves = workspace.Graves:GetChildren()
+	zombie:PivotTo(graves[math.random(#graves)].CFrame + Vector3.new(0, 1, 4))
+	zombie.Parent = folder
+	humanoid.Died:Connect(function()
+		task.wait(1)
+		zombie:Destroy()
+	end)
+	task.spawn(live, zombie)
+	return zombie
+end
+
+return Zombies
+```
+run: play
+check after 0.3:
+```
+local Health = require(game.ServerScriptService.Health)
+Health.SECONDS = 1
+local a, b = __test.join("Ana"), __test.join("Ben")
+task.wait(0.3)
+local h = a.Character.Humanoid
+Health.hurt(a.Character, 30)
+check(math.abs(h.Health - 70) < 1 and not a.Character:GetAttribute("Down"), `30 damage from 100 leaves 70, and Ana is still up. It's {h.Health}.`)
+Health.hurt(a.Character, 80)
+check(h.Health > 0, "Ana died. At 0 or below she should go down instead.")
+check(a.Character:GetAttribute("Down"), "Call goDown when the damage would be deadly")
+Health.hurt(a.Character, 500)
+check(h.Health > 0, "Somebody who's down can't be hurt any more")
+local prompt = a.Character.PrimaryPart.Revive
+__test.use(prompt, a)
+check(a.Character:GetAttribute("Down"), "Ana helped herself up")
+__test.use(prompt, b)
+check(not a.Character:GetAttribute("Down") and h.Health == 50, "Ben helped, so Ana should be up again with 50 health")
+Health.hurt(b.Character, 100)
+check(b.Character:GetAttribute("Down"), "Exactly enough damage counts as deadly too")
+task.wait(1.4)
+check(b.Character.Humanoid.Health == 0, "Nobody came for Ben, so after the time is up he's dead")
+```
+hint: if character:GetAttribute("Down") then return end. Then if humanoid.Health - damage <= 0 then Health = 1 and goDown(character), else TakeDamage.
+why: It works because all zombie damage comes through this one door. If one zombie used `TakeDamage` itself, that one could still kill you outright.
+
+--- quiz
+? Everyone is down at the same time. What happens?
+* `nearestPlayer` finds nobody, so the game ends
+- The zombies keep biting
+- Everyone gets up
+! Down doesn't count as alive there. One line decides both who gets chased and when it's over.
+
+=== lesson zo-5 | intermediate | 5. Points well spent
+Every hit is worth points. Between waves you spend them: a stronger gun, or the back gate, with a room behind it that's easier to defend.
+
+A gate opens for **everyone**, but one player pays. That's how you get people talking: "who's got 500?"
+
+```luau
+local function pay(points, price)
+	return if points >= price then points - price else nil
+end
+print(pay(700, 500), pay(300, 500))
+```
+
+--- exercise
+Finish `Shop.pay(player, price)`: if the player has enough `Points`, take them and return `true`. Otherwise `false`. The gate and the gun both use it.
+builds on: last
+```luau world
+part("GunBench", Vector3.new(6, 3, 3), Vector3.new(-18, 1.5, 18), Color3.fromRGB(90, 95, 110), { Material = Enum.Material.Metal })
+local gate = part("Gate", Vector3.new(14, 8, 1), Vector3.new(0, 4, -25), Color3.fromRGB(140, 110, 70), { Material = Enum.Material.WoodPlanks })
+gate:SetAttribute("Price", 500)
+gate.Transparency = 0.6
+gate.CanCollide = false
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Shop
+local Shop = {}
+
+function Shop.pay(player, price)
+	--< enough? Then take it
+	local points = player.leaderstats.Points
+	if points.Value < price then
+		return false
+	end
+	points.Value -= price
+	return true
+	-->
+end
+
+return Shop
+--== Script in ServerScriptService called Benches
+local Shop = require(script.Parent.Shop)
+
+local function prompt(part, object, action)
+	local new = Instance.new("ProximityPrompt")
+	new.ObjectText = object
+	new.ActionText = action
+	new.RequiresLineOfSight = false
+	new.Parent = part
+	return new
+end
+
+local gate = workspace.Gate
+local close = prompt(gate, "Gate", `Close for 20 seconds ({gate:GetAttribute("Price")})`)
+close.Triggered:Connect(function(player)
+	if gate.CanCollide or not Shop.pay(player, gate:GetAttribute("Price")) then
+		return
+	end
+	gate.CanCollide = true
+	gate.Transparency = 0
+	close.Enabled = false
+	task.wait(20)
+	gate.CanCollide = false
+	gate.Transparency = 0.6
+	close.Enabled = true
+end)
+
+local bench = prompt(workspace.GunBench, "Gun", "Stronger (300)")
+bench.Triggered:Connect(function(player)
+	local level = player:GetAttribute("GunLevel") or 1
+	if Shop.pay(player, 300 * level) then
+		player:SetAttribute("GunLevel", level + 1)
+	end
+end)
+--== ModuleScript in ServerScriptService called Guns
+local Players = game:GetService("Players")
+local Zombies = require(script.Parent.Zombies)
+local Guns = {}
+local RANGE, DAMAGE = 150, 20
+
+function Guns.shoot(character, direction)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local hit = workspace:Raycast(character.Head.Position, direction.Unit * RANGE, params)
+	local zombie = hit and hit.Instance.Parent
+	if zombie and zombie.Parent == Zombies.folder then
+		local player = Players:GetPlayerFromCharacter(character)
+		zombie.Humanoid:TakeDamage(DAMAGE * (player and player:GetAttribute("GunLevel") or 1))
+		return true
+	end
+	return false
+end
+
+return Guns
+```
+run: play
+check after 0.3:
+```
+local Shop, a = require(game.ServerScriptService.Shop), __test.join("Ana")
+task.wait(0.2)
+local points, gate = a.leaderstats.Points, workspace.Gate
+points.Value = 499
+check(Shop.pay(a, 500) == false and points.Value == 499, "499 isn't enough for 500, and nothing should be taken")
+__test.use(gate.ProximityPrompt, a)
+check(not gate.CanCollide, "The gate closed without being paid for")
+points.Value = 900
+__test.use(gate.ProximityPrompt, a)
+check(gate.CanCollide and points.Value == 400, `The gate costs 500, so 400 should be left. It's {points.Value}.`)
+__test.use(workspace.GunBench.ProximityPrompt, a)
+check(a:GetAttribute("GunLevel") == 2 and points.Value == 100, "The stronger gun costs 300")
+points.Value = 600
+check(Shop.pay(a, 600) == true and points.Value == 0, "Exactly enough is enough")
+```
+hint: if points.Value < price then return false end, then points.Value -= price and return true.
+why: Checking and paying happen in one go, with nothing in between. So two prompts at once can't spend the same points twice.
+
+--- quiz
+? You change `Points` to coins that you can buy with Robux. Where do you change the code?
+* In `Shop.pay`
+- In every shop separately
+- In `Guns`
+! One place where money goes out. That's worth a lot once your game grows.

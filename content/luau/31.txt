@@ -1,0 +1,777 @@
+=== unit Build a fishing game | Cast, wait, react, and fill your collection
+
+=== lesson fs-1 | intermediate | 1. Which fish is it?
+Fishing games run on hope. You never know what's on the hook, and one in a hundred times it's something nobody else has.
+
+The fish are a table, each with a **weight**: how common it is. Where you fish matters too, so every fish has a list of waters it lives in.
+
+```luau
+local FISH = {
+	{ name = "Carp", weight = 60, waters = { "Pond" } },
+	{ name = "Tuna", weight = 40, waters = { "Sea" } },
+	{ name = "Eel", weight = 5, waters = { "Pond", "Sea" } },
+}
+for _, fish in FISH do
+	if table.find(fish.waters, "Pond") then
+		print(fish.name, fish.weight)
+	end
+end
+```
+
+--- exercise
+Finish `Fish.pick(water, luck)`: draw one of the fish that live in this water, by weight. Rare fish (a weight below 10) count `luck` times as heavy. `here` and `total` come from the first loop, the second one draws.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(95, 150, 85)
+part("Spawn", Vector3.new(12, 1, 12), Vector3.new(0, 0.5, 30), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local WATER = Color3.fromRGB(70, 140, 200)
+local pond = part("Pond", Vector3.new(44, 0.6, 44), Vector3.new(-40, 0.3, -20), WATER, { Material = Enum.Material.Glass, Transparency = 0.3 })
+local sea = part("Sea", Vector3.new(80, 0.6, 60), Vector3.new(50, 0.3, -40), Color3.fromRGB(40, 90, 170), { Material = Enum.Material.Glass, Transparency = 0.3 })
+for _, water in { pond, sea } do
+	water:AddTag("Water")
+end
+part("PondDock", Vector3.new(8, 1.4, 20), Vector3.new(-30, 0.8, -2), Color3.fromRGB(140, 105, 70), { Material = Enum.Material.WoodPlanks })
+part("SeaDock", Vector3.new(8, 1.4, 34), Vector3.new(36, 0.8, -8), Color3.fromRGB(140, 105, 70), { Material = Enum.Material.WoodPlanks })
+```
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Fish
+local Fish = {}
+local random = Random.new()
+
+Fish.list = {
+	{ name = "Carp", weight = 60, value = 5, waters = { "Pond" } },
+	{ name = "Perch", weight = 40, value = 8, waters = { "Pond" } },
+	{ name = "Herring", weight = 60, value = 9, waters = { "Sea" } },
+	{ name = "Tuna", weight = 25, value = 24, waters = { "Sea" } },
+	{ name = "Old boot", weight = 15, value = 1, waters = { "Pond", "Sea" } },
+	{ name = "Eel", weight = 8, value = 60, waters = { "Pond", "Sea" } },
+	{ name = "Golden carp", weight = 1, value = 500, waters = { "Pond" } },
+	{ name = "Swordfish", weight = 2, value = 350, waters = { "Sea" } },
+}
+
+local function weightOf(fish, luck)
+	return if fish.weight < 10 then fish.weight * luck else fish.weight
+end
+
+function Fish.pick(water, luck)
+	local here, total = {}, 0
+	--< collect the fish of this water and add up their weights
+	for _, fish in Fish.list do
+		if table.find(fish.waters, water) then
+			table.insert(here, fish)
+			total += weightOf(fish, luck)
+		end
+	end
+	-->
+	local number = random:NextNumber() * total
+	for _, fish in here do
+		number -= weightOf(fish, luck)
+		if number < 0 then
+			return fish
+		end
+	end
+	return here[#here]
+end
+
+return Fish
+```
+run: play
+check after 0.1:
+```
+local Fish = require(game.ReplicatedStorage.Fish)
+local function many(water, luck) local n = {} for i = 1, 3000 do local f = Fish.pick(water, luck) check(f, "pick returned nothing") n[f.name] = (n[f.name] or 0) + 1 end return n end
+local pond, lucky, sea = many("Pond", 1), many("Pond", 10), many("Sea", 1)
+check(not pond.Tuna and not pond.Herring, "There's a sea fish in the pond")
+check(not sea.Carp and sea.Tuna, "In the sea there should be tuna, and no carp")
+check(pond.Carp > 1200 and pond.Carp < 1700, `Carp is 60 of the 124 in the pond, so nearly half. It was {pond.Carp} of 3000.`)
+check((pond["Golden carp"] or 0) < 80, "The golden carp is far too common")
+check((lucky.Eel or 0) > (pond.Eel or 0) * 2, "With luck 10 there should be far more eels")
+```
+hint: if table.find(fish.waters, water) then insert it into here, and add weightOf(fish, luck) to total.
+why: You only add up the weights of what can be caught here. If you added them all up, the number could land on a fish that isn't in this water. Luck counts in both loops through the same `weightOf`, so they always agree.
+
+--- quiz
+? You put in a new fish with weight 60. What happens to the others?
+* They all get a little rarer
+- Nothing
+- They need new weights
+! A weight only means something next to the others: it's your share of the total.
+
+=== lesson fs-2 | intermediate | 2. Cast, bite, pull
+Now the tension. You cast, wait a few seconds that nobody can predict, and then something bites. You've got **one second** to react.
+
+For the server that's a small state machine for each player:
+
+- nothing going on
+- `waiting`: the line's in the water
+- `bite`: something's on it, until a certain time
+
+```luau
+local line = { state = "waiting" }
+local function pull(now)
+	if line.state ~= "bite" then
+		return "too early"
+	end
+	return if now <= line.till then "caught" else "too late"
+end
+print(pull(1))
+line = { state = "bite", till = 5 }
+print(pull(4.5), pull(6))
+```
+
+--- exercise
+Finish `Lines.pull(player, now)`. The line always comes out of the water, so set `lines[player]` to `nil`. Return the fish if it was biting and `now` isn't later than `till`; otherwise return `nil`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Lines
+local Fish = require(game:GetService("ReplicatedStorage").Fish)
+local Lines = {}
+local lines = {}
+Lines.REACT = 1
+
+function Lines.cast(player, water, luck, wait_, onBite)
+	local line = { state = "waiting" }
+	lines[player] = line
+	task.delay(wait_, function()
+		if lines[player] == line then -- still the same line?
+			line.state = "bite"
+			line.fish = Fish.pick(water, luck)
+			line.till = os.clock() + Lines.REACT
+			onBite(line)
+		end
+	end)
+end
+
+function Lines.isOut(player)
+	return lines[player] ~= nil
+end
+
+function Lines.pull(player, now)
+	local line = lines[player]
+	--< out of the water; was there a fish, and in time?
+	lines[player] = nil
+	if line and line.state == "bite" and now <= line.till then
+		return line.fish
+	end
+	return nil
+	-->
+end
+
+return Lines
+--== Script in ServerScriptService called Fishing
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Lines = require(script.Parent.Lines)
+local rod = Instance.new("RemoteEvent")
+rod.Name = "Rod"
+rod.Parent = ReplicatedStorage
+
+-- the water that's within reach, if there is any
+local function waterNear(player)
+	local at = player.Character and player.Character:GetPivot().Position
+	if at then
+		for _, water in CollectionService:GetTagged("Water") do
+			local away = water.CFrame:PointToObjectSpace(at)
+			if math.abs(away.X) < water.Size.X / 2 + 6 and math.abs(away.Z) < water.Size.Z / 2 + 6 then
+				return water.Name
+			end
+		end
+	end
+	return nil
+end
+
+rod.OnServerEvent:Connect(function(player)
+	if Lines.isOut(player) then
+		local fish = Lines.pull(player, os.clock())
+		if fish then
+			player.leaderstats.Coins.Value += fish.value
+		end
+		rod:FireClient(player, if fish then "caught" else "missed", fish and fish.name)
+		return
+	end
+	local water = waterNear(player)
+	if not water then
+		rod:FireClient(player, "dry")
+		return
+	end
+	rod:FireClient(player, "cast")
+	Lines.cast(player, water, 1, math.random(20, 60) / 10, function()
+		rod:FireClient(player, "bite")
+	end)
+end)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+end)
+Players.PlayerRemoving:Connect(function(player)
+	Lines.pull(player, 0)
+end)
+--== LocalScript in StarterPlayerScripts called RodButton
+local rod = game:GetService("ReplicatedStorage"):WaitForChild("Rod")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local button = Instance.new("TextButton")
+button.Name = "RodButton"
+button.AnchorPoint = Vector2.new(0.5, 0)
+button.Position = UDim2.new(0.5, 0, 0, 60)
+button.Size = UDim2.fromOffset(230, 58)
+button.TextSize = 20
+button.TextColor3 = Color3.new(1, 1, 1)
+button.Parent = gui
+Instance.new("UICorner", button)
+local CALM, NOW = Color3.fromRGB(60, 110, 160), Color3.fromRGB(230, 110, 50)
+local function show(text, color)
+	button.Text = text
+	button.BackgroundColor3 = color
+end
+show("Cast", CALM)
+button.Activated:Connect(function()
+	rod:FireServer()
+end)
+rod.OnClientEvent:Connect(function(what, name)
+	if what == "cast" then
+		show("Waiting...", CALM)
+	elseif what == "bite" then
+		show("PULL!", NOW)
+	elseif what == "caught" then
+		show(name .. "! Cast again", CALM)
+	elseif what == "dry" then
+		show("Stand by the water", CALM)
+	else
+		show("It got away. Cast again", CALM)
+	end
+end)
+```
+run: play
+check after 0.2:
+```
+local Lines = require(game.ServerScriptService.Lines)
+local a, b, bites = {}, {}, 0
+Lines.cast(a, "Pond", 1, 0.3, function() bites += 1 end)
+check(Lines.pull(a, os.clock()) == nil, "Pulling before there's a bite shouldn't give a fish")
+check(not Lines.isOut(a), "After pulling, the line should be out of the water")
+task.wait(0.5)
+check(bites == 0, "The old line still got a bite after it was pulled in")
+Lines.cast(a, "Pond", 1, 0.1, function() bites += 1 end)
+task.wait(0.3)
+local fish = Lines.pull(a, os.clock())
+check(type(fish) == "table" and fish.name, "Pulling in time should return the fish")
+check(Lines.pull(a, os.clock()) == nil, "You can't catch the same fish twice")
+Lines.cast(b, "Sea", 1, 0, function() end)
+task.wait(0.1)
+check(Lines.pull(b, os.clock() + 5) == nil, "Five seconds too late is too late")
+```
+hint: lines[player] = nil first. Then: if line and line.state == "bite" and now <= line.till then return line.fish end
+why: Taking the line away comes before anything else, so there's no way to pull twice. The server looks at its own clock, so somebody who says they were fast has to really have been fast.
+
+--- quiz
+? What does `if lines[player] == line` in `cast` prevent?
+* An old cast giving a bite on a new line
+- Two players using one rod
+- Fishing on dry land
+! `task.delay` always comes back, even if you've pulled in and cast again since then.
+
+=== lesson fs-3 | intermediate | 3. Big ones and small ones
+A carp is a carp? No: one of 9 kilos is a story. Every fish you catch gets a **size**, and big ones pay more.
+
+If every size were equally likely, a record would mean nothing. Multiply two random numbers and small becomes common, big becomes rare:
+
+```luau
+local random = Random.new(7)
+local big = 0
+for i = 1, 1000 do
+	if random:NextNumber() * random:NextNumber() > 0.8 then
+		big += 1
+	end
+end
+print(`{big} of 1000 above 0.8`)
+```
+
+With one random number it would have been 200.
+
+--- exercise
+Finish `Catch.new(fish)`: `share` is two random numbers multiplied. The `kilos` go from `fish.min` to `fish.max` by `share`, rounded to one decimal. `value` is `fish.value` times `1 + share * 2`, rounded down.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Catch
+local Catch = {}
+local random = Random.new()
+
+function Catch.new(fish)
+	local min, max = fish.min or 0.5, fish.max or 8
+	--< share, kilos and value
+	local share = random:NextNumber() * random:NextNumber()
+	local kilos = min + (max - min) * share
+	return {
+		name = fish.name,
+		kilos = math.round(kilos * 10) / 10,
+		value = math.floor(fish.value * (1 + share * 2)),
+	}
+	-->
+end
+
+return Catch
+--== Script in ServerScriptService called Fishing
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Lines = require(script.Parent.Lines)
+local Catch = require(script.Parent.Catch)
+local rod = Instance.new("RemoteEvent")
+rod.Name = "Rod"
+rod.Parent = ReplicatedStorage
+
+local function waterNear(player)
+	local at = player.Character and player.Character:GetPivot().Position
+	if at then
+		for _, water in CollectionService:GetTagged("Water") do
+			local away = water.CFrame:PointToObjectSpace(at)
+			if math.abs(away.X) < water.Size.X / 2 + 6 and math.abs(away.Z) < water.Size.Z / 2 + 6 then
+				return water.Name
+			end
+		end
+	end
+	return nil
+end
+
+rod.OnServerEvent:Connect(function(player)
+	if Lines.isOut(player) then
+		local fish = Lines.pull(player, os.clock())
+		local catch = fish and Catch.new(fish)
+		if catch then
+			player.leaderstats.Coins.Value += catch.value
+		end
+		rod:FireClient(player, if catch then "caught" else "missed", catch and `{catch.name}, {catch.kilos} kg`)
+		return
+	end
+	local water = waterNear(player)
+	if not water then
+		rod:FireClient(player, "dry")
+		return
+	end
+	rod:FireClient(player, "cast")
+	Lines.cast(player, water, 1, math.random(20, 60) / 10, function()
+		rod:FireClient(player, "bite")
+	end)
+end)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+end)
+Players.PlayerRemoving:Connect(function(player)
+	Lines.pull(player, 0)
+end)
+```
+run: play
+check after 0.1:
+```
+local new = require(game.ServerScriptService.Catch).new
+local fish, low, high = { name = "Test", value = 100, min = 2, max = 12 }, 0, 0
+for i = 1, 2000 do
+local c = new(fish)
+check(c.name == "Test", "The catch should have the name of the fish")
+check(c.kilos >= 2 and c.kilos <= 12, `Between 2 and 12 kilos, not {c.kilos}`)
+check(math.abs(c.kilos * 10 - math.round(c.kilos * 10)) < 0.001, `Round to one decimal: {c.kilos}`)
+check(c.value == math.floor(c.value) and c.value >= 100 and c.value <= 300, `The value should be a whole number from 100 to 300, not {c.value}`)
+local share = (c.kilos - 2) / 10
+check(math.abs(c.value - 100 * (1 + share * 2)) < 3, `A fish of {c.kilos} kilos can't be worth {c.value}`)
+if c.kilos < 4.5 then low += 1 elseif c.kilos > 10 then high += 1 end
+end
+check(high > 5 and high < 100, `Of 2000 fish, about 40 should weigh more than 10 kilos. It was {high}.`)
+check(low > 1000, "Small fish should be the most common")
+```
+hint: share = random:NextNumber() * random:NextNumber(). From min to max: min + (max - min) * share. One decimal: math.round(x * 10) / 10.
+why: The size and the value both come from the same `share`, so the biggest fish is worth the most. If you drew twice, a giant could be worth next to nothing.
+
+--- quiz
+? How do you round 3.14159 to two decimals?
+* `math.round(3.14159 * 100) / 100`
+- `math.round(3.14159, 2)`
+- `math.floor(3.14159) / 100`
+! Multiply, round, divide back. For showing it on a screen, `string.format("%.2f", x)` works too.
+
+=== lesson fs-4 | intermediate | 4. The collection
+Why catch your 300th carp? Because it might be your **biggest**. A collection book shows every kind of fish: how many, your record, and question marks for what you've never seen.
+
+The server keeps the book in one table for each player. A new fish has no page yet, so make one:
+
+```luau
+local book = {}
+local function note(name, kilos)
+	local page = book[name] or { count = 0, best = 0 }
+	page.count += 1
+	page.best = math.max(page.best, kilos)
+	book[name] = page
+end
+note("Carp", 3.2)
+note("Carp", 1.1)
+print(book.Carp.count, book.Carp.best)
+```
+
+--- exercise
+Finish `Books.note(player, catch)`: raise the count, keep the best weight, and return `"new"` for a first catch, `"record"` when it beats the old best, and `nil` otherwise.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Books
+local Books = {}
+local books = {}
+
+function Books.of(player)
+	books[player] = books[player] or {}
+	return books[player]
+end
+
+function Books.set(player, book)
+	books[player] = book
+end
+
+function Books.note(player, catch)
+	local book = Books.of(player)
+	local page = book[catch.name]
+	--< a new page, or update the old one
+	if not page then
+		book[catch.name] = { count = 1, best = catch.kilos }
+		return "new"
+	end
+	page.count += 1
+	if catch.kilos > page.best then
+		page.best = catch.kilos
+		return "record"
+	end
+	return nil
+	-->
+end
+
+return Books
+--== Script in ServerScriptService called Fishing
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Lines = require(script.Parent.Lines)
+local Catch = require(script.Parent.Catch)
+local Books = require(script.Parent.Books)
+local rod = Instance.new("RemoteEvent")
+rod.Name = "Rod"
+rod.Parent = ReplicatedStorage
+local getBook = Instance.new("RemoteFunction")
+getBook.Name = "GetBook"
+getBook.Parent = ReplicatedStorage
+getBook.OnServerInvoke = Books.of
+local NOTES = { new = " (new!)", record = " (record!)" }
+
+local function waterNear(player)
+	local at = player.Character and player.Character:GetPivot().Position
+	if at then
+		for _, water in CollectionService:GetTagged("Water") do
+			local away = water.CFrame:PointToObjectSpace(at)
+			if math.abs(away.X) < water.Size.X / 2 + 6 and math.abs(away.Z) < water.Size.Z / 2 + 6 then
+				return water.Name
+			end
+		end
+	end
+	return nil
+end
+
+rod.OnServerEvent:Connect(function(player)
+	if Lines.isOut(player) then
+		local fish = Lines.pull(player, os.clock())
+		if not fish then
+			rod:FireClient(player, "missed")
+			return
+		end
+		local catch = Catch.new(fish)
+		player.leaderstats.Coins.Value += catch.value
+		local special = Books.note(player, catch)
+		rod:FireClient(player, "caught", `{catch.name}, {catch.kilos} kg{NOTES[special] or ""}`)
+		return
+	end
+	local water = waterNear(player)
+	if not water then
+		rod:FireClient(player, "dry")
+		return
+	end
+	rod:FireClient(player, "cast")
+	Lines.cast(player, water, 1, math.random(20, 60) / 10, function()
+		rod:FireClient(player, "bite")
+	end)
+end)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+end)
+Players.PlayerRemoving:Connect(function(player)
+	Lines.pull(player, 0)
+end)
+--== LocalScript in StarterPlayerScripts called BookScreen
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Fish = require(ReplicatedStorage:WaitForChild("Fish"))
+local getBook = ReplicatedStorage:WaitForChild("GetBook")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local open = Instance.new("TextButton")
+open.Name = "BookButton"
+open.Position = UDim2.new(0, 12, 0.4, 0)
+open.Size = UDim2.fromOffset(74, 44)
+open.Text = "Book"
+open.TextSize = 18
+open.BackgroundColor3 = Color3.fromRGB(150, 100, 60)
+open.TextColor3 = Color3.new(1, 1, 1)
+open.Parent = gui
+Instance.new("UICorner", open)
+local list = Instance.new("TextLabel")
+list.Name = "BookList"
+list.AnchorPoint = Vector2.new(0.5, 0.5)
+list.Position = UDim2.fromScale(0.5, 0.5)
+list.Size = UDim2.fromOffset(300, 250)
+list.BackgroundColor3 = Color3.fromRGB(245, 235, 210)
+list.TextColor3 = Color3.fromRGB(60, 45, 30)
+list.TextSize = 17
+list.LineHeight = 1.3
+list.Visible = false
+list.Parent = gui
+open.Activated:Connect(function()
+	list.Visible = not list.Visible
+	if not list.Visible then
+		return
+	end
+	local book, lines = getBook:InvokeServer(), {}
+	for _, fish in Fish.list do
+		local page = book[fish.name]
+		table.insert(lines, if page then `{fish.name}  x{page.count}  best {page.best} kg` else "???")
+	end
+	list.Text = table.concat(lines, "\n")
+end)
+```
+run: play
+check after 0.2:
+```
+local Books, me = require(game.ServerScriptService.Books), __test.me()
+local function note(name, kilos) return Books.note(me, { name = name, kilos = kilos, value = 1 }) end
+check(note("Carp", 3) == "new", "The first carp ever should be new")
+check(note("Carp", 2) == nil, "A smaller carp is nothing special")
+check(note("Carp", 5.5) == "record", "A bigger carp is a record")
+check(note("Eel", 1) == "new", "The first eel is new, whatever the carps weigh")
+local page = Books.of(me).Carp
+check(page.count == 3 and page.best == 5.5, `Three carps, the best 5.5 kilos. The book says {page.count} and {page.best}.`)
+check(Books.of({}).Carp == nil, "Somebody else's book should be empty")
+__test.press(__test.gui("BookButton"))
+task.wait(0.1)
+local text = __test.gui("BookList").Text
+check(text:find("Carp  x3  best 5.5 kg", 1, true) and text:find("???", 1, true), `The book on screen says: {text}`)
+```
+hint: No page: make one with count 1 and return "new". Otherwise raise count, and if catch.kilos > page.best then update best and return "record".
+why: `page` is the table that's in the book, not a copy, so `page.count += 1` changes the book itself. A new page does have to be put into the book.
+
+--- quiz
+? Why does the screen show `???` for a fish without a page?
+* So players know there's something left to find
+- Because the name is secret on the server
+- It's a mistake
+! The names are in ReplicatedStorage, so a cheater could read them. That's fine: knowing a name doesn't catch the fish.
+
+=== lesson fs-5 | intermediate | 5. Rods, and tomorrow
+Coins buy better rods, and a better rod means more `luck`: rare fish turn up more often. And of course the book and the rod get saved.
+
+A saved table can only hold plain things: text, numbers, `true` and `false`, and tables of those. The book is made of exactly that, so it can go in as it is.
+
+```luau
+local data = { coins = 120, rod = 2, book = { Carp = { count = 3, best = 5.5 } } }
+local HttpService = game:GetService("HttpService")
+print(HttpService:JSONEncode(data))
+```
+
+--- exercise
+Finish `Rods.buy(player)`: if there's a next rod and enough `Coins`, take the price, raise the attribute `Rod` by one, and return `true`. Otherwise return `false`.
+builds on: last
+```luau world
+part("RodStand", Vector3.new(6, 4, 2), Vector3.new(0, 2, 14), Color3.fromRGB(170, 120, 70), { Material = Enum.Material.Wood })
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Rods
+local Rods = {}
+Rods.list = {
+	{ name = "Stick with string", price = 0, luck = 1 },
+	{ name = "Fibre rod", price = 150, luck = 2 },
+	{ name = "Carbon rod", price = 900, luck = 4 },
+	{ name = "Neptune's rod", price = 6000, luck = 10 },
+}
+
+function Rods.luck(player)
+	return Rods.list[player:GetAttribute("Rod") or 1].luck
+end
+
+function Rods.buy(player)
+	--< the next one, if there is one and there's enough
+	local number = player:GetAttribute("Rod") + 1
+	local rod, coins = Rods.list[number], player.leaderstats.Coins
+	if not rod or coins.Value < rod.price then
+		return false
+	end
+	coins.Value -= rod.price
+	player:SetAttribute("Rod", number)
+	return true
+	-->
+end
+
+return Rods
+--== Script in ServerScriptService called RodShop
+local Rods = require(script.Parent.Rods)
+local prompt = Instance.new("ProximityPrompt")
+prompt.ObjectText = "Better rod"
+prompt.ActionText = "Buy the next one"
+prompt.RequiresLineOfSight = false
+prompt.Parent = workspace.RodStand
+prompt.Triggered:Connect(Rods.buy)
+--== Script in ServerScriptService called Saving
+local Players = game:GetService("Players")
+local Books = require(script.Parent.Books)
+local store = game:GetService("DataStoreService"):GetDataStore("Fishing")
+local loaded = {}
+
+local function save(player)
+	if not loaded[player] then
+		return
+	end
+	local data = {
+		coins = player.leaderstats.Coins.Value,
+		rod = player:GetAttribute("Rod"),
+		book = Books.of(player),
+	}
+	local ok, message = pcall(store.SetAsync, store, "Player_" .. player.UserId, data)
+	if not ok then
+		warn("Not saved:", message)
+	end
+end
+
+Players.PlayerAdded:Connect(function(player)
+	player:SetAttribute("Rod", 1)
+	local coins = player:WaitForChild("leaderstats"):WaitForChild("Coins")
+	local ok, data = pcall(store.GetAsync, store, "Player_" .. player.UserId)
+	if not ok then
+		warn("Not loaded:", data)
+		return
+	end
+	if data then
+		coins.Value = data.coins
+		player:SetAttribute("Rod", data.rod)
+		Books.set(player, data.book)
+	end
+	loaded[player] = true
+end)
+Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	loaded[player] = nil
+	Books.set(player, nil)
+end)
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		save(player)
+	end
+end)
+--== Script in ServerScriptService called Fishing
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Lines = require(script.Parent.Lines)
+local Catch = require(script.Parent.Catch)
+local Books = require(script.Parent.Books)
+local Rods = require(script.Parent.Rods)
+local rod = Instance.new("RemoteEvent")
+rod.Name = "Rod"
+rod.Parent = ReplicatedStorage
+local getBook = Instance.new("RemoteFunction")
+getBook.Name = "GetBook"
+getBook.Parent = ReplicatedStorage
+getBook.OnServerInvoke = Books.of
+local NOTES = { new = " (new!)", record = " (record!)" }
+
+local function waterNear(player)
+	local at = player.Character and player.Character:GetPivot().Position
+	if at then
+		for _, water in CollectionService:GetTagged("Water") do
+			local away = water.CFrame:PointToObjectSpace(at)
+			if math.abs(away.X) < water.Size.X / 2 + 6 and math.abs(away.Z) < water.Size.Z / 2 + 6 then
+				return water.Name
+			end
+		end
+	end
+	return nil
+end
+
+rod.OnServerEvent:Connect(function(player)
+	if Lines.isOut(player) then
+		local fish = Lines.pull(player, os.clock())
+		if not fish then
+			rod:FireClient(player, "missed")
+			return
+		end
+		local catch = Catch.new(fish)
+		player.leaderstats.Coins.Value += catch.value
+		local special = Books.note(player, catch)
+		rod:FireClient(player, "caught", `{catch.name}, {catch.kilos} kg{NOTES[special] or ""}`)
+		return
+	end
+	local water = waterNear(player)
+	if not water then
+		rod:FireClient(player, "dry")
+		return
+	end
+	rod:FireClient(player, "cast")
+	Lines.cast(player, water, Rods.luck(player), math.random(20, 60) / 10, function()
+		rod:FireClient(player, "bite")
+	end)
+end)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+end)
+Players.PlayerRemoving:Connect(function(player)
+	Lines.pull(player, 0)
+end)
+```
+run: play
+check after 0.3:
+```
+local Rods, Books = require(game.ServerScriptService.Rods), require(game.ServerScriptService.Books)
+local a = __test.join("Ana")
+task.wait(0.3)
+local coins = a.leaderstats.Coins
+check(Rods.buy(a) == false and a:GetAttribute("Rod") == 1, "Without coins you can't buy a rod")
+coins.Value = 160
+check(Rods.buy(a) == true, "160 is enough for the fibre rod")
+check(coins.Value == 10 and a:GetAttribute("Rod") == 2, `Now it should be rod 2, with 10 coins left. It's rod {a:GetAttribute("Rod")} and {coins.Value}.`)
+check(Rods.luck(a) == 2, "The fibre rod has luck 2")
+a:SetAttribute("Rod", 4)
+coins.Value = 99999
+check(Rods.buy(a) == false and coins.Value == 99999, "There's no rod after the last one, so nothing should be paid")
+Books.note(a, { name = "Eel", kilos = 2.5 })
+local key = "Player_" .. a.UserId
+__test.leave(a)
+task.wait(0.2)
+local d = game:GetService("DataStoreService"):GetDataStore("Fishing"):GetAsync(key)
+check(d and d.rod == 4 and d.book.Eel.best == 2.5, "The rod and the book should be saved when somebody leaves")
+```
+hint: local number = player:GetAttribute("Rod") + 1 and rod = Rods.list[number]. if not rod or coins.Value < rod.price then return false end.
+why: `not rod` has to come first: after the last rod, `rod` is `nil`, and `nil.price` would be an error. With `or`, Luau stops as soon as the first half is true.
+
+--- quiz
+? What can **not** be saved in a DataStore?
+- A table with tables in it
+* A Vector3 or an Instance
+- `false`
+! Save the X, Y and Z of a Vector3 as three numbers, and the name of an Instance instead of the thing itself.

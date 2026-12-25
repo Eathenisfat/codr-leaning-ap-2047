@@ -1,0 +1,547 @@
+=== unit Build a mystery game | Secret roles, one knife, and nobody to trust
+
+=== lesson my-1 | intermediate | 1. Who's it going to be?
+One player is the murderer, one is the sheriff, and the rest are innocent. Picking two different people at random sounds easy, but this goes wrong:
+
+```luau
+local players = { "Ana", "Ben", "Cas" }
+local murderer = players[math.random(#players)]
+local sheriff = players[math.random(#players)] -- could be the same person!
+print(murderer, sheriff)
+```
+
+Shuffle the list instead, and take the first two. In a shuffled list, everybody has the same chance, and nobody's in it twice.
+
+```luau
+local list = { 1, 2, 3, 4, 5 }
+Random.new():Shuffle(list)
+print(table.concat(list, " "))
+```
+
+--- exercise
+Finish `Roles.deal(players)`: shuffle a **copy** of the list and return a table with a role for every player: the first is `"Murderer"`, the second `"Sheriff"`, and everybody else `"Innocent"`.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(85, 110, 85)
+part("Spawn", Vector3.new(14, 1, 14), Vector3.new(0, 0.5, 60), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+local house = Instance.new("Folder")
+house.Name = "Mansion"
+house.Parent = workspace
+local WALL = Color3.fromRGB(150, 130, 115)
+part("Floor", Vector3.new(80, 1, 60), Vector3.new(0, 0.5, -30), Color3.fromRGB(110, 80, 60), { Material = Enum.Material.WoodPlanks, Parent = house })
+for i, info in {
+	{ Vector3.new(80, 10, 1), Vector3.new(0, 6, -60) },
+	{ Vector3.new(80, 10, 1), Vector3.new(0, 6, 0) },
+	{ Vector3.new(1, 10, 60), Vector3.new(-40, 6, -30) },
+	{ Vector3.new(1, 10, 60), Vector3.new(40, 6, -30) },
+	{ Vector3.new(1, 10, 40), Vector3.new(-14, 6, -20) },
+	{ Vector3.new(30, 10, 1), Vector3.new(18, 6, -34) },
+} do
+	part("Wall" .. i, info[1], info[2], WALL, { Material = Enum.Material.Brick, Parent = house })
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Roles
+local Roles = {}
+local random = Random.new()
+
+function Roles.deal(players)
+	local roles = {}
+	--< shuffle a copy, then hand out the roles
+	local list = table.clone(players)
+	random:Shuffle(list)
+	for i, player in list do
+		roles[player] = if i == 1 then "Murderer" elseif i == 2 then "Sheriff" else "Innocent"
+	end
+	-->
+	return roles
+end
+
+return Roles
+```
+run: play
+check after 0.1:
+```
+local deal = require(game.ServerScriptService.Roles).deal
+local names, was = { "a", "b", "c", "d", "e" }, {}
+for i = 1, 200 do
+local roles, count = deal(names), { Murderer = 0, Sheriff = 0, Innocent = 0 }
+for _, n in names do check(count[roles[n]], `{n} has the role {roles[n]}`) count[roles[n]] += 1 if roles[n] == "Murderer" then was[n] = true end end
+check(count.Murderer == 1 and count.Sheriff == 1 and count.Innocent == 3, "Five players: one murderer, one sheriff and three innocents")
+end
+for _, n in names do check(was[n], `In 200 rounds, {n} was never the murderer. Everyone should have a chance.`) end
+check(table.concat(names) == "abcde", "Leave the list you were given in the same order: shuffle a copy")
+```
+hint: local list = table.clone(players), random:Shuffle(list), and then a loop with i and player.
+why: After shuffling, place 1 and 2 are two different people by definition, so there's nothing to check or try again. The copy matters because the list of players may be used somewhere else as well.
+
+--- quiz
+? What does `Random.new():Shuffle(list)` return?
+* Nothing: it changes the list itself
+- A new list
+- The first one
+! Like `table.sort`. So if you need the old order too, make a copy first.
+
+=== lesson my-2 | intermediate | 2. Keep it a secret
+Now it gets interesting. The role must **not** end up anywhere others can see it. An attribute on the player, a value in ReplicatedStorage, the name of a tool: all of that gets sent to every device. A cheater reads it in a second.
+
+So the server keeps the roles in a table of its own, and tells each player only their own role, with `FireClient`.
+
+```luau
+local roles = { Ana = "Murderer", Ben = "Innocent" }
+local function whatToTell(name)
+	return `You are: {roles[name]}`
+end
+print(whatToTell("Ben"))
+```
+
+--- exercise
+Finish `tell`: send every player their own role with the RemoteEvent `yourRole`, and **only** theirs.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Secrets
+local yourRole = Instance.new("RemoteEvent")
+yourRole.Name = "YourRole"
+yourRole.Parent = game:GetService("ReplicatedStorage")
+local Secrets = {}
+
+function Secrets.tell(roles)
+	--< everybody gets their own
+	for player, role in roles do
+		yourRole:FireClient(player, role)
+	end
+	-->
+end
+
+return Secrets
+--== LocalScript in StarterPlayerScripts called RoleCard
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local card = Instance.new("TextLabel")
+card.Name = "RoleCard"
+card.AnchorPoint = Vector2.new(0.5, 0.5)
+card.Position = UDim2.fromScale(0.5, 0.4)
+card.Size = UDim2.fromOffset(280, 90)
+card.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+card.TextSize = 30
+card.Font = Enum.Font.GothamBold
+card.Visible = false
+card.Parent = gui
+Instance.new("UICorner", card)
+local COLORS = {
+	Murderer = Color3.fromRGB(230, 70, 70),
+	Sheriff = Color3.fromRGB(90, 150, 240),
+	Innocent = Color3.fromRGB(120, 210, 130),
+}
+game:GetService("ReplicatedStorage"):WaitForChild("YourRole").OnClientEvent:Connect(function(role)
+	card.Text = role
+	card.TextColor3 = COLORS[role]
+	card.Visible = true
+	task.wait(4)
+	card.Visible = false
+end)
+```
+run: play
+check after 0.3:
+```
+local Secrets = require(game.ServerScriptService.Secrets)
+local me, a, b = __test.me(), __test.join("Ana"), __test.join("Ben")
+task.wait(0.2)
+Secrets.tell({ [me] = "Sheriff", [a] = "Murderer", [b] = "Innocent" })
+task.wait(0.2)
+local ga, gb = __test.received(a), __test.received(b)
+check(#ga == 1, `Ana should hear exactly one thing: her own role. She heard {#ga}.`)
+check(ga[1][1] == "Murderer", "Ana should be told that she's the murderer")
+check(#gb == 1 and gb[1][1] == "Innocent", "Ben should only hear that he's innocent")
+local card = __test.gui("RoleCard")
+check(card.Visible and card.Text == "Sheriff", "Your own screen should show Sheriff")
+for _, p in { a, b, me } do for _, v in p:GetAttributes() do check(v ~= "Murderer" and v ~= "Sheriff", "The role is in an attribute, where everybody can read it") end end
+```
+hint: for player, role in roles do yourRole:FireClient(player, role) end
+why: `FireClient` goes to one device, `FireAllClients` to all of them. If you sent the whole table and let each device pick its own role, the secret would already be on every device.
+
+--- quiz
+? Which of these gives the murderer away?
+- A table in a server script
+- A `FireClient` to the murderer
+* A Knife in the murderer's Backpack, called Knife
+! Everything in the Backpack is visible to all devices. Give everyone something with the same name, or put the knife there only when it's drawn.
+
+=== lesson my-3 | intermediate | 3. What everyone can do
+The murderer can strike, and the sheriff has one shot at being right. If the sheriff shoots an innocent, the sheriff drops dead too. That one rule makes everybody think twice.
+
+All rules in one function, with no Roblox in it. Then you can try out every case without needing three friends:
+
+```luau
+local function result(attacker, victim)
+	if attacker == "Murderer" then
+		return "victim dies"
+	elseif attacker == "Sheriff" then
+		return if victim == "Murderer" then "victim dies" else "both die"
+	end
+	return "nothing"
+end
+print(result("Sheriff", "Innocent"))
+```
+
+--- exercise
+Finish `Rules.attack(attacker, victim)` for the two roles. Return **two** values: does the victim die, and does the attacker die?
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Rules
+local Rules = {}
+
+function Rules.attack(attacker, victim)
+	--< who dies: the victim, the attacker?
+	if attacker == "Murderer" then
+		return true, false
+	elseif attacker == "Sheriff" then
+		return true, victim ~= "Murderer"
+	end
+	return false, false
+	-->
+end
+
+return Rules
+--== ModuleScript in ServerScriptService called Combat
+local Rules = require(script.Parent.Rules)
+local attackRemote = Instance.new("RemoteEvent")
+attackRemote.Name = "Attack"
+attackRemote.Parent = game:GetService("ReplicatedStorage")
+local Combat = { roles = {} }
+local REACH = { Murderer = 7, Sheriff = 60 }
+local last = {}
+
+local function living(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	return humanoid and humanoid.Health > 0 and humanoid
+end
+
+attackRemote.OnServerEvent:Connect(function(player, victim)
+	local roles = Combat.roles
+	if typeof(victim) ~= "Instance" or victim == player or not roles[player] or not roles[victim] then
+		return
+	end
+	local mine, theirs = living(player), living(victim)
+	if not mine or not theirs or os.clock() - (last[player] or 0) < 1.5 then
+		return
+	end
+	local distance = (player.Character:GetPivot().Position - victim.Character:GetPivot().Position).Magnitude
+	if distance > (REACH[roles[player]] or 0) then
+		return
+	end
+	last[player] = os.clock()
+	local victimDies, attackerDies = Rules.attack(roles[player], roles[victim])
+	if victimDies then
+		theirs.Health = 0
+	end
+	if attackerDies then
+		mine.Health = 0
+	end
+end)
+
+return Combat
+--== Script in ServerScriptService called Start
+require(script.Parent.Combat)
+--== LocalScript in StarterPlayerScripts called Aim
+-- tap or click somebody to attack them; the server decides what comes of it
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local attack = game:GetService("ReplicatedStorage"):WaitForChild("Attack")
+local mouse = Players.LocalPlayer:GetMouse()
+mouse.Button1Down:Connect(function()
+	local victim = mouse.Target and Players:GetPlayerFromCharacter(mouse.Target.Parent)
+	if victim then
+		attack:FireServer(victim)
+	end
+end)
+```
+run: play
+check after 0.3:
+```
+local Rules, Combat = require(game.ServerScriptService.Rules), require(game.ServerScriptService.Combat)
+local function is(a, v, x, y) local p, q = Rules.attack(a, v) check(p == x and q == y, `{a} attacks {v}: should be {x}, {y}. It's {p}, {q}.`) end
+is("Murderer", "Innocent", true, false)
+is("Murderer", "Sheriff", true, false)
+is("Sheriff", "Murderer", true, false)
+is("Sheriff", "Innocent", true, true)
+is("Innocent", "Murderer", false, false)
+local a, b = __test.join("Ana"), __test.join("Ben")
+task.wait(0.2)
+Combat.roles = { [a] = "Murderer", [b] = "Innocent" }
+a.Character:PivotTo(CFrame.new(0, 4, -20))
+b.Character:PivotTo(CFrame.new(0, 4, -40))
+task.wait(0.1)
+__test.fire(a, game.ReplicatedStorage.Attack, b)
+check(b.Character.Humanoid.Health > 0, "Ana hit Ben from 20 studs away")
+b.Character:PivotTo(CFrame.new(0, 4, -24))
+__test.fire(a, game.ReplicatedStorage.Attack, b)
+check(b.Character.Humanoid.Health == 0, "Now Ana is close enough")
+```
+hint: Murderer: return true, false. Sheriff: the victim always dies, and the attacker dies if victim ~= "Murderer".
+why: `victim ~= "Murderer"` is itself `true` or `false`, so you can return it straight away, without an `if`. And because the rules know nothing about players, you can check them all in five lines.
+
+--- quiz
+? The device sends who the victim is. Why is that all right here?
+- Because nobody would cheat
+* The server checks the role, the distance and the time itself
+- Because `victim` is a player
+! You may send a wish. It becomes true only when the server agrees.
+
+=== lesson my-4 | intermediate | 4. When is it over?
+Three ways to end:
+
+- The murderer is dead: the innocents win
+- Only the murderer is left: the murderer wins
+- Time's up: the innocents win, they survived
+
+Someone who leaves the game counts as dead. Otherwise the round never ends when the murderer switches off their phone.
+
+```luau
+local alive = { "Murderer", "Innocent" }
+print(table.find(alive, "Murderer") ~= nil, #alive)
+```
+
+--- exercise
+Finish `Referee.winner(alive, timeLeft)`. `alive` is a list of the roles that are still alive. Return `"Innocents"`, `"Murderer"`, or `nil` when the round goes on.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Referee
+local Referee = {}
+
+function Referee.winner(alive, timeLeft)
+	--< three endings, or nil
+	if not table.find(alive, "Murderer") then
+		return "Innocents"
+	elseif #alive == 1 then
+		return "Murderer"
+	elseif timeLeft <= 0 then
+		return "Innocents"
+	end
+	return nil
+	-->
+end
+
+function Referee.alive(roles)
+	local list = {}
+	for player, role in roles do
+		local humanoid = player.Parent and player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			table.insert(list, role)
+		end
+	end
+	return list
+end
+
+return Referee
+--== Script in ServerScriptService called Start
+local Players = game:GetService("Players")
+local Roles = require(script.Parent.Roles)
+local Secrets = require(script.Parent.Secrets)
+local Combat = require(script.Parent.Combat)
+local Referee = require(script.Parent.Referee)
+local ROUND = 120
+local SPOTS = {}
+for x = -32, 32, 16 do
+	for _, z in { -10, -50 } do
+		table.insert(SPOTS, Vector3.new(x, 4, z))
+	end
+end
+
+local function everyoneAlive()
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+while true do
+	workspace:SetAttribute("Message", "Waiting for 3 players")
+	repeat
+		task.wait(1)
+	until #everyoneAlive() >= 3
+	local players = everyoneAlive()
+	local roles = Roles.deal(players)
+	for i, player in players do
+		player.Character:PivotTo(CFrame.new(SPOTS[(i - 1) % #SPOTS + 1]))
+	end
+	Secrets.tell(roles)
+	task.wait(4)
+	Combat.roles = roles -- from here on it's dangerous
+
+	local left, winner = ROUND, nil
+	while not winner do
+		workspace:SetAttribute("Message", `{math.ceil(left)} seconds left`)
+		left -= task.wait(0.5)
+		winner = Referee.winner(Referee.alive(roles), left)
+	end
+	Combat.roles = {}
+	workspace:SetAttribute("Message", if winner == "Murderer" then "The murderer got everyone" else "The innocents win!")
+	task.wait(5)
+	for _, player in players do
+		if player.Parent then
+			player:LoadCharacter()
+		end
+	end
+end
+--== LocalScript in StarterPlayerScripts called Screen
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "GameLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.new(0.7, 0, 0, 34)
+label.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+label.BackgroundTransparency = 0.25
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 18
+label.Parent = gui
+local function show()
+	label.Text = workspace:GetAttribute("Message") or ""
+end
+workspace.AttributeChanged:Connect(show)
+show()
+```
+run: play
+check after 0.2:
+```
+local winner = require(game.ServerScriptService.Referee).winner
+local function is(alive, left, want, why) local got = winner(alive, left) check(got == want, `{why} It should be {want}, and it's {got}.`) end
+is({ "Murderer", "Sheriff", "Innocent" }, 50, nil, "Everybody's alive and there's time left.")
+is({ "Sheriff", "Innocent" }, 50, "Innocents", "The murderer is dead.")
+is({ "Murderer" }, 50, "Murderer", "Only the murderer is left.")
+is({ "Murderer", "Innocent" }, 0, "Innocents", "Time's up and somebody survived.")
+is({ "Murderer", "Innocent" }, 3, nil, "Two left and three seconds to go.")
+is({}, 10, "Innocents", "Nobody's left, the murderer included.")
+```
+hint: First: is the murderer missing from the list? Then: is there only one left? Then the time.
+why: The order matters. By first making sure that the murderer is alive, `#alive == 1` can only mean the murderer. An empty list is caught by the first question too.
+
+--- quiz
+? Why does `Referee.alive` check `player.Parent`?
+* Somebody who left has no parent any more
+- To find their team
+- To see if they're standing on something
+! They're gone from Players, but still in the `roles` table.
+
+=== lesson my-5 | advanced | 5. A fair turn
+Everybody wants to be the murderer. With pure luck somebody can play ten rounds and never get a turn. So big games cheat a little: every round you're **not** it, your chance goes up.
+
+That's drawing with weights. Think of raffle tickets: you hold more of them every round.
+
+```luau
+local tickets = { Ana = 1, Ben = 5 }
+local total = 0
+for _, count in tickets do
+	total += count
+end
+print(`Ben has a chance of {math.round(tickets.Ben / total * 100)}%`)
+```
+
+--- exercise
+Finish `Tickets.draw(players)`: draw one player by their tickets. Take a random number from 0 up to the total, subtract each player's tickets in turn, and whoever takes it below 0 has been drawn. Then `after` gives the others one more ticket.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Tickets
+local Tickets = {}
+local tickets = {}
+local random = Random.new()
+
+function Tickets.of(player)
+	return tickets[player] or 1
+end
+
+-- the winner starts again at 1, everybody else gets one more
+local function after(players, winner)
+	for _, player in players do
+		tickets[player] = if player == winner then 1 else Tickets.of(player) + 1
+	end
+end
+
+function Tickets.draw(players)
+	local total = 0
+	for _, player in players do
+		total += Tickets.of(player)
+	end
+	local winner = players[#players]
+	--< a random number, and whose tickets does it land on?
+	local number = random:NextNumber() * total
+	for _, player in players do
+		number -= Tickets.of(player)
+		if number < 0 then
+			winner = player
+			break
+		end
+	end
+	-->
+	after(players, winner)
+	return winner
+end
+
+function Tickets.forget(player)
+	tickets[player] = nil
+end
+
+return Tickets
+--== ModuleScript in ServerScriptService called Roles
+local Tickets = require(script.Parent.Tickets)
+local Roles = {}
+local random = Random.new()
+
+function Roles.deal(players)
+	local roles = {}
+	local murderer = Tickets.draw(players)
+	local rest = table.clone(players)
+	table.remove(rest, table.find(rest, murderer))
+	random:Shuffle(rest)
+	roles[murderer] = "Murderer"
+	for i, player in rest do
+		roles[player] = if i == 1 then "Sheriff" else "Innocent"
+	end
+	return roles
+end
+
+return Roles
+--== Script in ServerScriptService called Leaving
+local Tickets = require(script.Parent.Tickets)
+game:GetService("Players").PlayerRemoving:Connect(Tickets.forget)
+```
+run: play
+check after 0.2:
+```
+local Tickets = require(game.ServerScriptService.Tickets)
+local names, count, dry, worst = { "a", "b", "c", "d" }, { a = 0, b = 0, c = 0, d = 0 }, { a = 0, b = 0, c = 0, d = 0 }, 0
+for i = 1, 400 do
+local w = Tickets.draw(names)
+check(count[w], `draw returned {w}`)
+count[w] += 1
+for _, n in names do dry[n] = if n == w then 0 else dry[n] + 1 worst = math.max(worst, dry[n]) end
+end
+for n, c in count do check(c > 70 and c < 130, `In 400 rounds with four players everyone should be it about 100 times. {n} was it {c} times.`) end
+check(Tickets.of("nobody") == 1, "Somebody new starts with one ticket")
+check(worst < 22, `Somebody had to wait {worst} rounds. The tickets don't seem to count.`)
+local roles = require(game.ServerScriptService.Roles).deal(names)
+local m = 0
+for _, r in roles do if r == "Murderer" then m += 1 end end
+check(m == 1, "There should still be exactly one murderer")
+```
+hint: number = random:NextNumber() * total. In the loop: number -= Tickets.of(player), and if number < 0 then winner = player and break.
+why: Lay everyone's tickets next to each other in a row: a random spot on the row belongs to somebody, and more tickets are a longer stretch. It's the same trick as eggs in a pet game and loot in a chest.
+
+--- quiz
+? Ana has 3 tickets, Ben 1 and Cas 4. What's Cas's chance?
+- 1 in 4
+- 4 in 100
+* 4 in 8, so half
+! 3 + 1 + 4 is 8 tickets, and 4 of them are Cas's.

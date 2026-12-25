@@ -1,0 +1,585 @@
+=== unit Build a mining game | A mountain that makes itself as you dig
+
+=== lesson mi-1 | intermediate | 1. What's down there?
+The deeper you dig, the better it gets. So what a block is made of depends on its **depth**: stone everywhere, coal near the top, diamonds only far down.
+
+Every ore has a depth where it starts, and a chance:
+
+```luau
+local ORES = {
+	{ name = "Diamond", from = 20, chance = 0.02 },
+	{ name = "Iron", from = 6, chance = 0.08 },
+	{ name = "Coal", from = 1, chance = 0.12 },
+}
+local depth = 8
+for _, ore in ORES do
+	print(ore.name, depth >= ore.from)
+end
+```
+
+Take one random number and go down the list, rarest first. The first ore that's deep enough and lucky enough wins. Nothing? Then it's stone.
+
+--- exercise
+Finish `Ores.at(depth, random)`: for every ore in `Ores.list`, if the depth is at least `from` and `random:NextNumber()` is below `chance`, return its name. If none of them wins, return `"Stone"`.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(100, 140, 90)
+part("Spawn", Vector3.new(10, 1, 10), Vector3.new(0, 0.5, 40), Color3.fromRGB(200, 200, 205), { ClassName = "SpawnLocation" })
+part("Ledge", Vector3.new(60, 1, 14), Vector3.new(0, 0.5, 22), Color3.fromRGB(150, 120, 85), { Material = Enum.Material.WoodPlanks })
+```
+code:
+```luau
+--== ModuleScript in ReplicatedStorage called Ores
+local Ores = {}
+Ores.list = { -- the rarest first
+	{ name = "Diamond", from = 20, chance = 0.02 },
+	{ name = "Gold", from = 12, chance = 0.05 },
+	{ name = "Iron", from = 6, chance = 0.08 },
+	{ name = "Coal", from = 1, chance = 0.12 },
+}
+Ores.info = {
+	Stone = { hits = 2, value = 1, color = Color3.fromRGB(125, 125, 130) },
+	Coal = { hits = 2, value = 5, color = Color3.fromRGB(45, 45, 50) },
+	Iron = { hits = 3, value = 14, color = Color3.fromRGB(200, 150, 120) },
+	Gold = { hits = 4, value = 45, color = Color3.fromRGB(245, 200, 70) },
+	Diamond = { hits = 6, value = 200, color = Color3.fromRGB(110, 220, 235) },
+}
+
+function Ores.at(depth, random)
+	--< the first one that's deep enough and lucky
+	for _, ore in Ores.list do
+		if depth >= ore.from and random:NextNumber() < ore.chance then
+			return ore.name
+		end
+	end
+	return "Stone"
+	-->
+end
+
+return Ores
+```
+run: play
+check after 0.1:
+```
+local Ores = require(game.ReplicatedStorage.Ores)
+local function count(depth) local n, r = { Stone = 0, Coal = 0, Iron = 0, Gold = 0, Diamond = 0 }, Random.new(depth) for i = 1, 4000 do local name = Ores.at(depth, r) check(n[name], `Ores.at returned {name}`) n[name] += 1 end return n end
+local top, deep = count(2), count(30)
+check(top.Iron + top.Gold + top.Diamond == 0, "At depth 2 there's only stone and coal")
+check(top.Coal > 380 and top.Coal < 580, `12% of 4000 blocks is 480 coal. You have {top.Coal}.`)
+check(deep.Diamond > 45 and deep.Diamond < 120, `At depth 30, 2% should be diamond: about 80. You have {deep.Diamond}.`)
+check(deep.Gold > 140 and deep.Gold < 260, `At depth 30 there should be about 196 gold. You have {deep.Gold}.`)
+check(deep.Stone > 2500, "Most of it should still be stone")
+```
+hint: for _, ore in Ores.list do, an if with both conditions and a return, and after the loop return "Stone".
+why: The depth is checked first, so there's no roll for an ore that can't be here. Rarest first means a lucky block turns into diamond and not into coal.
+
+--- quiz
+? Why does the function get `random` handed to it?
+* Then a test, or a fixed seed, can make the same mountain twice
+- It's required
+- `math.random` doesn't work in modules
+! `Random.new(5)` gives the same numbers every time. That's how games share a world by its seed.
+
+=== lesson mi-2 | advanced | 2. Only make what you can see
+A mountain of 100 by 100 by 100 is a million blocks. No phone can handle that. The trick: only make the blocks that somebody can **see**. Dig one away, and its neighbours appear.
+
+It feels like a huge mountain, but there are never more than a few hundred parts.
+
+Every block has six neighbours:
+
+```luau
+local SIDES = {
+	Vector3.xAxis, -Vector3.xAxis,
+	Vector3.yAxis, -Vector3.yAxis,
+	Vector3.zAxis, -Vector3.zAxis,
+}
+local at = Vector3.new(4, 2, 7)
+for _, side in SIDES do
+	print(at + side)
+end
+```
+
+A place that's been made once must be remembered, even after it's dug away. Otherwise the hole fills up again behind you.
+
+--- exercise
+Finish `Mine.dig(x, y, z)`: remove the block at this place (`blocks[key]`), then call `Mine.make` for all six neighbours. Return the name of the ore, or `nil` if there was no block. `Mine.make` skips places it already did.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Mine
+local Ores = require(game:GetService("ReplicatedStorage").Ores)
+local Mine = {}
+local SIZE, WIDTH, TOP = 5, 12, Vector3.new(0, -2, 12)
+local random = Random.new()
+local blocks, made = {}, {}
+local folder = Instance.new("Folder")
+folder.Name = "Mine"
+folder.Parent = workspace
+Mine.folder = folder
+
+local SIDES = { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis, Vector3.zAxis, -Vector3.zAxis }
+
+function Mine.key(x, y, z)
+	return `{x},{y},{z}`
+end
+
+-- x goes sideways, y down and z into the mountain
+function Mine.make(x, y, z)
+	local key = Mine.key(x, y, z)
+	if made[key] or z < 1 or y < 1 or y > 5 or math.abs(x) > WIDTH then
+		return
+	end
+	made[key] = true
+	local name = Ores.at(math.max(y, z), random)
+	local block = Instance.new("Part")
+	block.Name = name
+	block.Size = Vector3.one * SIZE
+	block.Anchored = true
+	block.Color = Ores.info[name].color
+	block.Material = if name == "Stone" then Enum.Material.Slate else Enum.Material.Foil
+	block.Position = TOP + Vector3.new(x, 5 - y, -z) * SIZE
+	block:SetAttribute("Place", Vector3.new(x, y, z))
+	block:SetAttribute("Hits", Ores.info[name].hits)
+	block.Parent = folder
+	blocks[key] = block
+	return block
+end
+
+function Mine.dig(x, y, z)
+	--< take it away, and show what's behind it
+	local key = Mine.key(x, y, z)
+	local block = blocks[key]
+	if not block then
+		return nil
+	end
+	blocks[key] = nil
+	block:Destroy()
+	for _, side in SIDES do
+		Mine.make(x + side.X, y + side.Y, z + side.Z)
+	end
+	return block.Name
+	-->
+end
+
+-- the front of the mountain
+function Mine.start()
+	for x = -WIDTH, WIDTH do
+		for y = 1, 5 do
+			Mine.make(x, y, 1)
+		end
+	end
+end
+
+return Mine
+--== Script in ServerScriptService called Start
+require(script.Parent.Mine).start()
+```
+run: play
+check after 0.2:
+```
+local Mine = require(game.ServerScriptService.Mine)
+local count = #Mine.folder:GetChildren()
+check(count == 125, `The front of the mountain is 25 by 5. There are {count} blocks.`)
+local function at(x, y, z) for _, b in Mine.folder:GetChildren() do if b:GetAttribute("Place") == Vector3.new(x, y, z) then return b end end return nil end
+local name = at(0, 3, 1).Name
+check(Mine.dig(0, 3, 1) == name, `dig should return the name of the block: {name}`)
+check(at(0, 3, 1) == nil, "The block is still there")
+check(at(0, 3, 2), "The block behind it should have appeared")
+check(#Mine.folder:GetChildren() == 125, "Only one new block: the other neighbours were there already, or lie outside the mountain")
+Mine.dig(0, 3, 2)
+check(at(0, 3, 1) == nil, "The first hole filled up again")
+check(at(1, 3, 2) and at(-1, 3, 2) and at(0, 2, 2) and at(0, 4, 2) and at(0, 3, 3), "Around the second hole, five blocks should have appeared")
+check(Mine.dig(0, 3, 1) == nil, "There's nothing left to dig there")
+```
+hint: blocks[key] = nil, block:Destroy(), then for _, side in SIDES do Mine.make(x + side.X, y + side.Y, z + side.Z) end, and return block.Name.
+why: `made` remembers every place that ever had a block and `blocks` only what's there now. That difference keeps holes open. A destroyed block still has its `Name`, so you can return it afterwards.
+
+--- quiz
+? You dig a tunnel of 50 blocks. About how many parts get made?
+* A few hundred
+- 50
+- A million
+! Every block you take away shows up to five new ones. What nobody has seen yet doesn't exist.
+
+=== lesson mi-3 | intermediate | 3. Swing the pickaxe
+Tap a block and it gets a hit. After enough hits it breaks, and what was in it goes into your bag.
+
+A block's `Hits` are an attribute on the block itself. So two players can work on the same diamond together. Whoever gives the last hit gets it.
+
+The device sends which block was tapped. The server checks everything again: is it a block of the mine, is it still there, are you close enough, and aren't you going too fast?
+
+```luau
+local bag, SPACE = { "Coal", "Stone" }, 3
+for _, new in { "Iron", "Gold" } do
+	if #bag < SPACE then
+		table.insert(bag, new)
+	end
+end
+print(table.concat(bag, " "))
+```
+
+--- exercise
+Finish `hit(player, block, power)`: take `power` off the attribute `Hits`. If there's something left, you're done. At 0 or below, dig the block up with `Mine.dig`, and add its value (`Ores.info[name].value`) to the attribute `Bag` of the player, but never above `BagSize`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Digging
+local Ores = require(game:GetService("ReplicatedStorage").Ores)
+local Mine = require(script.Parent.Mine)
+local Digging = {}
+
+function Digging.hit(player, block, power)
+	--< a hit less; and if that was the last one, dig it up
+	local left = block:GetAttribute("Hits") - power
+	block:SetAttribute("Hits", left)
+	if left > 0 then
+		return
+	end
+	local place = block:GetAttribute("Place")
+	local name = Mine.dig(place.X, place.Y, place.Z)
+	if name then
+		local bag = player:GetAttribute("Bag") + Ores.info[name].value
+		player:SetAttribute("Bag", math.min(bag, player:GetAttribute("BagSize")))
+	end
+	-->
+end
+
+return Digging
+--== Script in ServerScriptService called Pickaxe
+local Players = game:GetService("Players")
+local Digging = require(script.Parent.Digging)
+local Mine = require(script.Parent.Mine)
+local swing = Instance.new("RemoteEvent")
+swing.Name = "Swing"
+swing.Parent = game:GetService("ReplicatedStorage")
+local last = {}
+
+swing.OnServerEvent:Connect(function(player, block)
+	if typeof(block) ~= "Instance" or block.Parent ~= Mine.folder or not player.Character then
+		return
+	end
+	local now = os.clock()
+	local distance = (player.Character:GetPivot().Position - block.Position).Magnitude
+	if distance > 14 or now - (last[player] or 0) < 0.2 then
+		return
+	end
+	last[player] = now
+	Digging.hit(player, block, player:GetAttribute("Power"))
+end)
+Players.PlayerAdded:Connect(function(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	Instance.new("IntValue", leaderstats).Name = "Coins"
+	leaderstats.Parent = player
+	player:SetAttribute("Bag", 0)
+	player:SetAttribute("BagSize", 50)
+	player:SetAttribute("Power", 1)
+end)
+Players.PlayerRemoving:Connect(function(player)
+	last[player] = nil
+end)
+--== LocalScript in StarterPlayerScripts called Swinging
+local player = game:GetService("Players").LocalPlayer
+local mouse = player:GetMouse()
+local swing = game:GetService("ReplicatedStorage"):WaitForChild("Swing")
+local mine = workspace:WaitForChild("Mine")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "BagLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.fromOffset(190, 36)
+label.BackgroundColor3 = Color3.fromRGB(50, 44, 40)
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 18
+label.Parent = gui
+Instance.new("UICorner", label)
+local function show()
+	label.Text = `Bag {player:GetAttribute("Bag") or 0}/{player:GetAttribute("BagSize") or 0}`
+end
+player.AttributeChanged:Connect(show)
+show()
+
+mouse.Button1Down:Connect(function()
+	local block = mouse.Target
+	if block and block.Parent == mine then
+		local size = block.Size
+		block.Size = size * 0.92 -- a little shake, only on this screen
+		task.delay(0.08, function()
+			block.Size = size
+		end)
+		swing:FireServer(block)
+	end
+end)
+```
+run: play
+check after 0.3:
+```
+local Digging, Mine, a = require(game.ServerScriptService.Digging), require(game.ServerScriptService.Mine), __test.join("Ana")
+task.wait(0.2)
+local function at(x, y, z) for _, b in Mine.folder:GetChildren() do if b:GetAttribute("Place") == Vector3.new(x, y, z) then return b end end return nil end
+local b = at(0, 2, 1)
+b:SetAttribute("Hits", 3)
+Digging.hit(a, b, 1)
+check(b:GetAttribute("Hits") == 2, "One hit should take 1 off Hits")
+check(b.Parent and a:GetAttribute("Bag") == 0, "It isn't broken yet, so nothing should be in the bag")
+Digging.hit(a, b, 2)
+check(b.Parent == nil and at(0, 2, 2), "After the last hit, the block should be dug up")
+local value = require(game.ReplicatedStorage.Ores).info[b.Name].value
+check(a:GetAttribute("Bag") == value, `{b.Name} is worth {value}, and in the bag there's {a:GetAttribute("Bag")}`)
+a:SetAttribute("Bag", 50)
+Digging.hit(a, at(1, 2, 1), 99)
+check(a:GetAttribute("Bag") == 50, "The bag holds 50, never more")
+local far = at(12, 1, 1)
+far:SetAttribute("Hits", 1)
+__test.fire(a, game.ReplicatedStorage.Swing, far)
+check(far.Parent, "Ana broke a block from the other side of the mountain")
+```
+hint: left = block:GetAttribute("Hits") - power. if left > 0 then return end. place = block:GetAttribute("Place"), Mine.dig(place.X, place.Y, place.Z), then math.min for the bag.
+why: `Mine.dig` gives the name back, and `nil` if somebody else was just ahead of you. That's why there's an `if name`. Without it, two players could get the same diamond.
+
+--- quiz
+? Why does the block shrink in the LocalScript and not on the server?
+* You see it at once, without waiting for the server
+- The server can't change `Size`
+- So the others don't see the diamond
+! Feedback right away, the real decision a moment later. Nearly every online game works like that.
+
+=== lesson mi-4 | intermediate | 4. Sell it, dig faster
+Coins for the bag, and then something to spend them on: a better pickaxe (`Power`) and a bigger bag (`BagSize`).
+
+Prices that go up by themselves save you from typing a long list. Every level costs, say, 1.6 times the one before:
+
+```luau
+local function price(level)
+	return math.floor(25 * 1.6 ^ (level - 1))
+end
+for level = 1, 6 do
+	print(level, price(level))
+end
+```
+
+It starts out friendly and gets steep in the end. That curve is behind nearly every upgrade in every game.
+
+--- exercise
+Finish `Upgrades.buy(player, name)`: `up` holds the start price, the growth and the step. The level is an attribute called `name .. "Level"` (starting at 1). If the coins cover `Upgrades.price(name, level)`: pay, raise the level, add `up.step` to the attribute `name`, and return `true`. Otherwise `false`.
+builds on: last
+```luau world
+part("SellPad", Vector3.new(10, 0.4, 8), Vector3.new(-20, 1.2, 24), Color3.fromRGB(250, 210, 80), { Material = Enum.Material.Neon })
+part("PickStand", Vector3.new(4, 4, 2), Vector3.new(12, 3, 26), Color3.fromRGB(120, 130, 150))
+part("BagStand", Vector3.new(4, 4, 2), Vector3.new(20, 3, 26), Color3.fromRGB(150, 100, 60))
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Upgrades
+local Upgrades = {}
+Upgrades.list = {
+	Power = { start = 25, growth = 1.6, step = 1 },
+	BagSize = { start = 40, growth = 1.7, step = 75 },
+}
+
+function Upgrades.price(name, level)
+	local up = Upgrades.list[name]
+	return math.floor(up.start * up.growth ^ (level - 1))
+end
+
+function Upgrades.buy(player, name)
+	local up, coins = Upgrades.list[name], player.leaderstats.Coins
+	local level = player:GetAttribute(name .. "Level") or 1
+	--< enough? Pay, a level higher, and stronger
+	local price = Upgrades.price(name, level)
+	if coins.Value < price then
+		return false
+	end
+	coins.Value -= price
+	player:SetAttribute(name .. "Level", level + 1)
+	player:SetAttribute(name, player:GetAttribute(name) + up.step)
+	return true
+	-->
+end
+
+return Upgrades
+--== Script in ServerScriptService called Shops
+local Players = game:GetService("Players")
+local Upgrades = require(script.Parent.Upgrades)
+
+workspace.SellPad.Touched:Connect(function(hit)
+	local player = Players:GetPlayerFromCharacter(hit.Parent)
+	if player and player:GetAttribute("Bag") > 0 then
+		player.leaderstats.Coins.Value += player:GetAttribute("Bag")
+		player:SetAttribute("Bag", 0)
+	end
+end)
+
+for stand, name in { PickStand = "Power", BagStand = "BagSize" } do
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = if name == "Power" then "Stronger pickaxe" else "Bigger bag"
+	prompt.ActionText = `From {Upgrades.price(name, 1)} coins`
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = workspace[stand]
+	prompt.Triggered:Connect(function(player)
+		Upgrades.buy(player, name)
+	end)
+end
+```
+run: play
+check after 0.3:
+```
+local Upgrades, a = require(game.ServerScriptService.Upgrades), __test.join("Ana")
+task.wait(0.2)
+local coins = a.leaderstats.Coins
+coins.Value = 24
+check(Upgrades.buy(a, "Power") == false and coins.Value == 24, "24 coins isn't enough for the first pickaxe")
+coins.Value = 70
+check(Upgrades.buy(a, "Power") == true, "70 coins is enough")
+check(coins.Value == 45 and a:GetAttribute("Power") == 2, `It costs 25 and gives Power 2. There are {coins.Value} coins left and the Power is {a:GetAttribute("Power")}.`)
+check(Upgrades.buy(a, "Power") == true and coins.Value == 5, `The second one costs 40, so 5 should be left. It's {coins.Value}.`)
+check(a:GetAttribute("PowerLevel") == 3 and a:GetAttribute("Power") == 3, "After two upgrades: PowerLevel 3 and Power 3")
+coins.Value = 40
+Upgrades.buy(a, "BagSize")
+check(a:GetAttribute("BagSize") == 125 and coins.Value == 0, "The first bag costs 40 and holds 75 more")
+```
+hint: price = Upgrades.price(name, level); if coins.Value < price then return false end. Then SetAttribute(name .. "Level", level + 1) and SetAttribute(name, ... + up.step).
+why: One function does the pickaxe, the bag, and whatever you think of next, because the name goes into the attributes. A third upgrade is one line in the list and one stand.
+
+--- quiz
+? A growth of 1.6 or 1.2: which one keeps players busy longer?
+* 1.6
+- 1.2
+- It makes no difference
+! After ten levels, 1.6 is 69 times the start price and 1.2 only 5 times. Try numbers like that out before you publish.
+
+=== lesson mi-5 | advanced | 5. The mountain collapses
+After an hour the whole mountain is full of holes. So the mine collapses every so often, and a fresh one takes its place. People love it: everyone runs, and there are new diamonds.
+
+First bring everybody to safety, or the new mountain gets built around them. Who's in there? The mountain is a box, so compare the X, Y and Z:
+
+```luau
+local at = Vector3.new(10, -4, -20)
+local inside = math.abs(at.X) < 65 and at.Z < 14
+print(inside)
+```
+
+--- exercise
+Finish `Mine.reset()`: move every player who's `inside` to `SAFE`, empty the folder, clear `blocks` and `made` with `table.clear`, and start again with `Mine.start()`.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Mine
+local Players = game:GetService("Players")
+local Ores = require(game:GetService("ReplicatedStorage").Ores)
+local Mine = {}
+local SIZE, WIDTH, TOP = 5, 12, Vector3.new(0, -2, 12)
+local SAFE = CFrame.new(0, 5, 38)
+local random = Random.new()
+local blocks, made = {}, {}
+local folder = Instance.new("Folder")
+folder.Name = "Mine"
+folder.Parent = workspace
+Mine.folder = folder
+
+local SIDES = { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis, Vector3.zAxis, -Vector3.zAxis }
+
+function Mine.key(x, y, z)
+	return `{x},{y},{z}`
+end
+
+-- x goes sideways, y down and z into the mountain
+function Mine.make(x, y, z)
+	local key = Mine.key(x, y, z)
+	if made[key] or z < 1 or y < 1 or y > 5 or math.abs(x) > WIDTH then
+		return
+	end
+	made[key] = true
+	local name = Ores.at(math.max(y, z), random)
+	local block = Instance.new("Part")
+	block.Name = name
+	block.Size = Vector3.one * SIZE
+	block.Anchored = true
+	block.Color = Ores.info[name].color
+	block.Material = if name == "Stone" then Enum.Material.Slate else Enum.Material.Foil
+	block.Position = TOP + Vector3.new(x, 5 - y, -z) * SIZE
+	block:SetAttribute("Place", Vector3.new(x, y, z))
+	block:SetAttribute("Hits", Ores.info[name].hits)
+	block.Parent = folder
+	blocks[key] = block
+	return block
+end
+
+function Mine.dig(x, y, z)
+	local key = Mine.key(x, y, z)
+	local block = blocks[key]
+	if not block then
+		return nil
+	end
+	blocks[key] = nil
+	block:Destroy()
+	for _, side in SIDES do
+		Mine.make(x + side.X, y + side.Y, z + side.Z)
+	end
+	return block.Name
+end
+
+function Mine.start()
+	for x = -WIDTH, WIDTH do
+		for y = 1, 5 do
+			Mine.make(x, y, 1)
+		end
+	end
+end
+
+local function inside(at)
+	return math.abs(at.X) < WIDTH * SIZE + 5 and at.Z < 14
+end
+
+function Mine.reset()
+	--< everybody out, everything empty, start again
+	for _, player in Players:GetPlayers() do
+		if player.Character and inside(player.Character:GetPivot().Position) then
+			player.Character:PivotTo(SAFE)
+		end
+	end
+	folder:ClearAllChildren()
+	table.clear(blocks)
+	table.clear(made)
+	Mine.start()
+	-->
+end
+
+return Mine
+--== Script in ServerScriptService called Start
+local Mine = require(script.Parent.Mine)
+Mine.start()
+while true do
+	task.wait(290)
+	workspace:SetAttribute("Message", "The mine is about to collapse!")
+	task.wait(10)
+	Mine.reset()
+	workspace:SetAttribute("Message", nil)
+end
+```
+run: play
+check after 0.3:
+```
+local Mine = require(game.ServerScriptService.Mine)
+local a, b = __test.join("Ana"), __test.join("Ben")
+task.wait(0.2)
+for z = 1, 5 do Mine.dig(0, 3, z) end
+a.Character:PivotTo(CFrame.new(0, 10, -5))
+b.Character:PivotTo(CFrame.new(20, 4, 60))
+Mine.reset()
+check(#Mine.folder:GetChildren() == 125, `A fresh mountain has 125 blocks. There are {#Mine.folder:GetChildren()}.`)
+check(Mine.dig(0, 3, 1), "The tunnel from before is still open. Did you clear made and blocks?")
+check(a.Character:GetPivot().Position.Z > 30, "Ana was in the mine, and should have been brought to safety")
+check((b.Character:GetPivot().Position - Vector3.new(20, 4, 60)).Magnitude < 6, "Ben wasn't in the mine, so leave him where he is")
+```
+hint: Loop over Players:GetPlayers() with inside(...) and PivotTo(SAFE). Then folder:ClearAllChildren(), table.clear(blocks), table.clear(made), Mine.start().
+why: Forget `made` and the mountain stays empty: every place says "already done". The three things belong together, so they're cleared together, in one function.
+
+--- quiz
+? Why `table.clear(made)` and not `made = {}`?
+- `made = {}` is an error
+* Both work here, but clear keeps the same table for everyone who holds on to it
+- `table.clear` also destroys the parts
+! In this module nobody else has the table. Once you return it to other scripts, the difference bites.

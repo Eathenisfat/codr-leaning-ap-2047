@@ -1,0 +1,456 @@
+=== unit Build capture the flag | Two teams, two flags, one winner
+
+=== lesson cf-1 | intermediate | 1. Even teams
+Two teams, and nobody wants to play two against six. Roblox can put people in teams by itself, but let's do it properly: whoever joins goes to the **smallest** team.
+
+```luau
+local teams = { Red = 3, Blue = 2 }
+local smallest, least = nil, math.huge
+for name, count in teams do
+	if count < least then
+		smallest, least = name, count
+	end
+end
+print(smallest)
+```
+
+`Teams` is a service, `team:GetPlayers()` gives everybody in it, and `player.Team` puts someone in one.
+
+--- exercise
+Finish `Sides.smallest()`: return the team with the fewest players. The list `Sides.list` has both teams.
+```luau world
+workspace.Baseplate.Color = Color3.fromRGB(100, 150, 85)
+local RED, BLUE = BrickColor.new("Bright red"), BrickColor.new("Bright blue")
+for name, info in { Red = { RED, 80 }, Blue = { BLUE, -80 } } do
+	local color, z = info[1], info[2]
+	part(name .. "Floor", Vector3.new(50, 1, 40), Vector3.new(0, 0.5, z), color.Color:Lerp(Color3.new(1, 1, 1), 0.4), { Material = Enum.Material.Concrete })
+	part(name .. "Spawn", Vector3.new(12, 1, 8), Vector3.new(0, 1.1, z + math.sign(z) * 14), color.Color, { ClassName = "SpawnLocation", TeamColor = color, Neutral = false })
+	part(name .. "Wall", Vector3.new(24, 7, 2), Vector3.new(0, 4.5, z - math.sign(z) * 16), color.Color:Lerp(Color3.new(0, 0, 0), 0.3), { Material = Enum.Material.Brick })
+end
+for i, at in { Vector3.new(-20, 4, 0), Vector3.new(20, 4, 0), Vector3.new(0, 4, 24), Vector3.new(0, 4, -24) } do
+	part("Rock" .. i, Vector3.new(12, 8, 6), at, Color3.fromRGB(125, 125, 130), { Material = Enum.Material.Slate })
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Sides
+local Teams = game:GetService("Teams")
+local Sides = { list = {} }
+for _, name in { "Red", "Blue" } do
+	local team = Instance.new("Team")
+	team.Name = name
+	team.TeamColor = BrickColor.new("Bright " .. name:lower())
+	team.AutoAssignable = false
+	team.Parent = Teams
+	table.insert(Sides.list, team)
+end
+
+function Sides.smallest()
+	--< the team with the fewest players
+	local smallest, least = nil, math.huge
+	for _, team in Sides.list do
+		local count = #team:GetPlayers()
+		if count < least then
+			smallest, least = team, count
+		end
+	end
+	return smallest
+	-->
+end
+
+function Sides.other(team)
+	return if team == Sides.list[1] then Sides.list[2] else Sides.list[1]
+end
+
+return Sides
+--== Script in ServerScriptService called Joining
+local Players = game:GetService("Players")
+local Sides = require(script.Parent.Sides)
+Players.PlayerAdded:Connect(function(player)
+	player.Neutral = false
+	player.Team = Sides.smallest()
+	player:LoadCharacter() -- so they start at their own side
+end)
+```
+run: play
+check after 0.4:
+```
+local Sides, all = require(game.ServerScriptService.Sides), {}
+check(__test.me().Team, "You're not in a team")
+for i = 1, 5 do table.insert(all, __test.join("P" .. i)) task.wait(0.05) end
+local red, blue = #Sides.list[1]:GetPlayers(), #Sides.list[2]:GetPlayers()
+check(red == 3 and blue == 3, `Six players should be 3 against 3. It's {red} against {blue}.`)
+local gone = all[1].Team
+for _, p in all do if p.Team == gone then __test.leave(p) end end
+task.wait(0.1)
+check(Sides.smallest() == gone, "After people left one team, that's the smallest one")
+```
+hint: Loop over Sides.list and compare #team:GetPlayers() with the least so far.
+why: It counts again every time somebody joins, so it doesn't matter who left in the meantime. Two people joining after each other end up in different teams.
+
+--- quiz
+? Why `AutoAssignable = false`?
+* Otherwise Roblox picks a team as well, before your code does
+- To allow more than two teams
+- So that nobody can leave
+! Your own rule only counts if it's the only one.
+
+=== lesson cf-2 | intermediate | 2. The flag has a story
+A flag is always in one of three states:
+
+- **home**: on its stand
+- **carried**: somebody has it
+- **dropped**: it's lying around
+
+And what happens when someone touches it depends on the state **and** on whose flag it is:
+
+- Their flag, home or dropped: I pick it up
+- My own flag, dropped: I send it home
+- My own flag, home, while I'm carrying theirs: a **point**
+
+```luau
+local function touch(state, mine, carrying)
+	if state == "carried" then
+		return "nothing"
+	elseif not mine then
+		return "take"
+	elseif state == "dropped" then
+		return "return"
+	end
+	return if carrying then "score" else "nothing"
+end
+print(touch("home", false, false), touch("dropped", true, false), touch("home", true, true))
+```
+
+Write the table down first and the code second. Then you won't forget a case.
+
+--- exercise
+Write `Rules.touch(state, mine, carrying)` yourself, with those answers: `"take"`, `"return"`, `"score"` or `"nothing"`. One extra rule: whoever is already carrying a flag can't take another.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Rules
+local Rules = {}
+
+-- state: "home", "carried" or "dropped"; mine: is it my own team's flag; carrying: do I have one
+function Rules.touch(state, mine, carrying)
+	--< what does this touch do?
+	if state == "carried" then
+		return "nothing"
+	elseif not mine then
+		return if carrying then "nothing" else "take"
+	elseif state == "dropped" then
+		return "return"
+	end
+	return if carrying then "score" else "nothing"
+	-->
+end
+
+return Rules
+```
+run: play
+check after 0.1:
+```
+local touch = require(game.ServerScriptService.Rules).touch
+local function is(state, mine, carrying, want) local got = touch(state, mine, carrying) check(got == want, `The flag is {state}, {if mine then "my own" else "theirs"}, and I'm {if carrying then "carrying one" else "carrying nothing"}: {want}, not {got}`) end
+is("home", false, false, "take")
+is("dropped", false, false, "take")
+is("home", false, true, "nothing")
+is("dropped", true, false, "return")
+is("dropped", true, true, "return")
+is("home", true, true, "score")
+is("home", true, false, "nothing")
+is("carried", false, false, "nothing")
+is("carried", true, true, "nothing")
+```
+hint: First carried, then "not mine", then dropped. What's left is my own flag at home.
+why: Every `if` takes some cases away, so the last line only has to deal with one: my own flag, on its stand. In your head it's a table, in code it's an order.
+
+--- quiz
+? Your own flag was stolen, and you come home with theirs. Do you score?
+- Yes
+* No: your own flag has to be home
+- Only half a point
+! You touch your flag to score, and it isn't there. So your team has to get it back first.
+
+=== lesson cf-3 | advanced | 3. Pick it up and run
+Now with real flags. The one who carries it wears the flag on their back, and everybody can see it.
+
+To stick a part to a character you use a **weld**: `WeldConstraint` keeps two parts at the distance they have now. The flag mustn't be anchored then, or the character's stuck to it.
+
+Dying or leaving means the flag drops. Where they were, not where they respawn:
+
+```luau
+local carrier = { at = Vector3.new(3, 5, 9) }
+local dropAt = Vector3.new(carrier.at.X, 0, carrier.at.Z)
+print(dropAt)
+```
+
+--- exercise
+Finish `Flags.take(flag, player)`: set `State` to `"carried"` and the attribute `Carrier` to the player's `UserId`. Put the flag 1.5 studs behind the character's `HumanoidRootPart`, take it off its anchor, make it `Massless`, and join the two with a `WeldConstraint` named `Hold`.
+builds on: last
+```luau world
+for name, info in { Red = { "Bright red", 70 }, Blue = { "Bright blue", -70 } } do
+	local at = Vector3.new(0, 1.2, info[2])
+	part(name .. "Stand", Vector3.new(5, 0.4, 5), at, Color3.fromRGB(230, 230, 235))
+	local flag = part(name .. "Flag", Vector3.new(1, 6, 3), at + Vector3.new(0, 3.2, 0), BrickColor.new(info[1]).Color, { Material = Enum.Material.Fabric, CanCollide = false })
+	flag:SetAttribute("Side", name)
+end
+```
+code:
+```luau
+--== ModuleScript in ServerScriptService called Flags
+local Players = game:GetService("Players")
+local Rules = require(script.Parent.Rules)
+local Flags = { all = { workspace.RedFlag, workspace.BlueFlag } }
+local homes = {}
+local scored = Instance.new("BindableEvent")
+Flags.Scored = scored.Event
+
+for _, flag in Flags.all do
+	homes[flag] = flag.CFrame
+	flag:SetAttribute("State", "home")
+end
+
+local function letGo(flag, state, at)
+	local hold = flag:FindFirstChild("Hold")
+	if hold then
+		hold:Destroy()
+	end
+	flag.Anchored = true
+	flag.CFrame = at
+	flag:SetAttribute("Carrier", nil)
+	flag:SetAttribute("State", state)
+end
+
+function Flags.goHome(flag)
+	letGo(flag, "home", homes[flag])
+end
+
+function Flags.drop(flag)
+	local at = flag.Position
+	letGo(flag, "dropped", CFrame.new(at.X, homes[flag].Y, at.Z))
+end
+
+function Flags.carriedBy(player)
+	for _, flag in Flags.all do
+		if flag:GetAttribute("Carrier") == player.UserId then
+			return flag
+		end
+	end
+	return nil
+end
+
+function Flags.take(flag, player)
+	local root = player.Character.HumanoidRootPart
+	--< carried, on their back, joined together
+	flag:SetAttribute("State", "carried")
+	flag:SetAttribute("Carrier", player.UserId)
+	flag.CFrame = root.CFrame * CFrame.new(0, 1, 1.5)
+	flag.Anchored = false
+	flag.Massless = true
+	local hold = Instance.new("WeldConstraint")
+	hold.Name = "Hold"
+	hold.Part0 = root
+	hold.Part1 = flag
+	hold.Parent = flag
+	-->
+end
+
+function Flags.touch(flag, player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not player.Team or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local mine, carrying = flag:GetAttribute("Side") == player.Team.Name, Flags.carriedBy(player)
+	local what = Rules.touch(flag:GetAttribute("State"), mine, carrying ~= nil)
+	if what == "take" then
+		Flags.take(flag, player)
+	elseif what == "return" then
+		Flags.goHome(flag)
+	elseif what == "score" then
+		Flags.goHome(carrying)
+		scored:Fire(player)
+	end
+end
+
+return Flags
+--== Script in ServerScriptService called FlagTouches
+local Players = game:GetService("Players")
+local Flags = require(script.Parent.Flags)
+for _, flag in Flags.all do
+	flag.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if player then
+			Flags.touch(flag, player)
+		end
+	end)
+end
+
+local function dropIt(player)
+	local flag = Flags.carriedBy(player)
+	if flag then
+		Flags.drop(flag)
+	end
+end
+Players.PlayerRemoving:Connect(dropIt)
+Players.PlayerAdded:Connect(function(player)
+	local function watch(character)
+		character:WaitForChild("Humanoid").Died:Connect(function()
+			dropIt(player)
+		end)
+	end
+	player.CharacterAdded:Connect(watch)
+	if player.Character then
+		watch(player.Character)
+	end
+end)
+```
+run: play
+check after 0.4:
+```
+local Flags, a = require(game.ServerScriptService.Flags), __test.join("Ana")
+task.wait(0.3)
+local theirs = if a.Team.Name == "Red" then workspace.BlueFlag else workspace.RedFlag
+local own = if a.Team.Name == "Red" then workspace.RedFlag else workspace.BlueFlag
+Flags.touch(theirs, a)
+check(theirs:GetAttribute("State") == "carried" and theirs:GetAttribute("Carrier") == a.UserId, "State should be carried, and Carrier Ana's UserId")
+local root = a.Character.HumanoidRootPart
+check((theirs.Position - root.Position).Magnitude < 4, "The flag should be on Ana's back")
+check(not theirs.Anchored, "The flag is still anchored, so Ana can't move")
+local hold = theirs:FindFirstChild("Hold")
+check(hold and hold:IsA("WeldConstraint") and hold.Part0 and hold.Part1, "Join the two parts with a WeldConstraint called Hold")
+local points = 0
+Flags.Scored:Connect(function() points += 1 end)
+Flags.touch(own, a)
+task.wait(0.1)
+check(points == 1 and theirs:GetAttribute("State") == "home", "Ana brought their flag to her own, so that's a point")
+Flags.touch(theirs, a)
+a.Character.Humanoid.Health = 0
+task.wait(0.2)
+check(theirs:GetAttribute("State") == "dropped" and theirs.Anchored, "Ana died, so the flag should be lying there")
+```
+hint: flag.CFrame = root.CFrame * CFrame.new(0, 1, 1.5), Anchored = false, Massless = true, and then a WeldConstraint with Part0, Part1 and Parent.
+why: The weld remembers how the two stand now, so the flag has to be in place before you make it. `Massless` keeps the flag from slowing the runner down or pulling them over.
+
+--- quiz
+? In `CFrame.new(0, 1, 1.5)`, why is plus Z behind someone's back?
+* Forward is minus Z in Roblox
+- Because behind is always plus
+- It's in front, not behind
+! `LookVector` points along -Z of a part. Easy to get wrong, and quick to see when you try it.
+
+=== lesson cf-4 | intermediate | 4. First to three
+The points go on a board, and the first team with three wins. Then the flags go home, the score goes back to zero, and the teams may play again.
+
+The score belongs to the team, so that's where it goes: as an attribute on the `Team`. Every screen can read it there.
+
+```luau
+local scores = { Red = 2, Blue = 1 }
+local GOAL = 3
+scores.Red += 1
+print(if scores.Red >= GOAL then "Red wins" else "Play on")
+```
+
+--- exercise
+Finish `Score.add(team)`: raise the team's attribute `Points` by one. If it reaches `Score.GOAL`, call `win(team)`. Return the new number of points.
+builds on: last
+code:
+```luau
+--== ModuleScript in ServerScriptService called Score
+local Players = game:GetService("Players")
+local Sides = require(script.Parent.Sides)
+local Flags = require(script.Parent.Flags)
+local Score = { GOAL = 3 }
+
+function Score.reset()
+	for _, team in Sides.list do
+		team:SetAttribute("Points", 0)
+	end
+	for _, flag in Flags.all do
+		Flags.goHome(flag)
+	end
+	workspace:SetAttribute("Message", nil)
+end
+
+local function win(team)
+	workspace:SetAttribute("Message", `{team.Name} wins!`)
+	for _, player in team:GetPlayers() do
+		player:SetAttribute("Wins", (player:GetAttribute("Wins") or 0) + 1)
+	end
+	task.delay(5, function()
+		Score.reset()
+		for _, player in Players:GetPlayers() do
+			player:LoadCharacter()
+		end
+	end)
+end
+
+function Score.add(team)
+	--< one more point, and maybe that's enough
+	local points = team:GetAttribute("Points") + 1
+	team:SetAttribute("Points", points)
+	if points == Score.GOAL then
+		win(team)
+	end
+	return points
+	-->
+end
+
+return Score
+--== Script in ServerScriptService called Game
+local Flags = require(script.Parent.Flags)
+local Score = require(script.Parent.Score)
+Score.reset()
+Flags.Scored:Connect(function(player)
+	Score.add(player.Team)
+end)
+--== LocalScript in StarterPlayerScripts called ScoreScreen
+local Teams = game:GetService("Teams")
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local label = Instance.new("TextLabel")
+label.Name = "ScoreLabel"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 56)
+label.Size = UDim2.fromOffset(230, 40)
+label.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 22
+label.Parent = gui
+Instance.new("UICorner", label)
+local red, blue = Teams:WaitForChild("Red"), Teams:WaitForChild("Blue")
+local function show()
+	label.Text = workspace:GetAttribute("Message") or `Red {red:GetAttribute("Points") or 0} - {blue:GetAttribute("Points") or 0} Blue`
+end
+for _, thing in { red, blue, workspace } do
+	thing.AttributeChanged:Connect(show)
+end
+show()
+```
+run: play
+check after 0.4:
+```
+local Score, Sides = require(game.ServerScriptService.Score), require(game.ServerScriptService.Sides)
+local mine = __test.me().Team
+local other = Sides.other(mine)
+check(Score.add(mine) == 1, "The first point should return 1")
+check(Score.add(other) == 1 and mine:GetAttribute("Points") == 1, "The teams should have a score of their own")
+check(Score.add(mine) == 2, "Then 2")
+check(not workspace:GetAttribute("Message"), "At 2 points nobody has won yet")
+Score.add(mine)
+check(workspace:GetAttribute("Message") == mine.Name .. " wins!", "At 3 points the team should win")
+Score.add(mine)
+check(__test.me():GetAttribute("Wins") == 1, `One match won is one win, not {__test.me():GetAttribute("Wins")}`)
+check(__test.gui("ScoreLabel").Text:find("wins"), "The screen should show who won")
+```
+hint: local points = team:GetAttribute("Points") + 1, SetAttribute, and if points == Score.GOAL then win(team) end
+why: With `==` and not `>=`, a fourth point during the celebration doesn't make them win again. Small difference, and exactly the kind of bug players find first.
+
+--- quiz
+? What else would make a good game out of this?
+* A few seconds without damage after you spawn
+- Showing where everyone is, all the time
+- Bigger flags
+! Otherwise the other team waits at your spawn. `ForceField` in the character does it: put one in and take it out after 3 seconds.
