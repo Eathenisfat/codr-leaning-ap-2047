@@ -1,0 +1,252 @@
+cs-hello
+? What does `Console.WriteLine` do after the text?
+* It starts a new line
+- It waits
+- It adds a space
+! `Console.Write` stays on the same line.
+cs-comments
+? An error says `(4,13)`. What's that?
+* Line 4, 13th character
+- Error 4 of 13
+- 4 errors in 13 lines
+! The mistake is there, or just before it. A forgotten `;` often shows up on the next line.
+cs-variables
+? `int coins = 10;` and later `coins = "ten";`. What happens?
+* It doesn't compile
+- coins is now a text
+- coins stays 10
+! A variable keeps its type. An `int` only holds whole numbers.
+cs-math
+? What's `7 / 2`?
+* 3
+- 3.5
+- 4
+! Two ints give an int. Write `7.0 / 2` for 3.5.
+cs-convert
+? What does `(int)7.9` give?
+* 7
+- 8
+- An error
+! A cast cuts off. `Math.Round` rounds.
+cs-input
+? The user types 12. What does `Console.ReadLine()` give?
+* The text "12"
+- The number 12
+- `true`
+! It's always text. `int.Parse` or `int.TryParse` make a number of it.
+cs-const
+? What does `name ?? "nobody"` give when `name` is null?
+* `"nobody"`
+- `null`
+- An error
+! `??` means: this, or if it's null, that.
+cs-if
+? `hp` is 40. Which one runs in: `if (hp <= 0) A else if (hp < 50) B else if (hp < 90) C`?
+* Only B
+- B and C
+- Only C
+! 40 is less than 90 too, but after the first one that fits the rest is skipped.
+cs-switch
+? What does `_ => "work"` do in a switch expression?
+* It takes everything that didn't fit before
+- It takes empty texts
+- It skips one
+! Without it, a value that fits nowhere stops the program with an error.
+cs-while
+? What has to happen inside a `while`?
+* Something that can make its condition false
+- A `break`
+- A `Console.WriteLine`
+! Otherwise it never ends.
+cs-methods
+? What does `void` in front of a method mean?
+* It gives nothing back
+- It takes nothing
+- It's empty
+! So you can't write `int x = Greet("Mia");`.
+cs-parameters
+? A method gets an `int` and changes it. What about the caller's variable?
+* It stays the same
+- It changes too
+- It becomes 0
+! The method has a copy. With `ref` on both sides it would change.
+cs-recursion
+? What does `Factorial(1)` do when the first line is `if (n <= 1) return 1;`?
+* It answers 1, and calls nothing more
+- It calls `Factorial(0)`
+- It never ends
+! That's the case where it stops. Every recursion needs one.
+cs-split
+? What's special about `@"C:\games\new"`?
+* The backslashes stay as they are
+- It opens a folder
+- It's an email address
+! Without the `@`, `\n` would be a new line.
+cs-format
+? What does `{pi:F2}` show?
+* 3.14
+- 3.1
+- 03
+! F for a fixed number of decimals, and 2 for how many.
+cs-builder
+? Why a `StringBuilder` for a thousand pieces of text?
+* `+=` copies the whole text in each round
+- Strings can't be that long
+- It checks the spelling
+! Strings never change, so each `+=` makes a new one.
+cs-arrays
+? `int[] nums = [30, 10, 20];` What's `nums[^1]`?
+* 20
+- 30
+- 10
+! `^1` counts from the end: the last one.
+cs-list
+? How do you ask a `List` how many things are in it?
+* `names.Count`
+- `names.Length`
+- `names.Size()`
+! `Length` is for arrays and strings.
+cs-dictionary
+? You read a key that isn't in the dictionary with `ages["Zoe"]`. What happens?
+* A `KeyNotFoundException`
+- It gives 0
+- Zoe is added
+! `TryGetValue` asks and reads in one go, without the danger.
+cs-set-queue
+? What does `seen.Add(5)` give when 5 is in the `HashSet` already?
+* `false`
+- `true`
+- An error
+! So one call answers "is this new?" and remembers it too.
+cs-classes
+? What does `new Player("Mia")` do?
+* It makes an object and runs the constructor
+- It makes a new class
+- It looks for a player called Mia
+! The class is the plan, and each `new` builds one thing from it.
+cs-properties
+? Why a property for `Hp`, and not a plain field?
+* It can keep the value between 0 and 100
+- It's faster
+- Fields can't hold numbers
+! From outside it looks the same, but your code runs each time.
+cs-records
+? `a` and `b` are records with the same values. What's `a == b`?
+* `true`
+- `false`
+- It doesn't compile
+! Records compare what's in them. Two objects of a normal class would only be equal if they're the same one.
+cs-enums
+? What number does the first name in an `enum` have?
+* 0
+- 1
+- None
+! They count up from there, unless you give the numbers yourself.
+cs-operators
+? What does `override string ToString()` change?
+* What you see when you print the object
+- The name of the class
+- All texts in it
+! Without it you'd only see the name of the class.
+cs-inherit
+? What do you need so a child class can change a method?
+* `virtual` in the parent, `override` in the child
+- `new` in both
+- Nothing
+! So the parent decides which of its methods may be changed.
+cs-interfaces
+? How many interfaces can a class have?
+* As many as you like
+- One
+- Two
+! Only the parent class is limited to one.
+cs-patterns
+? What does `if (o is string s)` do?
+* It checks the type, and gives you `s` if it fits
+- It turns `o` into text
+- It compares `o` with `s`
+! No cast needed afterwards: inside the `if`, `s` is a string.
+cs-generics
+? What's the `T` in `Box<T>`?
+* Any type, chosen when you use it
+- A class called T
+- Text
+! In `Box<int>` it's `int`. The compiler still checks everything.
+cs-lambdas
+? What does a `Func<int, string>` take and give?
+* It takes an int, and gives a string
+- It takes both and gives nothing
+- It takes a string, and gives an int
+! The last one is always what comes back.
+cs-events
+? How do you listen to an event?
+* `button.Clicked += …`
+- `button.Clicked = …`
+- `button.Clicked(…)`
+! With `+=` you join the others. `-=` stops listening.
+cs-linq
+? What does `nums.Where(n => n > 3).Select(n => n * 2)` do?
+* It keeps those over 3, then doubles them
+- It doubles all, then keeps those over 3
+- It counts those over 3
+! The steps go from left to right, and `nums` itself stays the same.
+cs-linq-groups
+? What's `g.Key` after `pets.GroupBy(p => p.Kind)`?
+* What this group has in common, such as "cat"
+- The first pet
+- The number of the group
+! And going through `g` itself gives the pets in it.
+cs-yield
+? Can a method with `yield return` go on for ever?
+* Yes, it only works out what's asked for
+- No, the list would be full
+- No, it doesn't compile
+! `Take(5)` asks five times, and then it's simply not asked again.
+cs-exceptions
+? Two `catch` blocks fit an error. Which one runs?
+* The first one
+- Both
+- The last one
+! So the special kinds go at the top, and plain `Exception` last.
+cs-files
+? Why `Path.Combine(dir, "save.txt")` instead of `dir + "save.txt"`?
+* It puts in the right slash
+- It makes the file
+- It's shorter
+! It's `\` on Windows and `/` nearly everywhere else.
+cs-json
+? What's `JsonSerializer.Serialize` for?
+* It turns an object into text
+- It reads a text into an object
+- It sorts a list
+! The other way is `Deserialize`.
+cs-math-lib
+? What's `Math.Round(2.5)`?
+* 2
+- 3
+- 2.5
+! A half goes to the nearest even number. With `MidpointRounding.AwayFromZero` you get 3.
+cs-time
+? What do you get from one `DateTime` minus another?
+* A `TimeSpan`
+- A `DateTime`
+- A number of days
+! It has `TotalDays`, `TotalHours` and so on.
+cs-regex
+? What do `^` and `$` do in a pattern?
+* They stand for the start and the end
+- They mean "any" and "none"
+- They mark a price
+! With both, the whole text has to fit, not just a piece of it.
+cs-async
+? What does `await` do to the rest of the program?
+* It can go on meanwhile
+- It stops everything
+- It makes it faster
+! Only this method waits. An app stays usable that way.
+cs-threads
+? Two threads do `count++` on the same variable. What can happen?
+* Some of the counting gets lost
+- It counts double
+- Nothing, that's safe
+! Both read 5 and both write 6. A `lock` or `Interlocked.Increment` prevents that.

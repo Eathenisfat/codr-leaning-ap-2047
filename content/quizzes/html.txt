@@ -1,0 +1,161 @@
+html-page
+? What belongs in the `head`?
+* Information about the page, like its `title`
+- The big heading at the top
+- The first picture
+! What people see on the page itself is in the `body`.
+html-lists
+? Steps of a recipe, one after another. Which list?
+* `ol`
+- `ul`
+- `li`
+! `ol` counts for you, and the order means something. `li` is one thing in either of them.
+html-links
+? Where does it say where a link goes?
+* In `href`
+- In `src`
+- Between the tags
+! Between the tags is what people see and tap on.
+html-structure
+? Why `main` and `nav` instead of just `div`?
+* Screen readers and search engines understand the page
+- They look different
+- `div` is forbidden
+! To the eye they're the same. The difference is in what they mean.
+html-tables
+? What does `colspan="2"` do?
+* The cell is as wide as two columns
+- The table gets two columns
+- The cell is as high as two rows
+! For the height there's `rowspan`.
+html-forms
+? What do you get when you tap the text of a `label`?
+* The cursor goes to its field
+- The form is sent
+- Nothing
+! `for` in the label and `id` in the field have to be the same.
+html-inputs
+? How do you make radio buttons that belong together?
+* They all have the same `name`
+- They all have the same `id`
+- They stand next to each other
+! Then only one of them can be chosen at a time.
+html-validation
+? A form uses `required` and `min`. Is that enough for a real website?
+* No, the server has to check again
+- Yes, the browser takes care of it
+! Anybody can send data without using your page. The checks in the browser are only there to help people.
+html-interactive
+? Which element opens and closes without any JavaScript?
+* `details`
+- `div`
+- `section`
+! What's in its `summary` is always there to tap on.
+html-a11y
+? Something happens on the page when you tap it. Which element?
+* `button`
+- `div`
+- `a`
+! A button works with the keyboard and with screen readers. A link is for going somewhere.
+css-selectors
+? What does `.note` choose?
+* All elements with `class="note"`
+- The element with `id="note"`
+- All `<note>` elements
+! A dot is for a class, a `#` for an id.
+css-text
+? Why does `font-family` take a list?
+* The browser takes the first font it has
+- Every line gets another font
+- To mix the fonts
+! That's why something general, like `sans-serif`, comes last.
+css-corners
+? What does `border-radius: 50%` make out of a square?
+* A circle
+- A smaller square
+- A square with a hole
+! Each corner is rounded off by half of the side, so nothing straight is left.
+css-display
+? You give a `span` a `width`, and nothing happens. Why?
+* It's inline, and those have no width
+- Spans are always empty
+- The width needs an id
+! `display: inline-block` stays in the line, and does take a width.
+css-flex-more
+? Three boxes have `flex: 1`, `flex: 1` and `flex: 2`. How much space does the last one get?
+* Half
+- A third
+- All of it
+! There are 4 shares, and it gets 2 of them.
+css-grid-areas
+? What does `1 / -1` mean for `grid-column`?
+* From the first line to the last
+- One column to the left
+- It's hidden
+! The lines are counted from 1, and -1 is the last one.
+css-overflow
+? Text doesn't fit into a box. What does `overflow: auto` do?
+* You can scroll in the box, if it's needed
+- The text gets smaller
+- The rest is cut off for good
+! Cutting off is `hidden`. Without anything, the text runs out of the box.
+css-responsive
+? What does `@media (min-width: 600px)` mean?
+* These rules only count when the page is at least 600 pixels wide
+- The page is always 600 pixels wide
+- Only for phones
+! So you write for the phone first, and add more for wide screens.
+css-combine
+? What's the difference between `.menu > li` and `.menu li`?
+* `>` takes only those directly in it
+- `>` takes only the first one
+- There's none
+! Without it, an `li` in a list inside the list counts too.
+css-states
+? What does `.price::before` do?
+* It adds something in front of the element's content
+- It chooses the element before it
+- It loads the price first
+! What it adds is written in `content`. It isn't in the HTML.
+css-variables
+? How do you use a variable called `--main`?
+* `color: var(--main)`
+- `color: --main`
+- `color: $main`
+! Change it in one place, and everything that uses it follows.
+css-transform
+? You make something bigger with `transform: scale(2)`. What do the things around it do?
+* They stay where they are
+- They move aside
+- They get bigger too
+! `transform` only changes how it's drawn. In the layout it keeps its old size.
+css-transition
+? Where do you write `transition` for a button that changes smoothly at `:hover`?
+* On the button itself
+- Only in `:hover`
+- On the `body`
+! Then it's smooth in both directions. Only in `:hover`, it would jump back.
+css-animation
+? What does `infinite` do in an `animation`?
+* It starts over again for ever
+- It makes it endlessly slow
+- It plays it backwards
+! `alternate` is the one for there and back.
+css-svg
+? Why does an SVG stay sharp when it's made big?
+* It's made of shapes, not of pixels
+- It's always loaded in full size
+- The browser smooths it
+! The browser draws it new in every size.
+css-project-card
+? What does `margin-top: -40px` do to the picture?
+* It pulls it up, over what's above it
+- It makes it smaller
+- It hides it
+! A margin can be negative. That's how things overlap on purpose.
+css-project-page
+? What should you look at before you call a page done?
+* A narrow and a wide screen, light and dark
+- Only your own phone
+- The number of lines
+! Other people have other screens. Most mistakes show up at the edges.

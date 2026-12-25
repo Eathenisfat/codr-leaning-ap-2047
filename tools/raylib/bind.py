@@ -200,7 +200,7 @@ def java():
          '#include "raylib.h"', '#include "raymath.h"', "#include <jni.h>", "#include <string.h>", "", "static char *b;",
          "JNIEXPORT void JNICALL Java_com_raylib_Native_memory(JNIEnv *env, jclass c, jobject buffer) { b = (*env)->GetDirectBufferAddress(env, buffer); }",
          "static void back(const char *t) { size_t n = t? strlen(t) : 0; if (n > 100000) n = 100000; memmove(b, t, n); b[n] = 0; }",
-         "#define AT(type, at) (*(type *)(b + (at)))", "",
+         "#define AT(type, at) (*(type *)(b + (at)))", "#define OR_NULL(at) (AT(int, at)? (const char *)(b + AT(int, at)) : NULL)", "",
          "JNIEXPORT void JNICALL Java_com_raylib_Native_call(JNIEnv *env, jclass c, jint what, jint more)", "{", "    switch (what)", "    {"]
     words = {"object", "end", "final", "default", "new", "class"}
     for i, (n, r, ps, about) in enumerate(FUNCS):
@@ -232,7 +232,8 @@ def java():
             first = -(-(base + 8 * len(tail)) // 16) * 16
             put.append(f"int at = {first};")
             for j, (v, k, e) in enumerate(tail):
-                put.append(f"mem.putInt({base + 8 * j}, at);")
+                # null stands for "raylib's own" where a shader is loaded, and for "" everywhere else
+                put.append(f"mem.putInt({base + 8 * j}, {v} == null ? 0 : at);" if k == "text" and n.startswith("LoadShader") else f"mem.putInt({base + 8 * j}, at);")
                 if k == "text":
                     put.append(f"at = text(at, {v});")
                 elif k == "raw":
@@ -244,7 +245,7 @@ def java():
                         put.append(f"int {v}At = at;")
                         after.append(f"for (int i = 0; i < {v}.length; i++) {v}[i] = mem." + GET[e].format(at=f"{v}At + i * {size}") + ";")
                     put.append(f"for (int i = 0; i < {v}.length; i++) {one}; at = (at + {v}.length * {size} + 15) & ~15;")
-            call = [x if isinstance(x, str) else f"({ {'text': 'const char', 'raw': 'const void'}.get(x[1]) or x[2]} *)(b + AT(int, {base + 8 * x[3]}))" for x in call]
+            call = [x if isinstance(x, str) else f"OR_NULL({base + 8 * x[3]})" if n.startswith("LoadShader") else f"({ {'text': 'const char', 'raw': 'const void'}.get(x[1]) or x[2]} *)(b + AT(int, {base + 8 * x[3]}))" for x in call]
         R = "void" if r == "void" else "String" if r == "const char *" else JT.get(r) or real(r)
         inner = f"Native.call({i}, 0);"
         if r == "void":

@@ -84,6 +84,8 @@ export async function start(to, module, canvas, play, files, { say: print, post,
           if (kind === "prim") {
             if (typeof v !== "number" && typeof v !== "boolean") throw new TypeError(`${where} should be a number, not ${say(v)}`);
             args.push(Number(v));
+          } else if (kind === "text" && v === null && name.startsWith("LoadShader")) {
+            args.push(0);   // raylib's own shader
           } else if (kind === "text") {
             const b = new TextEncoder().encode(String(v)), at = take(b.length + 1);
             new Uint8Array(x.memory.buffer, at, b.length + 1).set(b);

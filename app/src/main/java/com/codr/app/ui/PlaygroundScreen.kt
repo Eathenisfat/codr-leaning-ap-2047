@@ -63,10 +63,15 @@ private val starterCode = mapOf(
 fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: String?) {
     val runnable = state.courses.index.filter { it.runnable }
     var language by rememberSaveable { mutableStateOf(initialLanguage ?: state.progress.recent.firstOrNull { r -> runnable.any { it.language == r } } ?: "luau") }
-    val draftKey = "play_$language"
-    val code = remember(language) {
-        val text = if (language == initialLanguage && initialCode != null) initialCode
-        else state.progress.draft(draftKey) ?: starterCode[language] ?: ""
+    // a text program, or a game with raylib: each language keeps a draft of both
+    val canGame = language in state.courses.games
+    var wantsGame by rememberSaveable { mutableStateOf(initialCode != null && com.codr.app.run.isGame(initialCode)) }
+    val game = canGame && wantsGame
+    val fresh = (if (game) state.courses.games[language] else starterCode[language]) ?: ""
+    val draftKey = if (game) "play_${language}_game" else "play_$language"
+    val code = remember(language, game) {
+        val text = if (language == initialLanguage && initialCode != null && com.codr.app.run.isGame(initialCode) == game) initialCode
+        else state.progress.draft(draftKey) ?: fresh
         EditedCode(text)
     }
     var input by rememberSaveable { mutableStateOf("") }
@@ -92,6 +97,10 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                     leadingIcon = { LanguageDot(languageColor(info.language), 8) },
                 )
             }
+        }
+        if (canGame) Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !game, onClick = { if (!running) wantsGame = false }, label = { Text("Text program") })
+            FilterChip(selected = game, onClick = { if (!running) wantsGame = true }, label = { Text("Game with raylib") })
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -123,7 +132,7 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                         running = false
                     }
                 }) { Text(if (language == "html") "Preview" else if (running) "Stop" else "Run") }
-                if (language in readsInput) {
+                if (language in readsInput && !game) {
                     OutlinedButton(onClick = { showInput = !showInput }) { Text(if (showInput) "Hide input" else "Input") }
                 }
                 if (runner is com.codr.app.run.StepRunner && !code.several && code.head == null && !com.codr.app.run.isGame(code.text)) {
@@ -133,13 +142,12 @@ fun PlaygroundScreen(state: AppState, initialLanguage: String?, initialCode: Str
                     OutlinedButton(onClick = { state.go(Screen.Workspace(code = code.text)) }) { Text("Open in 3D") }
                 }
                 TextButton(onClick = {
-                    val s = starterCode[language] ?: ""
-                    code.set(s)
-                    state.progress.saveDraft(draftKey, s)
+                    code.set(fresh)
+                    state.progress.saveDraft(draftKey, fresh)
                     output.clear()
                 }) { Text("Reset") }
             }
-            if (showInput && language in readsInput) {
+            if (showInput && language in readsInput && !game) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },

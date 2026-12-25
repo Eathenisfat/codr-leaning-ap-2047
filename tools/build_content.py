@@ -81,6 +81,9 @@ Course file format (one file per language, or a folder of files read in name ord
 
 content/hunts/<language>.txt holds the bug hunts: "=== hunt id | level | title", what somebody noticed, and an exercise.
 
+content/quizzes/<language>.txt holds more questions: a lesson id, then questions as above with the right answer first.
+They go behind the lesson's own, with the answers mixed.
+
 content/whys/<language>.txt holds the whys that aren't in the lesson itself ("why:" in an exercise, "!" under a question):
 "lesson-id: why the solution works" and "lesson-id ?0: why the answer to its first question is right".
 
@@ -88,6 +91,7 @@ Usage: build_content.py [--verify] [@language ...] [lesson-id-start ...]
   --verify  also runs every exercise solution and checks it passes.
 """
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -241,12 +245,11 @@ def parse_exercise(lines):
                     raise ParseError("no comments in check: it's joined into one line")
                 code = " ".join(l.strip() for l in code.split("\n"))
             if key == "code":
-                mark = "//" if lang in COMPILED or lang == "javascript" else "#" if lang == "python" else "--"
-                gap = re.compile(r"^([ \t]*)(?:--|//|#)<[ ]?([^\n]*)\n(.*?)^[ \t]*(?:--|//|#)>\n?", re.M | re.S)
+                gap = re.compile(r"^([ \t]*)(--|//|#)<[ ]?([^\n]*)\n(.*?)^[ \t]*\2>\n?", re.M | re.S)
                 if not gap.search(code + "\n"):
                     raise ParseError("code: needs a gap, from --< to -->")
-                ex["starter"] = gap.sub(lambda m: (f"{m[1]}{mark} {m[2]}\n" if m[2] else "") + "\n", code + "\n").rstrip("\n")
-                ex["solution"] = gap.sub(lambda m: m[3], code + "\n").rstrip("\n")
+                ex["starter"] = gap.sub(lambda m: (f"{m[1]}{m[2]} {m[3]}\n" if m[3] else "") + "\n", code + "\n").rstrip("\n")
+                ex["solution"] = gap.sub(lambda m: m[4], code + "\n").rstrip("\n")
             else:
                 ex[key] = code
             continue
@@ -332,7 +335,7 @@ def parse_course(path):
     lang = os.path.basename(path)
     if lang in games.LANGS:  # the lessons that are the same for all of these
         shared = os.path.join(SRC, "raylib")
-        for f in sorted(os.listdir(shared)):
+        for f in sorted(f for f in os.listdir(shared) if f.endswith(".txt")):
             try:
                 texts.append(games.lesson_text(open(os.path.join(shared, f), encoding="utf-8").read(), lang))
             except games.Problem as e:
@@ -404,8 +407,28 @@ def parse_course(path):
     ids = [l["id"] for l in course["lessons"] + course["hunts"]]
     if len(ids) != len(set(ids)):
         raise ParseError(f"{path}: duplicate lesson ids")
+    add_quizzes(course, os.path.join(SRC, "quizzes", os.path.basename(path).removesuffix(".txt") + ".txt"))
     add_whys(course, os.path.join(SRC, "whys", os.path.basename(path).removesuffix(".txt") + ".txt"))
     return course
+
+
+def add_quizzes(course, path):
+    """Questions from content/quizzes, behind the lesson's own. The right answer stands first there, so they get mixed here,
+    always in the same way."""
+    if not os.path.exists(path):
+        return
+    lessons = {l["id"]: l for l in course["lessons"]}
+    for part in re.split(r"\n(?=[a-z][\w-]*\n\? )", "\n" + open(path, encoding="utf-8").read().strip()):
+        if not part.strip():
+            continue
+        name, _, text = part.strip().partition("\n")
+        if name not in lessons:
+            raise ParseError(f"{path}: questions for no lesson: {name}")
+        for q in parse_questions(text.split("\n"), False):
+            right = q["options"][q["answer"]]
+            q["options"].sort(key=lambda o: hashlib.md5((q["q"] + o).encode()).digest())
+            q["answer"] = q["options"].index(right)
+            lessons[name].setdefault("quiz", []).append(q)
 
 
 def add_whys(course, path):
@@ -930,7 +953,7 @@ def main():
     index = []
     failures = 0
     for name in sorted(os.listdir(SRC)):
-        if name in ("hunts", "whys", "raylib") or not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
+        if name in ("hunts", "whys", "quizzes", "raylib") or not name.endswith(".txt") and not os.path.isdir(os.path.join(SRC, name)):
             continue
         course = parse_course(os.path.join(SRC, name))
         lang = course["language"]
@@ -973,6 +996,9 @@ def main():
                     if probs:
                         failures += 1
                         print(f"  FAIL {lid}: " + "\n    ".join(probs))
+    starter = open(os.path.join(SRC, "raylib", "starter.ray"), encoding="utf-8").read()  # what a new game in the playground is
+    with open(os.path.join(OUT, "games.json"), "w", encoding="utf-8") as f:
+        json.dump({lang: games.program(starter, lang) + "\n" for lang in games.LANGS}, f, indent=1)
     index.sort(key=lambda c: c["order"])
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, indent=1)

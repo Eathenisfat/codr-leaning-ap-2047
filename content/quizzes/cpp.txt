@@ -1,0 +1,330 @@
+cpp-println
+? What does `std::println("{} and {}", 1, 2);` print?
+* 1 and 2, and a new line
+- {} and {} 1 2
+- 1 and 2, without a new line
+! The braces are filled in order. `print` would leave out the new line.
+cpp-comments
+? What does the compiler do with a comment?
+* It skips it
+- It prints it
+- It checks it for mistakes
+! That's also why `//` is a quick way to switch a line off.
+cpp-shortcuts
+? `int a = 5; int b = a++;` What's in `b`?
+* 5
+- 6
+- 4
+! With `++` behind it you get the old value, and only then it goes up. `++a` gives the new one.
+cpp-const
+? What happens when you change a `const` variable?
+* The program doesn't compile
+- The change is ignored
+- It crashes while running
+! The compiler catches it, so it can't happen to somebody who uses your program.
+cpp-convert
+? What's in `int n = 7.9;`?
+* 7
+- 8
+- 7.9
+! The decimals are cut off, not rounded. `std::round` rounds.
+cpp-if
+? Two conditions in a chain of `else if` are both true. What runs?
+* Only the first one that fits
+- Both
+- Only the last one
+! They're tried from top to bottom, and after a hit the rest is skipped.
+cpp-logic
+? `a != 0 && 10 / a > 2`, and `a` is 0. What happens?
+* The division is never tried
+- It crashes
+- It's true
+! The left side is false already, so the answer is clear and C++ stops there.
+cpp-ternary
+? What does `coins == 1 ? "coin" : "coins"` give for 3 coins?
+* `"coins"`
+- `"coin"`
+- Both
+! Before the colon is for true, after it for false.
+cpp-switch
+? You forget a `break` in a `case`. What happens?
+* It goes on into the next case
+- The switch starts again
+- It doesn't compile
+! That's called falling through. It's sometimes useful, and mostly a mistake.
+cpp-while
+? When does `while` check its condition?
+* Before every round
+- After every round
+- Only once
+! So the block may not run at all. `do … while` checks afterwards.
+cpp-break
+? What does `continue` do?
+* It goes on with the next round
+- It leaves the loop
+- It repeats this round
+! Leaving the loop is `break`.
+cpp-declare
+? `main` uses a function that's written below it. What does the compiler need?
+* A declaration above it, like `int twice(int n);`
+- Nothing, it looks there by itself
+- The word `later`
+! It reads from top to bottom. The declaration promises that the rest is coming.
+cpp-defaults
+? Which parameters can have a default value?
+* The last ones
+- Only the first one
+- Any, in whatever order
+! Otherwise it wouldn't be clear which one you've left out.
+cpp-recursion
+? A function calls itself without ever stopping. What happens?
+* The program crashes, because the stack is full
+- The compiler fixes it
+- It returns 0
+! Each call needs a bit of memory until it's done, and none of them ever is.
+cpp-lambda-first
+? What do the `[ ]` of a lambda say?
+* Which variables from outside it may use
+- How often it runs
+- That it returns a list
+! `[&]` lets it use all of them directly, `[=]` gives it copies.
+cpp-string-parts
+? What does `find` give when there's nothing to find?
+* `std::string::npos`
+- `0`
+- `""`
+! 0 would be the first place, so it needs something else for "nowhere".
+cpp-string-change
+? You want to replace **every** "a" with a "b" using `replace` and `find`. What do you need?
+* A loop that repeats both
+- Just one `replace`
+- A second string
+! `find` finds one, and `replace` changes one.
+cpp-chars
+? What is `'A' + 1`?
+* 66
+- "A1"
+- 'B', as a char
+! The sum is an `int`. Turned back into a `char`, it's 'B'.
+cpp-format
+? What does `{:.2f}` do?
+* It shows two digits after the point
+- It shows two numbers
+- It makes it at least two wide
+! `f` is for a number with a fixed number of decimals.
+cpp-vector-edit
+? Why is `push_back` faster than inserting at the front?
+* At the front, everything else has to move up
+- The front is protected
+- It isn't
+! The values lie next to each other in memory, so a gap has to be made first.
+cpp-grid
+? `grid[2][0]`: which cell is it?
+* Third row, first column
+- First row, third column
+- Second row, first column
+! The row comes first, and counting starts at 0.
+cpp-struct
+? How do you get to the name of a `Player p`?
+* `p.name`
+- `p[name]`
+- `Player.name`
+! The dot takes a member out of this one player.
+cpp-enum
+? What's better about `State::Jumping` than the text "jumping"?
+* A typo is an error right away
+- It's shorter
+- It can be printed directly
+! A typo in a string compiles, and then is simply never equal.
+cpp-methods
+? What does `const` after the brackets of a method promise?
+* It doesn't change the object
+- It always gives the same answer
+- It can't be called twice
+! Only such methods can be called on a `const` object.
+cpp-classes
+? Why make `balance` private?
+* It can only change through methods that check the rules
+- So it takes less memory
+- So it can't be printed
+! If something's wrong with it, the mistake has to be in this class.
+cpp-constructors
+? When does a constructor run?
+* When an object is made
+- When the program starts
+- When you call it by its name
+! So an object can never exist without being set up.
+cpp-destructors
+? Two objects are made in a block, first A and then B. Which one goes first at the end?
+* B
+- A
+- Both at once
+! In reverse order: B may be using A, but not the other way round.
+cpp-operators
+? What makes `a == b` work for your own struct with the least work?
+* `bool operator==(const Vec&) const = default;`
+- Nothing, it always works
+- `#include <equal>`
+! Then the compiler compares all the members, one by one.
+cpp-smart
+? When is something in a `unique_ptr` deleted?
+* When the pointer goes away
+- When you call `delete`
+- When the program ends
+! So you can't forget it, and can't do it twice.
+cpp-move
+? What's in a vector after you've moved from it?
+* You shouldn't count on anything being in there
+- The same as before
+- Zeros
+! Its insides belong to the other one now. You can still give it something new.
+cpp-inherit
+? `class Wizard : public Character`. What does a Wizard have?
+* Everything a Character has, and more
+- Only what's written in Wizard
+- A Character next to it
+! That's why a Wizard fits wherever a Character is asked for.
+cpp-map
+? `ages["Zoe"]`, and Zoe isn't in the map. What happens?
+* She's added, with 0
+- An error
+- Nothing
+! To only look, use `find` or `contains`.
+cpp-set
+? You put 5, 2 and 5 in a `std::set`. What's in there?
+* 2 and 5
+- 5, 2 and 5
+- 5 and 2, in that order
+! Each thing once, and always sorted.
+cpp-stack-queue
+? Which one gives you back what you put in **last**?
+* `stack`
+- `queue`
+- `priority_queue`
+! Like a pile of plates. A queue is a line of people, and a priority queue gives the largest.
+cpp-pair-tuple
+? What does `std::optional<int>` say as the return type of a function?
+* Maybe there's a number, maybe not
+- The number may be wrong
+- You don't have to use it
+! It's clearer than giving -1 and hoping everybody knows what that means.
+cpp-sort
+? How do you sort players by score with `std::ranges::sort`?
+* `sort(players, {}, &Player::score)`
+- `sort(players.score)`
+- `sort(score, players)`
+! The third one says what to look at. `{}` means the normal way: smallest first.
+cpp-find
+? What does `std::ranges::find` give if nothing's found?
+* The `end()` of the container
+- `false`
+- 0
+! That's one place after the last item. Never read from it.
+cpp-transform
+? Why isn't the vector shorter after `std::remove_if` alone?
+* It only moves things together, you still have to `erase`
+- It only counts
+- It works on a copy
+! It sees iterators and not the vector. `std::erase_if` does both.
+cpp-numeric
+? Adding up doubles with `std::accumulate(b, e, 0)` gives a wrong sum. Why?
+* The 0 is an int, so everything's cut to whole numbers
+- The start has to be 1
+- It only adds up ints
+! Write `0.0`: the starting value decides the type.
+cpp-sets-heaps
+? What does `set_intersection` need?
+* Two sorted ranges
+- Two `std::set`s
+- Two ranges of equal size
+! It walks through both at once, which only works when they're in order.
+cpp-views
+? When does a view do its work?
+* When you go through it
+- When you write it down
+- When the program compiles
+! So `take(5)` of an endless range is fine: only five are ever worked out.
+cpp-templates
+? You use `bigger` with ints and with strings. How many real functions does the compiler make?
+* 2
+- 1
+- 0
+! One for each type you use it with. The template itself is only the recipe.
+cpp-class-templates
+? What is the 8 in `Ring<int, 8>`?
+* A value that's fixed while compiling
+- The first number in it
+- A type
+! So `Ring<int, 8>` and `Ring<int, 4>` are two different types.
+cpp-concepts
+? What do you gain from a concept?
+* A clear error when a type doesn't fit
+- Faster programs
+- Shorter names
+! It says at the front what's needed, not deep down in the code.
+cpp-variadic
+? What does `(xs + ...)` do?
+* It puts a `+` between all the values
+- It adds 3 to each
+- It makes the list longer
+! That's a fold. It works with other operators too, such as `&&`.
+cpp-function
+? What can a `std::function<int(int, int)>` hold?
+* Anything you can call with two ints that gives an int
+- Only functions with a name
+- Two numbers
+! Functions, lambdas and objects with `()`, all in the same kind of variable.
+cpp-exceptions
+? How should you catch an exception?
+* As a `const` reference
+- As a copy
+- As an int
+! A copy as `std::exception` would cut off what makes your own kind special.
+cpp-files
+? When is a `std::ofstream` closed?
+* At the end of its block, by itself
+- Never, unless you call `close`
+- After every line
+! Its destructor does it. That's why the example has those extra braces.
+cpp-stringstream
+? You split "a,b,c" with `getline(stream, part, ',')`. How often does it work?
+* 3 times
+- 2 times
+- Once
+! It stops at each comma, and the last time at the end.
+cpp-random
+? Why make the random engine only once?
+* A new one each time can give the same number again and again
+- It can only be made once
+- So the numbers are larger
+! It starts from its seed. Same seed, same first number.
+cpp-chrono
+? Which clock do you use to measure how long something takes?
+* `steady_clock`
+- `system_clock`
+- The date
+! It never jumps. The system clock does when somebody sets the time.
+cpp-math-lib
+? `std::sin(90)` isn't 1. Why?
+* Angles are in radians
+- `sin` only works up to 1
+- It's rounded
+! Multiply by pi and divide by 180: 90 degrees are about 1.57.
+cpp-bits
+? What's `6 & 3`?
+* 2
+- 7
+- 9
+! 110 and 011 only have the middle bit in common, and that's worth 2.
+cpp-mutex
+? Why `std::lock_guard` rather than `lock()` and `unlock()`?
+* It unlocks by itself, even after an error
+- It's the only one that works
+- It lets two threads in
+! If you forget to unlock, all the others wait for ever.
+cpp-regex
+? What does the `R` in `R"(\d+)"` do?
+* Backslashes stay as they are
+- It makes it a regex
+- It reads from right to left
+! Without it you'd have to write `"\\d+"`.

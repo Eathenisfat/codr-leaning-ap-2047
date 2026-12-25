@@ -1,0 +1,883 @@
+=== unit raylib: three dimensions | Cubes, cameras, light and a 3D game
+
+=== lesson 3d | advanced | Your first cube
+In 3D there's a third direction. In raylib **x** goes to the right, **y** goes *up*, and **z** comes towards you. A place is a `Vector3`.
+
+A `Camera3D` needs to know where it is, what it looks at, which way is up, and how wide it sees:
+
+```ray
+init_window(800, 450, "3D")
+set_target_fps(60)
+camera = Camera3D(Vector3(6, 5, 8), Vector3(0, 1, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+angle = 0.0
+
+while not window_should_close():
+    # walk around the cube in a circle
+    angle += 0.5 * get_frame_time()
+    camera.position = Vector3(sin(angle) * 9, 5, cos(angle) * 9)
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    begin_mode_3d(camera)
+    draw_grid(10, 1)
+    draw_cube(Vector3(0, 1, 0), 2, 2, 2, RED)
+    draw_cube_wires(Vector3(0, 1, 0), 2, 2, 2, MAROON)
+    draw_sphere(Vector3(3, 0.5, 0), 0.5, BLUE)
+    draw_cylinder(Vector3(-3, 0, 0), 0, 0.8, 2, 16, GREEN)
+    end_mode_3d()
+    draw_text("The grid is the ground: y is 0 there", 20, 20, 20, DARKGRAY)
+    end_drawing()
+
+close_window()
+```
+
+A cube is placed by its middle. So a cube with a height of 2 stands on the ground when its y is 1.
+
+As in 2D, text and points come after `EndMode3D`.
+
+> The unit is whatever you like. Most people take 1 as a metre: then a door is 2 high, and gravity is about 10.
+
+--- exercise
+Build a tower: three cubes of 2 by 2 by 2, standing on each other, all at x 0 and z 0. From the bottom: `RED`, `GREEN`, `BLUE`.
+code:
+```ray
+init_window(800, 450, "Tower")
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 3, 14), Vector3(0, 3, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(RAYWHITE)
+    begin_mode_3d(camera)
+    draw_grid(10, 1)
+    #< three cubes
+    draw_cube(Vector3(0, 1, 0), 2, 2, 2, RED)
+    draw_cube(Vector3(0, 3, 0), 2, 2, 2, GREEN)
+    draw_cube(Vector3(0, 5, 0), 2, 2, 2, BLUE)
+    #>
+    end_mode_3d()
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at GREEN 400 225 8 | The green cube should be in the middle of the tower, at y 3
+0.1 at BLUE 400 140 12 | The blue cube should be on top, at y 5
+0.1 at RED 400 310 12 | The red cube should stand on the ground, at y 1
+0.1 pixel 400 270 RED | There shouldn't be a gap between the cubes
+```
+hint: The middle of the first is at y 1. Each next one is 2 higher.
+why: A cube that's 2 high reaches from 1 below its middle to 1 above it. With the middles at 1, 3 and 5, each one begins exactly where the one below it ends.
+
+--- quiz
+? A cube is 4 high. At which y does it stand on the ground?
+- 0
+* 2
+- 4
+! It's placed by its middle, and half of its height is below that.
+? Which direction is y in raylib's 3D world?
+* Up
+- Down
+- Towards you
+! Careful: on the 2D screen y goes down, in the 3D world it goes up.
+
+=== lesson 3d-walk | advanced | Walking in 3D
+On the ground you walk along x and z. The camera hangs behind the player and moves with them: its place is always the player's place, plus the same bit up and back.
+
+```ray
+init_window(800, 450, "Walk")
+set_target_fps(60)
+player = Vector3(0, 0.5, 0)
+camera = Camera3D(Vector3(0, 6, 8), Vector3(0, 0, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+
+while not window_should_close():
+    step = 6 * get_frame_time()
+    if is_key_down(KEY_RIGHT):
+        player.x += step
+    if is_key_down(KEY_LEFT):
+        player.x -= step
+    if is_key_down(KEY_UP):
+        player.z -= step    # away from you
+    if is_key_down(KEY_DOWN):
+        player.z += step
+    camera.position = Vector3(player.x, 6, player.z + 8)
+    camera.target = Vector3(player.x, 0.5, player.z)
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    begin_mode_3d(camera)
+    draw_plane(Vector3(0, 0, 0), Vector2(60, 60), DARKGREEN)
+    for i in range(12):
+        draw_cylinder(Vector3(i * 5 - 27, 0, -6 - i % 3 * 4), 0, 1.2, 3, 8, LIME)
+        draw_cylinder(Vector3(i * 5 - 27, 0, 6 + i % 2 * 4), 0, 1.2, 3, 8, LIME)
+    draw_cube(player, 1, 1, 1, RED)
+    draw_cube_wires(player, 1, 1, 1, MAROON)
+    end_mode_3d()
+    end_drawing()
+
+close_window()
+```
+
+Things further back are smaller. The camera does that by itself: that's the *perspective* in `CAMERA_PERSPECTIVE`. The other kind, `CAMERA_ORTHOGRAPHIC`, shows everything equally big, like many strategy games do.
+
+--- exercise
+Let the up and down keys move the player along z, 6 a second, and let the camera follow: 5 above the player and 7 behind (that's z + 7), looking at the player.
+code:
+```ray
+init_window(800, 450, "Follow")
+set_target_fps(60)
+player = Vector3(0, 0.5, 0)
+camera = Camera3D(Vector3(0, 5.5, 7), Vector3(0, 0.5, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+
+while not window_should_close():
+    step = 6 * get_frame_time()
+    #< two keys, then the camera's position and target
+    if is_key_down(KEY_UP):
+        player.z -= step
+    if is_key_down(KEY_DOWN):
+        player.z += step
+    camera.position = Vector3(player.x, player.y + 5, player.z + 7)
+    camera.target = Vector3(player.x, player.y, player.z)
+    #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    begin_mode_3d(camera)
+    draw_grid(40, 1)
+    draw_cube(Vector3(0, 0.5, -10), 2, 1, 2, BLUE)
+    draw_cube(player, 1, 1, 1, RED)
+    end_mode_3d()
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at RED 400 225 25 | The player should be in the middle
+0.1 above of BLUE 120 | The blue box should be far away at the start
+0.2 hold UP
+1.2 at RED 400 225 25 | The camera should follow, so the player stays in the middle
+1.2 below of BLUE 100 | The up key should bring the player closer to the blue box
+1.2 release UP
+1.3 remember
+1.3 hold DOWN
+2 at RED 400 225 25 | The camera should follow backwards too
+2 changed | The down key should move the player back
+```
+hint: Away from you is z minus. The camera is at `player.z + 7`, the target is the player.
+why: The camera's position and its target move by the same amount, so the direction it looks in never changes. If only the target moved, the camera would stay where it is and turn its head instead.
+
+--- quiz
+? The player should walk away from you. What changes?
+- y gets bigger
+* z gets smaller
+- x gets bigger
+! In raylib z comes towards you, so away is z minus.
+
+=== lesson 3d-hit | advanced | Touching in 3D
+A `BoundingBox` is the 3D brother of the rectangle. It has two corners: `min` with the smallest x, y and z, and `max` with the biggest. For round things the distance is enough: two balls touch when their middles are closer than both radii together.
+
+```ray
+def box(p: Vector3, size: float) -> BoundingBox:
+    half = size / 2
+    return BoundingBox(Vector3(p.x - half, p.y - half, p.z - half), Vector3(p.x + half, p.y + half, p.z + half))
+
+init_window(800, 450, "Hit")
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 8, 8), Vector3(0, 0, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+player = Vector3(-4, 0.5, 0)
+wall = Vector3(0, 1, 0)
+
+while not window_should_close():
+    old_x = player.x
+    old_z = player.z
+    step = 5 * get_frame_time()
+    if is_key_down(KEY_RIGHT):
+        player.x += step
+    if is_key_down(KEY_LEFT):
+        player.x -= step
+    if is_key_down(KEY_UP):
+        player.z -= step
+    if is_key_down(KEY_DOWN):
+        player.z += step
+    hit = check_collision_boxes(box(player, 1), box(wall, 2))
+    if hit:    # not into the wall: back to where they were
+        player.x = old_x
+        player.z = old_z
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    begin_mode_3d(camera)
+    draw_grid(12, 1)
+    draw_cube(wall, 2, 2, 2, ORANGE if hit else GRAY)
+    draw_cube_wires(wall, 2, 2, 2, BLACK)
+    draw_cube(player, 1, 1, 1, RED)
+    end_mode_3d()
+    end_drawing()
+
+close_window()
+```
+
+The other ones:
+
+- `CheckCollisionSpheres`: two balls
+- `CheckCollisionBoxSphere`: a box and a ball
+- `Vector3Distance`: how far apart two places are
+
+--- exercise
+Collect the gold balls. For each ball that isn't taken: if it's closer than 1 to the player, it's taken and the score goes up by 1.
+code:
+```ray
+@dataclass
+class Ball:
+    place: Vector3
+    taken: bool = False
+
+init_window(800, 450, "Collect")
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 8, 9), Vector3(0, 0, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+player = Vector3(-6, 0.5, 0)
+balls: list[Ball] = []
+for i in range(4):
+    balls.append(Ball(Vector3(i * 3 - 3, 0.5, 0)))
+score = 0
+
+while not window_should_close():
+    if is_key_down(KEY_RIGHT):
+        player.x += 6 * get_frame_time()
+    for b in balls:
+        #< closer than 1 to the player?
+        if not b.taken and vector3_distance(player, b.place) < 1:
+            b.taken = True
+            score += 1
+        #>
+
+    begin_drawing()
+    clear_background(DARKBLUE)
+    begin_mode_3d(camera)
+    draw_grid(16, 1)
+    for b in balls:
+        if not b.taken:
+            draw_sphere(b.place, 0.4, GOLD)
+    draw_cube(player, 1, 1, 1, SKYBLUE)
+    end_mode_3d()
+    draw_text(f"Score: {score}", 20, 20, 30, WHITE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 text Score: 0 | Nothing is close at the start, so the score should be 0
+0.1 area GOLD 1000 9000 | There should be four gold balls
+0.1 hold RIGHT
+0.7 text Score: 1 | After the first ball the score should be 1
+1.1 text Score: 2 | After the second ball the score should be 2
+2.4 text Score: 4 | In the end all four balls should count, each one once
+2.4 area GOLD 0 0 | Balls that are taken should disappear
+```
+hint: `Vector3Distance(player, b.place) < 1`
+why: The distance in a straight line works in all three directions at once, so it doesn't matter from which side the player comes. `taken` makes sure that a ball counts once, although the player stays close to it for several frames.
+
+--- quiz
+? Two balls have the radii 1 and 2. When do they touch?
+- When their middles are closer than 2
+* When their middles are closer than 3
+- When their middles are at the same place
+! At the moment they touch, both radii lie one behind the other between the middles.
+
+=== lesson 3d-eyes | advanced | Through the player's eyes
+In a first person game the camera *is* the head. You keep an angle: where it looks. The way forward follows from the angle, with `sin` and `cos`.
+
+```ray
+init_window(800, 450, "Eyes")
+set_target_fps(60)
+x = 0.0
+z = 10.0
+angle = 0.0    # 0 looks away from you, along z minus
+last = Vector2(0, 0)
+
+while not window_should_close():
+    dt = get_frame_time()
+    # drag to look around
+    finger = get_mouse_position()
+    if is_mouse_button_down(MOUSE_BUTTON_LEFT) and not is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        angle += (finger.x - last.x) * 0.005
+    last = Vector2(finger.x, finger.y)
+
+    ahead_x = sin(angle)
+    ahead_z = -cos(angle)
+    if is_key_down(KEY_UP):
+        x += ahead_x * 5 * dt
+        z += ahead_z * 5 * dt
+    if is_key_down(KEY_DOWN):
+        x -= ahead_x * 5 * dt
+        z -= ahead_z * 5 * dt
+    if is_key_down(KEY_LEFT):
+        angle -= 2 * dt
+    if is_key_down(KEY_RIGHT):
+        angle += 2 * dt
+    camera = Camera3D(Vector3(x, 1.7, z), Vector3(x + ahead_x, 1.7, z + ahead_z), Vector3(0, 1, 0), 70, CAMERA_PERSPECTIVE)
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    begin_mode_3d(camera)
+    draw_plane(Vector3(0, 0, 0), Vector2(80, 80), DARKGREEN)
+    for i in range(10):
+        for j in range(10):
+            height = 1 + (i * 7 + j * 5) % 4
+            draw_cube(Vector3(i * 8 - 36, height / 2.0, j * 8 - 36), 2, height, 2, BEIGE if (i + j) % 2 == 0 else BROWN)
+            draw_cube_wires(Vector3(i * 8 - 36, height / 2.0, j * 8 - 36), 2, height, 2, DARKBROWN)
+    end_mode_3d()
+    draw_circle(400, 225, 3, WHITE)
+    end_drawing()
+
+close_window()
+```
+
+The eyes are 1.7 above the ground. The target is one step ahead of the eyes; how far doesn't matter, only the direction does.
+
+> `UpdateCamera(camera, CAMERA_FIRST_PERSON)` does all of this by itself, with the W A S D keys and the mouse. It's good for a quick look around. For your own game you'll want your own rules, like walls that stop you.
+
+--- exercise
+Fill in walking: `ahead_x` is the sine of the angle, `ahead_z` is minus its cosine. The up key moves the player that way, 5 a second.
+code:
+```ray
+init_window(800, 450, "Eyes")
+set_target_fps(60)
+x = 0.0
+z = 0.0
+angle = 0.0
+
+while not window_should_close():
+    dt = get_frame_time()
+    if is_key_down(KEY_RIGHT):
+        angle += radians(90) * dt    # a quarter turn a second
+    ahead_x = 0.0
+    ahead_z = -1.0
+    #< the way ahead, then walk that way with the up key
+    ahead_x = sin(angle)
+    ahead_z = -cos(angle)
+    if is_key_down(KEY_UP):
+        x += ahead_x * 5 * dt
+        z += ahead_z * 5 * dt
+    #>
+    camera = Camera3D(Vector3(x, 1.7, z), Vector3(x + ahead_x, 1.7, z + ahead_z), Vector3(0, 1, 0), 60, CAMERA_PERSPECTIVE)
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    begin_mode_3d(camera)
+    draw_plane(Vector3(0, 0, 0), Vector2(100, 100), DARKGREEN)
+    draw_cube(Vector3(0, 1.7, -15), 2, 2, 2, RED)
+    draw_cube(Vector3(15, 1.7, 0), 2, 2, 2, BLUE)
+    end_mode_3d()
+    draw_text(f"x {x:.0f}, z {z:.0f}", 20, 20, 24, WHITE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 at RED 400 225 4 | At the start the red box should be straight ahead
+0.1 hold RIGHT
+1.1 release RIGHT
+1.2 at BLUE 400 225 40 | After turning right by a quarter, the blue box should be straight ahead
+1.2 area RED 0 0 | After turning right, the red box should be out of sight
+1.2 remember
+1.3 hold UP
+2.3 release UP
+2.4 text x 5, | Walking ahead for a second should bring you 5 to the right, to x 5
+2.4 changed | Walking ahead should bring you closer to the blue box
+```
+hint: `sin(angle)` for x and `-cos(angle)` for z. Then add them times `5 * dt`.
+why: At angle 0 the sine is 0 and the cosine 1, so ahead is z minus. After a quarter turn the sine is 1 and the cosine 0: ahead is x plus. In between, both share the way, and together they always make a step of the same length.
+
+--- quiz
+? The player turns. What changes?
+* The angle, and with it the way ahead
+- The player's x and z
+- The whole world
+! The place stays the same. Only the direction to look and walk in is new.
+
+=== lesson 3d-tap | advanced | What's under my finger?
+A finger touches a flat screen, but the world is deep. Shoot a straight line from the eye through the finger into the world, called a **ray**, and see what it meets first.
+
+```ray
+init_window(800, 450, "Tap")
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 7, 10), Vector3(0, 0, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+goal = Vector3(0, 0, 0)
+player = Vector3(0, 0.5, 0)
+
+while not window_should_close():
+    if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        ray = get_screen_to_world_ray(get_mouse_position(), camera)
+        # the ground, as a flat box
+        ground = BoundingBox(Vector3(-10, -0.1, -10), Vector3(10, 0, 10))
+        hit = get_ray_collision_box(ray, ground)
+        if hit.hit:
+            goal = hit.point
+    player.x = lerp(player.x, goal.x, 4 * get_frame_time())
+    player.z = lerp(player.z, goal.z, 4 * get_frame_time())
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    begin_mode_3d(camera)
+    draw_plane(Vector3(0, -0.02, 0), Vector2(20, 20), LIGHTGRAY)    # a bit lower, so the grid shows
+    draw_grid(20, 1)
+    draw_circle_3d(Vector3(goal.x, 0.03, goal.z), 0.6, Vector3(1, 0, 0), 90, RED)
+    draw_cube(player, 1, 1, 1, BLUE)
+    end_mode_3d()
+    draw_text("Tap on the ground", 20, 20, 24, DARKGRAY)
+    end_drawing()
+
+close_window()
+```
+
+The answer is a `RayCollision` with four parts: `hit` (did it meet anything), `distance`, `point` (where exactly) and `normal` (which way the surface faces there).
+
+If the ray goes through several things, take the one with the smallest distance: that's the one in front.
+
+--- exercise
+Tap a cube to make it red. For each cube, ask whether the ray meets its box, and set `red` if it does.
+code:
+```ray
+@dataclass
+class Cube:
+    x: float
+    red: bool = False
+
+init_window(800, 450, "Cubes")
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 0, 12), Vector3(0, 0, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+cubes = [Cube(-4), Cube(0), Cube(4)]
+
+while not window_should_close():
+    if is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        ray = get_screen_to_world_ray(get_mouse_position(), camera)
+        for c in cubes:
+            area = BoundingBox(Vector3(c.x - 1, -1, -1), Vector3(c.x + 1, 1, 1))
+            #< does the ray meet the area?
+            hit = get_ray_collision_box(ray, area)
+            if hit.hit:
+                c.red = True
+            #>
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    begin_mode_3d(camera)
+    for c in cubes:
+        draw_cube(Vector3(c.x, 0, 0), 2, 2, 2, RED if c.red else BLUE)
+    end_mode_3d()
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 area RED 0 0 | At the start no cube should be red
+0.2 click 400 225
+0.4 at RED 400 225 6 | A tap on the middle cube should make it red
+0.4 at BLUE 400 225 20 | Only the cube that was tapped should change
+0.5 click 400 30
+0.7 at RED 400 225 6 | A tap beside the cubes should change nothing
+0.8 click 600 225
+1 right of RED 450 | A tap on the right cube should make it red too
+```
+hint: `GetRayCollisionBox(ray, area)` gives something with a `hit` in it.
+why: The ray starts at the camera and goes through the finger. All places that you see under your finger lie on that one line, so checking it against each cube finds exactly the ones you're pointing at.
+
+--- quiz
+? The ray goes through two cubes. Which one did the player mean?
+* The one with the smaller distance
+- The bigger one
+- The first in the list
+! You can only see and tap the one in front.
+
+=== lesson 3d-model | advanced | Models and flat trees
+Cubes and balls get you far, but a **model** can have any shape. It's made of a **mesh**, thousands of triangles. raylib can make some meshes itself, and loads others from files, for example from Blender.
+
+```ray
+init_window(800, 450, "Models")
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 4, 9), Vector3(0, 1, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+ring = load_model_from_mesh(gen_mesh_torus(0.4, 3, 16, 32))
+knot = load_model_from_mesh(gen_mesh_knot(0.8, 2, 12, 64))
+tree = load_texture("tree.png")
+turn = 0.0
+
+while not window_should_close():
+    turn += 60 * get_frame_time()
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    begin_mode_3d(camera)
+    draw_plane(Vector3(0, 0, 0), Vector2(30, 30), DARKGREEN)
+    for i in range(7):
+        draw_billboard(camera, tree, Vector3(i * 3 - 9, 1.2, -5), 2.5, WHITE)
+    # the model, where, the axis it turns around, how far, how big, the tint
+    draw_model_ex(ring, Vector3(-2.5, 1.6, 0), Vector3(0, 1, 0), turn, Vector3(1, 1, 1), GOLD)
+    draw_model_ex(knot, Vector3(2.5, 1.6, 0), Vector3(1, 1, 0), turn, Vector3(1, 1, 1), VIOLET)
+    draw_model_wires_ex(knot, Vector3(2.5, 1.6, 0), Vector3(1, 1, 0), turn, Vector3(1, 1, 1), DARKPURPLE)
+    end_mode_3d()
+    end_drawing()
+
+unload_model(ring)
+unload_model(knot)
+unload_texture(tree)
+close_window()
+```
+
+The trees are a trick: a **billboard** is a flat picture that always faces the camera. Grass, sparks, and the enemies in many old 3D games are made that way.
+
+In your own project on a computer, `LoadModel("house.glb")` loads a model from a file. Lots of free ones are at kenney.nl and quaternius.com.
+
+--- exercise
+Make the bar spin like a propeller: draw the model at 0, 0, 0, turned by `turn` degrees around the z axis (0, 0, 1), at its normal size, in `RED`.
+code:
+```ray
+init_window(800, 450, "Propeller")
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 0, 12), Vector3(0, 0, 0), Vector3(0, 1, 0), 45, CAMERA_PERSPECTIVE)
+bar = load_model_from_mesh(gen_mesh_cube(8, 1, 1))
+turn = 0.0
+
+while not window_should_close():
+    turn += 90 * get_frame_time()
+
+    begin_drawing()
+    clear_background(RAYWHITE)
+    begin_mode_3d(camera)
+    #< the bar
+    draw_model_ex(bar, Vector3(0, 0, 0), Vector3(0, 0, 1), turn, Vector3(1, 1, 1), RED)
+    #>
+    end_mode_3d()
+    end_drawing()
+
+unload_model(bar)
+close_window()
+```
+play:
+```
+0 pixel 540 225 RED | At the start the bar should lie flat
+0 no pixel 400 85 RED | At the start the bar should lie flat
+1 pixel 400 85 RED | After one second the bar should stand upright
+1 no pixel 540 225 RED | After one second the bar should stand upright
+2 pixel 540 225 RED | After two seconds it should lie flat again
+```
+hint: `DrawModelEx` takes the model, the place, the axis, the angle, the size as a `Vector3`, and the tint.
+why: Turning needs a line to turn around. z points at you, so around z the bar turns like the hands of a clock. Around y it would turn like a merry-go-round.
+
+--- quiz
+? What's a billboard?
+* A flat picture that always faces the camera
+- A big sign with text
+- A model with few triangles
+! From every side you see its front, so it looks as if it had a body.
+
+=== lesson shader | advanced | Programs on the graphics card
+A **shader** is a small program that runs on the graphics card, once for *every pixel*, millions of times per frame. It's written in its own language, GLSL. It gets the place of the pixel, and answers with a colour.
+
+```ray
+WAVES = """
+#version 330
+in vec2 fragTexCoord;       // where in the picture: 0 to 1
+uniform float time;         // from the game
+out vec4 finalColor;        // the answer: red, green, blue, solid
+
+void main() {
+    vec2 p = fragTexCoord * 8.0;
+    float a = sin(p.x + time) + sin(p.y * 1.5 + time * 0.7) + sin(p.x + p.y + time * 1.3);
+    finalColor = vec4(0.5 + 0.5 * sin(a), 0.5 + 0.5 * sin(a + 2.0), 0.5 + 0.5 * sin(a + 4.0), 1.0);
+}
+"""
+
+init_window(800, 450, "Shader")
+set_target_fps(60)
+shader = load_shader_from_memory(None, WAVES)
+time_place = get_shader_location(shader, "time")
+canvas = load_render_texture(800, 450)    # something to draw through the shader
+time = 0.0
+
+while not window_should_close():
+    time += get_frame_time()
+    set_shader_value(shader, time_place, time, SHADER_UNIFORM_FLOAT)
+
+    begin_drawing()
+    clear_background(BLACK)
+    begin_shader_mode(shader)
+    draw_texture(canvas.texture, 0, 0, WHITE)
+    end_shader_mode()
+    draw_text("Every pixel is calculated", 20, 20, 24, WHITE)
+    end_drawing()
+
+unload_render_texture(canvas)
+unload_shader(shader)
+close_window()
+```
+
+- `in` values come from the drawing: here the place in the picture.
+- A `uniform` comes from your game. It's the same for all pixels of a frame.
+- `out` is the colour of this one pixel.
+- `vec2` and `vec4` are groups of 2 and 4 numbers. Colours go from 0 to 1 here, not to 255.
+- Numbers need a point: `8.0`, not `8`.
+
+Whatever you draw between `BeginShaderMode` and `EndShaderMode` goes through the shader. So you can make a picture grey, let water ripple, or make an enemy flash when it's hit.
+
+[python] In the raylib package on a computer the value has to be wrapped: `ffi.new("float *", time)`. Codr takes the plain number too.
+
+--- exercise
+Write a shader that shows red growing from left to right: red is `fragTexCoord.x`, green is 0, blue is 0.2, and it's solid.
+code:
+```ray
+FADE = """
+#version 330
+in vec2 fragTexCoord;
+out vec4 finalColor;
+
+void main() {
+    //< the colour of this pixel
+    finalColor = vec4(fragTexCoord.x, 0.0, 0.2, 1.0);
+    //>
+}
+"""
+
+init_window(800, 450, "Red")
+set_target_fps(60)
+shader = load_shader_from_memory(None, FADE)
+canvas = load_render_texture(800, 450)
+
+while not window_should_close():
+    begin_drawing()
+    clear_background(WHITE)
+    begin_shader_mode(shader)
+    draw_texture(canvas.texture, 0, 0, WHITE)
+    end_shader_mode()
+    end_drawing()
+
+unload_render_texture(canvas)
+unload_shader(shader)
+close_window()
+```
+play:
+```
+0.1 pixel 5 225 0,0,51 | On the left there should be no red, only 0.2 blue
+0.1 pixel 400 225 128,0,51 | In the middle red should be half
+0.1 pixel 795 225 255,0,51 | On the right there should be all the red
+0.1 pixel 400 20 128,0,51 | It should be the same from top to bottom
+```
+hint: `finalColor = vec4(red, green, blue, 1.0);`
+why: Every pixel runs the same line, but each one gets another `fragTexCoord`. On the left its x is 0 and on the right 1, so the line gives a different red for each column, without any loop.
+
+--- quiz
+? How often does the shader's `main` run for a picture of 100 by 100?
+- Once
+- 100 times
+* 10000 times
+! Once for each pixel, many of them at the same time.
+? What's a `uniform`?
+* A value that the game gives to the shader
+- A colour
+- A shader without mistakes
+! It's called that because it's the same for all pixels.
+
+=== lesson runner | advanced | Project: a 3D runner
+Three lanes, and things come towards you faster and faster. The player really stays where they are, and the world moves. Left and right change the lane, the space key jumps.
+
+```ray
+@dataclass
+class Thing:
+    lane: int
+    z: float
+    coin: bool
+    gone: bool = False
+
+init_window(800, 450, "Runner")
+init_audio_device()
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 4, 8), Vector3(0, 1, -4), Vector3(0, 1, 0), 55, CAMERA_PERSPECTIVE)
+ring = load_sound("coin.wav")
+jump = load_sound("jump.wav")
+crash = load_sound("explosion.wav")
+things: list[Thing] = []
+lane = 0
+x = 0.0
+y = 0.0
+fall = 0.0
+speed = 14.0
+way = 0.0
+timer = 0.0
+score = 0
+alive = True
+
+while not window_should_close():
+    dt = get_frame_time()
+    if alive:
+        if is_key_pressed(KEY_LEFT) and lane > -1:
+            lane -= 1
+        if is_key_pressed(KEY_RIGHT) and lane < 1:
+            lane += 1
+        if is_key_pressed(KEY_SPACE) and y == 0:
+            fall = 9
+            play_sound(jump)
+        x = lerp(x, lane * 2.5, min(1.0, 14 * dt))
+        fall -= 24 * dt
+        y = max(0.0, y + fall * dt)
+
+        speed += 0.3 * dt
+        way += speed * dt
+        timer -= dt
+        if timer <= 0:
+            timer = 9 / speed
+            things.append(Thing(get_random_value(-1, 1), -70, get_random_value(1, 3) == 1))
+        for t in things:
+            t.z += speed * dt
+            if not t.gone and t.lane == lane and t.z > -0.9 and t.z < 0.9 and y < 1:
+                t.gone = True
+                if t.coin:
+                    score += 10
+                    play_sound(ring)
+                else:
+                    alive = False
+                    play_sound(crash)
+        things = [t for t in things if t.z < 10 and not t.gone]
+    elif is_key_pressed(KEY_SPACE):
+        alive = True
+        things = []
+        speed = 14
+        score = 0
+        way = 0
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    begin_mode_3d(camera)
+    draw_plane(Vector3(0, -0.02, -30), Vector2(200, 100), LIME)
+    draw_plane(Vector3(0, -0.01, -30), Vector2(8, 100), GRAY)
+    for i in range(20):    # the white lines run with the ground
+        z = 10 - i * 4 + way - int(way / 4) * 4
+        draw_cube(Vector3(-1.25, 0, z), 0.1, 0.02, 1.5, WHITE)
+        draw_cube(Vector3(1.25, 0, z), 0.1, 0.02, 1.5, WHITE)
+    for t in things:
+        if t.coin:
+            draw_sphere(Vector3(t.lane * 2.5, 0.8, t.z), 0.45, GOLD)
+        else:
+            draw_cube(Vector3(t.lane * 2.5, 0.5, t.z), 1.8, 1, 1, MAROON)
+            draw_cube_wires(Vector3(t.lane * 2.5, 0.5, t.z), 1.8, 1, 1, BLACK)
+    draw_cube(Vector3(x, y + 0.6, 0), 0.8, 1.2, 0.8, BLUE if alive else DARKGRAY)
+    draw_cube_wires(Vector3(x, y + 0.6, 0), 0.8, 1.2, 0.8, BLACK)
+    end_mode_3d()
+    draw_text(f"{int(way) + score}", 20, 20, 40, WHITE)
+    if not alive:
+        draw_text("Crash! Space: again", 240, 180, 32, MAROON)
+    end_drawing()
+
+unload_sound(ring)
+unload_sound(jump)
+unload_sound(crash)
+close_audio_device()
+close_window()
+```
+
+The white lines are a small trick: 20 of them, always at the same places, pushed along by the *rest* of the way after dividing by 4. When the rest jumps from 4 back to 0, each line is exactly where the next one was, and the eye sees a road without end.
+
+Make it yours: two obstacles at once, a lane that's closed with a tall wall, a model for the player, or a picture for the trees at the side.
+
+--- exercise
+Write the lanes. Left and right change `lane` by 1, but only between -1 and 1. Then `x` goes softly towards `lane * 2.5`, by `14 * dt` of the way that's left.
+code:
+```ray
+init_window(800, 450, "Lanes")
+set_target_fps(60)
+camera = Camera3D(Vector3(0, 5, 9), Vector3(0, 1, 0), Vector3(0, 1, 0), 50, CAMERA_PERSPECTIVE)
+lane = 0
+x = 0.0
+
+while not window_should_close():
+    dt = get_frame_time()
+    #< change the lane, then move x towards it
+    if is_key_pressed(KEY_LEFT) and lane > -1:
+        lane -= 1
+    if is_key_pressed(KEY_RIGHT) and lane < 1:
+        lane += 1
+    x = lerp(x, lane * 2.5, 14 * dt)
+    #>
+
+    begin_drawing()
+    clear_background(SKYBLUE)
+    begin_mode_3d(camera)
+    draw_plane(Vector3(0, 0, -20), Vector2(8, 80), GRAY)
+    draw_cube(Vector3(x, 0.6, 0), 1, 1.2, 1, RED)
+    end_mode_3d()
+    draw_text(f"Lane {lane}", 20, 20, 30, WHITE)
+    end_drawing()
+
+close_window()
+```
+play:
+```
+0.1 text Lane 0 | It should start in the middle lane
+0.2 tap RIGHT
+0.25 left of RED 480 | x shouldn't jump, but move there
+0.3 text Lane 1 | The right arrow should go to lane 1
+0.8 right of RED 500 | The player should arrive in the right lane
+0.9 tap RIGHT
+1.1 text Lane 1 | There's no lane to the right of lane 1
+1.2 tap LEFT
+1.4 tap LEFT
+1.6 tap LEFT
+2.4 text Lane -1 | Three times left should end in lane -1, and not further
+2.4 left of RED 300 | The player should be in the left lane now
+```
+hint: `IsKeyPressed` with a second condition for the edge, and `x = Lerp(x, lane * 2.5, 14 * dt)`.
+why: `lane` changes at once and decides what counts, for example whether something hits you. `x` is only for the eye. Keeping the two apart makes the game exact and still smooth.
+
+--- quiz
+? Why does the world move instead of the player?
+* Everything stays close to 0, and old things are easy to remove
+- raylib can't move cameras
+- It saves pictures
+! Far away from 0 the numbers get so big that small steps are lost, and everything starts to tremble.
+
+=== lesson next | advanced | Where to go from here
+You know the whole way now: windows, movement, pictures, sound, maps, cameras, 3D and shaders. raylib has about 500 more functions, but they all work like the ones you know. The list of all of them fits on one page, the cheatsheet at raylib.com.
+
+## On a computer
+
+[cpp] Install raylib from raylib.com, or with a package manager like vcpkg. Then compile with `g++ game.cpp -lraylib`; on Windows a few more libraries are needed, and the ready-made examples show which.
+[csharp] Make a project with `dotnet new console`, add the package with `dotnet add package Raylib-cs`, and start it with `dotnet run`.
+[java] Get Jaylib, raylib for Java. Its names are the same as here. Add the package `uk.co.electronstudio.jaylib` with Maven or Gradle; on a Mac Java has to be started with `-XstartOnFirstThread`.
+[javascript] raylib for JavaScript has the package `raylib` on npm for Node.js. The names are the same, but there you don't write `await` in front of `EndDrawing`.
+[python] `pip install raylib`, and the same code runs there. With `pyinstaller` you can turn it into a program for people who don't have Python.
+
+## How to finish a game
+
+1. Start with something tiny that you can play today. One screen, one rule.
+2. Play it. Change the numbers until it's fun, and only then add more.
+3. Let somebody else play, and say nothing while they do. Where they get stuck is where you work next.
+4. Write down ideas for later. Don't build them now.
+5. Finish it: a title, sounds, an end. A small finished game is worth more than a big one that never gets done.
+
+## More tools
+
+- **raygui** gives you buttons, sliders and text boxes in one file.
+- **Tiled** is a free editor for maps made of tiles.
+- **Aseprite** and **LibreSprite** are for pixel art, **sfxr** makes sounds like the ones in Codr.
+- **itch.io** is where people put small games for others to play, and where game jams happen: make a game in a weekend, together with hundreds of others.
+
+--- quiz
+? What's the best first game to make?
+* One with a single rule that you can play today
+- The big one you've always dreamt of
+- One with a hundred levels
+! You learn the most by finishing, and small games get finished.
+? Somebody plays your game and gets stuck. What do you do?
+- Explain what to do
+* Watch, and change the game there
+- Tell them to try harder
+! You can't explain it to everybody who'll ever play it. The game has to.
+? When should you add more to a game?
+- Right from the start
+* When what's there is fun already
+- Never
+! More of something that isn't fun is still no fun.

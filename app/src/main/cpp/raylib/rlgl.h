@@ -4093,7 +4093,8 @@ unsigned int rlLoadShaderCode(const char *vsCode, const char *fsCode)
 
     // In case vertex and fragment shader are the default ones, no need to recompile, we can just assign the default shader program id
     if ((vertexShaderId == RLGL.State.defaultVShaderId) && (fragmentShaderId == RLGL.State.defaultFShaderId)) id = RLGL.State.defaultShaderId;
-    else if ((vertexShaderId > 0) && (fragmentShaderId > 0))
+    else if ((vertexShaderId == 0) || (fragmentShaderId == 0)) id = RLGL.State.defaultShaderId;   // Codr: a mistake in a shader shouldn't end the program
+    else
     {
         // One of or both shader are new, we need to compile a new shader program
         id = rlLoadShaderProgram(vertexShaderId, fragmentShaderId);

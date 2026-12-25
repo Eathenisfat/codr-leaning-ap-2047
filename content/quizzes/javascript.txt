@@ -1,0 +1,298 @@
+js-errors-first
+? One bracket is missing at the end of a program. What still runs?
+* Nothing
+- Everything up to there
+- Everything but the last line
+! It's a `SyntaxError`: JavaScript reads the whole program before it starts.
+js-numbers
+? What's `7 % 3`?
+* 1
+- 2.33
+- 21
+! 3 fits into 7 twice, and 1 is left over.
+js-types
+? What does `Number("4 cats")` give?
+* `NaN`
+- `4`
+- An error
+! The whole text has to be a number. `parseInt` would take the 4 and stop there.
+js-nothing
+? `const pet = { name: "Rex" }`. What's `pet.age`?
+* `undefined`
+- `null`
+- An error
+! Asking for a name that isn't there is fine. Asking *that* for something is the error.
+js-truthy
+? Which of these counts as true?
+* `[]`
+- `""`
+- `0`
+! Every object counts as true, and a list is one, even when it's empty.
+js-switch
+? A `case` has no `break`. What happens?
+* It runs on into the next case
+- The switch ends
+- You get an error
+! Sometimes that's what you want, as with two cases that do the same.
+js-for-of
+? What does `for (const x of ["a", "b"])` put in `x`?
+* `"a"`, then `"b"`
+- `0`, then `1`
+- The whole list
+! `of` gives the things. `in` would give the names, `"0"` and `"1"`.
+js-functions
+? A function has no `return`. What does calling it give?
+* `undefined`
+- `0`
+- An error
+! It still does its work. There's just nothing to hand back.
+js-arrows
+? What does `const f = (n) => { n * 2 }` give for `f(3)`?
+* `undefined`
+- `6`
+- An error
+! With curly brackets you have to write `return` yourself.
+js-rest
+? What does `Math.max(...[4, 9, 2])` do?
+* It spreads the list out: `Math.max(4, 9, 2)`
+- It adds the numbers
+- An error: `max` takes no list
+! Without the dots `max` would get one single list, and answer `NaN`.
+js-recursion
+? What does a function that calls itself always need?
+* A case where it stops
+- A loop
+- Two parameters
+! Otherwise it calls itself until the memory for calls is full.
+js-array-methods
+? You want only the pets older than 5. Which one do you use?
+* `filter`
+- `map`
+- `find`
+! `map` changes every item, and `find` gives just the first one that fits.
+js-reduce
+? What's the `0` in `nums.reduce((sum, n) => sum + n, 0)`?
+* What the sum starts with
+- The first place in the list
+- The number of rounds
+! It also makes sure that an empty list gives 0 and not an error.
+js-sort
+? What does `[10, 9, 1].sort()` give?
+* `[1, 10, 9]`
+- `[1, 9, 10]`
+- `[10, 9, 1]`
+! Without a function it compares as text, and "10" comes before "9".
+js-objects
+? `const what = "age"`. How do you get the pet's age with it?
+* `pet[what]`
+- `pet.what`
+- `pet{what}`
+! After a dot stands the name itself, so `pet.what` looks for something called "what".
+js-object-tools
+? What does `Object.entries({ a: 1 })` give?
+* `[["a", 1]]`
+- `["a"]`
+- `[1]`
+! A list of pairs, each with a name and its value.
+js-destructuring
+? `const { age: years } = pet`. Which variable do you get?
+* `years`
+- `age`
+- Both
+! Before the colon is what you take, after it what you call it.
+js-copies
+? What does `{ x: 1 } === { x: 1 }` give?
+* `false`
+- `true`
+- An error
+! They look the same, but they're two objects. `===` asks whether it's the same one.
+js-map-set
+? What's the quickest way to remove doubles from a list?
+* `[...new Set(list)]`
+- `list.sort()`
+- `new Map(list)`
+! A set keeps everything only once, and the dots make a list out of it again.
+js-json
+? What does `JSON.stringify` do with a function inside the object?
+* It leaves it out
+- It writes down its code
+- It calls it
+! JSON only knows text, numbers, true and false, null, lists and objects.
+js-unicode
+? Why is `"10" < "9"` true?
+* Texts are compared letter by letter
+- 10 is less than 9 in JavaScript
+- It's false, in fact
+! "1" comes before "9", and that decides it at the first letter.
+js-regex
+? What does `/^\d+$/` fit?
+* A text of nothing but digits
+- Any text with a digit in it
+- Exactly one digit
+! `^` is the start and `$` the end, so there's no room for anything else.
+js-classes
+? When does the `constructor` run?
+* When you write `new Pet(...)`
+- When the class is read
+- At every method call
+! It sets up the new object, once for each one.
+js-private
+? What happens with `player.#hp` outside the class?
+* An error, before the program even starts
+- It gives `undefined`
+- It works, with a warning
+! The `#` is part of the language, so nobody can get around it.
+js-inheritance
+? In a class with `extends`, what has to happen in the constructor before you use `this`?
+* `super(...)`
+- `return`
+- `new this()`
+! The class it's built on has to set up the object first.
+js-this
+? What decides what `this` is in a normal method?
+* How it's called: what stands before the dot
+- Where the function is written
+- The name of the function
+! That's why `const lost = cat.hi; lost()` doesn't know the cat any more.
+js-errors
+? What does `finally` do?
+* It runs in the end, with or without an error
+- It runs only after an error
+- It ends the program
+! It's the place for cleaning up.
+js-debugging
+? Why `console.log({ x, y })` rather than `console.log(x, y)`?
+* You see the names too
+- It's faster
+- It stops the program
+! With ten lines of output you'd soon forget which number was which.
+js-closures
+? Two counters are made with `makeCounter()`. You call the first one 3 times. What does the second one give first?
+* 1
+- 4
+- 3
+! Every call of `makeCounter` makes a new `count`, and each function remembers its own.
+js-generators
+? What does a generator do at `yield`?
+* It gives a value and waits there
+- It starts again
+- It ends for good
+! The next `next()` lets it go on from exactly that place.
+js-timers
+? What's printed first?
+```
+setTimeout(() => console.log("A"), 0);
+console.log("B");
+```
+* B
+- A
+- Both at once
+! A timer has to wait until the running code is done, even with 0 milliseconds.
+js-promises
+? What's `catch` for on a promise?
+* It says what to do when it failed
+- It stops the promise
+- It waits for longer
+! `then` is for when it worked, `catch` for when it didn't.
+js-async
+? You forget `await` before a function that gives a promise. What's in your variable?
+* The promise, not its value
+- The value
+- `undefined`
+! You see it in the console as `Promise { … }`. It's one of the most common mistakes.
+js-bigint-bits
+? What does `7n / 2n` give?
+* `3n`
+- `3.5`
+- `4n`
+! A BigInt is always whole, so the rest is dropped.
+js-symbols-proxies
+? What can a `Proxy` do?
+* See and change everything that's asked of an object
+- Make an object faster
+- Copy an object to another page
+! It stands in front of the object. Libraries use that to notice changes and draw the page again.
+js-events
+? What's wrong with `addEventListener("click", save())`?
+* `save` runs at once, and not at the click
+- `save` runs twice
+- Nothing
+! With brackets you hand over the answer of `save`. Without them, the function itself.
+js-inputs
+? Somebody types 5 into a field. What's `input.value + 1`?
+* `"51"`
+- `6`
+- `NaN`
+! A value is always text. `Number(input.value) + 1` gives 6.
+js-classlist
+? What does `classList.toggle("dark")` do?
+* It adds the class, or takes it away if it's there
+- It makes the page dark
+- It replaces all classes
+! What the class looks like is written in the CSS.
+js-create
+? You made an element with `createElement`. Why can't you see it?
+* It isn't on the page until you `append` it
+- It needs a class first
+- New elements are always hidden
+! Until then it only exists in your variable.
+js-event-object
+? A click on a button inside a box: who hears of it?
+* The button first, then the box
+- Only the button
+- Only the box
+! Events go up through all the elements around. `stopPropagation` would end that.
+js-forms
+? Why call `event.preventDefault()` when a form is sent?
+* Or the page loads again, and everything is lost
+- Or the fields stay empty
+- It checks the fields
+! That's the old way of forms: send everything, and load a new page.
+js-storage
+? What can `localStorage` hold?
+* Only text
+- Every kind of value
+- Only numbers
+! For lists and objects use `JSON.stringify` on the way in and `JSON.parse` on the way out.
+js-fetch
+? Why does `fetch` need two `await`s?
+* One for the answer, one for what's in it
+- One for each letter
+- The first one often fails
+! The answer begins before all of the data has arrived.
+js-browser
+? Which part of the address does `searchParams` read?
+* What comes after the `?`
+- The name of the website
+- What comes after the `#`
+! As in `?q=cats&page=2`: names and values, with `&` in between.
+js-canvas
+? How do you move something on a canvas?
+* Wipe it, and draw everything again in the new place
+- Change its `x`
+- Give it a class
+! A canvas only knows pixels. It has forgotten that some of them were a ball.
+js-animation
+? Why multiply a speed by the time since the last frame?
+* So it's equally fast on every screen
+- To save battery
+- So that it slows down
+! Some screens show 60 frames a second and some 120.
+js-components
+? Which name can your own element have?
+* `star-rating`
+- `rating`
+- `StarRating`
+! It needs a `-`, so it can never clash with a tag that HTML gets in the future.
+js-project-quiz
+? The questions are in a list, apart from the code. What does a new question need?
+* One more item in the list
+- A new function
+- A new page
+! The code shows whichever question it's at. It doesn't care how many there are.
+js-project-game
+? Which three things does a game do in every frame?
+* Look at the input, move everything, draw everything
+- Load, save, close
+- Wipe, wait, repeat
+! It's the same in every game, from this one to the biggest.

@@ -1,0 +1,234 @@
+java-comments
+? What does `//` do?
+* The rest of the line is skipped
+- It divides twice
+- It ends the program
+! It's also a quick way to switch a line off.
+java-variables
+? `int coins = 10;` How do you change it later?
+* `coins = 25;`
+- `int coins = 25;`
+- `coins == 25;`
+! The type only stands there once, when the variable is made.
+java-casts
+? What does `(int) 7.9` give?
+* 7
+- 8
+- An error
+! It cuts off. `Math.round` rounds.
+java-input
+? What does `scanner.nextLine()` give you?
+* The whole line, as text
+- The next word
+- The next number
+! For a word there's `next`, for a number `nextInt`.
+java-if
+? How do you check whether two **strings** are equal?
+* `a.equals(b)`
+- `a == b`
+- `a = b`
+! `==` asks whether it's the same object, and that can be false for equal texts.
+java-switch
+? What's new about `case "FRI" -> …` with an arrow?
+* It needs no `break`
+- It only works on Fridays
+- It goes on into the next case
+! Only this one runs. In the old form with a colon you'd need a `break`.
+java-while
+? How often does the block of a `do … while` run at least?
+* Once
+- Never
+- Twice
+! It checks after the round, not before.
+java-methods
+? A method says `static int add(…)`. What must it do?
+* Give back an int with `return`
+- Print an int
+- Take an int
+! `void` is for methods that give nothing back.
+java-overload
+? There's `bigger(int, int)` and `bigger(String, String)`. Which one runs?
+* The one that fits what you put in
+- The first one
+- Both
+! That's called overloading. Different parameters, same name.
+java-recursion
+? What happens when a method calls itself and never stops?
+* A `StackOverflowError`
+- It returns 0
+- Java stops it kindly after 100 calls
+! Each call takes a bit of memory until it's done.
+java-string-more
+? What does `strip()` take away?
+* The spaces at both ends
+- All spaces
+- The last letter
+! And it gives a new string: the old one never changes.
+java-chars
+? What's the difference between `'a'` and `"a"`?
+* The first is a `char`, the second a `String`
+- None
+- `'a'` can hold more letters
+! A `char` is always exactly one character, and really a number.
+java-builder
+? Why use a `StringBuilder` in a long loop?
+* It changes itself, instead of copying the whole text each time
+- A `String` can't be used in a loop
+- It sorts the letters
+! With `+=`, every round makes a new and longer string.
+java-format
+? What does `%.2f` show for 3.14159?
+* 3.14
+- 3.1
+- 00003
+! Two digits after the point, rounded.
+java-arrays
+? `int[] nums = {30, 10, 20};` What does `nums[3]` do?
+* It stops with an error
+- It gives 20
+- It gives 0
+! The places are 0, 1 and 2. Past the end there's an `ArrayIndexOutOfBoundsException`.
+java-grid
+? `new int[3][4]`: how many rows?
+* 3
+- 4
+- 12
+! The row comes first, then the column.
+java-hashmap
+? What does `ages.get("Zoe")` give when she isn't in the map?
+* `null`
+- 0
+- An error
+! `getOrDefault("Zoe", 0)` gives 0 instead.
+java-set-queue
+? Which one do you use to find doubles?
+* A `Set`
+- A `Queue`
+- A `Deque`
+! `add` gives `false` when it's in there already.
+java-private
+? Why is `balance` private, with a `deposit` method?
+* The method can refuse amounts that make no sense
+- Private fields are faster
+- So that nobody can read the code
+! From outside nobody can write `account.balance = -500`.
+java-null
+? `String name = null;` What does `name.length()` do?
+* A `NullPointerException`
+- It gives 0
+- It gives `null`
+! There's no object to ask. Check with `name != null` first.
+java-object
+? You write your own `equals`. What else do you need?
+* `hashCode`
+- `toString`
+- `compareTo`
+! A `HashMap` looks there first. If equal things have different ones, it can't find them.
+java-records
+? Can you change `p.x` of `record Point(int x, int y)`?
+* No, you make a new one
+- Yes
+- Only with a setter
+! Records never change. So you can hand them around without worrying.
+java-enums
+? How can `Planet.MARS` have a gravity?
+* An enum's values are objects, with fields
+- It can't
+- By its number
+! They're made with a constructor, once for each name in the list.
+java-extends
+? What does `super(name)` do in a constructor?
+* It calls the constructor of the parent class
+- It makes a better name
+- It calls itself
+! It comes first, so the parent's part is ready before you use it.
+java-abstract
+? What's `new Animal()` when `Animal` is abstract?
+* An error: it's unfinished
+- An empty animal
+- `null`
+! You make objects of its children, which fill in what's missing.
+java-sealed
+? What's good about a `switch` over a `sealed` type?
+* The compiler knows whether you've forgotten one
+- It's faster
+- It can have a `default`
+! Nobody else can add a kind, so the list is complete.
+java-generics
+? Why `List<String>`, and not just `List`?
+* The compiler makes sure only strings go in
+- It takes less memory
+- Lists are always for strings
+! And you get strings out, without a cast.
+java-lambdas
+? What does `n -> n * 2` mean?
+* Takes `n`, gives `n * 2`
+- `n` becomes smaller than `n * 2`
+- Repeats twice
+! It's a method without a name, right where it's needed.
+java-comparators
+? What does `.thenComparing(Player::name)` do?
+* It decides when the first one says they're equal
+- It sorts everything a second time
+- It leaves out equal names
+! For players with the same score, the name then says who's first.
+java-streams
+? When does a stream start working?
+* At the last step, such as `toList`
+- At `stream()`
+- At every step at once
+! Until then it's only a plan.
+java-collectors
+? What does `groupingBy(Pet::kind)` give?
+* A map from each kind to a list of pets
+- A sorted list
+- The number of kinds
+! With a second collector, such as `counting()`, you get something else than lists.
+java-exceptions
+? When does `finally` run?
+* Always, error or not
+- Only after an error
+- Only if nothing went wrong
+! That makes it the place for cleaning up.
+java-files
+? Why does the compiler want a `try` or `throws IOException` around files?
+* Something can go wrong that's not your fault
+- Files are secret
+- It makes reading faster
+! The file may be gone or the storage full. Java makes you think about it.
+java-math-lib
+? What does `2 ^ 3` give in Java?
+* 1
+- 8
+- 6
+! `^` works on bits: 10 and 11 differ only in the last one. For powers there's `Math.pow`.
+java-big
+? Why `new BigDecimal("0.1")` with quotes?
+* The number 0.1 isn't exact any more before it gets there
+- `BigDecimal` only holds text
+- It's faster
+! A `double` can't hold 0.1 exactly, and it would copy the mistake.
+java-time
+? What does `date.plusDays(2);` do on its own line?
+* Nothing you'd notice
+- It moves `date` two days on
+- An error
+! Dates never change. You need `date = date.plusDays(2);`.
+java-regex
+? Why are there two backslashes in `"\\d"`?
+* In a Java string, `\\` is one backslash
+- It means two digits
+- It's a mistake
+! The pattern itself only sees `\d`.
+java-threads
+? What does `t.join()` do?
+* It waits until `t` is done
+- It starts `t`
+- It puts two threads into one
+! Without it, your program goes on while `t` is still working.
+java-concurrent
+? Two threads do `count++` on the same int. What can happen?
+* Some of the counting gets lost
+- It counts double
+- Nothing, that's safe
+! Both read 5 and both write 6. An `AtomicInteger` does it in one go.

@@ -8,6 +8,7 @@ static char *b;
 JNIEXPORT void JNICALL Java_com_raylib_Native_memory(JNIEnv *env, jclass c, jobject buffer) { b = (*env)->GetDirectBufferAddress(env, buffer); }
 static void back(const char *t) { size_t n = t? strlen(t) : 0; if (n > 100000) n = 100000; memmove(b, t, n); b[n] = 0; }
 #define AT(type, at) (*(type *)(b + (at)))
+#define OR_NULL(at) (AT(int, at)? (const char *)(b + AT(int, at)) : NULL)
 
 JNIEXPORT void JNICALL Java_com_raylib_Native_call(JNIEnv *env, jclass c, jint what, jint more)
 {
@@ -81,8 +82,8 @@ JNIEXPORT void JNICALL Java_com_raylib_Native_call(JNIEnv *env, jclass c, jint w
         case 65: EndBlendMode(); break;
         case 66: BeginScissorMode(AT(int, 0), AT(int, 8), AT(int, 16), AT(int, 24)); break;
         case 67: EndScissorMode(); break;
-        case 68: { Shader r = LoadShader((const char *)(b + AT(int, 0)), (const char *)(b + AT(int, 8))); memcpy(b, &r, sizeof r); } break;
-        case 69: { Shader r = LoadShaderFromMemory((const char *)(b + AT(int, 0)), (const char *)(b + AT(int, 8))); memcpy(b, &r, sizeof r); } break;
+        case 68: { Shader r = LoadShader(OR_NULL(0), OR_NULL(8)); memcpy(b, &r, sizeof r); } break;
+        case 69: { Shader r = LoadShaderFromMemory(OR_NULL(0), OR_NULL(8)); memcpy(b, &r, sizeof r); } break;
         case 70: { bool r = IsShaderValid(AT(Shader, 0)); memcpy(b, &r, sizeof r); } break;
         case 71: { int r = GetShaderLocation(AT(Shader, 0), (const char *)(b + AT(int, 16))); memcpy(b, &r, sizeof r); } break;
         case 72: { int r = GetShaderLocationAttrib(AT(Shader, 0), (const char *)(b + AT(int, 16))); memcpy(b, &r, sizeof r); } break;

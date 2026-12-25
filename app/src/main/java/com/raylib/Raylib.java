@@ -1015,9 +1015,9 @@ public class Raylib {
     /** End scissor mode */
     public static void EndScissorMode() { Native.call(67, 0); }
     /** Load shader from files and bind default locations */
-    public static Shader LoadShader(String vsFileName, String fsFileName) { int at = 16; mem.putInt(0, at); at = text(at, vsFileName); mem.putInt(8, at); at = text(at, fsFileName); Native.call(68, 0); return new Shader().get(0); }
+    public static Shader LoadShader(String vsFileName, String fsFileName) { int at = 16; mem.putInt(0, vsFileName == null ? 0 : at); at = text(at, vsFileName); mem.putInt(8, fsFileName == null ? 0 : at); at = text(at, fsFileName); Native.call(68, 0); return new Shader().get(0); }
     /** Load shader from code strings and bind default locations */
-    public static Shader LoadShaderFromMemory(String vsCode, String fsCode) { int at = 16; mem.putInt(0, at); at = text(at, vsCode); mem.putInt(8, at); at = text(at, fsCode); Native.call(69, 0); return new Shader().get(0); }
+    public static Shader LoadShaderFromMemory(String vsCode, String fsCode) { int at = 16; mem.putInt(0, vsCode == null ? 0 : at); at = text(at, vsCode); mem.putInt(8, fsCode == null ? 0 : at); at = text(at, fsCode); Native.call(69, 0); return new Shader().get(0); }
     /** Check if a shader is valid (loaded on GPU) */
     public static boolean IsShaderValid(Shader shader) { shader.put(0); Native.call(70, 0); return mem.get(0) != 0; }
     /** Get shader uniform location */

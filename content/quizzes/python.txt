@@ -1,0 +1,324 @@
+py-print-more
+? What does `print("a", "b", sep="-", end="!")` show?
+* a-b!
+- a b-!
+- a-b-!
+! `sep` goes between the things and `end` after the last one, in place of the new line.
+py-types
+? What does `"5" + "5"` give?
+* `"55"`
+- `10`
+- An error
+! With two strings, `+` puts them behind each other. For 10 you need `int("5") + int("5")`.
+py-fstrings
+? What does `f"{2.5:.2f}"` give?
+* `2.50`
+- `2.5`
+- `2`
+! `.2f` always shows two digits after the point.
+py-truthy
+? Which of these counts as true in an `if`?
+* `"0"`
+- `0`
+- `[]`
+! `"0"` is a string with something in it. Only the empty string counts as false.
+py-while
+? How often does this print?
+```
+n = 3
+while n > 0:
+    print(n)
+    n -= 1
+```
+* 3 times
+- 4 times
+- It never stops
+! It prints 3, 2 and 1. At 0 the condition is false.
+py-break
+? When does the `else` of a loop run?
+* When the loop ended without a `break`
+- When the list was empty
+- After every round
+! That's why it fits searching: no `break` means nothing was found.
+py-nested
+? The outer loop runs 3 times and the inner one 4 times. How often do the lines inside run?
+* 12 times
+- 7 times
+- 4 times
+! The inner loop runs completely for each round of the outer one.
+py-match
+? What does `case _:` fit?
+* Everything that hasn't fitted before
+- Only the text "_"
+- Only `None`
+! It's like the `else` of a match, so it goes last.
+py-arguments
+? `def f(a, b=2): return a * b`. What does `f(3)` give?
+* 6
+- 3
+- An error
+! `b` is left out, so it takes its default, 2.
+py-args
+? `def f(*things)` is called with `f(1, 2)`. What's `things`?
+* `(1, 2)`
+- `1`
+- `3`
+! The star collects all the values in a tuple.
+py-scope
+? A function has the line `score = 100`, and there's a `score` outside. What happens to the outer one?
+* Nothing: the function makes one of its own
+- It becomes 100
+- It's deleted
+! To change the outer one the function needs `global score`. Giving a value back with `return` is usually nicer.
+py-docs
+? What happens when you call `repeat(5)`, though the type hint says `str`?
+* Python runs it anyway
+- Python refuses to start
+- 5 becomes "5"
+! Hints are for people and tools. Python itself doesn't check them.
+py-split-join
+? What does `"-".join(["a", "b", "c"])` give?
+* `"a-b-c"`
+- `"-abc"`
+- `["a", "-", "b"]`
+! The string in front goes between the parts, not before or after.
+py-chars
+? What does `encode` give you?
+* Bytes
+- A secret text
+- A list of letters
+! Files and networks only know bytes. `decode` turns them back into text.
+py-list-more
+? What's the difference between `nums.sort()` and `sorted(nums)`?
+* `sort` changes the list, `sorted` makes a new one
+- `sorted` is for text only
+- `sort` goes from high to low
+! That's also why `nums = nums.sort()` goes wrong: `sort` gives back `None`.
+py-copies
+? `b = a` and then `b.append(4)`, with a list in `a`. What about `a`?
+* It has the 4 too
+- It stays the same
+- It's empty
+! Both names mean the same list. `a.copy()` would make a second one.
+py-dicts
+? The key "Zoe" isn't in `ages`. What does `ages.get("Zoe", 0)` do?
+* It gives 0
+- It stops with a `KeyError`
+- It adds Zoe with 0
+! `get` never fails, and it changes nothing either.
+py-dict-more
+? `{"a": 1} | {"a": 2}` gives?
+* `{"a": 2}`
+- `{"a": 1}`
+- `{"a": 3}`
+! When both have the key, the one on the right wins.
+py-comprehensions
+? What's `[n for n in range(6) if n % 2]`?
+* `[1, 3, 5]`
+- `[0, 2, 4]`
+- `[2, 4, 6]`
+! `n % 2` is 1 for odd numbers, which counts as true, and 0 for even ones.
+py-sorting
+? How do you sort words by their length?
+* `sorted(words, key=len)`
+- `sorted(words, len(words))`
+- `sorted(len(words))`
+! `key` gets the function itself, without brackets. `sorted` calls it for each word.
+py-zip
+? `zip` gets a list of 3 and a list of 5. How many pairs come out?
+* 3
+- 5
+- 15
+! It stops at the end of the shortest one, unless you ask for `strict=True`.
+py-raise
+? When should your function `raise` an error?
+* When it can't do what it's asked to
+- Whenever it's done
+- To print a message
+! The caller can catch it and decide what to do. A printed message would be easy to miss.
+py-files
+? `open("notes.txt", "w")`, and the file exists already. What happens to what's in it?
+* It's gone
+- New text is added at the end
+- You get an error
+! `"w"` starts with an empty file. To add something, use `"a"`.
+py-pathlib
+? What does `/` do in `Path("saves") / "slot1.txt"`?
+* It puts folder and file name together
+- It divides
+- It opens the file
+! `pathlib` teaches paths that operator. It works the same on every kind of computer.
+py-modules
+? After `import math`, how do you call `sqrt`?
+* `math.sqrt(16)`
+- `sqrt(16)`
+- `math(sqrt, 16)`
+! Only `from math import sqrt` brings the short name.
+py-class-attributes
+? `made = 0` stands right in the class, not in `__init__`. Who has it?
+* All objects of the class share it
+- Each object has its own
+- Only the first object
+! That's right for a counter, and a trap for lists.
+py-repr
+? Which method decides what `print(card)` shows?
+* `__str__`
+- `__print__`
+- `__init__`
+! If there's no `__str__`, Python takes `__repr__` instead.
+py-properties
+? What does `player.hp = 500` do when `hp` is a property with a setter?
+* It runs the setter
+- It replaces the property
+- Always an error
+! It looks like a plain variable, but the method can check the value first.
+py-dataclasses
+? What do you **not** have to write yourself in a `@dataclass`?
+* `__init__`
+- The names of the fields
+- The types of the fields
+! It's made from the fields, together with `__repr__` and `__eq__`.
+py-enums
+? Why use an enum instead of texts like "playing"?
+* A typing mistake becomes an error
+- It's shorter
+- Texts can't be compared
+! `State.PLAYNG` stops the program at once. `"playng"` would just never be equal.
+py-operators
+? Which method makes `a + b` work for your own class?
+* `__add__`
+- `__plus__`
+- `__sum__`
+! Python turns `a + b` into `a.__add__(b)`.
+py-lambda
+? `tools = {"+": add}`. Why no brackets after `add`?
+* The dictionary should hold the function, not its answer
+- Dictionaries can't hold brackets
+- It's a typing mistake
+! With brackets it would be called right there.
+py-closures
+? `add5 = make_adder(5)`. How does `add5` know the 5 later on?
+* The inner function remembers the variables around it
+- 5 is a global variable
+- It's written in its name
+! That's a closure. Each call of `make_adder` makes a new one with its own `n`.
+py-decorators
+? What is `@loud` above `def add` short for?
+* `add = loud(add)`
+- `loud = add()`
+- `add(loud)`
+! The function goes in, and what comes out takes its name.
+py-functools
+? Which function should **not** get `@cache`?
+* One that gives the time of day
+- One that adds two numbers
+- A slow recursive one
+! The first answer would be remembered, and the clock would stand still.
+py-generators
+? What does `yield` do?
+* It hands out a value, and goes on from there later
+- It ends the function
+- It makes a list
+! That's why a generator can go on for ever without filling the memory.
+py-itertools
+? Why sort before you use `groupby`?
+* It only groups things that are next to each other
+- It's faster
+- It needs numbers
+! Without sorting, "aabaa" makes three groups.
+py-random
+? What's `random.seed(7)` good for?
+* You get the same chance every time, to find a mistake
+- The numbers get more random
+- All numbers are below 7
+! The numbers still look random, but the row of them is always the same.
+py-datetime
+? What do you get when you subtract one date from another?
+* A `timedelta`
+- A `date`
+- A string
+! It's a span of time. Its `days` tell how many there are between the two.
+py-collections
+? What does `Counter("banana").most_common(1)` give?
+* `[("a", 3)]`
+- `[("b", 1)]`
+- `3`
+! It counts each letter, and gives the winners as pairs.
+py-regex
+? What does `\d{3}` fit?
+* Exactly three digits
+- The digit 3
+- Three letters
+! `\d` is a digit, and the number in the curly brackets says how many.
+py-exact
+? Why is `0.1 + 0.2 == 0.3` false?
+* Floats can't hold these numbers exactly
+- Python adds wrongly
+- They're strings
+! They're stored in halves, quarters, eighths and so on, and 0.1 can't be made of those.
+py-os
+? You start `python main.py fast`. What's in `sys.argv[1]`?
+* `"fast"`
+- `"main.py"`
+- `"python"`
+! Number 0 is the name of the program, and the rest follows.
+py-sqlite
+? Why use `?` in the SQL instead of putting the value into the text?
+* Or somebody could type SQL and change your database
+- It's faster to type
+- SQLite can't read f-strings
+! This trick is called SQL injection. With `?` the value stays a value.
+py-text-tools
+? What does `textwrap` do?
+* It breaks a long text into lines of a given width
+- It hides a text
+- It puts text in quotes
+! It breaks between words, not in the middle of one.
+py-async
+? What does `cook("rice", 2)` do if `cook` is an `async def` and there's no `await`?
+* It doesn't run the function
+- It runs it twice
+- It waits for 2 seconds
+! It only makes a coroutine, something that could run. `await` or `gather` starts it.
+py-with
+? When does `__exit__` run?
+* At the end of the `with`, even after an error
+- Only when everything went well
+- When the program ends
+! That's why files opened with `with` are always closed.
+py-testing
+? What are tests good for?
+* You can change code and see right away what broke
+- They make the program faster
+- They're needed to run a program
+! The computer checks in a second what you'd check by hand in an hour.
+py-debugging
+? Where do you start reading a long error?
+* At the last line
+- At the first line
+- In the middle
+! It says what went wrong. The lines above tell how the program got there.
+py-inside
+? What does `getattr(dog, "name")` do?
+* The same as `dog.name`
+- It makes a new attribute
+- It gives a list of names
+! The name is a string here, so it can come from a variable.
+py-project-adventure
+? The rooms are in a dictionary, apart from the loop. What's good about that?
+* New rooms need no new code
+- The game loads faster
+- Rooms can't have mistakes
+! That's how big games do it too: the engine is code, the levels are data.
+py-project-life
+? A living cell has 4 neighbours. What happens to it?
+* It dies
+- It lives on
+- It makes a new one
+! Only with 2 or 3 it lives on. With more it's too crowded.
+py-project-maze
+? Why does breadth-first search find the **shortest** way?
+* It looks at everything one step away before going two steps
+- It tries the longest ways first
+- It goes straight to the exit
+! So when it reaches the exit for the first time, there can't be a shorter way.

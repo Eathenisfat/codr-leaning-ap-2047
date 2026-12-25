@@ -125,6 +125,12 @@ class CourseRepository(private val context: Context) {
         }
     }
 
+    /** What a new game with raylib starts with, for the languages that have it. */
+    val games: Map<String, String> by lazy {
+        val o = JSONObject(read("courses/games.json"))
+        o.keys().asSequence().associateWith { o.getString(it) }
+    }
+
     fun info(language: String) = index.first { it.language == language }
 
     @Synchronized

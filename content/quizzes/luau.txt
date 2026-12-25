@@ -1,0 +1,180 @@
+ob-1
+? Why does each step of the course start from finished code?
+* A mistake in one step can't stop you in the next
+- So that you don't have to type
+- The Workspace can only hold one script
+! In your own games you do the same: get one thing working, then add the next.
+ob-2
+? A player on stage 5 walks back over checkpoint 2. What should happen?
+* Nothing: the stage only goes up
+- They're back on stage 2
+- They fall off
+! `if number > stage.Value` is all it takes.
+ob-3
+? Why does the lava script work with the tag `Lava`, and not with a list of part names?
+* New lava only needs the tag, and no new code
+- Tags do more damage
+- Parts can't have names
+! You can build a hundred lava parts, and it stays one small script.
+ob-4
+? Why does a vanishing platform need a debounce?
+* Every step on it fires `Touched` again
+- Or it vanishes for ever
+- So it looks smoother
+! Without it, one player walking over it starts the fading ten times at once.
+ob-5
+? Who should measure the time of a run?
+* The server
+- The player's device
+- Both, and take the shortest
+! Whatever runs on a player's device can be changed by that player.
+ty-1
+? A player steps on the pad of a plot. When may they have it?
+* When it's free, and they don't have one yet
+- Always
+- When they jump on it
+! Without the second check, one player could take every plot.
+ty-2
+? How does a conveyor move blocks without moving itself?
+* It's anchored, and has an `AssemblyLinearVelocity`
+- A tween moves it back all the time
+- It's too heavy to move
+! What lies on it is carried along at that speed.
+ty-3
+? Why does only the `Cash` module change the money?
+* There's one place to look when a number is wrong
+- Other scripts can't see players
+- It's faster
+! And if you want a "double cash" weekend later, it's one line in one place.
+ty-4
+? What does `needs = "Dropper2"` do in the list of things for sale?
+* That button only appears once Dropper2 is bought
+- It buys Dropper2 as well
+- It makes it cheaper
+! That gives the tycoon its order, without any extra code for each button.
+ty-5
+? How do you tween a number in a label?
+* Tween a `NumberValue`, and write it in the label each time it changes
+- Tween `label.Text`
+- You can't
+! Text can't be tweened, but a number can.
+si-1
+? Where does the server keep `Strength`, so the player's screen can read it?
+* In an attribute on the player
+- In a local variable
+- In the player's name
+! Attributes set by the server show up on all devices by themselves.
+si-2
+? There's a `Multiplier` of 1 already, before there are any rebirths. Why?
+* Rebirths fit in later without changing the selling
+- Selling doesn't work without it
+- To make coins slower
+! Times 1 changes nothing, so it costs nothing to leave room for it.
+si-3
+? The list of tools is in ReplicatedStorage. Can a cheater make a tool cheaper?
+* Only on their own screen: the server uses its own copy
+- Yes, for everybody
+- No, players can't see it at all
+! That's why the server always looks up the price itself.
+si-4
+? Shop screen and server read the same `Tools` module. What's good about that?
+* A new price is right in both places at once
+- The shop opens faster
+- The server doesn't have to check any more
+! The server still has to check. But the two can't show different prices.
+si-5
+? A gate should be open for one player and closed for the next. How?
+* Only that player's own device lets them through
+- `CanCollide = false` on the server
+- One gate for each player
+! A change on the server counts for everybody. One made on a device only counts there.
+ro-1
+? The status line is in a `StringValue` in ReplicatedStorage. What does somebody see who joins late?
+* The line as it is now
+- Nothing, until it changes
+- All the lines since the start
+! A remote would only have reached those who were there when it was fired.
+ro-2
+? How do you spread 4 players in a circle?
+* Give each one an angle, a quarter of a turn apart
+- Four random places
+- All in the middle, they push each other away
+! `cos` and `sin` of the angle, times the radius, give the place.
+ro-3
+? Why does the floor get copied from ServerStorage for each round?
+* Every round starts with a fresh one
+- Copies fall faster
+- Parts in ServerStorage can be walked on
+! At the end you destroy the copy, and everything that broke is gone too.
+ro-4
+? Which way to be out gets forgotten most often?
+* Leaving the game
+- Dying
+- Falling
+! Then the round waits for ever for somebody who isn't there.
+ro-5
+? What does the `BindableEvent` for "somebody won" do for you?
+* You can add prizes without touching the round loop
+- It tells the players' screens
+- It chooses the winner
+! It only goes from script to script on the server. For screens you need a remote.
+pe-1
+? A dog has weight 60 and a cat 30. How do their chances compare?
+* The dog is twice as likely
+- The dog comes 60 times in a row first
+- They're the same
+! Only the weights compared to each other matter. They don't need to add up to 100.
+pe-2
+? Why does every pet get its own id?
+* So you can tell two dogs apart
+- To make it rarer
+- Because names are too long
+! "Equip my dog" could mean either of them. An id only means one.
+pe-3
+? Why `AlignPosition` rather than setting the `CFrame` every frame?
+* It's pulled along, and lags a bit, so it looks alive
+- The pet can't fall behind then
+- It needs no attachment
+! A pet at an exactly fixed place looks like it's glued on.
+pe-4
+? A cheater sends the id of another player's pet. What happens?
+* It isn't in their own inventory, so nothing
+- They get the pet
+- The other one loses it
+! The server only looks in the list of the player who asked.
+pe-5
+? When is it decided which pet comes out of the egg?
+* On the server, before the animation starts
+- At the end of the animation
+- When the player taps the screen
+! The show is only a show, so nobody can change the outcome during it.
+sh-1
+? Why keep the data in memory instead of asking the data store each time?
+* Data stores are slow and have limits
+- Data stores forget things
+- Memory lasts longer
+! It's loaded once, and saved now and then and when the player leaves.
+sh-2
+? Coins stand in the data and on the leaderboard. How do you keep the two the same?
+* Only one function changes coins, and it does both
+- Compare them every second
+- Only save the leaderboard
+! If every script did it by itself, one of them would forget the second half.
+sh-3
+? When do you give the item?
+* After paying, and only if that worked
+- Before paying
+- At the same time as asking for the price
+! The other way round, a mistake in between hands out free things.
+sh-4
+? Why does one function work out what a button says?
+* It's the same rule each time, and can run again after every change
+- Buttons can only call one function
+- To save memory
+! Then a button can't say "Wear" for something that costs 100 coins.
+sh-5
+? The boots worked, but after dying the player is slow again. Why?
+* The character is new, and has the normal values
+- The boots are gone from the data
+- Speed always gets less
+! That's why `apply` also runs after every spawn.
