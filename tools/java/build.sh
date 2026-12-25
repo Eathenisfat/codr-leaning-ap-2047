@@ -9,7 +9,7 @@ if [ -n "$1" ]; then
   [ -f ecj.jar ] || curl -sSfLo ecj.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/$ECJ/ecj-$ECJ.jar
   [ -f r8.jar ] || curl -sSfLo r8.jar https://dl.google.com/android/maven2/com/android/tools/r8/$R8/r8-$R8.jar
   for j in asm asm-commons asm-tree; do [ -f $j.jar ] || curl -sSfLo $j.jar https://repo1.maven.org/maven2/org/ow2/asm/$j/9.8/$j-9.8.jar; done
-  javac -nowarn -d classes -cp 'ecj.jar:r8.jar:asm.jar:asm-commons.jar:asm-tree.jar' "$root"/app/src/main/java/com/codr/app/javarun/{HexFormat,IO,JavaBuild,JavaLaunch,Newer,Older}.java "$here/Run.java"
+  javac -nowarn -d classes -cp 'ecj.jar:r8.jar:asm.jar:asm-commons.jar:asm-tree.jar' "$root"/app/src/main/java/com/codr/app/javarun/{HexFormat,IO,JavaBuild,JavaLaunch,JavaSteps,JavaStepWriter,Newer,Older}.java "$here/Run.java"
   exit
 fi
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; cd "$work"; mkdir lib

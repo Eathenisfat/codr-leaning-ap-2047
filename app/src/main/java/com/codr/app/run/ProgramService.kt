@@ -22,6 +22,7 @@ abstract class ProgramService : Service() {
         const val SAY = 3
         const val STARTED = 4
         const val DONE = 5
+        const val STEP = 6
     }
 
     private val thread = HandlerThread("programs").apply { start() }
@@ -30,8 +31,8 @@ abstract class ProgramService : Service() {
     /** Gets the compiler going. Compiling something small makes the learner's first program start sooner. */
     protected abstract fun prepare()
 
-    /** Compiles and runs; returns after calling [done]. */
-    protected abstract fun start(code: String, input: String)
+    /** Compiles and runs; returns after calling [done]. With [steps], [step] gets every line it does. */
+    protected abstract fun start(code: String, input: String, steps: Boolean)
 
     override fun onBind(intent: Intent): IBinder = Messenger(Handler(thread.looper) { handle(it); true }).binder
 
@@ -39,6 +40,8 @@ abstract class ProgramService : Service() {
         // a message can't be bigger than about a megabyte
         for (part in text.chunked(100_000)) send(SAY, kind.ordinal, 0, part)
     }
+
+    protected fun step(row: String) = send(STEP, text = row)
 
     /** It compiled, so the time limit starts. */
     protected fun started() = send(STARTED)
@@ -62,7 +65,7 @@ abstract class ProgramService : Service() {
             return
         }
         try {
-            start(m.data.getString("code").orEmpty(), m.data.getString("input").orEmpty())
+            start(m.data.getString("code").orEmpty(), m.data.getString("input").orEmpty(), m.data.getBoolean("steps"))
         } catch (e: Throwable) {
             android.util.Log.e("codr", "compiler", e)
             say(OutKind.ERROR, "The compiler stopped: $e\n")

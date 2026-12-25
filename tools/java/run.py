@@ -9,11 +9,13 @@ LIBRARY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/sr
 JAVA = ["java", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-Xmx400m", "-cp", f"{W}/classes:{W}/ecj.jar:{W}/r8.jar:{W}/asm.jar:{W}/asm-commons.jar:{W}/asm-tree.jar", "Run", LIBRARY]
 
 
-def run(jobs):
+def run(jobs, steps=False):
+    """With steps, each result also has a list of them."""
+    more = ["steps"] if steps else []
     with tempfile.TemporaryDirectory() as d:
         for i, j in enumerate(jobs):
             open(f"{d}/{i}.java", "w").write(j["code"])
-        p = subprocess.run(JAVA + ["compile", d], capture_output=True, text=True)
+        p = subprocess.run(JAVA + ["compile", d] + more, capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError(p.stderr)
         for i, j in enumerate(jobs):
@@ -23,11 +25,13 @@ def run(jobs):
                 yield {"id": j["id"], "ok": False, "compiled": False, "out": "", "all": errors or "error: there's no main method"}
                 continue
             try:
-                p = subprocess.run(JAVA + ["run", f"{d}/{i}", main], input=j.get("input", ""), capture_output=True, text=True, timeout=12)
+                p = subprocess.run(JAVA + ["run", f"{d}/{i}", main] + more, input=j.get("input", ""), capture_output=True, text=True, timeout=12)
                 said, ok = p.stdout, p.returncode == 0
             except subprocess.TimeoutExpired as e:
                 said, ok = (e.stdout or b"").decode() + "time limit", False
-            yield {"id": j["id"], "ok": ok, "compiled": True, "out": re.sub("\2[^\3]*\3", "", said), "all": warnings + re.sub("[\2\3]", "", said)}
+            rows = re.findall("\4([^\5]*)\5", said)
+            said = re.sub("\4[^\5]*\5", "", said)
+            yield {"id": j["id"], "ok": ok, "compiled": True, "steps": rows, "out": re.sub("\2[^\3]*\3", "", said), "all": warnings + re.sub("[\2\3]", "", said)}
 
 
 if __name__ == "__main__":

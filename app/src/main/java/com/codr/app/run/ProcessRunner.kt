@@ -17,8 +17,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Runs programs in a [ProgramService]: a process of their own, which is ended when a program has to be. */
-class ProcessRunner(private val context: Context, private val service: Class<out ProgramService>, private val name: String) : CodeRunner {
-    private class Job(val sink: (OutKind, String) -> Unit) {
+class ProcessRunner(private val context: Context, private val service: Class<out ProgramService>, private val name: String) : StepRunner {
+    private class Job(val sink: (OutKind, String) -> Unit, val step: ((Step) -> Unit)?) {
         val started = CompletableDeferred<Unit>()
         val done = CompletableDeferred<Boolean>()
         var printed = 0
@@ -67,6 +67,7 @@ class ProcessRunner(private val context: Context, private val service: Class<out
                 job.done.complete(m.arg1 == 1)
                 if (m.arg2 == 1) drop()
             }
+            ProgramService.STEP -> job.step?.invoke(Step.parse(m.data.getString("text").orEmpty()))
             ProgramService.SAY -> {
                 val text = m.data.getString("text").orEmpty()
                 job.printed += text.length
@@ -99,14 +100,18 @@ class ProcessRunner(private val context: Context, private val service: Class<out
         connect()
     }
 
-    override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean = withContext(Dispatchers.Main) {
-        val job = Job(onOutput)
+    override suspend fun run(code: String, input: String, onOutput: (OutKind, String) -> Unit): Boolean = start(code, input, onOutput, null)
+
+    override suspend fun steps(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: (Step) -> Unit): Boolean = start(code, input, onOutput, onStep)
+
+    private suspend fun start(code: String, input: String, onOutput: (OutKind, String) -> Unit, onStep: ((Step) -> Unit)?): Boolean = withContext(Dispatchers.Main) {
+        val job = Job(onOutput, onStep)
         current = job
         try {
             if (link?.ready?.isCompleted != true) onOutput(OutKind.INFO, "Starting the $name compiler. The first time takes a little while.\n")
             val l = connect()
             if (l == null) job.end(OutKind.ERROR, "The $name compiler didn't start.\n")
-            else if (!job.done.isCompleted) l.ask(ProgramService.RUN, Bundle().apply { putString("code", code); putString("input", input) })
+            else if (!job.done.isCompleted) l.ask(ProgramService.RUN, Bundle().apply { putString("code", code); putString("input", input); putBoolean("steps", onStep != null) })
             withTimeoutOrNull(Patience.of(60_000)) {
                 kotlinx.coroutines.selects.select { job.started.onAwait {}; job.done.onAwait {} }
             }

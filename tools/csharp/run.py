@@ -13,7 +13,9 @@ class Net:
     def start(self):
         self.p = subprocess.Popen([W + "/host", W + "/net", W + "/hostout", "run"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def run(self, code, given="", limit=15):
+    def run(self, code, given="", limit=15, steps=None):
+        """With a list for steps, it's gone through step by step and each row is added to it."""
+        code = ("\1" if steps is not None else "") + code
         if self.p is None or self.p.poll() is not None:
             self.start()
         p, code, given = self.p, code.encode(), given.encode()
@@ -32,6 +34,8 @@ class Net:
             if kind == 5:
                 ok = text[0] == "1"
                 leaving = text.endswith("x")
+            elif kind == 6:
+                steps.append(text)
             elif kind == 4:
                 compiled = True
             else:

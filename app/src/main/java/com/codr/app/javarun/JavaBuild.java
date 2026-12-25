@@ -79,6 +79,37 @@ public final class JavaBuild {
         }
     }
 
+    /** So that a program with steps in it knows JavaSteps, which on a phone isn't there as a class file. */
+    private void addSteps() {
+        String name = Patch.HERE + "JavaSteps";
+        if (library.containsKey(name)) return;
+        ClassWriter w = new ClassWriter(0);
+        w.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, name, null, "java/lang/Object", null);
+        for (String m : new String[]{"at:V", "yes:Z"})
+            w.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_NATIVE, m.substring(0, m.indexOf(':')), "(ILjava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)" + m.substring(m.length() - 1), null, null).visitEnd();
+        w.visitEnd();
+        library.put(name, w.toByteArray());
+        for (int i = name.lastIndexOf('/'); i > 0; i = name.lastIndexOf('/', i - 1)) packages.add(name.substring(0, i));
+    }
+
+    /** The same program, telling JavaSteps about every line it does. */
+    public Result compileWithSteps(String code) {
+        JavaStepWriter[] writer = {null};
+        Result plain = compile(code, writer, null, null);
+        if (plain.classes == null || writer[0] == null) return plain;
+        addSteps();
+        for (int round = 0; round < 12; round++) {
+            List<int[]> wrong = new ArrayList<>();
+            Set<String> changing = new HashSet<>();
+            Result r = compile(writer[0].write(), null, wrong, changing);
+            if (r.classes != null) { r.warnings = plain.warnings; return r; }
+            if (System.getenv("CODR_LOUD") != null) System.err.println(r.errors);
+            if (!writer[0].drop(wrong, changing)) break;
+        }
+        plain.warnings += "This program can't be gone through step by step, so it just ran.\n";
+        return plain;
+    }
+
     private final class Names implements INameEnvironment {
         @Override public NameEnvironmentAnswer findType(char[][] name) {
             return find(CharOperation.toString(name).replace('.', '/'));
@@ -114,7 +145,10 @@ public final class JavaBuild {
     private static final String USUAL = "import java.lang.*; import java.io.*; import java.math.*; import java.nio.file.*; import java.text.*; import java.time.*; import java.util.*;"
             + " import java.util.concurrent.*; import java.util.function.*; import java.util.regex.*; import java.util.stream.*; ";
 
-    public Result compile(String code) {
+    public Result compile(String code) { return compile(code, null, null, null); }
+
+    /** [writer] gets the steps for this code; [wrong] the places of all errors, and [changing] the variables a lambda can't use. */
+    private Result compile(String code, JavaStepWriter[] writer, List<int[]> wrong, Set<String> changing) {
         String shown = code;
         if (LOOSE_MAIN.matcher(code).find()) code = USUAL + code;
         Matcher m = PUBLIC.matcher(code);
@@ -145,14 +179,25 @@ public final class JavaBuild {
         StringBuilder errors = new StringBuilder(), warnings = new StringBuilder();
         String[] lines = shown.split("\n", -1);
         int extra = code.length() - shown.length();
+        String whole = code;
         int[] count = {0};
         Compiler compiler = new Compiler(new Names(), DefaultErrorHandlingPolicies.proceedWithAllProblems(), options, r -> {
             CategorizedProblem[] all = r.getProblems();
             if (all != null) for (CategorizedProblem p : all) {
+                if (wrong != null && p.isError()) wrong.add(new int[]{p.getSourceStart() - extra, p.getSourceEnd() + 1 - extra});
+                if (changing != null && p.isError() && p.getMessage().contains("effectively final")) changing.add(p.getArguments()[0]);
                 if (p.isError() ? count[0]++ < 6 : p.isWarning()) (p.isError() ? errors : warnings).append(describe(p, file, lines, extra));
             }
             if (!r.hasErrors()) for (ClassFile c : r.getClassFiles()) classes.put(new String(c.fileName()), c.getBytes());
-        }, new DefaultProblemFactory(Locale.ENGLISH));
+        }, new DefaultProblemFactory(Locale.ENGLISH)) {
+            @Override public void process(org.eclipse.jdt.internal.compiler.ast.CompilationUnitDeclaration unit, int i) {
+                super.process(unit, i);
+                if (writer == null || unit.compilationResult.hasErrors()) return;
+                // the usual imports go in front again when it's compiled
+                writer[0] = new JavaStepWriter(whole);
+                writer[0].read(unit);
+            }
+        };
         // it would start a thread of its own to read ahead
         compiler.useSingleThread = true;
         compiler.compile(new ICompilationUnit[]{new CompilationUnit(code.toCharArray(), file, "UTF-8")});

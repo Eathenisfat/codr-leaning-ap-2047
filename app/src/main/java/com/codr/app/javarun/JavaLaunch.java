@@ -15,6 +15,8 @@ public final class JavaLaunch {
     public interface Screen {
         /** kind: 0 what it prints, 1 a warning, 2 an error, 3 a note. */
         void say(int kind, String text);
+        /** The program is about to do a line; only when it was compiled with steps. */
+        void step(String row);
         /** The program is over. Nothing after this is shown. leaving: this process can't be used again. */
         void done(boolean ok, boolean leaving);
     }
@@ -70,6 +72,22 @@ public final class JavaLaunch {
         screen.done(ok, leaving);
     }
 
+    static synchronized void step(String row) {
+        if (over) return;
+        out.send(true);
+        err.send(true);
+        screen.step(row);
+    }
+
+    /** Ends the program with a note. */
+    static void stop(String why) {
+        synchronized (JavaLaunch.class) {
+            if (!over) { out.send(true); err.send(true); screen.say(3, why); }
+        }
+        finish(0, false, true);
+        while (true) try { Thread.sleep(1000); } catch (InterruptedException e) { /* waits here until the process is ended */ }
+    }
+
     /** What the program's calls to System.exit do. */
     public static void exit(int code) {
         finish(code, true, true);
@@ -81,7 +99,8 @@ public final class JavaLaunch {
         if (out != null && !over) { out.send(false); err.send(false); }
     }
 
-    public static void run(ClassLoader loader, String main, String input, Screen to) {
+    public static void run(ClassLoader loader, String main, String input, boolean steps, Screen to) {
+        JavaSteps.begin(steps ? loader : null);
         synchronized (JavaLaunch.class) {
             screen = to;
             over = false;
@@ -142,6 +161,7 @@ public final class JavaLaunch {
             if (alive == null) break;
             try { alive.join(); } catch (InterruptedException e) { return; }
         }
+        if (ok[0]) JavaSteps.end();
         finish(0, ok[0], false);
     }
 

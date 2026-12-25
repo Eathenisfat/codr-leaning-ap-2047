@@ -16,7 +16,7 @@ namespace Codr;
 public static unsafe class Host
 {
     // what Say's first argument means; ProgramService uses the same ones
-    const int Out = 0, Warn = 1, Error = 2, Info = 3, Started = 4, Done = 5;
+    const int Out = 0, Warn = 1, Error = 2, Info = 3, Started = 4, Done = 5, Step = 6;
 
     static delegate* unmanaged<int, byte*, int, void> screen;
     static bool over;
@@ -126,7 +126,7 @@ public static unsafe class Host
 
     static int count;
 
-    static bool Compile(string code, out byte[] dll, out byte[] pdb)
+    static bool Compile(string code, bool steps, out byte[] dll, out byte[] pdb)
     {
         dll = pdb = [];
         var text = SourceText.From(code, Encoding.UTF8);
@@ -151,9 +151,34 @@ public static unsafe class Host
         var bad = shown.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         foreach (var d in (bad.Count > 0 ? bad : shown).Take(6)) Say(bad.Count > 0 ? Error : Warn, Describe(d, text));
         if (!result.Success) return false;
+        if (steps) WithSteps(made, code, ref a, ref b);
         dll = a.ToArray();
         pdb = b.ToArray();
         return true;
+    }
+
+    /// <summary>Compiles it again with a call at every step. A step that doesn't fit somewhere is left out.</summary>
+    static void WithSteps(CSharpCompilation made, string code, ref MemoryStream dll, ref MemoryStream pdb)
+    {
+        var tree = made.SyntaxTrees.First(t => t.FilePath is "main.cs");
+        string text = tree.GetText().ToString();
+        var writer = new StepWriter(made.GetSemanticModel(tree));
+        writer.Visit(tree.GetRoot());
+        var puts = writer.Puts;
+        for (int round = 0; round < 5 && puts.Count > 0; round++)
+        {
+            List<(int From, int To, int Own)> spans = [];
+            var next = made.ReplaceSyntaxTree(tree, CSharpSyntaxTree.ParseText(StepWriter.Apply(text, puts, spans), Parse, "main.cs", Encoding.UTF8));
+            MemoryStream a = new(), b = new();
+            var result = next.Emit(a, b, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
+            if (result.Success) { dll = a; pdb = b; return; }
+            var bad = result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)
+                .SelectMany(d => spans.Where(s => s.From <= d.Location.SourceSpan.End && s.To >= d.Location.SourceSpan.Start).Select(s => s.Own)).ToHashSet();
+            if (Environment.GetEnvironmentVariable("CODR_LOUD") != null) foreach (var d in result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)) Say(Warn, "LOUD " + d + "\n");
+            if (bad.Count == 0) break;
+            puts = puts.Where(p => !bad.Contains(p.Own)).ToList();
+        }
+        Say(Warn, "This program can't be gone through step by step, so it just ran.\n");
     }
 
     static string Describe(Diagnostic d, SourceText text)
@@ -205,13 +230,23 @@ public static unsafe class Host
         try
         {
             Prepare();
-            if (!Compile(Marshal.PtrToStringUTF8(code)!, out var dll, out var pdb)) { Finish(false); return 0; }
+            // a first character 1 asks for steps
+            string text = Marshal.PtrToStringUTF8(code)!;
+            bool steps = text.StartsWith('\u0001');
+            Steps.Tell = null;
+            if (!Compile(text.TrimStart('\u0001'), steps, out var dll, out var pdb)) { Finish(false); return 0; }
             output = new TextPipe(Out);
             errors = new TextPipe(Error);
             System.Console.SetOut(output);
             System.Console.SetError(errors);
             System.Console.SetIn(TextReader.Synchronized(new StringReader(Marshal.PtrToStringUTF8(input)!)));
             Say(Started, "");
+            if (steps)
+            {
+                Steps.Begin();
+                Steps.Tell = row => { lock (gate) { if (over) return; output.Send(); errors.Send(); Say(Step, row); } };
+                Steps.Stop = why => { lock (gate) { if (!over) { output.Send(); errors.Send(); Say(Info, why); } } Finish(false, 0, true); Thread.Sleep(Timeout.Infinite); };
+            }
             bool ok = true;
             int left = 0;
             // (a last tick of the program before can still come when this one has only just begun)
@@ -233,6 +268,7 @@ public static unsafe class Host
             main.Start();
             main.Join();
             if (ok) Threads.Wait();
+            if (ok && steps) Steps.End();
             Finish(ok, left);
             room.Unload();
         }

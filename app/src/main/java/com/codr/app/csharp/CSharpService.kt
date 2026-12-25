@@ -42,9 +42,9 @@ class CSharpService : ProgramService() {
         quiet = false
     }
 
-    override fun start(code: String, input: String) {
+    override fun start(code: String, input: String, steps: Boolean) {
         prepare()
-        if (runNet(code.toByteArray(), input.toByteArray()) != 0) error(".NET didn't answer")
+        if (runNet(((if (steps) "\u0001" else "") + code).toByteArray(), input.toByteArray()) != 0) error(".NET didn't answer")
     }
 
     @Volatile private var quiet = false
@@ -56,6 +56,7 @@ class CSharpService : ProgramService() {
         val text = String(bytes)
         when (kind) {
             STARTED -> started()
+            STEP -> step(text)
             DONE -> done(text.startsWith("1"), leaving = text.endsWith("x"))
             else -> say(OutKind.entries[kind], text)
         }
